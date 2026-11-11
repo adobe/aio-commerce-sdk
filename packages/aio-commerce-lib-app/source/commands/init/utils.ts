@@ -10,8 +10,6 @@
  * governing permissions and limitations under the License.
  */
 
-import { writeFile } from "node:fs/promises";
-
 import { inspect } from "@aio-commerce-sdk/runtime-utils/logging";
 import { isESM } from "@aio-commerce-sdk/scripting-utils/project";
 import consola from "consola";
