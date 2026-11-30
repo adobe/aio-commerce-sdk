@@ -31,7 +31,8 @@
     "lint": "biome lint --no-errors-on-unmatched",
     "lint:fix": "biome lint --write --no-errors-on-unmatched",
     "prepack": "oclif manifest",
-    "postpack": "rm -f oclif.manifest.json",
+    "pack": "pnpm pack",
+    "postpack": "rm -f oclif.manifest.json && sdk-postpack",
     "typecheck": "tsc --noEmit && echo '✅ No type errors found.'"
   },
   "oclif": {
@@ -50,6 +51,7 @@
   "devDependencies": {
     "@aio-commerce-sdk/config-tsdown": "workspace:*",
     "@aio-commerce-sdk/config-typescript": "workspace:*",
+    "@aio-commerce-sdk/scripts": "workspace:*",
     "oclif": "^4.22.0",
     "typescript": "catalog:"
   },

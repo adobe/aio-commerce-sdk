@@ -333,6 +333,9 @@ importers:
       '@aio-commerce-sdk/config-typescript':
         specifier: workspace:*
         version: link:../../configs/typescript
+      '@aio-commerce-sdk/scripts':
+        specifier: workspace:*
+        version: link:../../scripts
       oclif:
         specifier: ^4.22.0
         version: 4.24.0(@types/node@24.19.4)(supports-color@8.1.1)
