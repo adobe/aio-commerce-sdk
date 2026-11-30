@@ -36,7 +36,7 @@
     ]
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.8",
+    "@biomejs/biome": "2.6.9",
     "@changesets/changelog-github": "^1.0.0",
     "@changesets/cli": "^3.0.0",
     "@redocly/cli": "^2.31.4",
@@ -60,7 +60,7 @@
     "vitest": "^5.0.0",
     "vitest-browser-react": "^2.2.0"
   },
-  "packageManager": "pnpm@12.22.0",
+  "packageManager": "pnpm@12.23.0",
   "engines": {
     "node": "^22.11 || ^24 || ^26",
     "pnpm": ">=10"
