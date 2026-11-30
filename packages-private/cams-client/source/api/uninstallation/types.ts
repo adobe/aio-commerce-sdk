@@ -10,6 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
+import type { Extension } from "#api/extensions/types";
 import type {
   Refusal,
   UNINSTALLATION_PREVIEW_REFUSALS,
@@ -29,7 +30,14 @@ export type UninstallationPreviewOutcome =
   | { kind: "no-plan" }
   | Refusal<(typeof UNINSTALLATION_PREVIEW_REFUSALS)[number]>;
 
-/** How a start of an uninstallation ended: the new run (`started`), or a refusal whose `kind` tells why. */
+/**
+ * How a start of an uninstallation ended: the new run (`started`), the extension when a start
+ * without a plan had nothing to run (`uninstalled`), or a refusal whose `kind` tells why.
+ *
+ * A start without a plan has nothing to run for an app with only business configuration, or for an
+ * app on an older SDK that uninstalls at once.
+ */
 export type UninstallationStartOutcome =
   | { kind: "started"; run: RunStatus }
+  | { kind: "uninstalled"; extension: Extension }
   | Refusal<(typeof UNINSTALLATION_START_REFUSALS)[number]>;

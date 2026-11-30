@@ -10,23 +10,32 @@
  * governing permissions and limitations under the License.
  */
 
+import {
+  HTTP_NO_CONTENT,
+  HTTP_OK,
+} from "@adobe/aio-commerce-lib-core/responses";
 import { parseOrThrow } from "@aio-commerce-sdk/common-utils/valibot";
+import * as v from "valibot";
 
+import { ExtensionSchema } from "#api/extensions/schema";
 import {
   INSTALLATION_PREVIEW_REFUSALS,
   INSTALLATION_START_REFUSALS,
-  readPlanned,
   readRefusal,
   readStarted,
 } from "#lib/outcomes";
 import { extensionPath } from "#lib/paths";
-import { send } from "#lib/response";
+import { parseBody, readBody, send } from "#lib/response";
 import { followRun, getRun, syncRun } from "#lib/runs";
 import {
   ExtensionParamsSchema,
+  PlanPreviewSchema,
   RunParamsSchema,
   StartParamsSchema,
+  ValidationSchema,
 } from "#lib/schema";
+
+import { InstallationRunSchema } from "./schema";
 
 import type { CommerceSdkValidationError } from "@adobe/aio-commerce-lib-core/error";
 import type { Options } from "ky";
@@ -50,14 +59,52 @@ function installationPath(extensionId: string) {
 }
 
 /**
+ * Reads the answer to an installation preview. An app without lifecycle plans answers with its
+ * validation, or with nothing when it has no validation either.
+ */
+async function readPreview(
+  response: Response,
+): Promise<InstallationPreviewOutcome> {
+  if (response.status === HTTP_NO_CONTENT) {
+    return { kind: "no-plan" };
+  }
+
+  // A body with a plan that does not match the schema is an error, not a validation.
+  const body = await readBody(v.looseObject({}), response);
+  return "plan" in body
+    ? { kind: "planned", preview: parseBody(PlanPreviewSchema, body) }
+    : { kind: "validated", validation: parseBody(ValidationSchema, body) };
+}
+
+/**
+ * Reads the answer to an installation started without a plan: the installed extension when there
+ * was nothing to run, or the run.
+ */
+async function readStartWithoutPlan(
+  response: Response,
+): Promise<InstallationStartOutcome> {
+  if (response.status === HTTP_OK) {
+    return {
+      extension: await readBody(ExtensionSchema, response),
+      kind: "installed",
+    };
+  }
+
+  const { installation } = await readBody(InstallationRunSchema, response);
+  return { kind: "started", run: installation };
+}
+
+/**
  * Asks the app of an extension for an installation plan, without changing anything.
  *
  * @param httpClient - The {@link CamsHttpClient} to use to make the request.
  * @param params - The extension to plan the installation for.
  * @param fetchOptions - The {@link Options} to use to make the request.
  *
- * @returns The plan with its validation, or why there is none: for example `plan-blocked` with the
- * blocking issues, or `not-installable` when the app is already installed.
+ * @returns The plan with its validation, or why there is none: `validated` with the validation of
+ * an app without lifecycle plans, `no-plan` when the app validates nothing either, or a refusal, for
+ * example `plan-blocked` with the blocking issues or `not-installable` when the app is already
+ * installed.
  * @throws A {@link CommerceSdkValidationError} If the parameters are in the wrong format.
  * @throws A {@link CamsClientError} If the request fails.
  */
@@ -70,20 +117,21 @@ export async function previewInstallation(
 
   return await send(
     httpClient.post(`${installationPath(extensionId)}/preview`, fetchOptions),
-    readPlanned,
+    readPreview,
     (answer) => readRefusal(answer, INSTALLATION_PREVIEW_REFUSALS),
   );
 }
 
 /**
- * Starts the planned installation.
+ * Starts the installation with the plan, or without one for an app without lifecycle plans.
  *
  * @param httpClient - The {@link CamsHttpClient} to use to make the request.
  * @param params - The extension and the plan to start.
  * @param fetchOptions - The {@link Options} to use to make the request.
  *
- * @returns The new run, or why it did not start: for example `stale-plan` when the plan is no longer
- * the pending one, or `in-progress` with the open run.
+ * @returns The new run, `installed` with the extension when a start without a plan had nothing to
+ * run, or why it did not start: for example `stale-plan` when the plan is no longer the pending one,
+ * or `in-progress` with the open run.
  * @throws A {@link CommerceSdkValidationError} If the parameters are in the wrong format.
  * @throws A {@link CamsClientError} If the request fails.
  */
@@ -97,9 +145,9 @@ export async function startInstallation(
   return await send(
     httpClient.post(installationPath(extensionId), {
       ...fetchOptions,
-      json: { planId },
+      ...(planId === undefined ? {} : { json: { planId } }),
     }),
-    readStarted,
+    planId === undefined ? readStartWithoutPlan : readStarted,
     (answer) => readRefusal(answer, INSTALLATION_START_REFUSALS),
   );
 }

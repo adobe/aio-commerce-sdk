@@ -93,7 +93,7 @@ export const RUN = {
 };
 
 /** The validation of an installation. */
-const VALIDATION = {
+export const VALIDATION = {
   result: {
     children: [
       {

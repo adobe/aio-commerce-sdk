@@ -39,7 +39,7 @@ if (started.kind === "started") {
 
 The workspace client sends no Commerce instance headers. The instance client sends them with every request, as every `/v1/extensions` route needs them. To bind only some functions, pass them to `createCustomCamsWorkspaceApiClient` or `createCustomCamsInstanceApiClient`.
 
-Each function returns the documented answers of CAMS as outcomes whose `kind` names them, such as `planned`, `started`, `stale-plan` or `in-progress`. Every other failure throws a `CamsClientError`, whose `code`, `status`, `retryable` and `origin` tell what went wrong and whether CAMS or the app refused the request. `followUpgradeRun`, `followInstallationRun` and `followUninstallationRun` sync a run until it succeeds or fails, and stop when the `signal` of their options aborts.
+Each function returns the documented answers of CAMS as outcomes whose `kind` names them, such as `planned`, `started`, `stale-plan` or `in-progress`. Every other failure throws a `CamsClientError`, whose `code`, `status`, `retryable` and `origin` tell what went wrong and whether CAMS or the app refused the request. `followUpgradeRun`, `followInstallationRun` and `followUninstallationRun` sync a run until it succeeds or fails, and stop when the `signal` of their options aborts. `startInstallation` and `startUninstallation` also take no `planId`, for an app without lifecycle plans or after a preview returned `no-plan`.
 
 ## Contributing
 

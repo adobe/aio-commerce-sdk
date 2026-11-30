@@ -22,7 +22,12 @@ import {
   serveJson,
   serveNoContent,
 } from "#test/fixtures/clients";
-import { PLAN_PREVIEW, RUN } from "#test/fixtures/responses";
+import {
+  EXTENSION,
+  PLAN_PREVIEW,
+  RUN,
+  VALIDATION,
+} from "#test/fixtures/responses";
 import { setupApiTestLifecycle } from "#test/setup/api";
 
 setupApiTestLifecycle();
@@ -111,13 +116,88 @@ test.each([
   },
 );
 
-describe("previewUninstallation", () => {
-  test("returns no-plan for a 204", async () => {
-    serveNoContent();
+test.each([
+  ["installation", client.previewInstallation],
+  ["uninstallation", client.previewUninstallation],
+] as const)("the %s preview returns no-plan for a 204", async (_, preview) => {
+  serveNoContent();
+
+  await expect(preview({ extensionId: "ext-1" })).resolves.toEqual({
+    kind: "no-plan",
+  });
+});
+
+describe("previewInstallation", () => {
+  test("returns the validation of an app without lifecycle plans", async () => {
+    serveJson(VALIDATION);
 
     await expect(
-      client.previewUninstallation({ extensionId: "ext-1" }),
-    ).resolves.toEqual({ kind: "no-plan" });
+      client.previewInstallation({ extensionId: "ext-1" }),
+    ).resolves.toEqual({ kind: "validated", validation: VALIDATION });
+  });
+
+  test("throws for a plan that does not have the expected shape", async () => {
+    serveJson({ ...VALIDATION, plan: { id: "plan-1" } });
+
+    await expect(
+      client.previewInstallation({ extensionId: "ext-1" }),
+    ).rejects.toThrow(CamsClientError);
+  });
+});
+
+describe("starting without a plan", () => {
+  /** A run of an app without lifecycle plans, as CAMS wraps it in the answer to the start. */
+  const UNPLANNED_RUN = {
+    completedAt: null,
+    error: null,
+    id: "run-1",
+    startedAt: "2026-01-01T00:00:00Z",
+    status: "in-progress",
+    step: {
+      children: [],
+      id: "root",
+      meta: { description: null, label: "Installation" },
+      name: "installation",
+      path: [],
+      status: "in-progress",
+    },
+  };
+
+  test.each([
+    ["installation", client.startInstallation],
+    ["uninstallation", client.startUninstallation],
+  ] as const)(
+    "sends no body and returns the run that the %s answer wraps",
+    async (key, start) => {
+      const received = serve(() =>
+        HttpResponse.json({ [key]: UNPLANNED_RUN }, { status: 202 }),
+      );
+
+      await expect(start({ extensionId: "ext-1" })).resolves.toEqual({
+        kind: "started",
+        run: UNPLANNED_RUN,
+      });
+      expect(received).toMatchObject([
+        { body: "", method: "POST", path: `/v1/extensions/ext-1/${key}` },
+      ]);
+    },
+  );
+
+  test("returns the installed extension when there was nothing to run", async () => {
+    serveJson(EXTENSION);
+
+    await expect(
+      client.startInstallation({ extensionId: "ext-1" }),
+    ).resolves.toEqual({ extension: EXTENSION, kind: "installed" });
+  });
+
+  test("returns the uninstalled extension when there was nothing to run", async () => {
+    const uninstalled = { ...EXTENSION, currentStatus: "UNINSTALLED" };
+    serveJson({ extension: uninstalled });
+
+    await expect(
+      client.startUninstallation({ extensionId: "ext-1" }),
+    ).resolves.toEqual({ extension: uninstalled, kind: "uninstalled" });
   });
 });
 

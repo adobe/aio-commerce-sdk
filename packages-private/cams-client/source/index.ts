@@ -86,6 +86,7 @@ export type { FollowRunOptions } from "./lib/runs";
 export type {
   ExtensionParams,
   Plan,
+  PlannedStartParams,
   PlanningIssue,
   PlanPreview,
   RunParams,

@@ -25,9 +25,9 @@ import { readBody, send } from "#lib/response";
 import { followRun, getRun, syncRun } from "#lib/runs";
 import {
   ExtensionParamsSchema,
+  PlannedStartParamsSchema,
   RunParamsSchema,
   RunStatusSchema,
-  StartParamsSchema,
 } from "#lib/schema";
 
 import type { CommerceSdkValidationError } from "@adobe/aio-commerce-lib-core/error";
@@ -37,9 +37,9 @@ import type { CamsHttpClient } from "#lib/http-client";
 import type { FollowRunOptions } from "#lib/runs";
 import type {
   ExtensionParams,
+  PlannedStartParams,
   RunParams,
   RunStatus,
-  StartParams,
 } from "#lib/schema";
 import type { UpgradePreviewOutcome, UpgradeStartOutcome } from "./types";
 
@@ -88,10 +88,13 @@ export async function previewUpgrade(
  */
 export async function startUpgrade(
   httpClient: CamsHttpClient,
-  params: StartParams,
+  params: PlannedStartParams,
   fetchOptions?: Options,
 ): Promise<UpgradeStartOutcome> {
-  const { extensionId, planId } = parseOrThrow(StartParamsSchema, params);
+  const { extensionId, planId } = parseOrThrow(
+    PlannedStartParamsSchema,
+    params,
+  );
 
   return await send(
     httpClient.post(upgradesPath(extensionId), {

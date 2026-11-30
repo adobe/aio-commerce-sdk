@@ -10,22 +10,30 @@
  * governing permissions and limitations under the License.
  */
 
+import type { Extension } from "#api/extensions/types";
 import type {
   INSTALLATION_PREVIEW_REFUSALS,
   INSTALLATION_START_REFUSALS,
   Refusal,
 } from "#lib/outcomes";
-import type { PlanPreview, RunStatus } from "#lib/schema";
+import type { PlanPreview, RunStatus, Validation } from "#lib/schema";
 
 /**
- * How a preview of an installation ended: the plan with its validation (`planned`), or a refusal
- * whose `kind` tells why there is no plan.
+ * How a preview of an installation ended: the plan with its validation (`planned`), or why there is
+ * no plan. An app without lifecycle plans answers with its validation (`validated`), or with nothing
+ * (`no-plan`) when it has no validation either. A refusal's `kind` tells why CAMS or the app refused.
  */
 export type InstallationPreviewOutcome =
   | { kind: "planned"; preview: PlanPreview }
+  | { kind: "validated"; validation: Validation }
+  | { kind: "no-plan" }
   | Refusal<(typeof INSTALLATION_PREVIEW_REFUSALS)[number]>;
 
-/** How a start of an installation ended: the new run (`started`), or a refusal whose `kind` tells why. */
+/**
+ * How a start of an installation ended: the new run (`started`), the extension when a start without
+ * a plan had nothing to run (`installed`), or a refusal whose `kind` tells why.
+ */
 export type InstallationStartOutcome =
   | { kind: "started"; run: RunStatus }
+  | { kind: "installed"; extension: Extension }
   | Refusal<(typeof INSTALLATION_START_REFUSALS)[number]>;

@@ -39,8 +39,17 @@ export const RunParamsSchema = v.object({
   runId: nonEmptyStringValueSchema("runId"),
 });
 
-/** The parameters to start a planned lifecycle operation. */
+/**
+ * The parameters to start a lifecycle operation, with the plan to run. Without a `planId`, CAMS
+ * starts the operation the way it did before the app had a lifecycle API.
+ */
 export const StartParamsSchema = v.object({
+  ...ExtensionParamsSchema.entries,
+  planId: v.optional(nonEmptyStringValueSchema("planId")),
+});
+
+/** The parameters to start a planned lifecycle operation. */
+export const PlannedStartParamsSchema = v.object({
   ...ExtensionParamsSchema.entries,
   planId: nonEmptyStringValueSchema("planId"),
 });
@@ -51,8 +60,14 @@ export type ExtensionParams = v.InferInput<typeof ExtensionParamsSchema>;
 /** The parameters of the calls that act on one lifecycle run of an extension. */
 export type RunParams = v.InferInput<typeof RunParamsSchema>;
 
-/** The parameters to start a planned lifecycle operation. */
+/**
+ * The parameters to start a lifecycle operation, with the plan to run. Without a `planId`, CAMS
+ * starts the operation the way it did before the app had a lifecycle API.
+ */
 export type StartParams = v.InferInput<typeof StartParamsSchema>;
+
+/** The parameters to start a planned lifecycle operation. */
+export type PlannedStartParams = v.InferInput<typeof PlannedStartParamsSchema>;
 
 /** An issue that planning a lifecycle operation found. */
 export const PlanningIssueSchema = v.looseObject({

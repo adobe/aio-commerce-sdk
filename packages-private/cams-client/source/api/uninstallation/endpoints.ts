@@ -10,7 +10,10 @@
  * governing permissions and limitations under the License.
  */
 
-import { HTTP_NO_CONTENT } from "@adobe/aio-commerce-lib-core/responses";
+import {
+  HTTP_NO_CONTENT,
+  HTTP_OK,
+} from "@adobe/aio-commerce-lib-core/responses";
 import { parseOrThrow } from "@aio-commerce-sdk/common-utils/valibot";
 
 import {
@@ -21,13 +24,15 @@ import {
   UNINSTALLATION_START_REFUSALS,
 } from "#lib/outcomes";
 import { extensionPath } from "#lib/paths";
-import { send } from "#lib/response";
+import { readBody, send } from "#lib/response";
 import { followRun, getRun, syncRun } from "#lib/runs";
 import {
   ExtensionParamsSchema,
   RunParamsSchema,
   StartParamsSchema,
 } from "#lib/schema";
+
+import { UninstallationResultSchema, UninstallationRunSchema } from "./schema";
 
 import type { CommerceSdkValidationError } from "@adobe/aio-commerce-lib-core/error";
 import type { Options } from "ky";
@@ -48,6 +53,22 @@ import type {
 /** The path of the uninstallation of an extension, relative to the base URL. */
 function uninstallationPath(extensionId: string) {
   return `${extensionPath(extensionId)}/uninstallation`;
+}
+
+/**
+ * Reads the answer to an uninstallation started without a plan: the uninstalled extension when there
+ * was nothing to run, or the run.
+ */
+async function readStartWithoutPlan(
+  response: Response,
+): Promise<UninstallationStartOutcome> {
+  if (response.status === HTTP_OK) {
+    const { extension } = await readBody(UninstallationResultSchema, response);
+    return { extension, kind: "uninstalled" };
+  }
+
+  const { uninstallation } = await readBody(UninstallationRunSchema, response);
+  return { kind: "started", run: uninstallation };
 }
 
 /**
@@ -80,14 +101,17 @@ export async function previewUninstallation(
 }
 
 /**
- * Starts the planned uninstallation. It never unassociates the extension.
+ * Starts the uninstallation with the plan, or without one when the preview returned `no-plan`. It
+ * never unassociates the extension.
  *
  * @param httpClient - The {@link CamsHttpClient} to use to make the request.
  * @param params - The extension and the plan to start.
  * @param fetchOptions - The {@link Options} to use to make the request.
  *
- * @returns The new run, or why it did not start: for example `stale-plan` when the plan is no longer
- * the pending one, or `in-progress` with the open run.
+ * @returns The new run, `uninstalled` with the extension when a start without a plan had nothing to
+ * run, or why it did not start: for example `stale-plan` when the plan is no longer the pending one,
+ * `nothing-to-uninstall` when the app needs a start without a plan, or `in-progress` with the open
+ * run.
  * @throws A {@link CommerceSdkValidationError} If the parameters are in the wrong format.
  * @throws A {@link CamsClientError} If the request fails.
  */
@@ -101,9 +125,9 @@ export async function startUninstallation(
   return await send(
     httpClient.post(uninstallationPath(extensionId), {
       ...fetchOptions,
-      json: { planId },
+      ...(planId === undefined ? {} : { json: { planId } }),
     }),
-    readStarted,
+    planId === undefined ? readStartWithoutPlan : readStarted,
     (answer) => readRefusal(answer, UNINSTALLATION_START_REFUSALS),
   );
 }
