@@ -31,7 +31,7 @@ import { reportFailure } from "#commands/common/cams/report";
 import { noticeInterrupt } from "#commands/hooks/post-app-deploy/interrupt";
 import {
   describeOutcome,
-  pollUntilSettled,
+  followUntilSettled,
   whenStatusChanges,
 } from "#commands/upgrade/poll";
 import { parseCommerceAppConfig } from "#config/lib/parser";
@@ -165,15 +165,18 @@ async function followRun(
   extensionId: string,
   started: RunStatus,
 ) {
-  const result = await pollUntilSettled({
-    onRetry: (error) => {
-      consola.warn(`${error.message}. Trying again.`);
+  const result = await followUntilSettled(
+    client,
+    { extensionId, runId: started.id },
+    {
+      onRetry: (error) => {
+        consola.warn(`${error.message}. Trying again.`);
+      },
+      onStatus: whenStatusChanges((status) => {
+        consola.start(`App upgrade is ${colors.yellow(status.status)}.`);
+      }),
     },
-    onStatus: whenStatusChanges((status) => {
-      consola.start(`App upgrade is ${colors.yellow(status.status)}.`);
-    }),
-    poll: () => client.syncUpgradeRun({ extensionId, runId: started.id }),
-  });
+  );
 
   const outcome = describeOutcome(result, started.id);
   if (!outcome.succeeded) {

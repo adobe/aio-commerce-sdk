@@ -10,16 +10,15 @@
  * governing permissions and limitations under the License.
  */
 
-import { setTimeout as sleep } from "node:timers/promises";
-
 import { stringifyError } from "@adobe/aio-commerce-lib-core/error";
 import { CamsClientError } from "@aio-commerce-sdk/cams-client";
 import { colors } from "consola/utils";
 
-import type { RunStatus } from "@aio-commerce-sdk/cams-client";
-
-/** How long to wait between two polls. */
-export const POLL_INTERVAL_MS = 2000;
+import type {
+  CamsInstanceApiClient,
+  RunParams,
+  RunStatus,
+} from "@aio-commerce-sdk/cams-client";
 
 /**
  * How many transient failures in a row end the loop.
@@ -29,17 +28,13 @@ export const POLL_INTERVAL_MS = 2000;
  */
 export const MAX_CONSECUTIVE_FAILURES = 10;
 
-/** Options of {@link pollUntilSettled}. */
-export type PollOptions = {
-  /** Reads the status of the attempt once. */
-  poll: () => Promise<RunStatus>;
-
+/** What {@link followUntilSettled} tells while it follows a run. */
+export type FollowHandlers = {
   /** Called with each answer. */
   onStatus?: (status: RunStatus) => void;
 
   /** Called with each failure that the loop keeps polling through. */
   onRetry?: (error: CamsClientError) => void;
-  sleep?: (ms: number) => Promise<void>;
 };
 
 /** How a poll loop ended. */
@@ -54,45 +49,38 @@ export function isSettled(status: RunStatus) {
 }
 
 /**
- * Polls an attempt every {@link POLL_INTERVAL_MS} until it is settled.
+ * Syncs an upgrade run until it is settled.
  *
  * The loop keeps going through the failures that can pass, which are network failures and a 502 or
  * 503 from the service, and gives up after {@link MAX_CONSECUTIVE_FAILURES} of them in a row. Any
  * answer resets the count. Any other failure ends the loop at once, because repeating the request
  * cannot fix it, as with a refused token.
  */
-export async function pollUntilSettled(
-  options: PollOptions,
+export async function followUntilSettled(
+  client: CamsInstanceApiClient,
+  run: RunParams,
+  handlers: FollowHandlers = {},
 ): Promise<PollResult> {
-  const { poll, onStatus, onRetry, sleep: wait = sleep } = options;
-  let failures = 0;
+  const { onStatus, onRetry } = handlers;
 
-  // biome-ignore lint/suspicious/noUnnecessaryConditions: We return directly from the loop.
-  while (true) {
-    try {
-      // biome-ignore lint/performance/noAwaitInLoops: each poll waits for the previous one
-      const status = await poll();
-      failures = 0;
+  try {
+    for await (const status of client.followUpgradeRun(run, {
+      maxConsecutiveFailures: MAX_CONSECUTIVE_FAILURES,
+      onRetry,
+    })) {
       onStatus?.(status);
-
       if (isSettled(status)) {
         return { kind: "finished", status };
       }
-    } catch (error) {
-      if (!(error instanceof CamsClientError && error.retryable)) {
-        return { error, kind: "failed" };
-      }
-
-      failures += 1;
-      if (failures >= MAX_CONSECUTIVE_FAILURES) {
-        return { error, kind: "unreachable" };
-      }
-
-      onRetry?.(error);
     }
-
-    await wait(POLL_INTERVAL_MS);
+  } catch (error) {
+    return error instanceof CamsClientError && error.retryable
+      ? { error, kind: "unreachable" }
+      : { error, kind: "failed" };
   }
+
+  // followUpgradeRun ends only after it yields a settled run.
+  throw new Error(`The upgrade run ${run.runId} ended without a final status.`);
 }
 
 /** Wraps a callback so that it runs once per change of an unsettled status, such as `pending` to `in-progress`. */

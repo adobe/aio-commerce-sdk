@@ -27,19 +27,18 @@ import {
   makeProjectFiles,
   withTempProject,
 } from "#test/fixtures/project";
+import { skipPollWaits } from "#test/fixtures/timers";
 import { apiServer, setupApiTestLifecycle } from "#test/setup/api";
 
-const { aio, delayMock, detectPackageManagerMock, spawnDetachedMock } =
-  vi.hoisted(() => ({
-    aio: {
-      getAioCliEnv: vi.fn(),
-      getAioProjectContext: vi.fn(),
-      getUserToken: vi.fn(),
-    },
-    delayMock: vi.fn(),
-    detectPackageManagerMock: vi.fn(),
-    spawnDetachedMock: vi.fn(),
-  }));
+const { aio, detectPackageManagerMock, spawnDetachedMock } = vi.hoisted(() => ({
+  aio: {
+    getAioCliEnv: vi.fn(),
+    getAioProjectContext: vi.fn(),
+    getUserToken: vi.fn(),
+  },
+  detectPackageManagerMock: vi.fn(),
+  spawnDetachedMock: vi.fn(),
+}));
 
 vi.mock(
   "@aio-commerce-sdk/scripting-utils/process",
@@ -61,7 +60,6 @@ vi.mock(
   }),
 );
 
-vi.mock("node:timers/promises", () => ({ setTimeout: delayMock }));
 vi.mock("@aio-commerce-sdk/scripting-utils/aio", () => aio);
 vi.mock("consola", () => ({
   consola: {
@@ -228,6 +226,8 @@ async function runHook(files = MINIMAL_PROJECT) {
 setupApiTestLifecycle();
 
 describe("post-app-deploy hook", () => {
+  const onPollWait = vi.fn();
+  let timers: ReturnType<typeof skipPollWaits>;
   const processExitMock = vi
     .spyOn(process, "exit")
     .mockImplementation(() => undefined as never);
@@ -254,11 +254,13 @@ describe("post-app-deploy hook", () => {
     aio.getAioCliEnv.mockReturnValue("prod");
     aio.getUserToken.mockResolvedValue("ims-token");
     spawnDetachedMock.mockReturnValue({ child: {} });
-    delayMock.mockResolvedValue(undefined);
+    timers = skipPollWaits(onPollWait);
     detectPackageManagerMock.mockResolvedValue("npm");
   });
 
   afterEach(() => {
+    timers.restore();
+    onPollWait.mockReset();
     vi.unstubAllEnvs();
   });
 
@@ -278,8 +280,7 @@ describe("post-app-deploy hook", () => {
     });
 
     expect(calls).toMatchObject({ plan: 1, polls: 4, start: 1 });
-    expect(delayMock).toHaveBeenCalledTimes(3);
-    expect(delayMock).toHaveBeenCalledWith(2000);
+    expect(timers.waits()).toBe(3);
     expect(vi.mocked(consola.start).mock.calls).toEqual([
       ["Checking the status of the app..."],
       ["Checking if the app needs an upgrade..."],
@@ -571,7 +572,7 @@ describe("post-app-deploy hook", () => {
     /** Presses Ctrl+C during the first wait between two polls. */
     function interruptWhileWaiting() {
       serveUpgrade([attempt("in-progress"), attempt("succeeded")]);
-      delayMock.mockImplementationOnce(async () => {
+      onPollWait.mockImplementationOnce(() => {
         process.emit("SIGINT");
       });
     }

@@ -22,7 +22,7 @@ import {
   describeCamsFailure,
   findCamsError,
 } from "#commands/common/cams/report";
-import { describeOutcome, pollUntilSettled } from "#commands/upgrade/poll";
+import { describeOutcome, followUntilSettled } from "#commands/upgrade/poll";
 
 import type { CamsInstanceApiClient } from "@aio-commerce-sdk/cams-client";
 
@@ -39,7 +39,6 @@ export type WatcherArgs = {
 export type WatcherDependencies = {
   log: (message: string) => void;
   createClient: () => Promise<CamsInstanceApiClient>;
-  sleep?: (ms: number) => Promise<void>;
 };
 
 /**
@@ -97,22 +96,16 @@ export async function runWatcher(
   args: WatcherArgs,
   dependencies: WatcherDependencies,
 ): Promise<number> {
-  const { log, createClient, sleep } = dependencies;
+  const { log, createClient } = dependencies;
 
   const signal = await waitForOwnerExit();
 
   log(`The hook is gone (${signal}). Following the run ${args.runId}.`);
 
   const client = await createClient();
-  const result = await pollUntilSettled({
+  const result = await followUntilSettled(client, args, {
     onRetry: (error) => log(`${error.message}. Trying again.`),
     onStatus: (status) => log(`Status ${status.status}.`),
-    poll: () =>
-      client.syncUpgradeRun({
-        extensionId: args.extensionId,
-        runId: args.runId,
-      }),
-    sleep,
   });
 
   const outcome = describeOutcome(result, args.runId);

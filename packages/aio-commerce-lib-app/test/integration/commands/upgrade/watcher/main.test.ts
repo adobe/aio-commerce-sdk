@@ -18,6 +18,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { CAMS_URL_ENV_VAR } from "#commands/common/cams/config";
 import { exec, runWatcher } from "#commands/upgrade/watcher/main";
+import { skipPollWaits } from "#test/fixtures/timers";
 import { apiServer, setupApiTestLifecycle } from "#test/setup/api";
 
 const { aio, owner } = vi.hoisted(() => ({
@@ -88,7 +89,7 @@ const json =
 
 describe("runWatcher", () => {
   const log = vi.fn();
-  const sleep = vi.fn(async () => undefined);
+  let timers: ReturnType<typeof skipPollWaits>;
   const createClient = vi.fn(async () =>
     createCamsInstanceApiClient({
       auth: {
@@ -111,11 +112,16 @@ describe("runWatcher", () => {
       signal ? Promise.resolve(signal) : new Promise(() => undefined),
     );
 
-    return runWatcher(ARGS, { createClient, log, sleep });
+    return runWatcher(ARGS, { createClient, log });
   }
 
   beforeEach(() => {
     vi.clearAllMocks();
+    timers = skipPollWaits();
+  });
+
+  afterEach(() => {
+    timers.restore();
   });
 
   test("stays idle while the hook is alive, and then follows the run", async () => {
@@ -127,7 +133,7 @@ describe("runWatcher", () => {
       }),
     );
     const outcome: { code?: number } = {};
-    const watching = runWatcher(ARGS, { createClient, log, sleep });
+    const watching = runWatcher(ARGS, { createClient, log });
     watching.then((code) => {
       outcome.code = code;
     });
@@ -160,7 +166,7 @@ describe("runWatcher", () => {
       "Status succeeded.",
       "App upgrade completed. The app is now at version 2.0.0.",
     ]);
-    expect(sleep.mock.calls).toEqual([[2000], [2000]]);
+    expect(timers.waits()).toBe(2);
   });
 
   test("names the Commerce instance of the extension in its polls", async () => {
