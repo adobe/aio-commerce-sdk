@@ -69,6 +69,7 @@ npm install @adobe/aio-commerce-lib-app @adobe/aio-commerce-sdk
 ```
 
 > [!IMPORTANT]
+>
 > The generated runtime actions require `@adobe/aio-commerce-sdk` at runtime. Make sure it is installed before deploying your application.
 
 Add a `postinstall` hook to your `package.json` to ensure that everything keeps running as expected after each install.
@@ -117,6 +118,7 @@ Generated application code should import app metadata from `#app.commerce.config
 - `src/commerce-configuration-1/ext.config.yaml`: extension manifest with the `pre-app-build` hook
 
 > [!NOTE]
+>
 > Generated actions import app config through `#app.commerce.config`. When the business config schema contains `dynamicList` fields, no separate `configuration-schema.json` is generated. Generated actions resolve `dynamicList` fields on every request. Any external credentials a factory uses must be declared as `inputs` for each action that resolves the schema (in the corresponding `ext.config.yaml` of each action).
 
 Generated Runtime actions always use `.js`.
@@ -127,9 +129,11 @@ Generated Runtime actions always use `.js`.
 - `src/commerce-backend-ui-2/web-src/`: browser scaffold generated when iframe-based Admin UI features require a `view` operation. Existing `web-src/index.html` files are never overwritten. A separate required-file phase runs on every generation to ensure support files are present without replacing existing versions (e.g. a `.babelrc` file).
 
 > [!NOTE]
+>
 > Generated actions default to the `nodejs:26` runtime. To pin a different runtime, set the `runtime` field on the action in the generated `ext.config.yaml`. Codegen preserves a `runtime` you set there, so it survives regeneration. Generated app-management and business-configuration packages declare `LOG_LEVEL` at the package level; action-specific inputs remain on their actions.
 
 > [!IMPORTANT]
+>
 > The `pre-app-build` hook checks that every runtime action your config references is declared under `runtimeManifest.packages` and that its `function` file exists. `adminUi` actions must be declared in `src/commerce-backend-ui-2/ext.config.yaml`. `eventing` and `webhooks` actions must be declared in `src/commerce-extensibility-1/ext.config.yaml`, and webhook actions must also be web actions (`web: yes`). The build fails with the offending config path for every reference that does not resolve.
 
 1. In your `app.config.yaml`, reference the generated extension configurations. If you have multiple extension points, add each as a new entry. Keep this order, with `commerce/extensibility/1` last, so that an upgrade works reliably:
@@ -206,6 +210,7 @@ businessConfig: {
       type: 'text',
       label: 'API Key',
       description: 'Your API key for the service',
+      requiredFor: ['save', 'installation'],
     },
     {
       name: 'environment',
@@ -221,6 +226,13 @@ businessConfig: {
   ],
 }
 ```
+
+Use the optional `requiredFor` array to mark a field as required. It works with every field type. Leave it out if the field is optional.
+
+A required field must have a value. An empty string (`""`) or an empty list (`[]`) counts as no value. For boolean fields, both `true` and `false` count as values. The property works as a list accepting the following values:
+
+- `"save"`: the field cannot be saved without a value. This is checked only when the field is part of the update. Sending `null` clears the value at that scope; this is allowed only if the field still gets a value from a parent scope or its default. If the check fails, the request returns HTTP 400 and nothing is saved.
+- `"installation"` / `"upgrade"`: the app cannot be installed or upgraded until the field has a value in the global scope. The field's default counts. Values set only on other scopes do not count. Only fields that apply to the connected Commerce environment are checked. If a value is missing, the start request returns HTTP 409 with code `missing-required-configuration` and a `fields` array listing the missing fields. Set those values and start the pending plan again. Planning and uninstall are not affected.
 
 For detailed information about available field types and their usage, see the [`@adobe/aio-commerce-lib-config` documentation](../../aio-commerce-lib-config/docs/usage.md#field-types).
 
@@ -486,6 +498,7 @@ Both message fields are optional. You can provide one, both, or neither dependin
 The `installation.customInstallationSteps` field allows you to define custom scripts that run during the application installation process. These scripts are pre-loaded and executed in the order they are defined.
 
 > [!IMPORTANT]
+>
 > Two custom installation steps cannot have the same name. Step names must be unique.
 
 ```javascript
@@ -1169,11 +1182,7 @@ adminUi: {
 
 #### Custom ACL Resources
 
-Declare standalone permissions under `adminUi.acl` that are not tied to any Admin UI element. Commerce
-renders them in the Admin User Roles tree so a merchant can grant or deny them; your app checks them at
-runtime (see `getCustomAclResourceId` in `@adobe/aio-commerce-lib-admin-ui`) to gate its own logic.
-Resources are flat leaves or one-level groups. Each resource has an `id` (lowercase letters, digits,
-`_`; unique per level) and a `label` (3–50 characters — the text shown in the User Roles tree).
+Declare standalone permissions under `adminUi.acl` that are not tied to any Admin UI element. Commerce renders them in the Admin User Roles tree so a merchant can grant or deny them; your app checks them at runtime (see `getCustomAclResourceId` in `@adobe/aio-commerce-lib-admin-ui`) to gate its own logic. Resources are flat leaves or one-level groups. Each resource has an `id` (lowercase letters, digits, `_`; unique per level) and a `label` (3–50 characters — the text shown in the User Roles tree).
 
 ```ts
 adminUi: {
@@ -1224,6 +1233,7 @@ Installing, upgrading and uninstalling all plan the operation and validate the p
 An app installed with only business configuration never runs the install, so the SDK has no record of what it installed. When such an app adds a feature that needs installation (an event, a webhook, an admin UI or a custom installation step), the Commerce App Management Service sends `installedState: "business-config-only"` and `installedVersion` in the `POST /installation/plan` request. The SDK then plans an upgrade instead of an install. The plan's source version is `installedVersion`, and it compares the target config with the installed config minus the sections that need installation. Planning writes nothing. Starting the plan stores that config as the baseline snapshot, so the run is a normal upgrade and a failed run retries from it. The SDK ignores both fields when a baseline exists, and answers `409` with code `already-current` when `installedVersion` equals `metadata.version`.
 
 > [!IMPORTANT]
+>
 > `metadata.id` identifies the installed application and cannot change during an upgrade. The SDK refuses to plan an upgrade that changes it. To use a different ID, uninstall the existing app and install it again.
 
 #### Automatic vs. Manual Upgrades
@@ -1234,6 +1244,7 @@ An app installed with only business configuration never runs the install, so the
 - **`manual`** (default): the plan stays pending for review.
 
 > [!NOTE]
+>
 > `auto` is experimental and `upgradeMode` currently defaults to `manual` while automatic upgrade execution is stabilizing. This will change back to `auto` in a future release — if you want manual behavior permanently, set `upgradeMode: "manual"` explicitly now.
 
 #### The `post-app-deploy` Hook
@@ -1283,8 +1294,10 @@ Some states are not actionable upgrades. The `post-app-deploy` hook treats them 
 - **`not-associated`**: the app is not associated with a Commerce instance.
 - **`not-installed`**: the app is associated but not installed.
 - **`already-current`**: the installed version already matches `metadata.version`.
+- **`in-progress`**: another lifecycle operation of the app is already running.
+- **`upgrade-conflict`**: another upgrade of the app is in progress, or an automatic upgrade planned a few minutes ago has not started yet. Try again in a few minutes.
 
-Any other planning failure, for example configuration issues that block the upgrade or another operation that is already running, surfaces as an error.
+Any other planning failure, for example configuration issues that block the upgrade, surfaces as an error.
 
 #### Troubleshooting a Lifecycle Operation
 
@@ -1295,7 +1308,7 @@ Add `operation=install`, `operation=upgrade` or `operation=uninstall` to read on
 Each attempt links to the rest of the trail:
 
 - `previousAttemptId` and `previousPlanId` name the attempt and the plan it replaced.
-- `plan` is the plan the attempt executes, in the same shape `POST /plan` returns for review: its versions, the operations to run per domain, the items each one changes, the `changes` per domain and the planning issues. Every domain has `changes`, empty when there are none. They list the items the target config adds, updates or removes compared with the installed config. They do not depend on the live state, so an item that is already live still appears. It is on every answer that carries an attempt, including the `attempt` of a `409` and of a failed run.
+- `plan` is the plan the attempt executes, in the same shape `POST /plan` returns for review: its versions, its `upgradeMode` (the `metadata.upgradeMode` of the target config for an upgrade, `null` otherwise), the operations to run per domain, the items each one changes, the `changes` per domain and the planning issues. Every domain has `changes`, empty when there are none. They list the items the target config adds, updates or removes compared with the installed config. They do not depend on the live state, so an item that is already live still appears. It is on every answer that carries an attempt, including the `attempt` of a `409` and of a failed run.
 - `plan.source.snapshotId` names the snapshot the attempt started from (for an app installed with only business configuration, the baseline the app writes when the upgrade starts), and `result.snapshotId` the one a successful attempt produced. Snapshots live in the app's file storage under `lifecycle-app-state-snapshot`, and each one records the `attemptId` that produced it.
 - `step` lists every step with its `status`, and `startedAt` and `completedAt` once it ran, so an expired attempt shows which step hung. A step that failed itself also has its own `error`, so you can read every failure when branches fail at the same time. `error` on the attempt is still the first failure.
 - `activations.start` and `activations.execution` are the OpenWhisk activations that started and executed the attempt.
