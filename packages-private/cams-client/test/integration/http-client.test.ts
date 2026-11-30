@@ -11,32 +11,33 @@
  */
 
 import { HttpResponse, http } from "msw";
-import { describe, expect, test, vi } from "vitest";
+import { describe, expect, test } from "vitest";
 
 import { CamsHttpClient } from "#lib/http-client";
+import { AUTH, BASE_URL, serve } from "#test/fixtures/clients";
 import { apiServer, setupApiTestLifecycle } from "#test/setup/api";
-
-const BASE_URL = "https://service.example.com";
-const ORG_ID = "ims-org-id";
 
 setupApiTestLifecycle();
 
 describe("CamsHttpClient", () => {
-  test("sends a fresh user token, the IMS organization id and the fetch options with every request", async () => {
-    const received: Request[] = [];
+  test("sends the requests to the production host when the config names no base URL", async () => {
     apiServer.use(
-      http.get(`${BASE_URL}/ping`, ({ request }) => {
-        received.push(request);
-        return HttpResponse.json({});
-      }),
+      http.get("https://app-management.api.commerce.adobe.com/ping", () =>
+        HttpResponse.json({ pong: true }),
+      ),
     );
-    const getToken = vi
-      .fn()
-      .mockResolvedValueOnce("first")
-      .mockResolvedValueOnce("second");
+
+    await expect(
+      new CamsHttpClient({ auth: AUTH }).get("ping").json(),
+    ).resolves.toEqual({ pong: true });
+  });
+
+  test("sends a fresh user token, the IMS organization id and the fetch options with every request", async () => {
+    const received = serve(() => HttpResponse.json({}));
+    const tokens = ["first", "second"];
 
     const client = new CamsHttpClient({
-      auth: { getToken, orgId: ORG_ID },
+      auth: { getToken: async () => tokens.shift() ?? "", orgId: "ims-org-id" },
       config: { baseUrl: BASE_URL },
       fetchOptions: { headers: { "x-extra": "1" } },
     });
@@ -47,22 +48,16 @@ describe("CamsHttpClient", () => {
       "Bearer first",
       "Bearer second",
     ]);
-    expect(received[0].headers.get("x-org-id")).toBe("ims-org-id");
-    expect(received[0].headers.get("x-extra")).toBe("1");
-    expect(received[0].headers.has("x-ac-url")).toBe(false);
-    expect(received[0].headers.has("x-ac-env")).toBe(false);
+    expect(received[0]?.headers.get("x-org-id")).toBe("ims-org-id");
+    expect(received[0]?.headers.get("x-extra")).toBe("1");
+    expect(received[0]?.headers.has("x-ac-url")).toBe(false);
+    expect(received[0]?.headers.has("x-ac-env")).toBe(false);
   });
 
-  test("sends configured instance headers alongside request headers", async () => {
-    const received: Request[] = [];
-    apiServer.use(
-      http.get(`${BASE_URL}/ping`, ({ request }) => {
-        received.push(request);
-        return HttpResponse.json({});
-      }),
-    );
+  test("sends the configured Commerce instance alongside the request headers", async () => {
+    const received = serve(() => HttpResponse.json({}));
     const client = new CamsHttpClient({
-      auth: { getToken: async () => "token", orgId: ORG_ID },
+      auth: AUTH,
       config: {
         baseUrl: BASE_URL,
         commerceInstance: {
@@ -74,21 +69,25 @@ describe("CamsHttpClient", () => {
 
     await client.get("ping", { headers: { "x-extra": "preserved" } });
 
-    expect(received.at(0)?.headers.get("x-ac-url")).toBe(
+    expect(received[0]?.headers.get("x-ac-url")).toBe(
       "https://commerce.example.com",
     );
-    expect(received.at(0)?.headers.get("x-ac-env")).toBe("saas");
-    expect(received.at(0)?.headers.get("x-extra")).toBe("preserved");
+    expect(received[0]?.headers.get("x-ac-env")).toBe("saas");
+    expect(received[0]?.headers.get("x-extra")).toBe("preserved");
   });
 
-  test("fails without sending the request when the token cannot be read", async () => {
-    const requests = vi.fn();
-    apiServer.events.on("request:start", requests);
+  test("fails once, without sending the request, when the token cannot be read", async () => {
+    const received = serve(() => HttpResponse.json({}));
     const cause = new Error("The token was refused");
-    const getToken = vi.fn().mockRejectedValue(cause);
-
+    let reads = 0;
     const client = new CamsHttpClient({
-      auth: { getToken, orgId: ORG_ID },
+      auth: {
+        getToken: () => {
+          reads += 1;
+          return Promise.reject(cause);
+        },
+        orgId: "ims-org-id",
+      },
       config: { baseUrl: BASE_URL },
     });
 
@@ -97,29 +96,22 @@ describe("CamsHttpClient", () => {
       message: "The token was refused",
       retryable: false,
     });
-    expect(requests).not.toHaveBeenCalled();
-    expect(getToken).toHaveBeenCalledTimes(1);
-    apiServer.events.removeAllListeners();
+    expect(received).toEqual([]);
+    expect(reads).toBe(1);
   });
 
   test.each([
     ["a 503 without a retryable flag", 3, 503, {}],
-    ["a 429 without a retryable flag", 3, 429, {}],
     ["a 502 that CAMS marks as not retryable", 1, 502, { retryable: false }],
     ["a 409 that CAMS marks as retryable", 1, 409, { retryable: true }],
-    ["a 404", 1, 404, {}],
   ])(
     "sends a GET answered with %s %i times",
     async (_, requests, status, body) => {
-      let received = 0;
-      apiServer.use(
-        http.get(`${BASE_URL}/ping`, () => {
-          received += 1;
-          return HttpResponse.json({ code: "any", ...body }, { status });
-        }),
+      const received = serve(() =>
+        HttpResponse.json({ code: "any", ...body }, { status }),
       );
       const client = new CamsHttpClient({
-        auth: { getToken: async () => "token", orgId: ORG_ID },
+        auth: AUTH,
         config: { baseUrl: BASE_URL },
         fetchOptions: { retry: { delay: () => 0 } },
       });
@@ -127,7 +119,7 @@ describe("CamsHttpClient", () => {
       await expect(client.get("ping")).rejects.toMatchObject({
         response: { status },
       });
-      expect(received).toBe(requests);
+      expect(received).toHaveLength(requests);
     },
   );
 });

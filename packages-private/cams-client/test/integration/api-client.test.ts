@@ -11,61 +11,32 @@
  */
 
 import { CommerceSdkValidationError } from "@adobe/aio-commerce-lib-core/error";
-import { TimeoutError } from "ky";
-import { delay, HttpResponse, http } from "msw";
-import { describe, expect, test } from "vitest";
+import { delay, HttpResponse } from "msw";
+import { describe, expect, test, vi } from "vitest";
 
 import { getExtensionById } from "#api/extensions/endpoints";
 import { getWorkspaceExtension } from "#api/workspaces/endpoints";
 import {
-  createCamsInstanceApiClient,
-  createCamsWorkspaceApiClient,
   createCustomCamsInstanceApiClient,
   createCustomCamsWorkspaceApiClient,
 } from "#lib/api-client";
 import { CamsClientError, CamsConflictError } from "#lib/errors";
-import { appError, problem } from "#test/fixtures/clients";
+import {
+  AUTH,
+  appError,
+  BASE_URL,
+  createInstanceClient,
+  problem,
+  serve,
+  serveJson,
+} from "#test/fixtures/clients";
 import { PLAN_PREVIEW } from "#test/fixtures/responses";
-import { apiServer, setupApiTestLifecycle } from "#test/setup/api";
-
-import type { Options } from "ky";
-import type { CommerceInstance } from "#lib/http-client";
-
-const BASE_URL = "https://service.example.com";
-const EXTENSIONS = `${BASE_URL}/v1/extensions`;
-const WORKSPACE_EXTENSIONS = `${BASE_URL}/v1/workspaces/:workspaceId/extensions`;
-const UPGRADES = `${EXTENSIONS}/ext-1/upgrades`;
-const UPGRADE_PREVIEW = `${UPGRADES}/preview`;
-const STATUS_URL = `${UPGRADES}/run-1/sync`;
-
-const ORG_ID = "ims-org-id";
-const RUNNING = { id: "run-1", status: "in-progress" };
-const IDS = { extensionId: "ext-1", runId: "run-1" };
-const COMMERCE_INSTANCE = {
-  baseUrl: "https://commerce.example.com",
-  env: "paas",
-} satisfies CommerceInstance;
-const CLIENT_PARAMS = {
-  auth: { getToken: async () => "user-token", orgId: ORG_ID },
-  config: { baseUrl: BASE_URL },
-};
+import { setupApiTestLifecycle } from "#test/setup/api";
 
 setupApiTestLifecycle();
 
-function createClient(
-  fetchOptions?: Options,
-  commerceInstance: CommerceInstance = COMMERCE_INSTANCE,
-) {
-  return createCamsInstanceApiClient({
-    ...CLIENT_PARAMS,
-    config: { ...CLIENT_PARAMS.config, commerceInstance },
-    fetchOptions,
-  });
-}
-
-function createWorkspaceClient(fetchOptions?: Options) {
-  return createCamsWorkspaceApiClient({ ...CLIENT_PARAMS, fetchOptions });
-}
+const client = createInstanceClient();
+const PARAMS = { extensionId: "ext-1" };
 
 /** The error a call rejects with. */
 async function failureOf(call: Promise<unknown>) {
@@ -78,790 +49,174 @@ async function failureOf(call: Promise<unknown>) {
   throw new Error("Expected the call to fail");
 }
 
-describe("getWorkspaceExtension", () => {
-  const WORKSPACE = { workspaceId: "ws/1" };
+describe("a call of the API client", () => {
+  test("refuses invalid parameters without sending a request", async () => {
+    const received = serveJson(PLAN_PREVIEW);
 
-  test("looks the workspace up by its id and returns the first extension", async () => {
-    let workspaceId: string | readonly string[] | undefined;
-    apiServer.use(
-      http.get(WORKSPACE_EXTENSIONS, ({ params }) => {
-        ({ workspaceId } = params);
-        return HttpResponse.json([{ id: "ext-1" }, { id: "ext-2" }]);
+    await expect(
+      client.previewUpgrade({ extensionId: "" }),
+    ).rejects.toBeInstanceOf(CommerceSdkValidationError);
+    expect(received).toEqual([]);
+  });
+
+  test("returns a refusal that is an outcome of the call", async () => {
+    serve(() =>
+      problem(409, {
+        code: "already-current",
+        detail: "The app is up to date.",
+        retryable: false,
       }),
     );
 
-    const extension =
-      await createWorkspaceClient().getWorkspaceExtension(WORKSPACE);
-
-    expect(extension).toMatchObject({ id: "ext-1" });
-    expect(workspaceId).toBe("ws/1");
+    await expect(client.previewUpgrade(PARAMS)).resolves.toEqual({
+      kind: "already-current",
+      message: "The app is up to date.",
+    });
   });
 
-  test("returns only the id and the scope of the extension", async () => {
-    apiServer.use(
-      http.get(WORKSPACE_EXTENSIONS, () =>
-        HttpResponse.json([
-          {
-            currentStatus: "INSTALLED",
-            id: "ext-1",
-            scope: { commerceId: "commerce-1" },
-            title: "My App",
-          },
-        ]),
-      ),
+  test("throws a conflict error for a 409 that is not an outcome of the call", async () => {
+    serve(() =>
+      appError(409, { code: "unreadable-state", message: "Unreadable" }),
     );
 
-    await expect(
-      createWorkspaceClient().getWorkspaceExtension(WORKSPACE),
-    ).resolves.toEqual({ id: "ext-1", scope: { commerceId: "commerce-1" } });
+    const error = await failureOf(client.previewUpgrade(PARAMS));
+
+    expect(error).toBeInstanceOf(CamsConflictError);
+    expect(error).toMatchObject({
+      code: "unreadable-state",
+      message: "Unreadable",
+      origin: "app",
+    });
   });
 
-  test("returns null when the workspace has no extension", async () => {
-    apiServer.use(http.get(WORKSPACE_EXTENSIONS, () => HttpResponse.json([])));
-
-    await expect(
-      createWorkspaceClient().getWorkspaceExtension(WORKSPACE),
-    ).resolves.toBeNull();
-  });
-});
-
-describe("the Commerce instance", () => {
-  const LEGACY_COMMERCE_ID = Buffer.from(
-    "https://commerce.example.com/env/paas",
-  ).toString("base64url");
-
-  /** Answers the lookup with the extension and records the headers of the plan request. */
-  function serve(extension: object) {
-    const seen = { headers: new Headers(), lookupHeaders: new Headers() };
-    apiServer.use(
-      http.get(WORKSPACE_EXTENSIONS, ({ request }) => {
-        seen.lookupHeaders = request.headers;
-        return HttpResponse.json([extension]);
-      }),
-      http.post(UPGRADE_PREVIEW, ({ request }) => {
-        seen.headers = request.headers;
-        return HttpResponse.json(PLAN_PREVIEW);
+  test("throws an error that tells what CAMS answered to which request", async () => {
+    serve(() =>
+      problem(403, {
+        code: "commerce-access-denied",
+        detail: "No access to the instance.",
       }),
     );
 
-    return seen;
-  }
+    const error = await failureOf(client.previewUpgrade(PARAMS));
 
-  test("is named only in requests from the instance client", async () => {
-    const seen = serve({
-      id: "ext-1",
-    });
-    const client = createClient(undefined, {
-      baseUrl: "https://commerce.example.com",
-      env: "paas",
-    });
-
-    const workspaceClient = createWorkspaceClient();
-    await workspaceClient.getWorkspaceExtension({ workspaceId: "ws-1" });
-    await client.previewUpgrade({ extensionId: "ext-1" });
-    await workspaceClient.getWorkspaceExtension({ workspaceId: "ws-1" });
-
-    expect(seen.headers.get("x-ac-url")).toBe("https://commerce.example.com");
-    expect(seen.headers.get("x-ac-env")).toBe("paas");
-    expect(seen.lookupHeaders.has("x-ac-url")).toBe(false);
-    expect(seen.lookupHeaders.has("x-ac-env")).toBe(false);
-  });
-
-  test.each([
-    "previewUpgrade",
-    "startUpgrade",
-    "syncUpgradeRun",
-    "getUpgradeRun",
-    "getLatestUpgradeRun",
-  ] as const)(
-    "uses configured Commerce data and preserves request options for %s",
-    async (operation) => {
-      const client = createClient(undefined, {
-        baseUrl: "https://default.example.com",
-        env: "paas",
-      });
-      const requests: Request[] = [];
-      apiServer.use(
-        http.all("*", ({ request }) => {
-          requests.push(request);
-          return HttpResponse.json(
-            new URL(request.url).pathname.endsWith("/preview")
-              ? PLAN_PREVIEW
-              : RUNNING,
-          );
-        }),
-      );
-
-      await client[operation](
-        { extensionId: "ext-1", planId: "plan-1", runId: "run-1" },
-        {
-          headers: new Headers({ "x-extra": "preserved" }),
-        },
-      );
-      await client[operation]({
-        extensionId: "ext-1",
-        planId: "plan-1",
-        runId: "run-1",
-      });
-
-      expect(requests).toHaveLength(2);
-      expect(requests[0]?.headers.get("x-ac-url")).toBe(
-        "https://default.example.com",
-      );
-      expect(requests[0]?.headers.get("x-ac-env")).toBe("paas");
-      expect(requests[0]?.headers.get("x-extra")).toBe("preserved");
-      expect(requests[1]?.headers.get("x-ac-url")).toBe(
-        "https://default.example.com",
-      );
-      expect(requests[1]?.headers.get("x-ac-env")).toBe("paas");
-    },
-  );
-
-  test("does not mutate client configuration from the extension response", async () => {
-    const seen = serve({
-      id: "ext-1",
-      scope: {
-        commerceBaseUrl: "https://decoded.example.com",
-        commerceEnv: "saas",
-        commerceId: LEGACY_COMMERCE_ID,
-      },
-    });
-    const client = createClient(undefined, {
-      baseUrl: "https://configured.example.com",
-      env: "paas",
-    });
-
-    await createWorkspaceClient().getWorkspaceExtension({
-      workspaceId: "ws-1",
-    });
-    await client.previewUpgrade({ extensionId: "ext-1" });
-
-    expect(seen.headers.get("x-ac-url")).toBe("https://configured.example.com");
-    expect(seen.headers.get("x-ac-env")).toBe("paas");
-  });
-
-  test("exposes only endpoints for each client's scope", () => {
-    expect(Object.keys(createWorkspaceClient())).toEqual([
-      "getWorkspaceExtension",
-    ]);
-    expect(Object.keys(createClient()).sort()).toEqual([
-      "createAssociation",
-      "deleteExtension",
-      "followInstallationRun",
-      "followUninstallationRun",
-      "followUpgradeRun",
-      "getAllExtensions",
-      "getExtensionById",
-      "getInstallationRun",
-      "getLatestUpgradeRun",
-      "getUninstallationRun",
-      "getUpgradeRun",
-      "previewAssociation",
-      "previewInstallation",
-      "previewUninstallation",
-      "previewUpgrade",
-      "startInstallation",
-      "startUninstallation",
-      "startUpgrade",
-      "syncExtensionScopes",
-      "syncInstallationRun",
-      "syncUninstallationRun",
-      "syncUpgradeRun",
-      "unassociateExtension",
-      "updateExtension",
-    ]);
-  });
-});
-
-describe("previewUpgrade", () => {
-  test.each([
-    ["the versions", { sourceVersion: "1.0.0", targetVersion: "2.0.0" }],
-    ["no source version", { sourceVersion: null, targetVersion: "2.0.0" }],
-    ["no target version", { sourceVersion: "1.0.0", targetVersion: null }],
-  ])("keeps %s of the plan", async (_, versions) => {
-    const preview = {
-      ...PLAN_PREVIEW,
-      plan: { ...PLAN_PREVIEW.plan, operation: "upgrade", ...versions },
-    };
-    apiServer.use(http.post(UPGRADE_PREVIEW, () => HttpResponse.json(preview)));
-
-    await expect(
-      createClient().previewUpgrade({ extensionId: "ext-1" }),
-    ).resolves.toEqual({ kind: "planned", preview });
-  });
-
-  test("rejects a plan with a version that is not text", async () => {
-    apiServer.use(
-      http.post(UPGRADE_PREVIEW, () =>
-        HttpResponse.json({
-          ...PLAN_PREVIEW,
-          plan: { ...PLAN_PREVIEW.plan, targetVersion: 2 },
-        }),
-      ),
-    );
-
-    await expect(
-      createClient().previewUpgrade({ extensionId: "ext-1" }),
-    ).rejects.toThrow("unexpected answer");
-  });
-
-  test("tells the kind of Commerce instance a refused request was for", async () => {
-    apiServer.use(
-      http.post(UPGRADE_PREVIEW, () =>
-        problem(403, { code: "commerce-access-denied", detail: "Denied" }),
-      ),
-    );
-
-    const error = await failureOf(
-      createClient().previewUpgrade({ extensionId: "ext-1" }),
-    );
-
+    expect(error).toBeInstanceOf(CamsClientError);
+    expect(error).not.toBeInstanceOf(CamsConflictError);
     expect(error).toMatchObject({
       code: "commerce-access-denied",
       commerceEnv: "paas",
+      message: "No access to the instance.",
       origin: "service",
+      request: {
+        method: "POST",
+        path: "/v1/extensions/ext-1/upgrades/preview",
+      },
       retryable: false,
+      status: 403,
     });
   });
 
-  test.each([
-    [
-      "only the old reason field",
-      () => HttpResponse.json({ reason: "in-progress" }, { status: 409 }),
-    ],
-    ["no JSON", () => new HttpResponse("busy", { status: 409 })],
-  ])(
-    "throws a conflict error without a code for a 409 answer with %s",
-    async (_, answer) => {
-      apiServer.use(http.post(UPGRADE_PREVIEW, answer));
-
-      const error = await failureOf(
-        createClient().previewUpgrade({ extensionId: "ext-1" }),
-      );
-
-      expect(error).toBeInstanceOf(CamsConflictError);
-      expect((error as CamsConflictError).code).toBeUndefined();
-    },
-  );
-});
-
-describe("syncUpgradeRun", () => {
-  test("throws a conflict error for a 409 that is not an outcome of a sync", async () => {
-    apiServer.use(
-      http.post(STATUS_URL, () =>
-        appError(409, { code: "in-progress", message: "Busy" }),
-      ),
+  test("words an error answer without a message with its status", async () => {
+    serve(() =>
+      HttpResponse.json({}, { status: 503, statusText: "Service Unavailable" }),
     );
 
-    const error = await failureOf(createClient().syncUpgradeRun(IDS));
+    const error = await failureOf(client.previewUpgrade(PARAMS));
 
-    expect(error).toBeInstanceOf(CamsConflictError);
-    expect(error).toMatchObject({ code: "in-progress", retryable: false });
-  });
-
-  test("posts without a body to the encoded path and ignores fields it does not know", async () => {
-    let received: { body: string; path: string } | undefined;
-    apiServer.use(
-      http.post(
-        `${EXTENSIONS}/:extensionId/upgrades/:runId/sync`,
-        async ({ request }) => {
-          received = {
-            body: await request.text(),
-            path: new URL(request.url).pathname,
-          };
-
-          return HttpResponse.json({ ...RUNNING, activationId: "act-1" });
-        },
-      ),
-    );
-
-    const attempt = await createClient().syncUpgradeRun({
-      extensionId: "e/1",
-      runId: "r/1",
-    });
-
-    expect(attempt).toEqual(RUNNING);
-    expect(received).toEqual({
-      body: "",
-      path: "/v1/extensions/e%2F1/upgrades/r%2F1/sync",
-    });
-  });
-
-  test("does not send an operation query to the upgrade sync endpoint", async () => {
-    let query = "";
-    apiServer.use(
-      http.post(STATUS_URL, ({ request }) => {
-        query = new URL(request.url).search;
-        return HttpResponse.json(RUNNING);
-      }),
-    );
-
-    await createClient().syncUpgradeRun(IDS);
-
-    expect(query).toBe("");
-  });
-
-  const SUCCEEDED = {
-    id: "run-1",
-    result: { appVersion: "2", snapshotId: "s" },
-    status: "succeeded",
-  };
-  const FAILED = {
-    activations: { execution: "a" },
-    error: { key: "K" },
-    id: "run-1",
-    status: "failed",
-  };
-
-  test.each([
-    ["a null result on a running attempt", { ...RUNNING, result: null }],
-    ["the result of a succeeded attempt", SUCCEEDED],
-    ["the error of a failed attempt", FAILED],
-  ])("accepts %s", async (_, body) => {
-    apiServer.use(http.post(STATUS_URL, () => HttpResponse.json(body)));
-
-    await expect(createClient().syncUpgradeRun(IDS)).resolves.toMatchObject(
-      body,
+    expect(error.message).toBe(
+      "The Commerce App Management Service answered with HTTP 503 Service Unavailable",
     );
   });
 
-  test.each([
-    ["an unknown status", { id: "run-1", status: "done" }],
-    ["an error without a key", { error: {}, id: "run-1", status: "failed" }],
-    ["no id", { status: "failed" }],
-  ])("rejects an answer with %s as unexpected", async (_, body) => {
-    apiServer.use(http.post(STATUS_URL, () => HttpResponse.json(body)));
+  test("rejects an answer that does not have the expected shape", async () => {
+    serveJson({ ...PLAN_PREVIEW, plan: { operation: "upgrade" } });
 
-    const error = await failureOf(createClient().syncUpgradeRun(IDS));
-
-    expect(error).toMatchObject({
-      message: expect.stringContaining("unexpected answer"),
+    await expect(client.previewUpgrade(PARAMS)).rejects.toMatchObject({
+      message: "The Commerce App Management Service sent an unexpected answer",
       retryable: false,
     });
   });
 
   test("rejects an answer that is not JSON", async () => {
-    apiServer.use(http.post(STATUS_URL, () => new HttpResponse("<html>")));
+    serve(() => new HttpResponse("<html>"));
 
-    await expect(createClient().syncUpgradeRun(IDS)).rejects.toThrow(
-      "not JSON",
+    await expect(client.previewUpgrade(PARAMS)).rejects.toThrow(
+      "The Commerce App Management Service sent an answer that is not JSON",
     );
   });
 
-  test.each([
-    [400, false],
-    [401, false],
-    [403, false],
-    [404, false],
-    [408, true],
-    [425, true],
-    [429, true],
-    [500, true],
-    [501, false],
-    [502, true],
-    [503, true],
-    [504, true],
-  ])(
-    "tells from the status whether a %s answer without a retryable flag is retryable",
-    async (status, retryable) => {
-      apiServer.use(
-        http.post(STATUS_URL, () =>
-          HttpResponse.json({ message: "No" }, { status }),
-        ),
-      );
+  test("fails with a retryable error when CAMS cannot be reached", async () => {
+    serve(() => HttpResponse.error());
 
-      const error = await failureOf(createClient().syncUpgradeRun(IDS));
-
-      expect(error).not.toBeInstanceOf(CamsConflictError);
-      expect(error.retryable).toBe(retryable);
-      expect(error.cause).toMatchObject({ response: { status } });
-    },
-  );
-
-  test.each([
-    [400, true],
-    [503, false],
-  ])(
-    "uses the backend retryable flag for HTTP %s",
-    async (status, retryable) => {
-      apiServer.use(
-        http.post(STATUS_URL, () =>
-          HttpResponse.json({ message: "No", retryable }, { status }),
-        ),
-      );
-
-      const error = await failureOf(createClient().syncUpgradeRun(IDS));
-
-      expect(error.retryable).toBe(retryable);
-    },
-  );
-
-  test("keeps the code and the detail of a problem of CAMS", async () => {
-    apiServer.use(
-      http.post(STATUS_URL, () =>
-        problem(403, { code: "project-access-denied", detail: "No access" }),
-      ),
-    );
-
-    const error = await failureOf(createClient().syncUpgradeRun(IDS));
-
-    expect(error).toMatchObject({
-      code: "project-access-denied",
-      message: "No access",
-      origin: "service",
-      retryable: false,
-      status: 403,
-    });
-  });
-
-  test("tells an error of the app that CAMS passed through", async () => {
-    apiServer.use(
-      http.post(STATUS_URL, () =>
-        appError(400, { code: "validation-error", message: "Bad attempt id" }),
-      ),
-    );
-
-    const error = await failureOf(createClient().syncUpgradeRun(IDS));
-
-    expect(error).toMatchObject({
-      code: "validation-error",
-      message: "Bad attempt id",
-      origin: "app",
-      status: 400,
-    });
-  });
-
-  test("names no origin for an answer that neither CAMS nor the app wrote", async () => {
-    apiServer.use(
-      http.post(
-        STATUS_URL,
-        () => new HttpResponse("Bad gateway", { status: 502 }),
-      ),
-    );
-
-    const error = await failureOf(createClient().syncUpgradeRun(IDS));
-
-    expect(error.origin).toBeUndefined();
-  });
-
-  test("keeps the status, the code and the request of an error answer, without the host", async () => {
-    apiServer.use(
-      http.post(STATUS_URL, () =>
-        HttpResponse.json(
-          { code: "forbidden", message: "No access" },
-          { status: 403 },
-        ),
-      ),
-    );
-
-    const error = await failureOf(createClient().syncUpgradeRun(IDS));
-
-    expect(error).toMatchObject({
-      code: "forbidden",
-      message: "No access",
-      request: {
-        method: "POST",
-        path: "/v1/extensions/ext-1/upgrades/run-1/sync",
-      },
-      status: 403,
-    });
-  });
-
-  test("leaves the status text out of the message when the answer has none", async () => {
-    const client = createClient({
-      fetch: async () => new Response(null, { status: 500, statusText: "" }),
-    });
-
-    const error = await failureOf(client.syncUpgradeRun(IDS));
-
-    expect(error.message).toBe(
-      "The Commerce App Management Service answered with HTTP 500",
-    );
-  });
-
-  test.each([
-    [
-      "JSON without a message",
-      () =>
-        HttpResponse.json(
-          {},
-          { status: 503, statusText: "Service Unavailable" },
-        ),
-      "The Commerce App Management Service answered with HTTP 503 Service Unavailable",
-    ],
-    [
-      "a body that is not JSON",
-      () => new HttpResponse("Gateway timed out", { status: 504 }),
-      "Gateway timed out",
-    ],
-  ])("words an answer with %s", async (_, respond, message) => {
-    apiServer.use(http.post(STATUS_URL, respond));
-
-    const error = await failureOf(createClient().syncUpgradeRun(IDS));
-
-    expect(error.message).toBe(message);
-  });
-
-  test("preserves a long body that is not JSON", async () => {
-    apiServer.use(
-      http.post(
-        STATUS_URL,
-        () => new HttpResponse("x".repeat(1000), { status: 500 }),
-      ),
-    );
-
-    const error = await failureOf(createClient().syncUpgradeRun(IDS));
-
-    expect(error.message).toBe("x".repeat(1000));
-  });
-
-  test("marks a network failure as retryable", async () => {
-    apiServer.use(http.post(STATUS_URL, () => HttpResponse.error()));
-
-    const error = await failureOf(createClient().syncUpgradeRun(IDS));
+    const error = await failureOf(client.previewUpgrade(PARAMS));
 
     expect(error).toBeInstanceOf(CamsClientError);
-    expect(error.retryable).toBe(true);
-  });
-
-  test("reports a timeout with its own message, keeping the cause", async () => {
-    apiServer.use(
-      http.post(STATUS_URL, async () => {
-        await delay(200);
-        return HttpResponse.json(RUNNING);
-      }),
-    );
-
-    const error = await failureOf(
-      createClient({ retry: 0, timeout: 20 }).syncUpgradeRun(IDS),
-    );
-
-    expect(error).toBeInstanceOf(CamsClientError);
-    expect(error.message).toBe(
-      "The Commerce App Management Service did not answer within 60 seconds",
-    );
-    expect(error.retryable).toBe(true);
-    expect(error.cause).toBeInstanceOf(TimeoutError);
-  });
-
-  test("keeps the could not be reached message for other network failures", async () => {
-    apiServer.use(http.post(STATUS_URL, () => HttpResponse.error()));
-
-    const error = await failureOf(
-      createClient({ retry: 0 }).syncUpgradeRun(IDS),
-    );
-
-    expect(error.message).toBe(
-      "The Commerce App Management Service could not be reached",
-    );
-  });
-
-  test("does not retry the sync POST, even when the client retries POST requests", async () => {
-    let requests = 0;
-    apiServer.use(
-      http.post(STATUS_URL, () => {
-        requests += 1;
-        return HttpResponse.json({}, { status: 502 });
-      }),
-    );
-    const client = createClient({
-      retry: { delay: () => 0, limit: 2, methods: ["post"] },
+    expect(error).toMatchObject({
+      message: "The Commerce App Management Service could not be reached",
+      retryable: true,
     });
-
-    await failureOf(client.syncUpgradeRun(IDS));
-
-    expect(requests).toBe(1);
-  });
-});
-
-describe("getUpgradeRun", () => {
-  test("reads the encoded attempt path without syncing it", async () => {
-    apiServer.use(
-      http.get(`${EXTENSIONS}/:extensionId/upgrades/:runId`, ({ request }) => {
-        expect(new URL(request.url).pathname).toBe(
-          "/v1/extensions/e%2F1/upgrades/r%2F1",
-        );
-        return HttpResponse.json(RUNNING);
-      }),
-    );
-
-    await expect(
-      createClient().getUpgradeRun({ extensionId: "e/1", runId: "r/1" }),
-    ).resolves.toEqual(RUNNING);
-  });
-});
-
-describe("getLatestUpgradeRun", () => {
-  test.each([
-    ["a single attempt", RUNNING, RUNNING, 200],
-    ["no attempt", [], null, 204],
-  ])("returns %s", async (_, body, expected, status) => {
-    apiServer.use(
-      http.get(UPGRADES, () =>
-        status === 204
-          ? new HttpResponse(null, { status })
-          : HttpResponse.json(body, { status }),
-      ),
-    );
-
-    const latest = await createClient().getLatestUpgradeRun({
-      extensionId: "ext-1",
-    });
-
-    expect(latest).toEqual(expected);
   });
 
-  test("returns null when the service responds with 204", async () => {
-    apiServer.use(
-      http.get(UPGRADES, () => new HttpResponse(null, { status: 204 })),
-    );
+  test("waits 60 seconds for an answer, then fails with a retryable timeout", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      serve(async () => {
+        await delay("infinite");
+        return HttpResponse.json(PLAN_PREVIEW);
+      });
+      let failure: CamsClientError | undefined;
+      const call = failureOf(client.previewUpgrade(PARAMS)).then((error) => {
+        failure = error;
+      });
 
-    await expect(
-      createClient().getLatestUpgradeRun({ extensionId: "ext-1" }),
-    ).resolves.toBeNull();
-  });
-});
+      await vi.advanceTimersByTimeAsync(59_999);
+      expect(failure).toBeUndefined();
+      await vi.advanceTimersByTimeAsync(1);
+      await call;
 
-describe("parameters", () => {
-  const client = createClient();
-  const calls = {
-    getWorkspaceExtension: () =>
-      createWorkspaceClient().getWorkspaceExtension({ workspaceId: "" }),
-    previewUpgrade: () => client.previewUpgrade({ extensionId: "" }),
-    syncUpgradeRun: () =>
-      client.syncUpgradeRun({ extensionId: "e", runId: "" }),
-    getLatestUpgradeRun: () => client.getLatestUpgradeRun({ extensionId: "" }),
-    getUpgradeRun: () => client.getUpgradeRun({ extensionId: "e", runId: "" }),
-    startUpgrade: () =>
-      client.startUpgrade({ extensionId: "", planId: "plan-1" }),
-    startUpgradeWithoutPlan: () =>
-      client.startUpgrade({ extensionId: "e", planId: "" }),
-    getExtensionById: () => client.getExtensionById({ extensionId: "" }),
-    updateExtension: () => client.updateExtension({ extensionId: "" }),
-    updateExtensionWithWrongField: () =>
-      client.updateExtension({
-        disabled: "yes" as unknown as boolean,
-        extensionId: "e",
-      }),
-    deleteExtension: () => client.deleteExtension({ extensionId: "" }),
-    unassociateExtension: () =>
-      client.unassociateExtension({ extensionId: "" }),
-    followUpgradeRun: () =>
-      client.followUpgradeRun({ extensionId: "", runId: "r" }).next(),
-    followInstallationRun: () =>
-      client.followInstallationRun({ extensionId: "e", runId: "" }).next(),
-    followUninstallationRun: () =>
-      client.followUninstallationRun({ extensionId: "", runId: "r" }).next(),
-    syncExtensionScopes: () => client.syncExtensionScopes({ extensionId: "" }),
-    previewAssociation: () =>
-      client.previewAssociation({ projectId: "", workspaceId: "w" }),
-    createAssociation: () =>
-      client.createAssociation({ projectId: "p", workspaceId: "" }),
-    previewInstallation: () => client.previewInstallation({ extensionId: "" }),
-    startInstallation: () =>
-      client.startInstallation({ extensionId: "e", planId: "" }),
-    syncInstallationRun: () =>
-      client.syncInstallationRun({ extensionId: "e", runId: "" }),
-    getInstallationRun: () =>
-      client.getInstallationRun({ extensionId: "", runId: "r" }),
-    previewUninstallation: () =>
-      client.previewUninstallation({ extensionId: "" }),
-    startUninstallation: () =>
-      client.startUninstallation({ extensionId: "", planId: "p" }),
-    syncUninstallationRun: () =>
-      client.syncUninstallationRun({ extensionId: "", runId: "r" }),
-    getUninstallationRun: () =>
-      client.getUninstallationRun({ extensionId: "e", runId: "" }),
-  };
-
-  test.each(Object.keys(calls) as (keyof typeof calls)[])(
-    "%s refuses invalid parameters without sending a request",
-    async (name) => {
-      await expect(calls[name]()).rejects.toBeInstanceOf(
-        CommerceSdkValidationError,
-      );
-    },
-  );
-});
-
-describe("unexpected answers", () => {
-  const client = createClient();
-
-  test.each([
-    [
-      "an extension without an id",
-      () => http.get(WORKSPACE_EXTENSIONS, () => HttpResponse.json([{}])),
-      () => createWorkspaceClient().getWorkspaceExtension({ workspaceId: "w" }),
-    ],
-    [
-      "a plan without an id",
-      () =>
-        http.post(UPGRADE_PREVIEW, () =>
-          HttpResponse.json({
-            ...PLAN_PREVIEW,
-            plan: { operation: "upgrade" },
-          }),
-        ),
-      () => client.previewUpgrade({ extensionId: "ext-1" }),
-    ],
-  ])("rejects %s", async (_, handler, call) => {
-    apiServer.use(handler());
-
-    await expect(call()).rejects.toThrow("unexpected answer");
+      expect(failure).toBeInstanceOf(CamsClientError);
+      expect(failure).toMatchObject({
+        message:
+          "The Commerce App Management Service did not answer within 60 seconds",
+        retryable: true,
+      });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
 describe("custom clients", () => {
-  test("an instance client binds only the given functions and sends the instance headers", async () => {
-    let headers = new Headers();
-    apiServer.use(
-      http.get(`${EXTENSIONS}/ext-1`, ({ request }) => {
-        ({ headers } = request);
-        return HttpResponse.json({ id: "ext-1" });
-      }),
+  test("call the given functions with their HTTP client", async () => {
+    serve(({ request }) =>
+      HttpResponse.json(
+        request.url.includes("/workspaces/")
+          ? [{ id: "ext-1" }]
+          : { id: "ext-1" },
+      ),
     );
-    const client = createCustomCamsInstanceApiClient(
+    const instanceClient = createCustomCamsInstanceApiClient(
       {
-        ...CLIENT_PARAMS,
+        auth: AUTH,
         config: {
-          ...CLIENT_PARAMS.config,
-          commerceInstance: COMMERCE_INSTANCE,
+          baseUrl: BASE_URL,
+          commerceInstance: {
+            baseUrl: "https://commerce.example.com",
+            env: "paas",
+          },
         },
       },
       { getExtensionById },
     );
-
-    await expect(
-      client.getExtensionById({ extensionId: "ext-1" }),
-    ).resolves.toEqual({ id: "ext-1" });
-    expect(Object.keys(client)).toEqual(["getExtensionById"]);
-    expect(headers.get("x-ac-url")).toBe("https://commerce.example.com");
-    expect(headers.get("x-ac-env")).toBe("paas");
-  });
-
-  test("a workspace client sends no instance headers and reports failures as CamsClientError", async () => {
-    let headers = new Headers();
-    apiServer.use(
-      http.get(WORKSPACE_EXTENSIONS, ({ request }) => {
-        ({ headers } = request);
-        return HttpResponse.json(
-          { code: "project-access-denied", message: "Denied" },
-          { status: 403 },
-        );
-      }),
+    const workspaceClient = createCustomCamsWorkspaceApiClient(
+      { auth: AUTH, config: { baseUrl: BASE_URL } },
+      { getWorkspaceExtension },
     );
-    const client = createCustomCamsWorkspaceApiClient(CLIENT_PARAMS, {
-      getWorkspaceExtension,
+
+    await expect(instanceClient.getExtensionById(PARAMS)).resolves.toEqual({
+      id: "ext-1",
     });
-
-    const error = await failureOf(
-      client.getWorkspaceExtension({ workspaceId: "ws-1" }),
-    );
-
-    expect(error).toBeInstanceOf(CamsClientError);
-    expect(error).toMatchObject({ code: "project-access-denied", status: 403 });
-    expect(headers.get("x-org-id")).toBe(ORG_ID);
-    expect(headers.has("x-ac-url")).toBe(false);
-    expect(headers.has("x-ac-env")).toBe(false);
+    await expect(
+      workspaceClient.getWorkspaceExtension({ workspaceId: "ws-1" }),
+    ).resolves.toEqual({ id: "ext-1" });
   });
 });

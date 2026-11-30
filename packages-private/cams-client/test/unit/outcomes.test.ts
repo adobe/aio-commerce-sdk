@@ -1,0 +1,88 @@
+/*
+ * Copyright 2026 Adobe. All rights reserved.
+ * This file is licensed to you under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License. You may obtain a copy
+ * of the License at http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software distributed under
+ * the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR REPRESENTATIONS
+ * OF ANY KIND, either express or implied. See the License for the specific language
+ * governing permissions and limitations under the License.
+ */
+
+import { describe, expect, test } from "vitest";
+
+import { readRefusal } from "#lib/outcomes";
+import { BLOCKING_ISSUE, RUN } from "#test/fixtures/responses";
+
+import type { ErrorAnswer } from "#lib/answer";
+
+const CODES = [
+  "duplicate-association",
+  "in-progress",
+  "missing-required-configuration",
+  "plan-blocked",
+  "stale-plan",
+] as const;
+
+function refused(code: string, details: Record<string, unknown> = {}) {
+  return {
+    body: { code, message: "Refused", ...details },
+    code,
+    message: "Refused",
+    origin: "app",
+    retryable: false,
+    status: 409,
+  } satisfies ErrorAnswer;
+}
+
+describe("readRefusal", () => {
+  test.each([
+    ["a code without details", refused("stale-plan"), { kind: "stale-plan" }],
+    [
+      "in-progress with the run the app names",
+      refused("in-progress", { attempt: RUN }),
+      { kind: "in-progress", run: RUN },
+    ],
+    [
+      "in-progress without a run",
+      refused("in-progress"),
+      { kind: "in-progress", run: null },
+    ],
+    [
+      "in-progress with a run it cannot read",
+      refused("in-progress", { attempt: { id: 1 } }),
+      { kind: "in-progress", run: null },
+    ],
+    [
+      "plan-blocked with its issues",
+      refused("plan-blocked", { issues: [BLOCKING_ISSUE] }),
+      { issues: [BLOCKING_ISSUE], kind: "plan-blocked" },
+    ],
+    [
+      "missing-required-configuration without fields",
+      refused("missing-required-configuration"),
+      { fields: [], kind: "missing-required-configuration" },
+    ],
+    [
+      "duplicate-association without the divergent flag",
+      refused("duplicate-association", { existingId: "ext-1" }),
+      { divergent: false, existingId: "ext-1", kind: "duplicate-association" },
+    ],
+  ])("reads %s", (_, answer, expected) => {
+    expect(readRefusal(answer, CODES)).toEqual({
+      message: "Refused",
+      ...expected,
+    });
+  });
+
+  test("returns nothing for a code that is not among the given ones", () => {
+    expect(readRefusal(refused("not-installed"), CODES)).toBeUndefined();
+  });
+
+  test("throws for a refusal without what its code needs", () => {
+    expect(() => readRefusal(refused("plan-blocked"), CODES)).toThrow(
+      "unexpected answer",
+    );
+  });
+});

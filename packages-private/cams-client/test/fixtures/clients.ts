@@ -23,7 +23,10 @@ import type { HttpResponseResolver } from "msw";
 
 export const BASE_URL = "https://service.example.com";
 
-const AUTH = { getToken: async () => "user-token", orgId: "ims-org-id" };
+export const AUTH = {
+  getToken: async () => "user-token",
+  orgId: "ims-org-id",
+};
 
 /** Creates an instance client for a PaaS instance at `https://commerce.example.com`. */
 export function createInstanceClient(fetchOptions?: Options) {
@@ -49,7 +52,7 @@ export function createWorkspaceClient() {
 }
 
 /** What the service received. */
-export type ReceivedRequest = {
+type ReceivedRequest = {
   body: string;
   headers: Headers;
   method: string;
@@ -57,20 +60,21 @@ export type ReceivedRequest = {
 };
 
 /**
- * Answers every request with the resolver and records the last one.
+ * Answers every request with the resolver and records each request in order.
  * @param respond - Builds the answer.
  */
 export function serve(respond: HttpResponseResolver) {
-  const received: { request?: ReceivedRequest } = {};
+  const received: ReceivedRequest[] = [];
   apiServer.use(
     http.all(`${BASE_URL}/*`, async (info) => {
       const { request } = info;
-      received.request = {
+      const url = new URL(request.url);
+      received.push({
         body: await request.clone().text(),
         headers: request.headers,
         method: request.method,
-        path: new URL(request.url).pathname + new URL(request.url).search,
-      };
+        path: url.pathname + url.search,
+      });
 
       return respond(info);
     }),
@@ -79,12 +83,12 @@ export function serve(respond: HttpResponseResolver) {
   return received;
 }
 
-/** Answers every request with the JSON body and status, and records the last one. */
+/** Answers every request with the JSON body and status, and records each request. */
 export function serveJson(body: unknown, status = 200) {
   return serve(() => HttpResponse.json(body as object, { status }));
 }
 
-/** Answers every request with an empty 204, and records the last one. */
+/** Answers every request with an empty 204, and records each request. */
 export function serveNoContent() {
   return serve(() => new HttpResponse(null, { status: 204 }));
 }

@@ -1,0 +1,32 @@
+/*
+ * Copyright 2026 Adobe. All rights reserved.
+ * This file is licensed to you under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License. You may obtain a copy
+ * of the License at http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software distributed under
+ * the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR REPRESENTATIONS
+ * OF ANY KIND, either express or implied. See the License for the specific language
+ * governing permissions and limitations under the License.
+ */
+
+import { describe, expect, test } from "vitest";
+
+import { isRetryableAnswer } from "#lib/retry";
+
+// The statuses come from `ApiException.RETRYABLE_APP_STATUSES` of the CAMS service.
+describe("isRetryableAnswer", () => {
+  test.each([
+    [503, undefined, true],
+    [501, undefined, false],
+    [404, undefined, false],
+    [400, true, true],
+    [503, false, false],
+    [503, "false", true],
+  ])(
+    "a %i answer with the flag %o is retryable: %s",
+    (status, flag, expected) => {
+      expect(isRetryableAnswer(status, flag)).toBe(expected);
+    },
+  );
+});
