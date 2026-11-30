@@ -11,7 +11,7 @@
  */
 
 import { HttpResponse } from "msw";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 
 import { CamsClientError, CamsConflictError } from "#lib/errors";
 import {
@@ -294,6 +294,40 @@ describe("following a run", () => {
       collect(client.followUpgradeRun(RUN_IDS, { pollInterval: 0 })),
     ).resolves.toEqual([SUCCEEDED]);
     expect(calls.count).toBe(2);
+  });
+
+  test("throws the tenth failure in a row that can pass", async () => {
+    const calls = serveInOrder("post", SYNC_PATH, [
+      () => HttpResponse.json({}, { status: 502 }),
+    ]);
+    const onRetry = vi.fn();
+
+    await expect(
+      collect(client.followUpgradeRun(RUN_IDS, { onRetry, pollInterval: 0 })),
+    ).rejects.toMatchObject({ constructor: CamsClientError, status: 502 });
+    expect(calls.count).toBe(10);
+    expect(onRetry).toHaveBeenCalledTimes(9);
+  });
+
+  test("counts the failures in a row again from zero after each sync that succeeds", async () => {
+    const badGateway = () => HttpResponse.json({}, { status: 502 });
+    serveInOrder("post", SYNC_PATH, [
+      badGateway,
+      badGateway,
+      () => HttpResponse.json(RUN),
+      badGateway,
+      badGateway,
+      () => HttpResponse.json(SUCCEEDED),
+    ]);
+
+    await expect(
+      collect(
+        client.followUpgradeRun(RUN_IDS, {
+          maxConsecutiveFailures: 3,
+          pollInterval: 0,
+        }),
+      ),
+    ).resolves.toEqual([RUN, SUCCEEDED]);
   });
 
   test("ends with the finished run that a 409 attempt-not-open carries", async () => {

@@ -27,9 +27,20 @@ export type FollowRunOptions = Options & {
    * @default 2000
    */
   pollInterval?: number;
+
+  /**
+   * How many syncs in a row may fail in a way that can pass before following stops with the last
+   * failure.
+   * @default 10
+   */
+  maxConsecutiveFailures?: number;
+
+  /** Called with each failure that following syncs again after. */
+  onRetry?: (error: CamsClientError) => void;
 };
 
 const POLL_INTERVAL_MS = 2000;
+const MAX_CONSECUTIVE_FAILURES = 10;
 
 /** Waits for the given milliseconds, or rejects with the reason of the signal once it aborts. */
 function wait(ms: number, signal: AbortSignal | null | undefined) {
@@ -56,21 +67,29 @@ function isRunFinished(run: RunStatus) {
 
 /**
  * Syncs a run until it succeeds or fails and yields its status after each sync. A failure that can
- * pass, such as a timeout or a 503, is synced again after the poll interval.
+ * pass, such as a timeout or a 503, is synced again after the poll interval, until too many syncs
+ * in a row failed.
  *
  * @param sync - Syncs the run once with the given request options.
- * @param options - The request options, which carry the signal that stops following, and the poll
- * interval.
+ * @param options - The request options, which carry the signal that stops following, and how to
+ * poll.
  *
- * @throws A {@link CamsClientError} If a sync fails in a way that repeating it cannot fix.
+ * @throws A {@link CamsClientError} If a sync fails in a way that repeating it cannot fix, or after
+ * the last of too many failures in a row.
  * @throws The reason of the signal, once it aborts.
  */
 export async function* followRun(
   sync: (fetchOptions: Options) => Promise<RunStatus>,
   options: FollowRunOptions = {},
 ) {
-  const { pollInterval = POLL_INTERVAL_MS, ...fetchOptions } = options;
+  const {
+    pollInterval = POLL_INTERVAL_MS,
+    maxConsecutiveFailures = MAX_CONSECUTIVE_FAILURES,
+    onRetry,
+    ...fetchOptions
+  } = options;
   const { signal } = fetchOptions;
+  let failures = 0;
 
   // biome-ignore lint/suspicious/noUnnecessaryConditions: The loop ends with a return or a throw.
   while (true) {
@@ -78,11 +97,19 @@ export async function* followRun(
     try {
       // biome-ignore lint/performance/noAwaitInLoops: Each sync waits for the previous one.
       run = await sync(fetchOptions);
+      failures = 0;
     } catch (error) {
       signal?.throwIfAborted();
       if (!(error instanceof CamsClientError && error.retryable)) {
         throw error;
       }
+
+      failures += 1;
+      if (failures >= maxConsecutiveFailures) {
+        throw error;
+      }
+
+      onRetry?.(error);
     }
 
     if (run) {
