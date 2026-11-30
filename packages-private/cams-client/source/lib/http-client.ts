@@ -13,8 +13,8 @@
 import { stringifyError } from "@adobe/aio-commerce-lib-core/error";
 import ky, { HTTPError } from "ky";
 
-import { CAMS_REQUEST_TIMEOUT_MS, PROD_CAMS_URL } from "#config";
-import { CamsClientError } from "#errors";
+import { CAMS_REQUEST_TIMEOUT_MS, PROD_CAMS_URL } from "#lib/config";
+import { CamsClientError } from "#lib/errors";
 
 import type { CommerceEnv } from "@adobe/aio-commerce-lib-core/commerce";
 import type { KyInstance, KyRequest, Options } from "ky";

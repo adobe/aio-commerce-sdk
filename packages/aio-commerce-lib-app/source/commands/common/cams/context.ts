@@ -12,8 +12,8 @@
 
 import {
   CamsClientError,
-  createCamsInstanceClient,
-  createCamsWorkspaceClient,
+  createCamsInstanceApiClient,
+  createCamsWorkspaceApiClient,
 } from "@aio-commerce-sdk/cams-client";
 import {
   getAioCliEnv,
@@ -24,19 +24,19 @@ import {
 import { resolveCamsBaseUrl } from "#commands/common/cams/config";
 
 import type {
-  CamsInstanceClient,
-  CamsWorkspaceClient,
-  Extension,
+  CamsInstanceApiClient,
+  CamsWorkspaceApiClient,
+  WorkspaceExtension,
 } from "@aio-commerce-sdk/cams-client";
 import type { Options } from "ky";
 import type { AssociatedCommerceData } from "#management/association/types";
 
 /** What a command needs to talk to CAMS about the current workspace. */
 export type CamsContext = {
-  createWorkspaceClient: () => CamsWorkspaceClient;
+  createWorkspaceClient: () => CamsWorkspaceApiClient;
   createInstanceClient: (
     commerceInstance: AssociatedCommerceData,
-  ) => CamsInstanceClient;
+  ) => CamsInstanceApiClient;
   baseUrl: string;
   project: ReturnType<typeof getAioProjectContext>["project"];
 };
@@ -58,8 +58,11 @@ export function createCamsContext(
   return {
     baseUrl,
     createInstanceClient: (commerceInstance) =>
-      createCamsInstanceClient(params, commerceInstance),
-    createWorkspaceClient: () => createCamsWorkspaceClient(params),
+      createCamsInstanceApiClient({
+        ...params,
+        config: { ...params.config, commerceInstance },
+      }),
+    createWorkspaceClient: () => createCamsWorkspaceApiClient(params),
     project,
   };
 }
@@ -71,7 +74,10 @@ export async function findWorkspaceExtension(
 ) {
   return await context
     .createWorkspaceClient()
-    .findExtension({ workspaceId: context.project.workspace.id }, fetchOptions);
+    .getWorkspaceExtension(
+      { workspaceId: context.project.workspace.id },
+      fetchOptions,
+    );
 }
 
 /**
@@ -79,7 +85,7 @@ export async function findWorkspaceExtension(
  * @throws A {@link CamsClientError} If the extension or its Commerce instance is missing.
  */
 export function requireCommerceInstance(
-  extension: Extension | null,
+  extension: WorkspaceExtension | null,
 ): AssociatedCommerceData {
   if (!extension) {
     throw new CamsClientError(

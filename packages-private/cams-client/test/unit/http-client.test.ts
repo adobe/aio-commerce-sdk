@@ -13,8 +13,8 @@
 import ky from "ky";
 import { describe, expect, test, vi } from "vitest";
 
-import { CAMS_REQUEST_TIMEOUT_MS, PROD_CAMS_URL } from "#config";
-import { CamsHttpClient } from "#http-client";
+import { CAMS_REQUEST_TIMEOUT_MS, PROD_CAMS_URL } from "#lib/config";
+import { CamsHttpClient } from "#lib/http-client";
 
 vi.mock("ky", async (importOriginal) => {
   const original = await importOriginal<typeof import("ky")>();

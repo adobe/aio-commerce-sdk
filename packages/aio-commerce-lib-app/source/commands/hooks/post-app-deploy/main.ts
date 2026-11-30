@@ -38,7 +38,7 @@ import { parseCommerceAppConfig } from "#config/lib/parser";
 
 import type {
   AttemptStatus,
-  CamsInstanceClient,
+  CamsInstanceApiClient,
   UpgradePlan,
 } from "@aio-commerce-sdk/cams-client";
 import type { InterruptNotice } from "#commands/hooks/post-app-deploy/interrupt";
@@ -80,9 +80,9 @@ function isSkipCode(code: unknown): code is RefusalCode {
  * Asks the service to plan the upgrade.
  * @returns The plan, or the code of the reason the upgrade does not apply.
  */
-async function planUpgrade(client: CamsInstanceClient, extensionId: string) {
+async function planUpgrade(client: CamsInstanceApiClient, extensionId: string) {
   try {
-    return await client.planUpgrade({ extensionId });
+    return await client.previewUpgrade({ extensionId });
   } catch (error) {
     if (error instanceof CamsConflictError) {
       if (isSkipCode(error.code)) {
@@ -100,7 +100,7 @@ async function planUpgrade(client: CamsInstanceClient, extensionId: string) {
 
 /** Starts the planned upgrade and returns the status of the new run. */
 async function startUpgrade(
-  client: CamsInstanceClient,
+  client: CamsInstanceApiClient,
   extensionId: string,
   plan: UpgradePlan,
 ) {
@@ -147,7 +147,7 @@ function startBackgroundWatcher(extensionId: string, started: AttemptStatus) {
 
 /** Polls the run and prints its progress until it settles. Throws when it does not succeed. */
 async function followRun(
-  client: CamsInstanceClient,
+  client: CamsInstanceApiClient,
   extensionId: string,
   started: AttemptStatus,
 ) {
@@ -158,7 +158,7 @@ async function followRun(
     onStatus: whenStatusChanges((status) => {
       consola.start(`App upgrade is ${colors.yellow(status.status)}.`);
     }),
-    poll: () => client.pollUpgrade({ extensionId, runId: started.id }),
+    poll: () => client.syncUpgradeRun({ extensionId, runId: started.id }),
   });
 
   const outcome = describeOutcome(result, started.id);

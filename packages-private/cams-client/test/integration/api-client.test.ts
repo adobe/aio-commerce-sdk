@@ -15,15 +15,19 @@ import { TimeoutError } from "ky";
 import { delay, HttpResponse, http } from "msw";
 import { describe, expect, test } from "vitest";
 
+import { getExtensionById } from "#api/extensions/endpoints";
+import { getWorkspaceExtension } from "#api/workspaces/endpoints";
 import {
-  createCamsInstanceClient,
-  createCamsWorkspaceClient,
-} from "#api-client";
-import { CamsClientError, CamsConflictError } from "#errors";
+  createCamsInstanceApiClient,
+  createCamsWorkspaceApiClient,
+  createCustomCamsInstanceApiClient,
+  createCustomCamsWorkspaceApiClient,
+} from "#lib/api-client";
+import { CamsClientError, CamsConflictError } from "#lib/errors";
 import { apiServer, setupApiTestLifecycle } from "#test/setup/api";
 
 import type { Options } from "ky";
-import type { CommerceInstance } from "#http-client";
+import type { CommerceInstance } from "#lib/http-client";
 
 const BASE_URL = "https://service.example.com";
 const EXTENSIONS = `${BASE_URL}/v1/extensions`;
@@ -50,14 +54,15 @@ function createClient(
   fetchOptions?: Options,
   commerceInstance: CommerceInstance = COMMERCE_INSTANCE,
 ) {
-  return createCamsInstanceClient(
-    { ...CLIENT_PARAMS, fetchOptions },
-    commerceInstance,
-  );
+  return createCamsInstanceApiClient({
+    ...CLIENT_PARAMS,
+    config: { ...CLIENT_PARAMS.config, commerceInstance },
+    fetchOptions,
+  });
 }
 
 function createWorkspaceClient(fetchOptions?: Options) {
-  return createCamsWorkspaceClient({ ...CLIENT_PARAMS, fetchOptions });
+  return createCamsWorkspaceApiClient({ ...CLIENT_PARAMS, fetchOptions });
 }
 
 /** The error a call rejects with. */
@@ -71,7 +76,7 @@ async function failureOf(call: Promise<unknown>) {
   throw new Error("Expected the call to fail");
 }
 
-describe("findExtension", () => {
+describe("getWorkspaceExtension", () => {
   const WORKSPACE = { workspaceId: "ws/1" };
 
   test("looks the workspace up by its id and returns the first extension", async () => {
@@ -83,17 +88,37 @@ describe("findExtension", () => {
       }),
     );
 
-    const extension = await createWorkspaceClient().findExtension(WORKSPACE);
+    const extension =
+      await createWorkspaceClient().getWorkspaceExtension(WORKSPACE);
 
     expect(extension).toMatchObject({ id: "ext-1" });
     expect(workspaceId).toBe("ws/1");
+  });
+
+  test("returns only the id and the scope of the extension", async () => {
+    apiServer.use(
+      http.get(WORKSPACE_EXTENSIONS, () =>
+        HttpResponse.json([
+          {
+            currentStatus: "INSTALLED",
+            id: "ext-1",
+            scope: { commerceId: "commerce-1" },
+            title: "My App",
+          },
+        ]),
+      ),
+    );
+
+    await expect(
+      createWorkspaceClient().getWorkspaceExtension(WORKSPACE),
+    ).resolves.toEqual({ id: "ext-1", scope: { commerceId: "commerce-1" } });
   });
 
   test("returns null when the workspace has no extension", async () => {
     apiServer.use(http.get(WORKSPACE_EXTENSIONS, () => HttpResponse.json([])));
 
     await expect(
-      createWorkspaceClient().findExtension(WORKSPACE),
+      createWorkspaceClient().getWorkspaceExtension(WORKSPACE),
     ).resolves.toBeNull();
   });
 });
@@ -132,9 +157,9 @@ describe("the Commerce instance", () => {
     });
 
     const workspaceClient = createWorkspaceClient();
-    await workspaceClient.findExtension({ workspaceId: "ws-1" });
-    await client.planUpgrade({ extensionId: "ext-1" });
-    await workspaceClient.findExtension({ workspaceId: "ws-1" });
+    await workspaceClient.getWorkspaceExtension({ workspaceId: "ws-1" });
+    await client.previewUpgrade({ extensionId: "ext-1" });
+    await workspaceClient.getWorkspaceExtension({ workspaceId: "ws-1" });
 
     expect(seen.headers.get("x-ac-url")).toBe("https://commerce.example.com");
     expect(seen.headers.get("x-ac-env")).toBe("paas");
@@ -143,11 +168,11 @@ describe("the Commerce instance", () => {
   });
 
   test.each([
-    "planUpgrade",
+    "previewUpgrade",
     "startUpgrade",
-    "pollUpgrade",
-    "readUpgrade",
-    "readLatestUpgrade",
+    "syncUpgradeRun",
+    "getUpgradeRun",
+    "getLatestUpgradeRun",
   ] as const)(
     "uses configured Commerce data and preserves request options for %s",
     async (operation) => {
@@ -206,26 +231,47 @@ describe("the Commerce instance", () => {
       env: "paas",
     });
 
-    await createWorkspaceClient().findExtension({ workspaceId: "ws-1" });
-    await client.planUpgrade({ extensionId: "ext-1" });
+    await createWorkspaceClient().getWorkspaceExtension({
+      workspaceId: "ws-1",
+    });
+    await client.previewUpgrade({ extensionId: "ext-1" });
 
     expect(seen.headers.get("x-ac-url")).toBe("https://configured.example.com");
     expect(seen.headers.get("x-ac-env")).toBe("paas");
   });
 
   test("exposes only endpoints for each client's scope", () => {
-    expect(Object.keys(createWorkspaceClient())).toEqual(["findExtension"]);
-    expect(Object.keys(createClient())).toEqual([
-      "planUpgrade",
-      "pollUpgrade",
-      "readLatestUpgrade",
-      "readUpgrade",
+    expect(Object.keys(createWorkspaceClient())).toEqual([
+      "getWorkspaceExtension",
+    ]);
+    expect(Object.keys(createClient()).sort()).toEqual([
+      "createAssociation",
+      "deleteExtension",
+      "getAllExtensions",
+      "getExtensionById",
+      "getInstallationRun",
+      "getLatestUpgradeRun",
+      "getUninstallationRun",
+      "getUpgradeRun",
+      "previewAssociation",
+      "previewInstallation",
+      "previewUninstallation",
+      "previewUpgrade",
+      "startInstallation",
+      "startInstallationWithoutPlan",
+      "startUninstallation",
+      "startUninstallationWithoutPlan",
       "startUpgrade",
+      "syncExtensionScopes",
+      "syncInstallationRun",
+      "syncUninstallationRun",
+      "syncUpgradeRun",
+      "updateExtension",
     ]);
   });
 });
 
-describe("planUpgrade", () => {
+describe("previewUpgrade", () => {
   const PLAN = {
     id: "plan-1",
     issues: [],
@@ -243,7 +289,7 @@ describe("planUpgrade", () => {
     );
 
     await expect(
-      createClient().planUpgrade({ extensionId: "ext-1" }),
+      createClient().previewUpgrade({ extensionId: "ext-1" }),
     ).resolves.toEqual(PLAN);
     expect(body).toBe("");
   });
@@ -259,7 +305,7 @@ describe("planUpgrade", () => {
     );
 
     await expect(
-      createClient().planUpgrade({ extensionId: "ext-1" }),
+      createClient().previewUpgrade({ extensionId: "ext-1" }),
     ).resolves.toEqual(plan);
   });
 
@@ -271,7 +317,7 @@ describe("planUpgrade", () => {
     );
 
     await expect(
-      createClient().planUpgrade({ extensionId: "ext-1" }),
+      createClient().previewUpgrade({ extensionId: "ext-1" }),
     ).rejects.toThrow("unexpected answer");
   });
 
@@ -286,7 +332,7 @@ describe("planUpgrade", () => {
     );
 
     const error = await failureOf(
-      createClient().planUpgrade({ extensionId: "ext-1" }),
+      createClient().previewUpgrade({ extensionId: "ext-1" }),
     );
 
     expect(error).toBeInstanceOf(CamsConflictError);
@@ -308,7 +354,7 @@ describe("planUpgrade", () => {
     );
 
     const error = await failureOf(
-      createClient().planUpgrade({ extensionId: "ext-1" }),
+      createClient().previewUpgrade({ extensionId: "ext-1" }),
     );
 
     expect(error).toMatchObject({
@@ -329,7 +375,7 @@ describe("planUpgrade", () => {
       apiServer.use(http.post(UPGRADE_PREVIEW, answer));
 
       const error = await failureOf(
-        createClient().planUpgrade({ extensionId: "ext-1" }),
+        createClient().previewUpgrade({ extensionId: "ext-1" }),
       );
 
       expect(error).toBeInstanceOf(CamsConflictError);
@@ -364,7 +410,7 @@ describe("startUpgrade", () => {
   });
 });
 
-describe("pollUpgrade", () => {
+describe("syncUpgradeRun", () => {
   test.each([true, false])(
     "does not retry fallback reads and preserves retryable=%s",
     async (retryable) => {
@@ -385,7 +431,7 @@ describe("pollUpgrade", () => {
         retry: { delay: () => 0, limit: 2, methods: ["get"] },
       });
 
-      const error = await failureOf(client.pollUpgrade(IDS));
+      const error = await failureOf(client.syncUpgradeRun(IDS));
 
       expect(reads).toBe(1);
       expect(error).toBeInstanceOf(CamsClientError);
@@ -417,7 +463,7 @@ describe("pollUpgrade", () => {
       createClient(undefined, {
         baseUrl: "https://commerce.example.com",
         env: "saas",
-      }).pollUpgrade(IDS),
+      }).syncUpgradeRun(IDS),
     ).resolves.toEqual(completed);
     expect(reads).toBe(1);
     expect(requestHeaders.map((headers) => headers.get("x-ac-url"))).toEqual([
@@ -442,7 +488,7 @@ describe("pollUpgrade", () => {
       }),
     );
 
-    const error = await failureOf(createClient().pollUpgrade(IDS));
+    const error = await failureOf(createClient().syncUpgradeRun(IDS));
 
     expect(error).toBeInstanceOf(CamsConflictError);
     expect(error).toMatchObject({ code: "in-progress", retryable: false });
@@ -465,7 +511,7 @@ describe("pollUpgrade", () => {
       ),
     );
 
-    const attempt = await createClient().pollUpgrade({
+    const attempt = await createClient().syncUpgradeRun({
       extensionId: "e/1",
       runId: "r/1",
     });
@@ -486,7 +532,7 @@ describe("pollUpgrade", () => {
       }),
     );
 
-    await createClient().pollUpgrade(IDS);
+    await createClient().syncUpgradeRun(IDS);
 
     expect(query).toBe("");
   });
@@ -510,7 +556,9 @@ describe("pollUpgrade", () => {
   ])("accepts %s", async (_, body) => {
     apiServer.use(http.post(STATUS_URL, () => HttpResponse.json(body)));
 
-    await expect(createClient().pollUpgrade(IDS)).resolves.toMatchObject(body);
+    await expect(createClient().syncUpgradeRun(IDS)).resolves.toMatchObject(
+      body,
+    );
   });
 
   test.each([
@@ -520,7 +568,7 @@ describe("pollUpgrade", () => {
   ])("rejects an answer with %s as unexpected", async (_, body) => {
     apiServer.use(http.post(STATUS_URL, () => HttpResponse.json(body)));
 
-    const error = await failureOf(createClient().pollUpgrade(IDS));
+    const error = await failureOf(createClient().syncUpgradeRun(IDS));
 
     expect(error).toMatchObject({
       message: expect.stringContaining("unexpected answer"),
@@ -531,7 +579,9 @@ describe("pollUpgrade", () => {
   test("rejects an answer that is not JSON", async () => {
     apiServer.use(http.post(STATUS_URL, () => new HttpResponse("<html>")));
 
-    await expect(createClient().pollUpgrade(IDS)).rejects.toThrow("not JSON");
+    await expect(createClient().syncUpgradeRun(IDS)).rejects.toThrow(
+      "not JSON",
+    );
   });
 
   test.each([400, 401, 403, 404, 500, 502, 503])(
@@ -543,7 +593,7 @@ describe("pollUpgrade", () => {
         ),
       );
 
-      const error = await failureOf(createClient().pollUpgrade(IDS));
+      const error = await failureOf(createClient().syncUpgradeRun(IDS));
 
       expect(error).not.toBeInstanceOf(CamsConflictError);
       expect(error.retryable).toBe(status === 502 || status === 503);
@@ -563,7 +613,7 @@ describe("pollUpgrade", () => {
         ),
       );
 
-      const error = await failureOf(createClient().pollUpgrade(IDS));
+      const error = await failureOf(createClient().syncUpgradeRun(IDS));
 
       expect(error.retryable).toBe(retryable);
     },
@@ -579,7 +629,7 @@ describe("pollUpgrade", () => {
       ),
     );
 
-    const error = await failureOf(createClient().pollUpgrade(IDS));
+    const error = await failureOf(createClient().syncUpgradeRun(IDS));
 
     expect(error).toMatchObject({
       code: "commerce-access-denied",
@@ -599,7 +649,7 @@ describe("pollUpgrade", () => {
       ),
     );
 
-    const error = await failureOf(createClient().pollUpgrade(IDS));
+    const error = await failureOf(createClient().syncUpgradeRun(IDS));
 
     expect(error).toMatchObject({
       code: "forbidden",
@@ -617,7 +667,7 @@ describe("pollUpgrade", () => {
       fetch: async () => new Response(null, { status: 500, statusText: "" }),
     });
 
-    const error = await failureOf(client.pollUpgrade(IDS));
+    const error = await failureOf(client.syncUpgradeRun(IDS));
 
     expect(error.message).toBe(
       "The Commerce App Management Service answered with HTTP 500",
@@ -642,7 +692,7 @@ describe("pollUpgrade", () => {
   ])("words an answer with %s", async (_, respond, message) => {
     apiServer.use(http.post(STATUS_URL, respond));
 
-    const error = await failureOf(createClient().pollUpgrade(IDS));
+    const error = await failureOf(createClient().syncUpgradeRun(IDS));
 
     expect(error.message).toBe(message);
   });
@@ -655,7 +705,7 @@ describe("pollUpgrade", () => {
       ),
     );
 
-    const error = await failureOf(createClient().pollUpgrade(IDS));
+    const error = await failureOf(createClient().syncUpgradeRun(IDS));
 
     expect(error.message).toBe("x".repeat(1000));
   });
@@ -663,7 +713,7 @@ describe("pollUpgrade", () => {
   test("marks a network failure as retryable", async () => {
     apiServer.use(http.post(STATUS_URL, () => HttpResponse.error()));
 
-    const error = await failureOf(createClient().pollUpgrade(IDS));
+    const error = await failureOf(createClient().syncUpgradeRun(IDS));
 
     expect(error).toBeInstanceOf(CamsClientError);
     expect(error.retryable).toBe(true);
@@ -678,7 +728,7 @@ describe("pollUpgrade", () => {
     );
 
     const error = await failureOf(
-      createClient({ retry: 0, timeout: 20 }).pollUpgrade(IDS),
+      createClient({ retry: 0, timeout: 20 }).syncUpgradeRun(IDS),
     );
 
     expect(error).toBeInstanceOf(CamsClientError);
@@ -692,7 +742,9 @@ describe("pollUpgrade", () => {
   test("keeps the could not be reached message for other network failures", async () => {
     apiServer.use(http.post(STATUS_URL, () => HttpResponse.error()));
 
-    const error = await failureOf(createClient({ retry: 0 }).pollUpgrade(IDS));
+    const error = await failureOf(
+      createClient({ retry: 0 }).syncUpgradeRun(IDS),
+    );
 
     expect(error.message).toBe(
       "The Commerce App Management Service could not be reached",
@@ -711,13 +763,13 @@ describe("pollUpgrade", () => {
       retry: { delay: () => 0, limit: 2, methods: ["post"] },
     });
 
-    await failureOf(client.pollUpgrade(IDS));
+    await failureOf(client.syncUpgradeRun(IDS));
 
     expect(requests).toBe(1);
   });
 });
 
-describe("readUpgrade", () => {
+describe("getUpgradeRun", () => {
   test("reads the encoded attempt path without syncing it", async () => {
     apiServer.use(
       http.get(`${EXTENSIONS}/:extensionId/upgrades/:runId`, ({ request }) => {
@@ -729,12 +781,12 @@ describe("readUpgrade", () => {
     );
 
     await expect(
-      createClient().readUpgrade({ extensionId: "e/1", runId: "r/1" }),
+      createClient().getUpgradeRun({ extensionId: "e/1", runId: "r/1" }),
     ).resolves.toEqual(RUNNING);
   });
 });
 
-describe("readLatestUpgrade", () => {
+describe("getLatestUpgradeRun", () => {
   test.each([
     ["a single attempt", RUNNING, RUNNING, 200],
     ["no attempt", [], null, 204],
@@ -747,7 +799,7 @@ describe("readLatestUpgrade", () => {
       ),
     );
 
-    const latest = await createClient().readLatestUpgrade({
+    const latest = await createClient().getLatestUpgradeRun({
       extensionId: "ext-1",
     });
 
@@ -760,7 +812,7 @@ describe("readLatestUpgrade", () => {
     );
 
     await expect(
-      createClient().readLatestUpgrade({ extensionId: "ext-1" }),
+      createClient().getLatestUpgradeRun({ extensionId: "ext-1" }),
     ).resolves.toBeNull();
   });
 });
@@ -768,20 +820,53 @@ describe("readLatestUpgrade", () => {
 describe("parameters", () => {
   const client = createClient();
   const calls = {
-    findExtension: () =>
-      createWorkspaceClient().findExtension({ workspaceId: "" }),
-    planUpgrade: () => client.planUpgrade({ extensionId: "" }),
-    pollUpgrade: () => client.pollUpgrade({ extensionId: "e", runId: "" }),
-    readLatestUpgrade: () => client.readLatestUpgrade({ extensionId: "" }),
-    readUpgrade: () => client.readUpgrade({ extensionId: "e", runId: "" }),
+    getWorkspaceExtension: () =>
+      createWorkspaceClient().getWorkspaceExtension({ workspaceId: "" }),
+    previewUpgrade: () => client.previewUpgrade({ extensionId: "" }),
+    syncUpgradeRun: () =>
+      client.syncUpgradeRun({ extensionId: "e", runId: "" }),
+    getLatestUpgradeRun: () => client.getLatestUpgradeRun({ extensionId: "" }),
+    getUpgradeRun: () => client.getUpgradeRun({ extensionId: "e", runId: "" }),
     startUpgrade: () =>
       client.startUpgrade({ extensionId: "", planId: "plan-1" }),
     startUpgradeWithoutPlan: () =>
       client.startUpgrade({ extensionId: "e", planId: "" }),
+    getExtensionById: () => client.getExtensionById({ extensionId: "" }),
+    updateExtension: () => client.updateExtension({ extensionId: "" }),
+    updateExtensionWithWrongField: () =>
+      client.updateExtension({
+        disabled: "yes" as unknown as boolean,
+        extensionId: "e",
+      }),
+    deleteExtension: () => client.deleteExtension({ extensionId: "" }),
+    syncExtensionScopes: () => client.syncExtensionScopes({ extensionId: "" }),
+    previewAssociation: () =>
+      client.previewAssociation({ projectId: "", workspaceId: "w" }),
+    createAssociation: () =>
+      client.createAssociation({ projectId: "p", workspaceId: "" }),
+    previewInstallation: () => client.previewInstallation({ extensionId: "" }),
+    startInstallation: () =>
+      client.startInstallation({ extensionId: "e", planId: "" }),
+    startInstallationWithoutPlan: () =>
+      client.startInstallationWithoutPlan({ extensionId: "" }),
+    syncInstallationRun: () =>
+      client.syncInstallationRun({ extensionId: "e", runId: "" }),
+    getInstallationRun: () =>
+      client.getInstallationRun({ extensionId: "", runId: "r" }),
+    previewUninstallation: () =>
+      client.previewUninstallation({ extensionId: "" }),
+    startUninstallation: () =>
+      client.startUninstallation({ extensionId: "", planId: "p" }),
+    startUninstallationWithoutPlan: () =>
+      client.startUninstallationWithoutPlan({ extensionId: "" }),
+    syncUninstallationRun: () =>
+      client.syncUninstallationRun({ extensionId: "", runId: "r" }),
+    getUninstallationRun: () =>
+      client.getUninstallationRun({ extensionId: "e", runId: "" }),
   };
 
   test.each(Object.keys(calls) as (keyof typeof calls)[])(
-    "%s refuses an empty id without sending a request",
+    "%s refuses invalid parameters without sending a request",
     async (name) => {
       await expect(calls[name]()).rejects.toBeInstanceOf(
         CommerceSdkValidationError,
@@ -797,7 +882,7 @@ describe("unexpected answers", () => {
     [
       "an extension without an id",
       () => http.get(WORKSPACE_EXTENSIONS, () => HttpResponse.json([{}])),
-      () => createWorkspaceClient().findExtension({ workspaceId: "w" }),
+      () => createWorkspaceClient().getWorkspaceExtension({ workspaceId: "w" }),
     ],
     [
       "a plan without an id",
@@ -805,11 +890,66 @@ describe("unexpected answers", () => {
         http.post(UPGRADE_PREVIEW, () =>
           HttpResponse.json({ plan: { operation: "upgrade" } }),
         ),
-      () => client.planUpgrade({ extensionId: "ext-1" }),
+      () => client.previewUpgrade({ extensionId: "ext-1" }),
     ],
   ])("rejects %s", async (_, handler, call) => {
     apiServer.use(handler());
 
     await expect(call()).rejects.toThrow("unexpected answer");
+  });
+});
+
+describe("custom clients", () => {
+  test("an instance client binds only the given functions and sends the instance headers", async () => {
+    let headers = new Headers();
+    apiServer.use(
+      http.get(`${EXTENSIONS}/ext-1`, ({ request }) => {
+        ({ headers } = request);
+        return HttpResponse.json({ id: "ext-1" });
+      }),
+    );
+    const client = createCustomCamsInstanceApiClient(
+      {
+        ...CLIENT_PARAMS,
+        config: {
+          ...CLIENT_PARAMS.config,
+          commerceInstance: COMMERCE_INSTANCE,
+        },
+      },
+      { getExtensionById },
+    );
+
+    await expect(
+      client.getExtensionById({ extensionId: "ext-1" }),
+    ).resolves.toEqual({ id: "ext-1" });
+    expect(Object.keys(client)).toEqual(["getExtensionById"]);
+    expect(headers.get("x-ac-url")).toBe("https://commerce.example.com");
+    expect(headers.get("x-ac-env")).toBe("paas");
+  });
+
+  test("a workspace client sends no instance headers and reports failures as CamsClientError", async () => {
+    let headers = new Headers();
+    apiServer.use(
+      http.get(WORKSPACE_EXTENSIONS, ({ request }) => {
+        ({ headers } = request);
+        return HttpResponse.json(
+          { code: "project-access-denied", message: "Denied" },
+          { status: 403 },
+        );
+      }),
+    );
+    const client = createCustomCamsWorkspaceApiClient(CLIENT_PARAMS, {
+      getWorkspaceExtension,
+    });
+
+    const error = await failureOf(
+      client.getWorkspaceExtension({ workspaceId: "ws-1" }),
+    );
+
+    expect(error).toBeInstanceOf(CamsClientError);
+    expect(error).toMatchObject({ code: "project-access-denied", status: 403 });
+    expect(headers.get("x-org-id")).toBe(ORG_ID);
+    expect(headers.has("x-ac-url")).toBe(false);
+    expect(headers.has("x-ac-env")).toBe(false);
   });
 });

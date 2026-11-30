@@ -1,0 +1,192 @@
+/*
+ * Copyright 2026 Adobe. All rights reserved.
+ * This file is licensed to you under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License. You may obtain a copy
+ * of the License at http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software distributed under
+ * the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR REPRESENTATIONS
+ * OF ANY KIND, either express or implied. See the License for the specific language
+ * governing permissions and limitations under the License.
+ */
+
+import { nonEmptyStringValueSchema } from "@aio-commerce-sdk/common-utils/valibot";
+import * as v from "valibot";
+
+/** The statuses a lifecycle run and each of its steps can have. */
+export const RUN_STATUSES = [
+  "pending",
+  "in-progress",
+  "succeeded",
+  "failed",
+] as const;
+
+/** The lifecycle operations a plan or a run can carry out. */
+export const LIFECYCLE_OPERATIONS = [
+  "install",
+  "uninstall",
+  "upgrade",
+] as const;
+
+/** The parameters of the calls that act on one extension. */
+export const ExtensionParamsSchema = v.object({
+  extensionId: nonEmptyStringValueSchema("extensionId"),
+});
+
+/** The parameters of the calls that act on one lifecycle run of an extension. */
+export const RunParamsSchema = v.object({
+  ...ExtensionParamsSchema.entries,
+  runId: nonEmptyStringValueSchema("runId"),
+});
+
+/** The parameters to start a planned lifecycle operation. */
+export const StartParamsSchema = v.object({
+  ...ExtensionParamsSchema.entries,
+  planId: nonEmptyStringValueSchema("planId"),
+});
+
+/** The parameters of the calls that act on one extension. */
+export type ExtensionParams = v.InferInput<typeof ExtensionParamsSchema>;
+
+/** The parameters of the calls that act on one lifecycle run of an extension. */
+export type RunParams = v.InferInput<typeof RunParamsSchema>;
+
+/** The parameters to start a planned lifecycle operation. */
+export type StartParams = v.InferInput<typeof StartParamsSchema>;
+
+/** A plan for review, as the app returns it through CAMS. */
+export const PlanSchema = v.looseObject({
+  id: v.string(),
+  issues: v.array(v.looseObject({ blocking: v.boolean() })),
+  operation: v.string(),
+  sourceVersion: v.optional(v.nullable(v.string())),
+  targetVersion: v.optional(v.nullable(v.string())),
+});
+
+/** An issue that the validation of an app found. */
+const ValidationIssueSchema = v.object({
+  code: v.string(),
+  details: v.optional(v.unknown()),
+  message: v.string(),
+  severity: v.string(),
+});
+
+/** The input of {@link StepResultSchema}, which is recursive. */
+type StepResultInput = {
+  children: StepResultInput[];
+  issues: v.InferInput<typeof ValidationIssueSchema>[];
+  meta?: { description?: string | null; label?: string | null } | null;
+  name: string;
+  path: string[];
+};
+
+/** The output of {@link StepResultSchema}, which is recursive. */
+type StepResultOutput = {
+  children: StepResultOutput[];
+  issues: v.InferOutput<typeof ValidationIssueSchema>[];
+  meta?: { description?: string | null; label?: string | null } | null;
+  name: string;
+  path: string[];
+};
+
+/** The validation result of one step of an installation and of its children. */
+const StepResultSchema: v.GenericSchema<StepResultInput, StepResultOutput> =
+  v.object({
+    children: v.array(v.lazy(() => StepResultSchema)),
+    issues: v.array(ValidationIssueSchema),
+    meta: v.nullish(
+      v.object({
+        description: v.nullish(v.string()),
+        label: v.nullish(v.string()),
+      }),
+    ),
+    name: v.string(),
+    path: v.array(v.string()),
+  });
+
+/** The validation of an installation, as the app returns it through CAMS. */
+export const ValidationSchema = v.object({
+  result: StepResultSchema,
+  summary: v.object({
+    errors: v.number(),
+    totalIssues: v.number(),
+    warnings: v.number(),
+  }),
+  valid: v.boolean(),
+});
+
+/** A plan for review together with its validation. */
+export const PlanPreviewSchema = v.object({
+  ...ValidationSchema.entries,
+  plan: PlanSchema,
+});
+
+/** The input of {@link RunStepSchema}, which is recursive. */
+type RunStepInput = {
+  children?: RunStepInput[] | null;
+  id: string;
+  meta?: { description?: string | null; label?: string | null } | null;
+  name: string;
+  path: string[];
+  status: (typeof RUN_STATUSES)[number];
+};
+
+/** One step of a lifecycle run and its children. */
+const RunStepSchema: v.GenericSchema<RunStepInput> = v.object({
+  children: v.nullish(v.array(v.lazy(() => RunStepSchema))),
+  id: v.string(),
+  meta: v.nullish(
+    v.object({
+      description: v.nullish(v.string()),
+      label: v.nullish(v.string()),
+    }),
+  ),
+  name: v.string(),
+  path: v.array(v.string()),
+  status: v.picklist(RUN_STATUSES),
+});
+
+/** The status of an installation or uninstallation run, lifecycle or legacy. */
+export const RunStatusSchema = v.object({
+  activations: v.nullish(
+    v.object({
+      execution: v.optional(v.string()),
+      start: v.optional(v.string()),
+    }),
+  ),
+  completedAt: v.nullish(v.string()),
+  data: v.optional(v.unknown()),
+  error: v.nullish(
+    v.object({
+      key: v.string(),
+      message: v.nullish(v.string()),
+      path: v.nullish(v.array(v.string())),
+      payload: v.optional(v.unknown()),
+    }),
+  ),
+  executionDeadline: v.nullish(v.string()),
+  id: v.string(),
+  operation: v.nullish(v.picklist(LIFECYCLE_OPERATIONS)),
+  plan: v.nullish(PlanSchema),
+  planDiff: v.optional(v.unknown()),
+  planId: v.nullish(v.string()),
+  previousAttemptId: v.nullish(v.string()),
+  previousPlanId: v.nullish(v.string()),
+  result: v.optional(v.unknown()),
+  startedAt: v.nullish(v.string()),
+  status: v.picklist(RUN_STATUSES),
+  step: v.nullish(RunStepSchema),
+  targetConfig: v.optional(v.unknown()),
+});
+
+/** A plan for review, as the app returns it through CAMS. */
+export type Plan = v.InferOutput<typeof PlanSchema>;
+
+/** The validation of an installation. */
+export type Validation = v.InferOutput<typeof ValidationSchema>;
+
+/** A plan for review together with its validation. */
+export type PlanPreview = v.InferOutput<typeof PlanPreviewSchema>;
+
+/** The status of an installation or uninstallation run. */
+export type RunStatus = v.InferOutput<typeof RunStatusSchema>;

@@ -12,7 +12,7 @@
 
 import { stripVTControlCharacters } from "node:util";
 
-import { createCamsInstanceClient } from "@aio-commerce-sdk/cams-client";
+import { createCamsInstanceApiClient } from "@aio-commerce-sdk/cams-client";
 import { HttpResponse, http } from "msw";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
@@ -90,16 +90,19 @@ describe("runWatcher", () => {
   const log = vi.fn();
   const sleep = vi.fn(async () => undefined);
   const createClient = vi.fn(async () =>
-    createCamsInstanceClient(
-      {
-        auth: {
-          getToken: async () => "token",
-          orgId: "i",
-        },
-        config: { baseUrl: SERVICE },
+    createCamsInstanceApiClient({
+      auth: {
+        getToken: async () => "token",
+        orgId: "i",
       },
-      { baseUrl: "https://commerce.example.com", env: "saas" },
-    ),
+      config: {
+        baseUrl: SERVICE,
+        commerceInstance: {
+          baseUrl: "https://commerce.example.com",
+          env: "saas",
+        },
+      },
+    }),
   );
 
   /** Runs the watcher. The owner exit settles with `signal` at once, or never when it is `undefined`. */

@@ -15,32 +15,71 @@
  * @packageDocumentation
  */
 
+/** biome-ignore-all lint/performance/noBarrelFile: This is the package entrypoint. */
+
+export * from "./api/associations/endpoints";
+export * from "./api/extensions/endpoints";
+export * from "./api/installations/endpoints";
+export * from "./api/uninstallations/endpoints";
+export * from "./api/upgrades/endpoints";
+export * from "./api/workspaces/endpoints";
 export {
-  createCamsInstanceClient,
-  createCamsWorkspaceClient,
-} from "./api-client";
+  createCamsInstanceApiClient,
+  createCamsWorkspaceApiClient,
+  createCustomCamsInstanceApiClient,
+  createCustomCamsWorkspaceApiClient,
+} from "./lib/api-client";
 export {
   CAMS_REQUEST_TIMEOUT_MS,
   PROD_CAMS_URL,
   STAGE_CAMS_URL,
-} from "./config";
-export { CamsClientError, CamsConflictError } from "./errors";
-export { CamsHttpClient } from "./http-client";
+} from "./lib/config";
+export { CamsClientError, CamsConflictError } from "./lib/errors";
+export { CamsHttpClient } from "./lib/http-client";
 
-export type { CamsInstanceClient, CamsWorkspaceClient } from "./api-client";
-export type { CamsRequest } from "./errors";
+export type { AssociationParams } from "./api/associations/schema";
+export type {
+  Association,
+  AssociationPreview,
+} from "./api/associations/types";
+export type { UpdateExtensionParams } from "./api/extensions/schema";
+export type {
+  AppConfig,
+  Extension,
+  ScopeSync,
+  Unassociation,
+} from "./api/extensions/types";
+export type {
+  InstallationPreview,
+  InstallationStarted,
+} from "./api/installations/types";
+export type {
+  UninstallationResult,
+  UninstallationStarted,
+} from "./api/uninstallations/types";
+export type { AttemptStatus, UpgradePlan } from "./api/upgrades/types";
+export type { WorkspaceParams } from "./api/workspaces/schema";
+export type { WorkspaceExtension } from "./api/workspaces/types";
+export type {
+  CamsApiFunction,
+  CamsInstanceApiClient,
+  CamsInstanceApiClientParams,
+  CamsWorkspaceApiClient,
+  CamsWorkspaceApiClientParams,
+} from "./lib/api-client";
+export type { CamsRequest } from "./lib/errors";
 export type {
   CamsAuth,
   CamsHttpClientConfig,
   CamsHttpClientParams,
   CommerceInstance,
-} from "./http-client";
+} from "./lib/http-client";
 export type {
-  AttemptStatus,
-  Extension,
   ExtensionParams,
-  FindAttemptParams,
-  FindExtensionParams,
-  StartUpgradeParams,
-  UpgradePlan,
-} from "./schema";
+  Plan,
+  PlanPreview,
+  RunParams,
+  RunStatus,
+  StartParams,
+  Validation,
+} from "./lib/schema";

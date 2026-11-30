@@ -22,7 +22,7 @@ import { describeOutcome, isSettled } from "#commands/upgrade/poll";
 
 import type {
   AttemptStatus,
-  CamsInstanceClient,
+  CamsInstanceApiClient,
 } from "@aio-commerce-sdk/cams-client";
 
 /** The command line of `upgrade status`. */
@@ -58,7 +58,7 @@ export function parseStatusArgs(
  * @returns The run id, or `undefined` when the app has no run.
  */
 async function resolveRun(
-  client: CamsInstanceClient,
+  client: CamsInstanceApiClient,
   extensionId: string,
   runId: string | undefined,
 ) {
@@ -66,7 +66,7 @@ async function resolveRun(
     return runId;
   }
 
-  const latest = await client.readLatestUpgrade({ extensionId });
+  const latest = await client.getLatestUpgradeRun({ extensionId });
   return latest?.id;
 }
 
@@ -114,7 +114,7 @@ export async function run(options: StatusOptions): Promise<number> {
   }
 
   try {
-    const status = await client.pollUpgrade({
+    const status = await client.syncUpgradeRun({
       extensionId,
       runId: targetRunId,
     });

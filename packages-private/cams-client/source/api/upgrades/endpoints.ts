@@ -10,101 +10,29 @@
  * governing permissions and limitations under the License.
  */
 
+import { HTTP_CONFLICT } from "@adobe/aio-commerce-lib-core/responses";
 import { parseOrThrow } from "@aio-commerce-sdk/runtime-utils/valibot";
-import * as v from "valibot";
+import { HTTPError } from "ky";
 
-import { CamsClientError } from "#errors";
+import { readAnswer } from "#lib/errors";
+import { extensionPath } from "#lib/paths";
+import { readAndParseBody, readAndParseOptionalBody } from "#lib/response";
 import {
-  AttemptStatusSchema,
-  ExtensionListSchema,
   ExtensionParamsSchema,
-  FindAttemptParamsSchema,
-  FindExtensionParamsSchema,
-  StartUpgradeParamsSchema,
-  UpgradePlanAnswerSchema,
-} from "#schema";
+  RunParamsSchema,
+  StartParamsSchema,
+} from "#lib/schema";
+
+import { AttemptStatusSchema, UpgradePlanAnswerSchema } from "./schema";
 
 import type { CommerceSdkValidationError } from "@adobe/aio-commerce-lib-core/error";
-import type { HTTPError, Options, ResponsePromise } from "ky";
-import type { CamsHttpClient } from "#http-client";
-import type {
-  ExtensionParams,
-  FindAttemptParams,
-  FindExtensionParams,
-  StartUpgradeParams,
-} from "#schema";
+import type { Options } from "ky";
+import type { CamsHttpClient } from "#lib/http-client";
+import type { ExtensionParams, RunParams, StartParams } from "#lib/schema";
 
 /** The path of the upgrades of an extension, relative to the base URL. */
 function upgradesPath(extensionId: string) {
-  return `v1/extensions/${encodeURIComponent(extensionId)}/upgrades`;
-}
-
-/**
- * Reads the JSON body of an answer and checks it against the schema.
- * @throws A {@link CamsClientError} If the body is not JSON or does not match the schema.
- */
-async function parseBody<TSchema extends v.GenericSchema, TBody = unknown>(
-  schema: TSchema,
-  body: TBody,
-): Promise<v.InferOutput<TSchema>> {
-  const parsed = v.safeParse(schema, body);
-
-  if (!parsed.success) {
-    throw new CamsClientError(
-      "The Commerce App Management Service sent an unexpected answer",
-      { cause: new v.ValiError(parsed.issues) },
-    );
-  }
-
-  return parsed.output;
-}
-
-/**
- * Reads the JSON body of a response and checks it against the schema.
- * @throws A {@link CamsClientError} If the body is not JSON or does not match the schema.
- */
-async function readAndParseBody<TSchema extends v.GenericSchema>(
-  schema: TSchema,
-  request: ResponsePromise | Response,
-): Promise<v.InferOutput<TSchema>> {
-  const response = await request;
-  try {
-    return parseBody(schema, await response.json());
-  } catch (error) {
-    throw new CamsClientError(
-      "The Commerce App Management Service sent an answer that is not JSON",
-      { cause: error },
-    );
-  }
-}
-
-/**
- * Finds the extension associated with a workspace.
- *
- * @param httpClient - The {@link CamsHttpClient} to use to make the request.
- * @param params - The workspace to look the extension up by.
- * @param fetchOptions - The {@link Options} to use to make the request.
- *
- * @returns The extension, or `null` when the workspace is not associated.
- * @throws A {@link CommerceSdkValidationError} If the parameters are in the wrong format.
- * @throws An {@link HTTPError} If the status code is not 2XX.
- */
-export async function findExtension(
-  httpClient: CamsHttpClient,
-  params: FindExtensionParams,
-  fetchOptions?: Options,
-) {
-  const { workspaceId } = parseOrThrow(FindExtensionParamsSchema, params);
-
-  const [extension] = await readAndParseBody(
-    ExtensionListSchema,
-    httpClient.get(
-      `v1/workspaces/${encodeURIComponent(workspaceId)}/extensions`,
-      fetchOptions,
-    ),
-  );
-
-  return extension ?? null;
+  return `${extensionPath(extensionId)}/upgrades`;
 }
 
 /**
@@ -117,7 +45,7 @@ export async function findExtension(
  * @throws A {@link CommerceSdkValidationError} If the parameters are in the wrong format.
  * @throws An {@link HTTPError} If the status code is not 2XX.
  */
-export async function planUpgrade(
+export async function previewUpgrade(
   httpClient: CamsHttpClient,
   params: ExtensionParams,
   fetchOptions?: Options,
@@ -144,13 +72,10 @@ export async function planUpgrade(
  */
 export async function startUpgrade(
   httpClient: CamsHttpClient,
-  params: StartUpgradeParams,
+  params: StartParams,
   fetchOptions?: Options,
 ) {
-  const { extensionId, planId } = parseOrThrow(
-    StartUpgradeParamsSchema,
-    params,
-  );
+  const { extensionId, planId } = parseOrThrow(StartParamsSchema, params);
 
   return await readAndParseBody(
     AttemptStatusSchema,
@@ -162,9 +87,51 @@ export async function startUpgrade(
 }
 
 /**
- * Reads the status of an attempt once.
+ * Syncs an upgrade attempt once. When CAMS answers that the attempt is not the open one, reads it
+ * without syncing instead.
  *
- * The request is not retried, because the polling loop is the retry.
+ * The requests are not retried, because the polling loop is the retry.
+ *
+ * @param httpClient - The {@link CamsHttpClient} to use to make the request.
+ * @param params - The extension and the attempt to sync.
+ * @param fetchOptions - The {@link Options} to use to make the request.
+ *
+ * @throws A {@link CommerceSdkValidationError} If the parameters are in the wrong format.
+ * @throws An {@link HTTPError} If the status code is not 2XX.
+ */
+export async function syncUpgradeRun(
+  httpClient: CamsHttpClient,
+  params: RunParams,
+  fetchOptions?: Options,
+) {
+  const { extensionId, runId } = parseOrThrow(RunParamsSchema, params);
+
+  try {
+    return await readAndParseBody(
+      AttemptStatusSchema,
+      httpClient.post(
+        `${upgradesPath(extensionId)}/${encodeURIComponent(runId)}/sync`,
+        { ...fetchOptions, retry: 0 },
+      ),
+    );
+  } catch (error) {
+    if (
+      error instanceof HTTPError &&
+      error.response.status === HTTP_CONFLICT &&
+      (await readAnswer(error.response)).code === "attempt-not-open"
+    ) {
+      return await getUpgradeRun(httpClient, params, {
+        ...fetchOptions,
+        retry: 0,
+      });
+    }
+
+    throw error;
+  }
+}
+
+/**
+ * Reads an upgrade attempt without changing anything.
  *
  * @param httpClient - The {@link CamsHttpClient} to use to make the request.
  * @param params - The extension and the attempt to read.
@@ -173,41 +140,13 @@ export async function startUpgrade(
  * @throws A {@link CommerceSdkValidationError} If the parameters are in the wrong format.
  * @throws An {@link HTTPError} If the status code is not 2XX.
  */
-export async function pollUpgrade(
+export async function getUpgradeRun(
   httpClient: CamsHttpClient,
-  params: FindAttemptParams,
+  params: RunParams,
   fetchOptions?: Options,
 ) {
-  const { extensionId, runId } = parseOrThrow(FindAttemptParamsSchema, params);
-  const attemptStatus = await readAndParseBody(
-    AttemptStatusSchema,
-    httpClient.post(
-      `${upgradesPath(extensionId)}/${encodeURIComponent(runId)}/sync`,
-      { ...fetchOptions, retry: 0 },
-    ),
-  );
+  const { extensionId, runId } = parseOrThrow(RunParamsSchema, params);
 
-  return attemptStatus;
-}
-
-/**
- * Reads the latest upgrade attempt without changing anything. Attempts that ran another operation
- * do not count.
- *
- * @param httpClient - The {@link CamsHttpClient} to use to make the request.
- * @param params - The extension to read the latest attempt of.
- * @param fetchOptions - The {@link Options} to use to make the request.
- *
- * @returns The attempt, or `null` when there is none.
- * @throws A {@link CommerceSdkValidationError} If the parameters are in the wrong format.
- * @throws An {@link HTTPError} If the status code is not 2XX.
- */
-export async function readUpgrade(
-  httpClient: CamsHttpClient,
-  params: FindAttemptParams,
-  fetchOptions?: Options,
-) {
-  const { extensionId, runId } = parseOrThrow(FindAttemptParamsSchema, params);
   return await readAndParseBody(
     AttemptStatusSchema,
     httpClient.get(
@@ -229,19 +168,15 @@ export async function readUpgrade(
  * @throws A {@link CommerceSdkValidationError} If the parameters are in the wrong format.
  * @throws An {@link HTTPError} If the status code is not 2XX.
  */
-export async function readLatestUpgrade(
+export async function getLatestUpgradeRun(
   httpClient: CamsHttpClient,
   params: ExtensionParams,
   fetchOptions?: Options,
 ) {
   const { extensionId } = parseOrThrow(ExtensionParamsSchema, params);
-  const response = await httpClient.get(
-    upgradesPath(extensionId),
-    fetchOptions,
-  );
-  if (response.status === 204) {
-    return null;
-  }
 
-  return await readAndParseBody(AttemptStatusSchema, response);
+  return await readAndParseOptionalBody(
+    AttemptStatusSchema,
+    httpClient.get(upgradesPath(extensionId), fetchOptions),
+  );
 }

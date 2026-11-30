@@ -24,7 +24,7 @@ import {
 } from "#commands/common/cams/report";
 import { describeOutcome, pollUntilSettled } from "#commands/upgrade/poll";
 
-import type { CamsInstanceClient } from "@aio-commerce-sdk/cams-client";
+import type { CamsInstanceApiClient } from "@aio-commerce-sdk/cams-client";
 
 /** How long the watcher waits for a token before it gives up. */
 const TOKEN_TIMEOUT_MS = 30_000;
@@ -38,7 +38,7 @@ export type WatcherArgs = {
 /** Everything the watcher uses from outside, so tests can replace it. */
 export type WatcherDependencies = {
   log: (message: string) => void;
-  createClient: () => Promise<CamsInstanceClient>;
+  createClient: () => Promise<CamsInstanceApiClient>;
   sleep?: (ms: number) => Promise<void>;
 };
 
@@ -108,7 +108,7 @@ export async function runWatcher(
     onRetry: (error) => log(`${error.message}. Trying again.`),
     onStatus: (status) => log(`Status ${status.status}.`),
     poll: () =>
-      client.pollUpgrade({
+      client.syncUpgradeRun({
         extensionId: args.extensionId,
         runId: args.runId,
       }),

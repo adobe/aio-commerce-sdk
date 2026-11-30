@@ -5,15 +5,28 @@ Client of the Commerce App Management Service (CAMS), the service behind app ins
 ## Usage
 
 ```ts
-import { createCamsInstanceClient } from "@aio-commerce-sdk/cams-client";
+import {
+  createCamsInstanceApiClient,
+  createCamsWorkspaceApiClient,
+} from "@aio-commerce-sdk/cams-client";
 
-const client = createCamsInstanceClient(
-  { auth: { getToken: async () => token, orgId: "<ims-org-id>@AdobeOrg" } },
-  { baseUrl: "https://commerce.example.com", env: "saas" },
-);
+const auth = { getToken: async () => token, orgId: "<ims-org-id>@AdobeOrg" };
 
-const plan = await client.planUpgrade({ extensionId: "<extension-id>" });
+const extension = await createCamsWorkspaceApiClient({ auth }).getWorkspaceExtension({
+  workspaceId: "<workspace-id>",
+});
+
+const client = createCamsInstanceApiClient({
+  auth,
+  config: {
+    commerceInstance: { baseUrl: "https://commerce.example.com", env: "saas" },
+  },
+});
+
+const plan = await client.previewUpgrade({ extensionId: "<extension-id>" });
 ```
+
+The workspace client sends no Commerce instance headers. The instance client sends them with every request, as every `/v1/extensions` route needs them. To bind only some endpoints, pass them to `createCustomCamsWorkspaceApiClient` or `createCustomCamsInstanceApiClient`.
 
 ## Contributing
 

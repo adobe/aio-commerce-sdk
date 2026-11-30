@@ -13,7 +13,7 @@
 import { HttpResponse, http } from "msw";
 import { describe, expect, test, vi } from "vitest";
 
-import { CamsHttpClient } from "#http-client";
+import { CamsHttpClient } from "#lib/http-client";
 import { apiServer, setupApiTestLifecycle } from "#test/setup/api";
 
 const BASE_URL = "https://service.example.com";

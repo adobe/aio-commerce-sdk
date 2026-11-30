@@ -12,8 +12,8 @@
 
 import {
   CamsClientError,
-  createCamsInstanceClient,
-  createCamsWorkspaceClient,
+  createCamsInstanceApiClient,
+  createCamsWorkspaceApiClient,
 } from "@aio-commerce-sdk/cams-client";
 import { HttpResponse, http } from "msw";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
@@ -38,8 +38,8 @@ vi.mock("@aio-commerce-sdk/cams-client", async (importOriginal) => {
     await importOriginal<typeof import("@aio-commerce-sdk/cams-client")>();
   return {
     ...original,
-    createCamsInstanceClient: vi.fn(original.createCamsInstanceClient),
-    createCamsWorkspaceClient: vi.fn(original.createCamsWorkspaceClient),
+    createCamsInstanceApiClient: vi.fn(original.createCamsInstanceApiClient),
+    createCamsWorkspaceApiClient: vi.fn(original.createCamsWorkspaceApiClient),
   };
 });
 
@@ -75,26 +75,25 @@ describe("createCamsContext", () => {
   test("creates neither client until its supplier is called", () => {
     const context = createCamsContext();
 
-    expect(createCamsWorkspaceClient).not.toHaveBeenCalled();
-    expect(createCamsInstanceClient).not.toHaveBeenCalled();
+    expect(createCamsWorkspaceApiClient).not.toHaveBeenCalled();
+    expect(createCamsInstanceApiClient).not.toHaveBeenCalled();
 
-    expect(context.createWorkspaceClient()).toHaveProperty("findExtension");
-    expect(createCamsWorkspaceClient).toHaveBeenCalledExactlyOnceWith({
+    expect(context.createWorkspaceClient()).toHaveProperty(
+      "getWorkspaceExtension",
+    );
+    expect(createCamsWorkspaceApiClient).toHaveBeenCalledExactlyOnceWith({
       auth: { getToken: aio.getUserToken, orgId: "ims-org-id" },
       config: { baseUrl: SERVICE },
     });
-    expect(createCamsInstanceClient).not.toHaveBeenCalled();
+    expect(createCamsInstanceApiClient).not.toHaveBeenCalled();
 
     expect(context.createInstanceClient(COMMERCE_INSTANCE)).toHaveProperty(
-      "planUpgrade",
+      "previewUpgrade",
     );
-    expect(createCamsInstanceClient).toHaveBeenCalledExactlyOnceWith(
-      {
-        auth: { getToken: aio.getUserToken, orgId: "ims-org-id" },
-        config: { baseUrl: SERVICE },
-      },
-      COMMERCE_INSTANCE,
-    );
+    expect(createCamsInstanceApiClient).toHaveBeenCalledExactlyOnceWith({
+      auth: { getToken: aio.getUserToken, orgId: "ims-org-id" },
+      config: { baseUrl: SERVICE, commerceInstance: COMMERCE_INSTANCE },
+    });
     expect(aio.getUserToken).not.toHaveBeenCalled();
   });
 
@@ -109,11 +108,11 @@ describe("createCamsContext", () => {
       auth: { getToken, orgId: "ims-org-id" },
       config: { baseUrl: SERVICE },
     };
-    expect(createCamsWorkspaceClient).toHaveBeenCalledWith(params);
-    expect(createCamsInstanceClient).toHaveBeenCalledWith(
-      params,
-      COMMERCE_INSTANCE,
-    );
+    expect(createCamsWorkspaceApiClient).toHaveBeenCalledWith(params);
+    expect(createCamsInstanceApiClient).toHaveBeenCalledWith({
+      ...params,
+      config: { ...params.config, commerceInstance: COMMERCE_INSTANCE },
+    });
     expect(getToken).not.toHaveBeenCalled();
   });
 });
@@ -142,7 +141,7 @@ describe("findWorkspaceExtension", () => {
     ).resolves.toEqual(extension);
 
     expect(context).toEqual(before);
-    expect(createCamsInstanceClient).not.toHaveBeenCalled();
+    expect(createCamsInstanceApiClient).not.toHaveBeenCalled();
     expect(requests).toHaveLength(1);
     expect(requests.at(0)?.headers.get("x-extra")).toBe("preserved");
     expect(requests.at(0)?.headers.get("x-org-id")).toBe("ims-org-id");
@@ -156,7 +155,7 @@ describe("findWorkspaceExtension", () => {
     await expect(
       findWorkspaceExtension(createCamsContext()),
     ).resolves.toBeNull();
-    expect(createCamsInstanceClient).not.toHaveBeenCalled();
+    expect(createCamsInstanceApiClient).not.toHaveBeenCalled();
   });
 });
 
