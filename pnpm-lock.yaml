@@ -390,6 +390,37 @@ importers:
 
   configs/vitest: {}
 
+  packages-private/cams-client:
+    dependencies:
+      '@adobe/aio-commerce-lib-core':
+        specifier: workspace:*
+        version: link:../../packages/aio-commerce-lib-core
+      '@aio-commerce-sdk/runtime-utils':
+        specifier: workspace:*
+        version: link:../runtime-utils
+      ky:
+        specifier: 'catalog:'
+        version: 1.14.3
+      valibot:
+        specifier: 'catalog:'
+        version: 1.5.0(typescript@6.0.3)
+    devDependencies:
+      '@aio-commerce-sdk/config-typedoc':
+        specifier: workspace:*
+        version: link:../../configs/typedoc
+      '@aio-commerce-sdk/config-typescript':
+        specifier: workspace:*
+        version: link:../../configs/typescript
+      '@aio-commerce-sdk/config-vitest':
+        specifier: workspace:*
+        version: link:../../configs/vitest
+      msw:
+        specifier: 'catalog:'
+        version: 3.0.8(@types/node@24.19.4)(graphql@16.15.0)(supports-color@8.1.1)(typescript@6.0.3)(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+
   packages-private/runtime-utils:
     dependencies:
       '@adobe/aio-commerce-lib-core':
@@ -670,6 +701,9 @@ importers:
       '@adobe/aio-lib-files':
         specifier: 'catalog:'
         version: 4.1.4(supports-color@8.1.1)
+      '@aio-commerce-sdk/cams-client':
+        specifier: workspace:*
+        version: link:../../packages-private/cams-client
       '@aio-commerce-sdk/config-tsdown':
         specifier: workspace:*
         version: link:../../configs/tsdown
@@ -7102,7 +7136,7 @@ snapshots:
 
   '@types/set-cookie-parser@2.4.10':
     dependencies:
-      '@types/node': 24.19.4
+      '@types/node': 25.9.12
 
   '@types/ssri@7.1.5':
     dependencies:

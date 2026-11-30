@@ -10,6 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
+import { CamsConflictError } from "@aio-commerce-sdk/cams-client";
 import {
   getTempLogPath,
   spawnDetached,
@@ -26,7 +27,6 @@ import {
   findWorkspaceExtension,
   requireCommerceInstance,
 } from "#commands/common/cams/context";
-import { CamsConflictError } from "#commands/common/cams/errors";
 import { reportFailure } from "#commands/common/cams/report";
 import { noticeInterrupt } from "#commands/hooks/post-app-deploy/interrupt";
 import {
@@ -36,8 +36,11 @@ import {
 } from "#commands/upgrade/poll";
 import { parseCommerceAppConfig } from "#config/lib/parser";
 
-import type { CamsInstanceClient } from "#commands/common/cams/api-client";
-import type { AttemptStatus, UpgradePlan } from "#commands/common/cams/schema";
+import type {
+  AttemptStatus,
+  CamsInstanceClient,
+  UpgradePlan,
+} from "@aio-commerce-sdk/cams-client";
 import type { InterruptNotice } from "#commands/hooks/post-app-deploy/interrupt";
 
 /** The codes that end the hook without an upgrade and without an error. */

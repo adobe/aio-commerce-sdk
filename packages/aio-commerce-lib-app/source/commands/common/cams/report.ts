@@ -11,9 +11,8 @@
  */
 
 import { CommerceSdkValidationError } from "@adobe/aio-commerce-lib-core/error";
+import { CamsClientError } from "@aio-commerce-sdk/cams-client";
 import { consola } from "consola";
-
-import { CamsClientError } from "#commands/common/cams/errors";
 
 /** How many causes {@link findCamsError} follows. */
 const MAX_CAUSE_DEPTH = 5;

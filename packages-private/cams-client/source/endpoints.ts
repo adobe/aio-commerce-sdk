@@ -13,7 +13,7 @@
 import { parseOrThrow } from "@aio-commerce-sdk/runtime-utils/valibot";
 import * as v from "valibot";
 
-import { CamsClientError } from "#commands/common/cams/errors";
+import { CamsClientError } from "#errors";
 import {
   AttemptStatusSchema,
   ExtensionListSchema,
@@ -22,17 +22,17 @@ import {
   FindExtensionParamsSchema,
   StartUpgradeParamsSchema,
   UpgradePlanAnswerSchema,
-} from "#commands/common/cams/schema";
+} from "#schema";
 
 import type { CommerceSdkValidationError } from "@adobe/aio-commerce-lib-core/error";
 import type { HTTPError, Options, ResponsePromise } from "ky";
-import type { CamsHttpClient } from "#commands/common/cams/http-client";
+import type { CamsHttpClient } from "#http-client";
 import type {
   ExtensionParams,
   FindAttemptParams,
   FindExtensionParams,
   StartUpgradeParams,
-} from "#commands/common/cams/schema";
+} from "#schema";
 
 /** The path of the upgrades of an extension, relative to the base URL. */
 function upgradesPath(extensionId: string) {

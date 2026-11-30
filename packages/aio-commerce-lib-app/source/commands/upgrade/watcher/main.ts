@@ -24,7 +24,7 @@ import {
 } from "#commands/common/cams/report";
 import { describeOutcome, pollUntilSettled } from "#commands/upgrade/poll";
 
-import type { CamsInstanceClient } from "#commands/common/cams/api-client";
+import type { CamsInstanceClient } from "@aio-commerce-sdk/cams-client";
 
 /** How long the watcher waits for a token before it gives up. */
 const TOKEN_TIMEOUT_MS = 30_000;

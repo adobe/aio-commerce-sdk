@@ -18,15 +18,12 @@ import { describe, expect, test } from "vitest";
 import {
   createCamsInstanceClient,
   createCamsWorkspaceClient,
-} from "#commands/common/cams/api-client";
-import {
-  CamsClientError,
-  CamsConflictError,
-} from "#commands/common/cams/errors";
+} from "#api-client";
+import { CamsClientError, CamsConflictError } from "#errors";
 import { apiServer, setupApiTestLifecycle } from "#test/setup/api";
 
 import type { Options } from "ky";
-import type { AssociatedCommerceData } from "#management/association/types";
+import type { CommerceInstance } from "#http-client";
 
 const BASE_URL = "https://service.example.com";
 const EXTENSIONS = `${BASE_URL}/v1/extensions`;
@@ -35,15 +32,15 @@ const UPGRADES = `${EXTENSIONS}/ext-1/upgrades`;
 const UPGRADE_PREVIEW = `${UPGRADES}/preview`;
 const STATUS_URL = `${UPGRADES}/run-1/sync`;
 
-const ORG = { id: "org-id", ims_org_id: "ims-org-id", name: "org-name" };
+const ORG_ID = "ims-org-id";
 const RUNNING = { id: "run-1", status: "in-progress" };
 const IDS = { extensionId: "ext-1", runId: "run-1" };
 const COMMERCE_INSTANCE = {
   baseUrl: "https://commerce.example.com",
   env: "paas",
-} satisfies AssociatedCommerceData;
+} satisfies CommerceInstance;
 const CLIENT_PARAMS = {
-  auth: { getToken: async () => "user-token", org: ORG },
+  auth: { getToken: async () => "user-token", orgId: ORG_ID },
   config: { baseUrl: BASE_URL },
 };
 
@@ -51,7 +48,7 @@ setupApiTestLifecycle();
 
 function createClient(
   fetchOptions?: Options,
-  commerceInstance: AssociatedCommerceData = COMMERCE_INSTANCE,
+  commerceInstance: CommerceInstance = COMMERCE_INSTANCE,
 ) {
   return createCamsInstanceClient(
     { ...CLIENT_PARAMS, fetchOptions },

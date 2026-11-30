@@ -13,22 +13,18 @@
 import { CommerceSdkValidationError } from "@adobe/aio-commerce-lib-core/error";
 import { HTTPError, TimeoutError } from "ky";
 
-import { CAMS_REQUEST_TIMEOUT_MS } from "#commands/common/cams/config";
-import * as endpoints from "#commands/common/cams/endpoints";
-import {
-  CamsClientError,
-  readAnswer,
-  toCamsResponseError,
-} from "#commands/common/cams/errors";
-import { CamsHttpClient } from "#commands/common/cams/http-client";
+import { CAMS_REQUEST_TIMEOUT_MS } from "#config";
+import * as endpoints from "#endpoints";
+import { CamsClientError, readAnswer, toCamsResponseError } from "#errors";
+import { CamsHttpClient } from "#http-client";
 
 import type { Options } from "ky";
 import type {
   CamsHttpClientConfig,
   CamsHttpClientParams,
-} from "#commands/common/cams/http-client";
-import type { AssociatedCommerceData } from "#management/association/types";
-import type { FindAttemptParams } from "./schema";
+  CommerceInstance,
+} from "#http-client";
+import type { FindAttemptParams } from "#schema";
 
 /** Connection options shared by workspace and instance clients. */
 type CamsClientParams = Omit<CamsHttpClientParams, "config"> & {
@@ -123,7 +119,7 @@ export function createCamsWorkspaceClient(params: CamsClientParams) {
  */
 export function createCamsInstanceClient(
   params: CamsClientParams,
-  commerceInstance: AssociatedCommerceData,
+  commerceInstance: CommerceInstance,
 ) {
   const httpClient = new CamsHttpClient({
     ...params,

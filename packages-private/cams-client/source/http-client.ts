@@ -13,23 +13,28 @@
 import { stringifyError } from "@adobe/aio-commerce-lib-core/error";
 import ky, { HTTPError } from "ky";
 
-import {
-  CAMS_REQUEST_TIMEOUT_MS,
-  PROD_CAMS_URL,
-} from "#commands/common/cams/config";
-import { CamsClientError } from "#commands/common/cams/errors";
+import { CAMS_REQUEST_TIMEOUT_MS, PROD_CAMS_URL } from "#config";
+import { CamsClientError } from "#errors";
 
-import type { AioProjectConfig } from "@aio-commerce-sdk/scripting-utils/aio";
+import type { CommerceEnv } from "@adobe/aio-commerce-lib-core/commerce";
 import type { KyInstance, KyRequest, Options } from "ky";
-import type { AssociatedCommerceData } from "#management/association/types";
 
 /** Defines the authentication of a CAMS request: the user token and the organization. */
 export type CamsAuth = {
   /** Called before every request, so a long-lived caller always sends a fresh IMS user token. */
   getToken: () => Promise<string>;
 
-  /** The organization of the current project. */
-  org: AioProjectConfig["org"];
+  /** The IMS organization ID sent with every request. */
+  orgId: string;
+};
+
+/** The Commerce instance a CAMS request acts on. */
+export type CommerceInstance = {
+  /** Commerce API base URL. */
+  baseUrl: string;
+
+  /** Deployment type of the Commerce instance. */
+  env: CommerceEnv;
 };
 
 /** Defines the configuration required to build a CAMS HTTP client. */
@@ -41,7 +46,7 @@ export type CamsHttpClientConfig = {
   baseUrl?: string;
 
   /** The Commerce instance headers to send with CAMS requests. */
-  commerceInstance?: AssociatedCommerceData;
+  commerceInstance?: CommerceInstance;
 };
 
 /** Defines the parameters required to build an HTTP client for CAMS. */
@@ -69,10 +74,7 @@ const COMMERCE_ENV_HEADER = "x-ac-env";
  *
  * @throws A {@link CamsClientError} If the token cannot be read.
  */
-function buildAuthHook(
-  auth: CamsAuth,
-  commerceInstance?: AssociatedCommerceData,
-) {
+function buildAuthHook(auth: CamsAuth, commerceInstance?: CommerceInstance) {
   return async (request: KyRequest) => {
     let token: string;
     try {
@@ -82,7 +84,7 @@ function buildAuthHook(
     }
 
     request.headers.set("Authorization", `Bearer ${token}`);
-    request.headers.set(ORG_HEADER, auth.org.ims_org_id);
+    request.headers.set(ORG_HEADER, auth.orgId);
     if (commerceInstance) {
       request.headers.set(COMMERCE_URL_HEADER, commerceInstance.baseUrl);
       request.headers.set(COMMERCE_ENV_HEADER, commerceInstance.env);

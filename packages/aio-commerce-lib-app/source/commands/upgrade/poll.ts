@@ -13,11 +13,10 @@
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { stringifyError } from "@adobe/aio-commerce-lib-core/error";
+import { CamsClientError } from "@aio-commerce-sdk/cams-client";
 import { colors } from "consola/utils";
 
-import { CamsClientError } from "#commands/common/cams/errors";
-
-import type { AttemptStatus } from "#commands/common/cams/schema";
+import type { AttemptStatus } from "@aio-commerce-sdk/cams-client";
 
 /** How long to wait between two polls. */
 export const POLL_INTERVAL_MS = 2000;

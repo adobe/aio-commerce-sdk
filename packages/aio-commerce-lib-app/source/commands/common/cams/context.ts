@@ -11,24 +11,24 @@
  */
 
 import {
+  CamsClientError,
+  createCamsInstanceClient,
+  createCamsWorkspaceClient,
+} from "@aio-commerce-sdk/cams-client";
+import {
   getAioCliEnv,
   getAioProjectContext,
   getUserToken,
 } from "@aio-commerce-sdk/scripting-utils/aio";
 
-import {
-  createCamsInstanceClient,
-  createCamsWorkspaceClient,
-} from "#commands/common/cams/api-client";
 import { resolveCamsBaseUrl } from "#commands/common/cams/config";
-import { CamsClientError } from "#commands/common/cams/errors";
 
-import type { Options } from "ky";
 import type {
   CamsInstanceClient,
   CamsWorkspaceClient,
-} from "#commands/common/cams/api-client";
-import type { Extension } from "#commands/common/cams/schema";
+  Extension,
+} from "@aio-commerce-sdk/cams-client";
+import type { Options } from "ky";
 import type { AssociatedCommerceData } from "#management/association/types";
 
 /** What a command needs to talk to CAMS about the current workspace. */
@@ -51,7 +51,7 @@ export function createCamsContext(
   const { project } = getAioProjectContext();
   const baseUrl = resolveCamsBaseUrl(getAioCliEnv());
   const params = {
-    auth: { getToken, org: project.org },
+    auth: { getToken, orgId: project.org.ims_org_id },
     config: { baseUrl },
   };
 

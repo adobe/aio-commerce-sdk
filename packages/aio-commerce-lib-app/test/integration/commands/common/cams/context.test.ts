@@ -10,20 +10,20 @@
  * governing permissions and limitations under the License.
  */
 
+import {
+  CamsClientError,
+  createCamsInstanceClient,
+  createCamsWorkspaceClient,
+} from "@aio-commerce-sdk/cams-client";
 import { HttpResponse, http } from "msw";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
-import {
-  createCamsInstanceClient,
-  createCamsWorkspaceClient,
-} from "#commands/common/cams/api-client";
 import { CAMS_URL_ENV_VAR } from "#commands/common/cams/config";
 import {
   createCamsContext,
   findWorkspaceExtension,
   requireCommerceInstance,
 } from "#commands/common/cams/context";
-import { CamsClientError } from "#commands/common/cams/errors";
 import { apiServer, setupApiTestLifecycle } from "#test/setup/api";
 
 const aio = vi.hoisted(() => ({
@@ -33,9 +33,9 @@ const aio = vi.hoisted(() => ({
 }));
 
 vi.mock("@aio-commerce-sdk/scripting-utils/aio", () => aio);
-vi.mock("#commands/common/cams/api-client", async (importOriginal) => {
+vi.mock("@aio-commerce-sdk/cams-client", async (importOriginal) => {
   const original =
-    await importOriginal<typeof import("#commands/common/cams/api-client")>();
+    await importOriginal<typeof import("@aio-commerce-sdk/cams-client")>();
   return {
     ...original,
     createCamsInstanceClient: vi.fn(original.createCamsInstanceClient),
@@ -80,7 +80,7 @@ describe("createCamsContext", () => {
 
     expect(context.createWorkspaceClient()).toHaveProperty("findExtension");
     expect(createCamsWorkspaceClient).toHaveBeenCalledExactlyOnceWith({
-      auth: { getToken: aio.getUserToken, org: PROJECT.org },
+      auth: { getToken: aio.getUserToken, orgId: "ims-org-id" },
       config: { baseUrl: SERVICE },
     });
     expect(createCamsInstanceClient).not.toHaveBeenCalled();
@@ -90,7 +90,7 @@ describe("createCamsContext", () => {
     );
     expect(createCamsInstanceClient).toHaveBeenCalledExactlyOnceWith(
       {
-        auth: { getToken: aio.getUserToken, org: PROJECT.org },
+        auth: { getToken: aio.getUserToken, orgId: "ims-org-id" },
         config: { baseUrl: SERVICE },
       },
       COMMERCE_INSTANCE,
@@ -106,7 +106,7 @@ describe("createCamsContext", () => {
     context.createInstanceClient(COMMERCE_INSTANCE);
 
     const params = {
-      auth: { getToken, org: PROJECT.org },
+      auth: { getToken, orgId: "ims-org-id" },
       config: { baseUrl: SERVICE },
     };
     expect(createCamsWorkspaceClient).toHaveBeenCalledWith(params);

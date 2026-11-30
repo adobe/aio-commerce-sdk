@@ -11,13 +11,13 @@
  */
 
 import { CommerceSdkValidationError } from "@adobe/aio-commerce-lib-core/error";
-import { consola } from "consola";
-import { beforeEach, describe, expect, test, vi } from "vitest";
-
 import {
   CamsClientError,
   CamsConflictError,
-} from "#commands/common/cams/errors";
+} from "@aio-commerce-sdk/cams-client";
+import { consola } from "consola";
+import { beforeEach, describe, expect, test, vi } from "vitest";
+
 import {
   describeCamsFailure,
   findCamsError,

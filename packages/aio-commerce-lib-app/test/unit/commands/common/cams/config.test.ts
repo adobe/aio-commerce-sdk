@@ -10,13 +10,12 @@
  * governing permissions and limitations under the License.
  */
 
+import { PROD_CAMS_URL, STAGE_CAMS_URL } from "@aio-commerce-sdk/cams-client";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
 import {
   CAMS_URL_ENV_VAR,
-  PROD_CAMS_URL,
   resolveCamsBaseUrl,
-  STAGE_CAMS_URL,
 } from "#commands/common/cams/config";
 
 describe("resolveCamsBaseUrl", () => {

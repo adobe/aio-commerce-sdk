@@ -12,9 +12,9 @@
 
 import { stripVTControlCharacters } from "node:util";
 
+import { CamsClientError } from "@aio-commerce-sdk/cams-client";
 import { describe, expect, test, vi } from "vitest";
 
-import { CamsClientError } from "#commands/common/cams/errors";
 import {
   describeOutcome,
   MAX_CONSECUTIVE_FAILURES,
@@ -22,7 +22,7 @@ import {
   whenStatusChanges,
 } from "#commands/upgrade/poll";
 
-import type { AttemptStatus } from "#commands/common/cams/schema";
+import type { AttemptStatus } from "@aio-commerce-sdk/cams-client";
 import type { PollResult } from "#commands/upgrade/poll";
 
 /** A sleep that does not wait and records the intervals it was asked for. */

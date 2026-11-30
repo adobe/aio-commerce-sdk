@@ -12,10 +12,10 @@
 
 import { stripVTControlCharacters } from "node:util";
 
+import { createCamsInstanceClient } from "@aio-commerce-sdk/cams-client";
 import { HttpResponse, http } from "msw";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
-import { createCamsInstanceClient } from "#commands/common/cams/api-client";
 import { CAMS_URL_ENV_VAR } from "#commands/common/cams/config";
 import { exec, runWatcher } from "#commands/upgrade/watcher/main";
 import { apiServer, setupApiTestLifecycle } from "#test/setup/api";
@@ -94,7 +94,7 @@ describe("runWatcher", () => {
       {
         auth: {
           getToken: async () => "token",
-          org: { id: "o", ims_org_id: "i", name: "n" },
+          orgId: "i",
         },
         config: { baseUrl: SERVICE },
       },

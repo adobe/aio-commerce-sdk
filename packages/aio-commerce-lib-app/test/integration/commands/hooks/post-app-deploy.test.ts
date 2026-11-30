@@ -13,12 +13,12 @@
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { CamsConflictError } from "@aio-commerce-sdk/cams-client";
 import { consola } from "consola";
 import { HttpResponse, http } from "msw";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { CAMS_URL_ENV_VAR } from "#commands/common/cams/config";
-import { CamsConflictError } from "#commands/common/cams/errors";
 import { exec, run } from "#commands/hooks/post-app-deploy/main";
 import { createMockConfig } from "#test/fixtures/config";
 import {

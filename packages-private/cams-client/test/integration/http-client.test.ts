@@ -13,11 +13,11 @@
 import { HttpResponse, http } from "msw";
 import { describe, expect, test, vi } from "vitest";
 
-import { CamsHttpClient } from "#commands/common/cams/http-client";
+import { CamsHttpClient } from "#http-client";
 import { apiServer, setupApiTestLifecycle } from "#test/setup/api";
 
 const BASE_URL = "https://service.example.com";
-const ORG = { id: "org-id", ims_org_id: "ims-org-id", name: "org-name" };
+const ORG_ID = "ims-org-id";
 
 setupApiTestLifecycle();
 
@@ -36,7 +36,7 @@ describe("CamsHttpClient", () => {
       .mockResolvedValueOnce("second");
 
     const client = new CamsHttpClient({
-      auth: { getToken, org: ORG },
+      auth: { getToken, orgId: ORG_ID },
       config: { baseUrl: BASE_URL },
       fetchOptions: { headers: { "x-extra": "1" } },
     });
@@ -62,7 +62,7 @@ describe("CamsHttpClient", () => {
       }),
     );
     const client = new CamsHttpClient({
-      auth: { getToken: async () => "token", org: ORG },
+      auth: { getToken: async () => "token", orgId: ORG_ID },
       config: {
         baseUrl: BASE_URL,
         commerceInstance: {
@@ -88,7 +88,7 @@ describe("CamsHttpClient", () => {
     const getToken = vi.fn().mockRejectedValue(cause);
 
     const client = new CamsHttpClient({
-      auth: { getToken, org: ORG },
+      auth: { getToken, orgId: ORG_ID },
       config: { baseUrl: BASE_URL },
     });
 

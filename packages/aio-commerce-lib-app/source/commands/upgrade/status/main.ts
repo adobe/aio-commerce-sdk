@@ -20,8 +20,10 @@ import {
 import { reportFailure } from "#commands/common/cams/report";
 import { describeOutcome, isSettled } from "#commands/upgrade/poll";
 
-import type { CamsInstanceClient } from "#commands/common/cams/api-client";
-import type { AttemptStatus } from "#commands/common/cams/schema";
+import type {
+  AttemptStatus,
+  CamsInstanceClient,
+} from "@aio-commerce-sdk/cams-client";
 
 /** The command line of `upgrade status`. */
 export type StatusOptions = {

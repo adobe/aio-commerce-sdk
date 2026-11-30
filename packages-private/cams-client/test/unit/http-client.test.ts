@@ -13,11 +13,8 @@
 import ky from "ky";
 import { describe, expect, test, vi } from "vitest";
 
-import {
-  CAMS_REQUEST_TIMEOUT_MS,
-  PROD_CAMS_URL,
-} from "#commands/common/cams/config";
-import { CamsHttpClient } from "#commands/common/cams/http-client";
+import { CAMS_REQUEST_TIMEOUT_MS, PROD_CAMS_URL } from "#config";
+import { CamsHttpClient } from "#http-client";
 
 vi.mock("ky", async (importOriginal) => {
   const original = await importOriginal<typeof import("ky")>();
@@ -33,12 +30,12 @@ vi.mock("ky", async (importOriginal) => {
   };
 });
 
-const ORG = { id: "org-id", ims_org_id: "ims-org-id", name: "org-name" };
+const ORG_ID = "ims-org-id";
 
 describe("CamsHttpClient", () => {
   test("uses the production host when the config has no base URL", () => {
     const client = new CamsHttpClient({
-      auth: { getToken: async () => "token", org: ORG },
+      auth: { getToken: async () => "token", orgId: ORG_ID },
     });
 
     expect(client.config.baseUrl).toBe(PROD_CAMS_URL);
@@ -46,7 +43,7 @@ describe("CamsHttpClient", () => {
 
   test("creates the HTTP client with a 60 second timeout", () => {
     const client = new CamsHttpClient({
-      auth: { getToken: async () => "token", org: ORG },
+      auth: { getToken: async () => "token", orgId: ORG_ID },
     });
 
     expect(client).toBeDefined();

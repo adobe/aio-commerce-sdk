@@ -10,6 +10,8 @@
  * governing permissions and limitations under the License.
  */
 
+import { PROD_CAMS_URL, STAGE_CAMS_URL } from "@aio-commerce-sdk/cams-client";
+
 import type { AioCliEnv } from "@aio-commerce-sdk/scripting-utils/aio";
 
 /** Environment variable that overrides the CAMS base URL. */
@@ -17,21 +19,6 @@ export const CAMS_URL_ENV_VAR = "AIO_COMMERCE_APP_MANAGEMENT_SERVICE_URL";
 
 /** Environment variable that selects the AIO CLI environment. */
 export const AIO_CLI_ENV_VAR = "AIO_CLI_ENV";
-
-/** The CAMS host for the stage environment. */
-export const STAGE_CAMS_URL =
-  "https://app-management-stage.api.commerce.adobe.com";
-
-/** The CAMS host for the production environment. */
-export const PROD_CAMS_URL = "https://app-management.api.commerce.adobe.com";
-
-/**
- * The time in milliseconds a CAMS request may take before it fails with a timeout.
- *
- * CAMS calls the app on Adobe I/O Runtime for some requests, for example to plan an upgrade, and a
- * cold start after a deploy can take longer than ky's 10 second default.
- */
-export const CAMS_REQUEST_TIMEOUT_MS = 60_000;
 
 const URL_SCHEME_PATTERN = /^[hH][tT][tT][pP][sS]?:\/\//u;
 
