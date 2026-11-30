@@ -10,18 +10,12 @@
  * governing permissions and limitations under the License.
  */
 
-import type * as v from "valibot";
-import type {
-  UninstallationResultSchema,
-  UninstallationStartedSchema,
-} from "./schema";
+import * as v from "valibot";
 
-/** The run of an uninstallation started without a plan. */
-export type UninstallationStarted = v.InferOutput<
-  typeof UninstallationStartedSchema
->;
+import { PlanSchema, ValidationSchema } from "#lib/schema";
 
-/** An uninstallation without a plan that finished without a run. */
-export type UninstallationResult = v.InferOutput<
-  typeof UninstallationResultSchema
->;
+/** The plan of an installation with its validation, or only the validation of an app without plans. */
+export const InstallationPreviewSchema = v.object({
+  ...ValidationSchema.entries,
+  plan: v.optional(PlanSchema),
+});

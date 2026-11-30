@@ -20,7 +20,6 @@ import {
   serveNoContent,
 } from "#test/fixtures/clients";
 import {
-  EXTENSION,
   LEGACY_RUN,
   PLAN_PREVIEW,
   RUN,
@@ -175,67 +174,6 @@ describe("previewUninstallation", () => {
 
     await expect(
       client.previewUninstallation({ extensionId: "ext-1" }),
-    ).rejects.toThrow("unexpected answer");
-  });
-});
-
-describe("startInstallationWithoutPlan", () => {
-  test("posts without a body and returns the run of a 202", async () => {
-    const received = serveJson({ installation: LEGACY_RUN }, 202);
-
-    await expect(
-      client.startInstallationWithoutPlan({ extensionId: "ext-1" }),
-    ).resolves.toEqual({ installation: LEGACY_RUN });
-    expect(received.request).toMatchObject({
-      body: "",
-      method: "POST",
-      path: "/v1/extensions/ext-1/installation",
-    });
-    expect(received.request?.headers.get("x-ac-env")).toBe("paas");
-  });
-
-  test("returns the installed extension of a 200", async () => {
-    serveJson(EXTENSION);
-
-    await expect(
-      client.startInstallationWithoutPlan({ extensionId: "ext-1" }),
-    ).resolves.toEqual(EXTENSION);
-  });
-});
-
-describe("startUninstallationWithoutPlan", () => {
-  test("posts without a body and returns the run of a 202", async () => {
-    const received = serveJson({ uninstallation: LEGACY_RUN }, 202);
-
-    await expect(
-      client.startUninstallationWithoutPlan({ extensionId: "ext-1" }),
-    ).resolves.toEqual({ uninstallation: LEGACY_RUN });
-    expect(received.request).toMatchObject({
-      body: "",
-      method: "POST",
-      path: "/v1/extensions/ext-1/uninstallation",
-    });
-    expect(received.request?.headers.get("x-ac-url")).toBe(
-      "https://commerce.example.com",
-    );
-  });
-
-  test("returns the uninstalled extension of a 200", async () => {
-    const answer = {
-      extension: { ...EXTENSION, currentStatus: "UNINSTALLED" },
-    };
-    serveJson(answer);
-
-    await expect(
-      client.startUninstallationWithoutPlan({ extensionId: "ext-1" }),
-    ).resolves.toEqual(answer);
-  });
-
-  test("rejects a 202 without the run", async () => {
-    serveJson({ installation: LEGACY_RUN }, 202);
-
-    await expect(
-      client.startUninstallationWithoutPlan({ extensionId: "ext-1" }),
     ).rejects.toThrow("unexpected answer");
   });
 });

@@ -10,7 +10,6 @@
  * governing permissions and limitations under the License.
  */
 
-import { HTTP_ACCEPTED } from "@adobe/aio-commerce-lib-core/responses";
 import { parseOrThrow } from "@aio-commerce-sdk/common-utils/valibot";
 
 import { extensionPath } from "#lib/paths";
@@ -22,11 +21,6 @@ import {
   RunStatusSchema,
   StartParamsSchema,
 } from "#lib/schema";
-
-import {
-  UninstallationResultSchema,
-  UninstallationStartedSchema,
-} from "./schema";
 
 import type { CommerceSdkValidationError } from "@adobe/aio-commerce-lib-core/error";
 import type { HTTPError, Options } from "ky";
@@ -87,36 +81,6 @@ export async function startUninstallation(
       json: { planId },
     }),
   );
-}
-
-/**
- * Uninstalls an app without a plan. It never unassociates the extension.
- *
- * @param httpClient - The {@link CamsHttpClient} to use to make the request.
- * @param params - The extension to uninstall.
- * @param fetchOptions - The {@link Options} to use to make the request.
- *
- * @returns The run to sync when the uninstallation runs, or the uninstalled extension when it
- * finished without a run.
- * @throws A {@link CommerceSdkValidationError} If the parameters are in the wrong format.
- * @throws An {@link HTTPError} If the status code is not 2XX.
- */
-export async function startUninstallationWithoutPlan(
-  httpClient: CamsHttpClient,
-  params: ExtensionParams,
-  fetchOptions?: Options,
-) {
-  const { extensionId } = parseOrThrow(ExtensionParamsSchema, params);
-  const response = await httpClient.post(
-    uninstallationPath(extensionId),
-    fetchOptions,
-  );
-
-  if (response.status === HTTP_ACCEPTED) {
-    return await readAndParseBody(UninstallationStartedSchema, response);
-  }
-
-  return await readAndParseBody(UninstallationResultSchema, response);
 }
 
 /**

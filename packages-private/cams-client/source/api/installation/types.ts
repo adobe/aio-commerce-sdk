@@ -10,17 +10,10 @@
  * governing permissions and limitations under the License.
  */
 
-import * as v from "valibot";
-
-import { PlanSchema, RunStatusSchema, ValidationSchema } from "#lib/schema";
+import type * as v from "valibot";
+import type { InstallationPreviewSchema } from "./schema";
 
 /** The plan of an installation with its validation, or only the validation of an app without plans. */
-export const InstallationPreviewSchema = v.object({
-  ...ValidationSchema.entries,
-  plan: v.optional(PlanSchema),
-});
-
-/** The run of an installation started without a plan. */
-export const InstallationStartedSchema = v.object({
-  installation: RunStatusSchema,
-});
+export type InstallationPreview = v.InferOutput<
+  typeof InstallationPreviewSchema
+>;

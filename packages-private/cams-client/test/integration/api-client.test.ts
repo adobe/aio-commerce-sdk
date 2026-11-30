@@ -258,9 +258,7 @@ describe("the Commerce instance", () => {
       "previewUninstallation",
       "previewUpgrade",
       "startInstallation",
-      "startInstallationWithoutPlan",
       "startUninstallation",
-      "startUninstallationWithoutPlan",
       "startUpgrade",
       "syncExtensionScopes",
       "syncInstallationRun",
@@ -847,8 +845,6 @@ describe("parameters", () => {
     previewInstallation: () => client.previewInstallation({ extensionId: "" }),
     startInstallation: () =>
       client.startInstallation({ extensionId: "e", planId: "" }),
-    startInstallationWithoutPlan: () =>
-      client.startInstallationWithoutPlan({ extensionId: "" }),
     syncInstallationRun: () =>
       client.syncInstallationRun({ extensionId: "e", runId: "" }),
     getInstallationRun: () =>
@@ -857,8 +853,6 @@ describe("parameters", () => {
       client.previewUninstallation({ extensionId: "" }),
     startUninstallation: () =>
       client.startUninstallation({ extensionId: "", planId: "p" }),
-    startUninstallationWithoutPlan: () =>
-      client.startUninstallationWithoutPlan({ extensionId: "" }),
     syncUninstallationRun: () =>
       client.syncUninstallationRun({ extensionId: "", runId: "r" }),
     getUninstallationRun: () =>

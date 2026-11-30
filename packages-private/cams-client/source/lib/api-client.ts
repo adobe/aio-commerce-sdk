@@ -13,10 +13,10 @@
 import { CommerceSdkValidationError } from "@adobe/aio-commerce-lib-core/error";
 import { HTTPError, TimeoutError } from "ky";
 
-import * as associationEndpoints from "#api/associations/endpoints";
+import * as associationEndpoints from "#api/association/endpoints";
 import * as extensionEndpoints from "#api/extensions/endpoints";
-import * as installationEndpoints from "#api/installations/endpoints";
-import * as uninstallationEndpoints from "#api/uninstallations/endpoints";
+import * as installationEndpoints from "#api/installation/endpoints";
+import * as uninstallationEndpoints from "#api/uninstallation/endpoints";
 import * as upgradeEndpoints from "#api/upgrades/endpoints";
 import { getWorkspaceExtension } from "#api/workspaces/endpoints";
 import { CAMS_REQUEST_TIMEOUT_MS } from "#lib/config";

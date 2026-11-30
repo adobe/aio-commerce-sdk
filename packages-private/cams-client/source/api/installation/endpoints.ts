@@ -10,10 +10,8 @@
  * governing permissions and limitations under the License.
  */
 
-import { HTTP_ACCEPTED } from "@adobe/aio-commerce-lib-core/responses";
 import { parseOrThrow } from "@aio-commerce-sdk/common-utils/valibot";
 
-import { ExtensionSchema } from "#api/extensions/schema";
 import { extensionPath } from "#lib/paths";
 import { readAndParseBody, readAndParseOptionalBody } from "#lib/response";
 import {
@@ -23,7 +21,7 @@ import {
   StartParamsSchema,
 } from "#lib/schema";
 
-import { InstallationPreviewSchema, InstallationStartedSchema } from "./schema";
+import { InstallationPreviewSchema } from "./schema";
 
 import type { CommerceSdkValidationError } from "@adobe/aio-commerce-lib-core/error";
 import type { HTTPError, Options } from "ky";
@@ -85,36 +83,6 @@ export async function startInstallation(
       json: { planId },
     }),
   );
-}
-
-/**
- * Installs an app that has no installation plan.
- *
- * @param httpClient - The {@link CamsHttpClient} to use to make the request.
- * @param params - The extension to install.
- * @param fetchOptions - The {@link Options} to use to make the request.
- *
- * @returns The run to sync when the installation runs, or the installed extension when it finished
- * without a run.
- * @throws A {@link CommerceSdkValidationError} If the parameters are in the wrong format.
- * @throws An {@link HTTPError} If the status code is not 2XX.
- */
-export async function startInstallationWithoutPlan(
-  httpClient: CamsHttpClient,
-  params: ExtensionParams,
-  fetchOptions?: Options,
-) {
-  const { extensionId } = parseOrThrow(ExtensionParamsSchema, params);
-  const response = await httpClient.post(
-    installationPath(extensionId),
-    fetchOptions,
-  );
-
-  if (response.status === HTTP_ACCEPTED) {
-    return await readAndParseBody(InstallationStartedSchema, response);
-  }
-
-  return await readAndParseBody(ExtensionSchema, response);
 }
 
 /**
