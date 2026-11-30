@@ -10,8 +10,6 @@
  * governing permissions and limitations under the License.
  */
 
-import util from "node:util";
-
 import * as v from "valibot";
 
 const BRAND_KEY: unique symbol = Symbol.for(
@@ -200,11 +198,16 @@ export abstract class CommerceSdkErrorBase extends Error {
   }
 
   /**
-   * Returns a pretty string representation of the error.
+   * Returns a pretty string representation of the error. Outside Node.js, or on Node.js versions without `process.getBuiltinModule`, it returns the plain `Error` string.
    * @param inspect - Whether to inspect the error (returns a more detailed string, useful for debugging).
    */
   public toString(inspect = true) {
-    if (inspect) {
+    // A static `node:util` import would stop this module from loading in browsers.
+    const util = inspect
+      ? globalThis.process?.getBuiltinModule?.("node:util")
+      : undefined;
+
+    if (util) {
       // This returns a pretty-printed string with more details than `toString`
       return util.inspect(this, {
         colors: true,

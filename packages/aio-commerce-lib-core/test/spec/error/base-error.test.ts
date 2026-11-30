@@ -240,6 +240,16 @@ describe("CommerceSdkErrorBase", () => {
       expect(string).toBe("TestError: Test error");
     });
 
+    it("should return simple string when node:util is unavailable", () => {
+      const error = new TestError("Test error", { traceId: "trace-123" });
+
+      vi.stubGlobal("process", undefined);
+      const string = error.toString();
+      vi.unstubAllGlobals();
+
+      expect(string).toBe("TestError: Test error");
+    });
+
     it("should handle complex error structures in inspect mode", () => {
       const cause = new Error("Cause error");
       const error = new TestError("Test error", {
