@@ -17,10 +17,29 @@
  * @packageDocumentation
  */
 
+export {
+  AppDataPathError,
+  DEFAULT_APP_DATA_MAX_BYTES,
+  listAppData,
+  MASKED_VALUE,
+  maskEncryptedValues,
+  normalizeAppDataFile,
+  normalizeAppDataFolder,
+  readAppData,
+} from "./app-data";
 export { createCombinedStore } from "./combined-store";
 export { createFilesStore } from "./files-store";
 export { createStateStore } from "./state-store";
 
+export type {
+  AppDataEntry,
+  AppDataFileEntry,
+  AppDataFolderEntry,
+  AppDataListing,
+  AppDataValue,
+  ListAppDataOptions,
+  ReadAppDataOptions,
+} from "./app-data";
 export type {
   CombinedStoreOptions,
   FilesStoreOptions,

@@ -116,6 +116,10 @@ export function buildAppManagementExtConfig(
           impl: `${PACKAGE_NAME}/association`,
           type: "action",
         },
+        {
+          impl: `${PACKAGE_NAME}/app-data`,
+          type: "action",
+        },
       ],
     },
 
@@ -124,6 +128,17 @@ export function buildAppManagementExtConfig(
         [PACKAGE_NAME]: {
           actions: {
             "app-config": createActionDefinition("app-config"),
+            "app-data": createActionDefinition(
+              "app-data",
+              {},
+              {
+                inputs: {
+                  AIO_CLI_ENV: "$AIO_CLI_ENV",
+                  AIO_COMMERCE_DEVELOPER_CONSOLE_URL:
+                    "$AIO_COMMERCE_DEVELOPER_CONSOLE_URL",
+                },
+              },
+            ),
             association: createActionDefinition("association", {
               requiresImsCredentials: true,
             }),

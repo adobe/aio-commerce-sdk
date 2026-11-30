@@ -26,6 +26,8 @@ import webSrcMainPage from "#templates/admin-ui/web-src/src/pages/main-page.jsx?
 // @ts-expect-error - Importing the template as a raw string for testing purposes.
 import appConfigTemplate from "../../source/commands/generate/actions/templates/app-management/app-config.js.template?raw";
 // @ts-expect-error - Importing the template as a raw string for testing purposes.
+import appDataTemplate from "../../source/commands/generate/actions/templates/app-management/app-data.js.template?raw";
+// @ts-expect-error - Importing the template as a raw string for testing purposes.
 import associationTemplate from "../../source/commands/generate/actions/templates/app-management/association.js.template?raw";
 // @ts-expect-error - Importing the template as a raw string for testing purposes.
 import customScripts from "../../source/commands/generate/actions/templates/app-management/custom-scripts.js.template?raw";
@@ -38,6 +40,7 @@ import scopeTreeTemplate from "../../source/commands/generate/actions/templates/
 
 export const templates = {
   appConfig: appConfigTemplate as string,
+  appData: appDataTemplate as string,
   association: associationTemplate as string,
   businessConfig: businessConfigTemplate as string,
   customScripts: customScripts as string,
@@ -64,6 +67,7 @@ export function makeTemplateFiles(): Record<string, string> {
     "admin-ui/web-src/src/components/welcome.jsx": templates.webSrcWelcome,
     "admin-ui/web-src/src/pages/main-page.jsx": templates.webSrcMainPage,
     "app-management/app-config.js.template": templates.appConfig,
+    "app-management/app-data.js.template": templates.appData,
     "app-management/association.js.template": templates.association,
     "app-management/custom-scripts.js.template": templates.customScripts,
     "app-management/installation.js.template": templates.installation,

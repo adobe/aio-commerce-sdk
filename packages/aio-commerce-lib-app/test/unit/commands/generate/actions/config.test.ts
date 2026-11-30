@@ -56,7 +56,7 @@ describe("buildAppManagementExtConfig", () => {
   test.each([
     {
       build: () => buildAppManagementExtConfig(minimalValidConfig),
-      names: ["app-config", "association", "installation"],
+      names: ["app-config", "app-data", "association", "installation"],
     },
     {
       build: buildBusinessConfigurationExtConfig,
@@ -82,7 +82,7 @@ describe("buildAppManagementExtConfig", () => {
   test.each([
     {
       build: () => buildAppManagementExtConfig(minimalValidConfig),
-      names: ["app-config", "association", "installation"],
+      names: ["app-config", "app-data", "association", "installation"],
     },
     {
       build: buildBusinessConfigurationExtConfig,
@@ -254,8 +254,27 @@ describe("buildAppManagementExtConfig", () => {
     expect(workerImpls).toEqual([
       { impl: "app-management/app-config", type: "action" },
       { impl: "app-management/association", type: "action" },
+      { impl: "app-management/app-data", type: "action" },
       { impl: "app-management/installation", type: "action" },
     ]);
+  });
+
+  test("passes the Developer Console inputs to the app-data action", () => {
+    const result = buildAppManagementExtConfig(minimalValidConfig);
+    const appData =
+      result.runtimeManifest?.packages?.[PACKAGE_NAME]?.actions?.["app-data"];
+
+    expect(appData).toEqual(
+      expect.objectContaining({
+        annotations: expect.objectContaining({ "require-adobe-auth": true }),
+        function: expect.stringContaining("app-data.js"),
+        inputs: {
+          AIO_CLI_ENV: "$AIO_CLI_ENV",
+          AIO_COMMERCE_DEVELOPER_CONSOLE_URL:
+            "$AIO_COMMERCE_DEVELOPER_CONSOLE_URL",
+        },
+      }),
+    );
   });
 });
 

@@ -3,7 +3,7 @@
   "info": {
     "title": "App Management API",
     "description": "REST API for managing Adobe Commerce App Builder apps: resolving app configuration, managing configuration values, running the installation, upgrade, and uninstallation lifecycle, and managing the scope tree.",
-    "version": "4.3.0",
+    "version": "4.4.0",
     "contact": {},
     "license": {
       "identifier": "Apache-2.0",
@@ -2409,6 +2409,328 @@
         },
         "tags": ["Association"]
       }
+    },
+    "/app-data": {
+      "get": {
+        "operationId": "listAppData",
+        "summary": "List App Data",
+        "description": "Lists the direct children of a folder in the app file storage. Read only and restricted to developers of the App Builder project that owns the app.",
+        "parameters": [
+          {
+            "name": "path",
+            "in": "query",
+            "description": "Folder to list. Lists the storage root when omitted.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-gw-ims-org-id",
+            "in": "header",
+            "description": "Adobe IMS organization ID that identifies the organization for the request.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-api-key",
+            "in": "header",
+            "description": "API key of the caller. Forwarded to Developer Console to verify that the caller is a developer of the app project.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The direct children of the folder, folders first.",
+            "headers": {
+              "x-ac-sdk-lib-versions": {
+                "$ref": "#/components/headers/SdkLibVersions"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "path": {
+                      "description": "The listed folder. Empty for the storage root.",
+                      "type": "string"
+                    },
+                    "entries": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AppDataEntry"
+                      }
+                    },
+                    "truncated": {
+                      "description": "Whether the storage returned a partial listing.",
+                      "type": "boolean"
+                    }
+                  },
+                  "required": ["path", "entries", "truncated"]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The path is invalid. The error code is `invalid-path`.",
+            "headers": {
+              "x-ac-sdk-lib-versions": {
+                "$ref": "#/components/headers/SdkLibVersions"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The IMS token, the x-api-key header or the x-gw-ims-org-id header is missing.",
+            "headers": {
+              "x-ac-sdk-lib-versions": {
+                "$ref": "#/components/headers/SdkLibVersions"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller is not a developer of the App Builder project that owns the app. The error code is `developer-access-required`.",
+            "headers": {
+              "x-ac-sdk-lib-versions": {
+                "$ref": "#/components/headers/SdkLibVersions"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error while reading the app data.",
+            "headers": {
+              "x-ac-sdk-lib-versions": {
+                "$ref": "#/components/headers/SdkLibVersions"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Developer Console could not be reached to verify developer access. The error code is `developer-console-unavailable`.",
+            "headers": {
+              "x-ac-sdk-lib-versions": {
+                "$ref": "#/components/headers/SdkLibVersions"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["App Data"]
+      }
+    },
+    "/app-data/value": {
+      "get": {
+        "operationId": "getAppDataValue",
+        "summary": "Get App Data Value",
+        "description": "Returns the content of a file in the app file storage. JSON files are parsed and any string value starting with `enc:` is masked. Files over the size limit are truncated. Read only and restricted to developers of the App Builder project that owns the app.",
+        "parameters": [
+          {
+            "name": "path",
+            "in": "query",
+            "description": "Path of the file to read.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-gw-ims-org-id",
+            "in": "header",
+            "description": "Adobe IMS organization ID that identifies the organization for the request.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-api-key",
+            "in": "header",
+            "description": "API key of the caller. Forwarded to Developer Console to verify that the caller is a developer of the app project.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The file content with encrypted values masked.",
+            "headers": {
+              "x-ac-sdk-lib-versions": {
+                "$ref": "#/components/headers/SdkLibVersions"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "path": {
+                      "type": "string"
+                    },
+                    "size": {
+                      "description": "Size of the file in bytes.",
+                      "type": "integer"
+                    },
+                    "lastModified": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "truncated": {
+                      "description": "Whether the content was cut at the size limit. Truncated content is returned as text.",
+                      "type": "boolean"
+                    },
+                    "format": {
+                      "type": "string",
+                      "enum": ["json", "text"]
+                    },
+                    "value": {
+                      "description": "The parsed JSON value or the raw text, with encrypted values masked."
+                    }
+                  },
+                  "required": [
+                    "path",
+                    "size",
+                    "lastModified",
+                    "truncated",
+                    "format",
+                    "value"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The path is missing or invalid.",
+            "headers": {
+              "x-ac-sdk-lib-versions": {
+                "$ref": "#/components/headers/SdkLibVersions"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The IMS token, the x-api-key header or the x-gw-ims-org-id header is missing.",
+            "headers": {
+              "x-ac-sdk-lib-versions": {
+                "$ref": "#/components/headers/SdkLibVersions"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller is not a developer of the App Builder project that owns the app. The error code is `developer-access-required`.",
+            "headers": {
+              "x-ac-sdk-lib-versions": {
+                "$ref": "#/components/headers/SdkLibVersions"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The file does not exist. The error code is `not-found`.",
+            "headers": {
+              "x-ac-sdk-lib-versions": {
+                "$ref": "#/components/headers/SdkLibVersions"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error while reading the app data.",
+            "headers": {
+              "x-ac-sdk-lib-versions": {
+                "$ref": "#/components/headers/SdkLibVersions"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Developer Console could not be reached to verify developer access. The error code is `developer-console-unavailable`.",
+            "headers": {
+              "x-ac-sdk-lib-versions": {
+                "$ref": "#/components/headers/SdkLibVersions"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["App Data"]
+      }
     }
   },
   "components": {
@@ -4487,6 +4809,34 @@
           "type": "string",
           "enum": ["save", "installation", "upgrade"]
         }
+      },
+      "AppDataEntry": {
+        "description": "A direct child of a folder in the app data storage. Files include their size and last modified date.",
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": ["folder", "file"]
+          },
+          "name": {
+            "description": "Name of the entry, without its parent folder.",
+            "type": "string"
+          },
+          "path": {
+            "description": "Full path of the entry. Folder paths end with a slash.",
+            "type": "string"
+          },
+          "size": {
+            "description": "Size of the file in bytes. Only present for files.",
+            "type": "integer"
+          },
+          "lastModified": {
+            "description": "Last modified date of the file. Only present for files.",
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": ["type", "name", "path"]
       }
     },
     "headers": {
@@ -4538,6 +4888,10 @@
         "description": "Documentation",
         "url": "https://developer.adobe.com/commerce/extensibility/app-management/installation/"
       }
+    },
+    {
+      "name": "App Data",
+      "description": "Read only access to the app file storage for app developers."
     }
   ],
   "security": [
