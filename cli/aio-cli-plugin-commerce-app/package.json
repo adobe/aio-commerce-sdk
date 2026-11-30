@@ -1,0 +1,59 @@
+{
+  "name": "@adobe/aio-cli-plugin-commerce-app",
+  "version": "0.0.0",
+  "private": true,
+  "description": "aio CLI plugin for the `aio commerce app` commands.",
+  "keywords": [
+    "adobe-io",
+    "aio",
+    "oclif-plugin"
+  ],
+  "license": "Apache-2.0",
+  "author": "Adobe Inc.",
+  "sideEffects": false,
+  "type": "module",
+  "bin": {
+    "aio-cli-plugin-commerce-app": "./bin/run.js"
+  },
+  "files": [
+    "bin",
+    "dist",
+    "oclif.manifest.json"
+  ],
+  "scripts": {
+    "assist": "biome check --formatter-enabled=false --linter-enabled=false --assist-enabled=true --no-errors-on-unmatched",
+    "assist:apply": "biome check --write --formatter-enabled=false --linter-enabled=false --assist-enabled=true --no-errors-on-unmatched",
+    "build": "[ -z \"$(find source/commands -name '*.ts')\" ] || tsdown",
+    "check:ci": "biome ci --formatter-enabled=true --linter-enabled=true --assist-enabled=true --no-errors-on-unmatched",
+    "code:fix": "pnpm run lint:fix && pnpm run assist:apply && pnpm run format",
+    "format": "biome format --write --no-errors-on-unmatched",
+    "format:check": "biome format --no-errors-on-unmatched",
+    "lint": "biome lint --no-errors-on-unmatched",
+    "lint:fix": "biome lint --write --no-errors-on-unmatched",
+    "prepack": "oclif manifest",
+    "postpack": "rm -f oclif.manifest.json",
+    "typecheck": "tsc --noEmit && echo '✅ No type errors found.'"
+  },
+  "oclif": {
+    "bin": "aio",
+    "commands": "./dist/commands",
+    "topicSeparator": " ",
+    "topics": {
+      "commerce:app": {
+        "description": "Manage Adobe Commerce apps."
+      }
+    }
+  },
+  "dependencies": {
+    "@oclif/core": "^4.14.0"
+  },
+  "devDependencies": {
+    "@aio-commerce-sdk/config-tsdown": "workspace:*",
+    "@aio-commerce-sdk/config-typescript": "workspace:*",
+    "oclif": "^4.22.0",
+    "typescript": "catalog:"
+  },
+  "engines": {
+    "node": ">=22 <=26"
+  }
+}
