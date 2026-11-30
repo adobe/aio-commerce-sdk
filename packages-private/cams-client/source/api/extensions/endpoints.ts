@@ -14,11 +14,6 @@ import { HTTP_NO_CONTENT } from "@adobe/aio-commerce-lib-core/responses";
 import { parseOrThrow } from "@aio-commerce-sdk/common-utils/valibot";
 
 import {
-  followUninstallationRun,
-  previewUninstallation,
-  startUninstallation,
-} from "#api/uninstallation/endpoints";
-import {
   readRefusal,
   UNASSOCIATION_REFUSALS,
   UPDATE_REFUSALS,
@@ -39,15 +34,13 @@ import type { CommerceSdkValidationError } from "@adobe/aio-commerce-lib-core/er
 import type { Options } from "ky";
 import type { CamsClientError } from "#lib/errors";
 import type { CamsHttpClient } from "#lib/http-client";
-import type { FollowRunOptions } from "#lib/runs";
-import type { ExtensionParams, RunStatus } from "#lib/schema";
+import type { ExtensionParams } from "#lib/schema";
 import type { UpdateExtensionParams } from "./schema";
 import type {
   Extension,
   ExtensionDeletionOutcome,
   ExtensionUpdateOutcome,
   ScopeSync,
-  UnassociationOutcome,
 } from "./types";
 
 /**
@@ -163,62 +156,6 @@ export async function deleteExtension(
           },
     (answer) => readRefusal(answer, UNASSOCIATION_REFUSALS),
   );
-}
-
-/**
- * Uninstalls the app of an extension with a plan when it needs one, follows that run, and then
- * unassociates the extension. The plan starts without review, so its non-blocking issues are
- * accepted.
- *
- * @param httpClient - The {@link CamsHttpClient} to use to make the requests.
- * @param params - The extension to unassociate.
- * @param options - The {@link FollowRunOptions}: the request options, whose `signal` stops the
- * flow, and the poll interval of the uninstallation run.
- *
- * @returns The unassociated extension with the uninstallation run, `already-unassociated`,
- * `uninstall-failed` with the failed run, or the refusal of the step that stopped the flow.
- * @throws A {@link CommerceSdkValidationError} If the parameters are in the wrong format.
- * @throws A {@link CamsClientError} If a request fails.
- * @throws The reason of the signal, once it aborts.
- */
-export async function unassociateExtension(
-  httpClient: CamsHttpClient,
-  params: ExtensionParams,
-  options: FollowRunOptions = {},
-): Promise<UnassociationOutcome> {
-  const { pollInterval: _, ...fetchOptions } = options;
-  let run: RunStatus | null = null;
-
-  const preview = await previewUninstallation(httpClient, params, fetchOptions);
-  if (preview.kind === "planned") {
-    const started = await startUninstallation(
-      httpClient,
-      { ...params, planId: preview.preview.plan.id },
-      fetchOptions,
-    );
-
-    if (started.kind === "started") {
-      const runParams = { ...params, runId: started.run.id };
-      for await (const synced of followUninstallationRun(
-        httpClient,
-        runParams,
-        options,
-      )) {
-        run = synced;
-      }
-
-      if (run?.status === "failed") {
-        return { kind: "uninstall-failed", run };
-      }
-    } else if (started.kind !== "not-installed") {
-      return started;
-    }
-  } else if (preview.kind !== "no-plan" && preview.kind !== "not-associated") {
-    return preview;
-  }
-
-  const deletion = await deleteExtension(httpClient, params, fetchOptions);
-  return deletion.kind === "unassociated" ? { ...deletion, run } : deletion;
 }
 
 /**

@@ -10,18 +10,16 @@
  * governing permissions and limitations under the License.
  */
 
-import { HttpResponse } from "msw";
 import { describe, expect, test } from "vitest";
 
 import {
   createInstanceClient,
   problem,
   serve,
-  serveInOrder,
   serveJson,
   serveNoContent,
 } from "#test/fixtures/clients";
-import { EXTENSION, PLAN_PREVIEW, RUN } from "#test/fixtures/responses";
+import { EXTENSION } from "#test/fixtures/responses";
 import { setupApiTestLifecycle } from "#test/setup/api";
 
 setupApiTestLifecycle();
@@ -159,151 +157,5 @@ describe("syncExtensionScopes", () => {
     expect(received).toMatchObject([
       { body: "", method: "POST", path: "/v1/extensions/ext-1/scopes/sync" },
     ]);
-  });
-});
-
-describe("unassociateExtension", () => {
-  const BASE = "/v1/extensions/ext-1";
-  const json =
-    (body: unknown, status = 200) =>
-    () =>
-      HttpResponse.json(body as object, { status });
-
-  function serveFlow(answers: {
-    preview: () => Response;
-    start?: () => Response;
-    sync?: () => Response;
-    deletion?: () => Response;
-  }) {
-    const unanswered = () => new HttpResponse(null, { status: 500 });
-    serveInOrder("post", `${BASE}/uninstallation/preview`, [answers.preview]);
-    const start = serveInOrder("post", `${BASE}/uninstallation`, [
-      answers.start ?? unanswered,
-    ]);
-    const sync = serveInOrder("post", `${BASE}/uninstallation/run-1/sync`, [
-      answers.sync ?? unanswered,
-    ]);
-    const deletion = serveInOrder("delete", BASE, [
-      answers.deletion ?? json(UNASSOCIATION),
-    ]);
-
-    return { deletion, start, sync };
-  }
-
-  test("uninstalls with the plan, follows the run until it succeeds and then unassociates", async () => {
-    const succeeded = { ...RUN, status: "succeeded" };
-    const calls = serveFlow({
-      preview: json(PLAN_PREVIEW),
-      start: json(RUN, 202),
-      sync: json(succeeded),
-    });
-
-    await expect(
-      client.unassociateExtension(
-        { extensionId: "ext-1" },
-        { pollInterval: 0 },
-      ),
-    ).resolves.toEqual({
-      kind: "unassociated",
-      run: succeeded,
-      unassociation: UNASSOCIATION,
-    });
-    expect(
-      [calls.start, calls.sync, calls.deletion].map((c) => c.count),
-    ).toEqual([1, 1, 1]);
-  });
-
-  test("unassociates without a run when the uninstallation needs no plan", async () => {
-    serveFlow({ preview: () => new HttpResponse(null, { status: 204 }) });
-
-    await expect(
-      client.unassociateExtension({ extensionId: "ext-1" }),
-    ).resolves.toEqual({
-      kind: "unassociated",
-      run: null,
-      unassociation: UNASSOCIATION,
-    });
-  });
-
-  test("unassociates without a run when the app is not installed", async () => {
-    serveFlow({
-      preview: json(PLAN_PREVIEW),
-      start: () =>
-        problem(409, { code: "not-installed", detail: "Not installed" }),
-    });
-
-    await expect(
-      client.unassociateExtension({ extensionId: "ext-1" }),
-    ).resolves.toEqual({
-      kind: "unassociated",
-      run: null,
-      unassociation: UNASSOCIATION,
-    });
-  });
-
-  test("returns the answer of the deletion for an extension that is no longer associated", async () => {
-    serveFlow({
-      deletion: () => new HttpResponse(null, { status: 204 }),
-      preview: () =>
-        problem(409, { code: "not-associated", detail: "Unassociated" }),
-    });
-
-    await expect(
-      client.unassociateExtension({ extensionId: "ext-1" }),
-    ).resolves.toEqual({ kind: "already-unassociated" });
-  });
-
-  test("returns the refusal of the preview without unassociating", async () => {
-    const calls = serveFlow({
-      preview: () =>
-        problem(409, {
-          code: "in-progress",
-          detail: "The app is being installed.",
-          retryable: true,
-        }),
-    });
-
-    await expect(
-      client.unassociateExtension({ extensionId: "ext-1" }),
-    ).resolves.toEqual({
-      kind: "in-progress",
-      message: "The app is being installed.",
-      run: null,
-    });
-    expect(calls.deletion.count).toBe(0);
-  });
-
-  test("returns the refusal of the start without following or unassociating", async () => {
-    const calls = serveFlow({
-      preview: json(PLAN_PREVIEW),
-      start: json({ code: "stale-plan", message: "Plan again" }, 409),
-    });
-
-    await expect(
-      client.unassociateExtension({ extensionId: "ext-1" }),
-    ).resolves.toEqual({ kind: "stale-plan", message: "Plan again" });
-    expect([calls.sync.count, calls.deletion.count]).toEqual([0, 0]);
-  });
-
-  test("returns uninstall-failed with the failed run and keeps the association", async () => {
-    const failed = {
-      ...RUN,
-      error: {
-        key: "EVENTS_FAILED",
-        message: "Events failed",
-        path: ["events"],
-      },
-      status: "failed",
-    };
-    const calls = serveFlow({
-      preview: json(PLAN_PREVIEW),
-      start: json(RUN, 202),
-      sync: json(failed),
-    });
-
-    await expect(
-      client.unassociateExtension({ extensionId: "ext-1" }),
-    ).resolves.toEqual({ kind: "uninstall-failed", run: failed });
-    expect(calls.deletion.count).toBe(0);
   });
 });

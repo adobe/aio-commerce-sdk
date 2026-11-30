@@ -51,7 +51,6 @@ export type {
   ExtensionUpdateOutcome,
   ScopeSync,
   Unassociation,
-  UnassociationOutcome,
 } from "./api/extensions/types";
 export type {
   InstallationPreviewOutcome,

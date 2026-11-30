@@ -12,15 +12,10 @@
 
 import type * as v from "valibot";
 import type {
-  UninstallationPreviewOutcome,
-  UninstallationStartOutcome,
-} from "#api/uninstallation/types";
-import type {
   Refusal,
   UNASSOCIATION_REFUSALS,
   UPDATE_REFUSALS,
 } from "#lib/outcomes";
-import type { RunStatus } from "#lib/schema";
 import type {
   AppConfigSchema,
   ExtensionSchema,
@@ -53,22 +48,3 @@ export type ExtensionDeletionOutcome =
   | { kind: "unassociated"; unassociation: Unassociation }
   | { kind: "already-unassociated" }
   | Refusal<(typeof UNASSOCIATION_REFUSALS)[number]>;
-
-/**
- * How unassociating an extension ended: `unassociated` with the
- * uninstallation `run` when one ran, `already-unassociated`, `uninstall-failed` with the failed run,
- * or the refusal of the step that stopped it.
- */
-export type UnassociationOutcome =
-  | {
-      kind: "unassociated";
-      unassociation: Unassociation;
-      run: RunStatus | null;
-    }
-  | { kind: "uninstall-failed"; run: RunStatus }
-  | Exclude<ExtensionDeletionOutcome, { kind: "unassociated" }>
-  | Exclude<
-      UninstallationPreviewOutcome,
-      { kind: "planned" | "no-plan" | "not-associated" }
-    >
-  | Exclude<UninstallationStartOutcome, { kind: "started" | "not-installed" }>;
