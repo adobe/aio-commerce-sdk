@@ -12,6 +12,25 @@
  * governing permissions and limitations under the License.
  */
 
+const REPLACEMENTS = {
+  generate: "aio commerce app setup",
+  init: "aio commerce app init",
+  upgrade: "aio commerce app upgrade status",
+};
+
+const [command, target] = process.argv.slice(2);
+
+// App Builder hooks and the upgrade watcher they spawn have no replacement command yet.
+const isHookRun =
+  command === "hooks" || (command === "upgrade" && target === "watch");
+
+if (!isHookRun) {
+  const replacement = REPLACEMENTS[command] ?? "the aio commerce app commands";
+  console.warn(
+    `Warning: the aio-commerce-lib-app CLI is deprecated and will be removed in the next major version. Use ${replacement} instead, from the aio plugin @adobe/aio-cli-plugin-commerce.`,
+  );
+}
+
 try {
   await import("../dist/es/commands/index.mjs");
 } catch (e) {

@@ -12,6 +12,16 @@
  * governing permissions and limitations under the License.
  */
 
+const [command, target] = process.argv.slice(2);
+const replacement =
+  command === "encryption" && target
+    ? `aio commerce app config encryption ${target}`
+    : "the aio commerce app config commands";
+
+console.warn(
+  `Warning: the aio-commerce-lib-config CLI is deprecated and will be removed in the next major version. Use ${replacement} instead, from the aio plugin @adobe/aio-cli-plugin-commerce.`,
+);
+
 try {
   await import("../dist/es/commands/index.mjs");
 } catch (e) {
