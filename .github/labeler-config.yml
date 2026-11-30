@@ -68,10 +68,6 @@
   - changed-files:
       - any-glob-to-any-file: "specs/features/**"
 
-"pkg: aio-cli-plugin-commerce-instance":
-  - changed-files:
-      - any-glob-to-any-file: "cli/aio-cli-plugin-commerce-instance/**"
-
 "pkg: aio-cli-plugin-commerce-app":
   - changed-files:
       - any-glob-to-any-file: "cli/aio-cli-plugin-commerce-app/**"
