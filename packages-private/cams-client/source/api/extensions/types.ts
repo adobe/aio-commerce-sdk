@@ -12,6 +12,16 @@
 
 import type * as v from "valibot";
 import type {
+  UninstallationPreviewOutcome,
+  UninstallationStartOutcome,
+} from "#api/uninstallation/types";
+import type {
+  Refusal,
+  UNASSOCIATION_REFUSALS,
+  UPDATE_REFUSALS,
+} from "#lib/outcomes";
+import type { RunStatus } from "#lib/schema";
+import type {
   AppConfigSchema,
   ExtensionSchema,
   ScopeSyncSchema,
@@ -29,3 +39,36 @@ export type ScopeSync = v.InferOutput<typeof ScopeSyncSchema>;
 
 /** The unassociated extension and the result of the cleanup in the app. */
 export type Unassociation = v.InferOutput<typeof UnassociationSchema>;
+
+/** How an update of an extension ended: the `updated` extension, or `stale-config` when the version to change is not the current one. */
+export type ExtensionUpdateOutcome =
+  | { kind: "updated"; extension: Extension }
+  | Refusal<(typeof UPDATE_REFUSALS)[number]>;
+
+/**
+ * How the unassociation of an extension ended: `unassociated` with the cleanup result,
+ * `already-unassociated`, or a refusal whose `kind` tells why it was not unassociated.
+ */
+export type ExtensionDeletionOutcome =
+  | { kind: "unassociated"; unassociation: Unassociation }
+  | { kind: "already-unassociated" }
+  | Refusal<(typeof UNASSOCIATION_REFUSALS)[number]>;
+
+/**
+ * How unassociating an extension ended: `unassociated` with the
+ * uninstallation `run` when one ran, `already-unassociated`, `uninstall-failed` with the failed run,
+ * or the refusal of the step that stopped it.
+ */
+export type UnassociationOutcome =
+  | {
+      kind: "unassociated";
+      unassociation: Unassociation;
+      run: RunStatus | null;
+    }
+  | { kind: "uninstall-failed"; run: RunStatus }
+  | Exclude<ExtensionDeletionOutcome, { kind: "unassociated" }>
+  | Exclude<
+      UninstallationPreviewOutcome,
+      { kind: "planned" | "no-plan" | "not-associated" }
+    >
+  | Exclude<UninstallationStartOutcome, { kind: "started" | "not-installed" }>;

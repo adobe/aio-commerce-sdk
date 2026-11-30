@@ -10,11 +10,22 @@
  * governing permissions and limitations under the License.
  */
 
-import type * as v from "valibot";
-import type { AttemptStatusSchema, UpgradePlanAnswerSchema } from "./schema";
+import type {
+  Refusal,
+  UPGRADE_PREVIEW_REFUSALS,
+  UPGRADE_START_REFUSALS,
+} from "#lib/outcomes";
+import type { PlanPreview, RunStatus } from "#lib/schema";
 
-/** The plan of an upgrade, for review. */
-export type UpgradePlan = v.InferOutput<typeof UpgradePlanAnswerSchema>["plan"];
+/**
+ * How a preview of an upgrade ended: the plan with its validation (`planned`), or a refusal whose
+ * `kind` tells why there is no plan.
+ */
+export type UpgradePreviewOutcome =
+  | { kind: "planned"; preview: PlanPreview }
+  | Refusal<(typeof UPGRADE_PREVIEW_REFUSALS)[number]>;
 
-/** The status of an upgrade attempt. */
-export type AttemptStatus = v.InferOutput<typeof AttemptStatusSchema>;
+/** How a start of an upgrade ended: the new run (`started`), or a refusal whose `kind` tells why. */
+export type UpgradeStartOutcome =
+  | { kind: "started"; run: RunStatus }
+  | Refusal<(typeof UPGRADE_START_REFUSALS)[number]>;

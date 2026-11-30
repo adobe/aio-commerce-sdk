@@ -16,7 +16,7 @@ import { stringifyError } from "@adobe/aio-commerce-lib-core/error";
 import { CamsClientError } from "@aio-commerce-sdk/cams-client";
 import { colors } from "consola/utils";
 
-import type { AttemptStatus } from "@aio-commerce-sdk/cams-client";
+import type { RunStatus } from "@aio-commerce-sdk/cams-client";
 
 /** How long to wait between two polls. */
 export const POLL_INTERVAL_MS = 2000;
@@ -32,10 +32,10 @@ export const MAX_CONSECUTIVE_FAILURES = 10;
 /** Options of {@link pollUntilSettled}. */
 export type PollOptions = {
   /** Reads the status of the attempt once. */
-  poll: () => Promise<AttemptStatus>;
+  poll: () => Promise<RunStatus>;
 
   /** Called with each answer. */
-  onStatus?: (status: AttemptStatus) => void;
+  onStatus?: (status: RunStatus) => void;
 
   /** Called with each failure that the loop keeps polling through. */
   onRetry?: (error: CamsClientError) => void;
@@ -44,12 +44,12 @@ export type PollOptions = {
 
 /** How a poll loop ended. */
 export type PollResult =
-  | { kind: "finished"; status: AttemptStatus }
+  | { kind: "finished"; status: RunStatus }
   | { kind: "unreachable"; error: CamsClientError }
   | { kind: "failed"; error: unknown };
 
 /** Whether the attempt will not change anymore. */
-export function isSettled(status: AttemptStatus) {
+export function isSettled(status: RunStatus) {
   return status.status === "succeeded" || status.status === "failed";
 }
 
@@ -96,10 +96,10 @@ export async function pollUntilSettled(
 }
 
 /** Wraps a callback so that it runs once per change of an unsettled status, such as `pending` to `in-progress`. */
-export function whenStatusChanges(report: (status: AttemptStatus) => void) {
-  let previous: AttemptStatus["status"] | undefined;
+export function whenStatusChanges(report: (status: RunStatus) => void) {
+  let previous: RunStatus["status"] | undefined;
 
-  return (status: AttemptStatus) => {
+  return (status: RunStatus) => {
     if (!isSettled(status) && status.status !== previous) {
       previous = status.status;
       report(status);

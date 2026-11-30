@@ -11,6 +11,7 @@
  */
 
 import type * as v from "valibot";
+import type { ASSOCIATION_REFUSALS, Refusal } from "#lib/outcomes";
 import type { AssociationPreviewSchema, AssociationSchema } from "./schema";
 
 /** What associating a workspace with a Commerce instance would produce. */
@@ -18,3 +19,13 @@ export type AssociationPreview = v.InferOutput<typeof AssociationPreviewSchema>;
 
 /** The created extension and how the refresh of its scope tree ended. */
 export type Association = v.InferOutput<typeof AssociationSchema>;
+
+/**
+ * How an association ended: the created extension (`associated`), or a refusal whose `kind` tells
+ * why. `duplicate-association` carries the `existingId` of the association with this instance, when
+ * CAMS knows it, and `workspace-already-associated` the `existingId` and the `commerceId` of the
+ * association with another instance.
+ */
+export type AssociationOutcome =
+  | { kind: "associated"; association: Association }
+  | Refusal<(typeof ASSOCIATION_REFUSALS)[number]>;

@@ -10,22 +10,40 @@
  * governing permissions and limitations under the License.
  */
 
+import { HTTP_NO_CONTENT } from "@adobe/aio-commerce-lib-core/responses";
 import { parseOrThrow } from "@aio-commerce-sdk/common-utils/valibot";
 
+import {
+  readPlanned,
+  readRefusal,
+  readStarted,
+  UNINSTALLATION_PREVIEW_REFUSALS,
+  UNINSTALLATION_START_REFUSALS,
+} from "#lib/outcomes";
 import { extensionPath } from "#lib/paths";
-import { readAndParseBody, readAndParseOptionalBody } from "#lib/response";
+import { send } from "#lib/response";
+import { followRun, getRun, syncRun } from "#lib/runs";
 import {
   ExtensionParamsSchema,
-  PlanPreviewSchema,
   RunParamsSchema,
-  RunStatusSchema,
   StartParamsSchema,
 } from "#lib/schema";
 
 import type { CommerceSdkValidationError } from "@adobe/aio-commerce-lib-core/error";
-import type { HTTPError, Options } from "ky";
+import type { Options } from "ky";
+import type { CamsClientError } from "#lib/errors";
 import type { CamsHttpClient } from "#lib/http-client";
-import type { ExtensionParams, RunParams, StartParams } from "#lib/schema";
+import type { FollowRunOptions } from "#lib/runs";
+import type {
+  ExtensionParams,
+  RunParams,
+  RunStatus,
+  StartParams,
+} from "#lib/schema";
+import type {
+  UninstallationPreviewOutcome,
+  UninstallationStartOutcome,
+} from "./types";
 
 /** The path of the uninstallation of an extension, relative to the base URL. */
 function uninstallationPath(extensionId: string) {
@@ -39,20 +57,25 @@ function uninstallationPath(extensionId: string) {
  * @param params - The extension to plan the uninstallation for.
  * @param fetchOptions - The {@link Options} to use to make the request.
  *
- * @returns The plan with its validation, or `null` when the app is uninstalled without a plan.
+ * @returns The plan with its validation, `no-plan` when the uninstallation needs none, or why there
+ * is no plan: for example `plan-blocked` with the blocking issues.
  * @throws A {@link CommerceSdkValidationError} If the parameters are in the wrong format.
- * @throws An {@link HTTPError} If the status code is not 2XX.
+ * @throws A {@link CamsClientError} If the request fails.
  */
 export async function previewUninstallation(
   httpClient: CamsHttpClient,
   params: ExtensionParams,
   fetchOptions?: Options,
-) {
+): Promise<UninstallationPreviewOutcome> {
   const { extensionId } = parseOrThrow(ExtensionParamsSchema, params);
 
-  return await readAndParseOptionalBody(
-    PlanPreviewSchema,
+  return await send(
     httpClient.post(`${uninstallationPath(extensionId)}/preview`, fetchOptions),
+    async (response): Promise<UninstallationPreviewOutcome> =>
+      response.status === HTTP_NO_CONTENT
+        ? { kind: "no-plan" }
+        : await readPlanned(response),
+    (answer) => readRefusal(answer, UNINSTALLATION_PREVIEW_REFUSALS),
   );
 }
 
@@ -63,51 +86,76 @@ export async function previewUninstallation(
  * @param params - The extension and the plan to start.
  * @param fetchOptions - The {@link Options} to use to make the request.
  *
- * @returns The status of the new run.
+ * @returns The new run, or why it did not start: for example `stale-plan` when the plan is no longer
+ * the pending one, or `in-progress` with the open run.
  * @throws A {@link CommerceSdkValidationError} If the parameters are in the wrong format.
- * @throws An {@link HTTPError} If the status code is not 2XX.
+ * @throws A {@link CamsClientError} If the request fails.
  */
 export async function startUninstallation(
   httpClient: CamsHttpClient,
   params: StartParams,
   fetchOptions?: Options,
-) {
+): Promise<UninstallationStartOutcome> {
   const { extensionId, planId } = parseOrThrow(StartParamsSchema, params);
 
-  return await readAndParseBody(
-    RunStatusSchema,
+  return await send(
     httpClient.post(uninstallationPath(extensionId), {
       ...fetchOptions,
       json: { planId },
     }),
+    readStarted,
+    (answer) => readRefusal(answer, UNINSTALLATION_START_REFUSALS),
   );
 }
 
 /**
- * Syncs the open uninstallation run and records its outcome once it ended.
+ * Syncs an uninstallation run once: CAMS reads it from the app and records its outcome once it ended.
+ * A run that is no longer the open one is returned as the app reports it, and nothing is recorded.
  *
- * The request is not retried, because the polling loop is the retry.
+ * The request is not retried, because following the run is the retry.
  *
  * @param httpClient - The {@link CamsHttpClient} to use to make the request.
  * @param params - The extension and the run to sync.
  * @param fetchOptions - The {@link Options} to use to make the request.
  *
  * @throws A {@link CommerceSdkValidationError} If the parameters are in the wrong format.
- * @throws An {@link HTTPError} If the status code is not 2XX.
+ * @throws A {@link CamsClientError} If the request fails, for example with `attempt-not-found`.
  */
 export async function syncUninstallationRun(
   httpClient: CamsHttpClient,
   params: RunParams,
   fetchOptions?: Options,
-) {
+): Promise<RunStatus> {
   const { extensionId, runId } = parseOrThrow(RunParamsSchema, params);
+  return await syncRun(
+    httpClient,
+    uninstallationPath(extensionId),
+    runId,
+    fetchOptions,
+  );
+}
 
-  return await readAndParseBody(
-    RunStatusSchema,
-    httpClient.post(
-      `${uninstallationPath(extensionId)}/${encodeURIComponent(runId)}/sync`,
-      { ...fetchOptions, retry: 0 },
-    ),
+/**
+ * Follows an uninstallation run: syncs it until it succeeds or fails and yields its status after each
+ * sync. Failures that can pass, such as a timeout or a 503, are synced again.
+ *
+ * @param httpClient - The {@link CamsHttpClient} to use to make the requests.
+ * @param params - The extension and the run to follow.
+ * @param options - The {@link FollowRunOptions}: the request options, whose `signal` stops following,
+ * and the poll interval.
+ *
+ * @throws A {@link CommerceSdkValidationError} If the parameters are in the wrong format.
+ * @throws A {@link CamsClientError} If a sync fails in a way that repeating it cannot fix.
+ * @throws The reason of the signal, once it aborts.
+ */
+export function followUninstallationRun(
+  httpClient: CamsHttpClient,
+  params: RunParams,
+  options?: FollowRunOptions,
+): AsyncGenerator<RunStatus, void> {
+  return followRun(
+    (fetchOptions) => syncUninstallationRun(httpClient, params, fetchOptions),
+    options,
   );
 }
 
@@ -119,20 +167,18 @@ export async function syncUninstallationRun(
  * @param fetchOptions - The {@link Options} to use to make the request.
  *
  * @throws A {@link CommerceSdkValidationError} If the parameters are in the wrong format.
- * @throws An {@link HTTPError} If the status code is not 2XX.
+ * @throws A {@link CamsClientError} If the request fails.
  */
 export async function getUninstallationRun(
   httpClient: CamsHttpClient,
   params: RunParams,
   fetchOptions?: Options,
-) {
+): Promise<RunStatus> {
   const { extensionId, runId } = parseOrThrow(RunParamsSchema, params);
-
-  return await readAndParseBody(
-    RunStatusSchema,
-    httpClient.get(
-      `${uninstallationPath(extensionId)}/${encodeURIComponent(runId)}`,
-      fetchOptions,
-    ),
+  return await getRun(
+    httpClient,
+    uninstallationPath(extensionId),
+    runId,
+    fetchOptions,
   );
 }

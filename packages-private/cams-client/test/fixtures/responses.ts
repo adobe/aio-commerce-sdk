@@ -92,21 +92,6 @@ export const RUN = {
   },
 };
 
-/** A legacy run, as an app without plans returns it. */
-export const LEGACY_RUN = {
-  id: "run-1",
-  startedAt: "2026-01-01T00:00:00Z",
-  status: "in-progress",
-  step: {
-    children: [],
-    id: "root",
-    meta: { label: "Installation" },
-    name: "installation",
-    path: [],
-    status: "in-progress",
-  },
-};
-
 /** The validation of an installation. */
 export const VALIDATION = {
   result: {
@@ -145,4 +130,14 @@ export const PLAN_PREVIEW = {
     sourceVersion: null,
     targetVersion: "1.0.0",
   },
+};
+
+/** A blocking issue of a plan, as the app returns it. */
+export const BLOCKING_ISSUE = {
+  blocking: true,
+  code: "missing-scope",
+  domain: "events",
+  message: "A scope is missing",
+  path: ["events"],
+  severity: "error",
 };

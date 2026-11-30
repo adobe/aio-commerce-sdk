@@ -10,14 +10,18 @@
  * governing permissions and limitations under the License.
  */
 
+import { HttpResponse } from "msw";
 import { describe, expect, test } from "vitest";
 
 import {
   createInstanceClient,
+  problem,
+  serve,
+  serveInOrder,
   serveJson,
   serveNoContent,
 } from "#test/fixtures/clients";
-import { EXTENSION } from "#test/fixtures/responses";
+import { EXTENSION, PLAN_PREVIEW, RUN } from "#test/fixtures/responses";
 import { setupApiTestLifecycle } from "#test/setup/api";
 
 setupApiTestLifecycle();
@@ -83,7 +87,7 @@ describe("updateExtension", () => {
         ifMatch: '"3"',
         title: "New title",
       }),
-    ).resolves.toEqual(EXTENSION);
+    ).resolves.toEqual({ extension: EXTENSION, kind: "updated" });
     expect(received.request).toMatchObject({
       method: "PATCH",
       path: "/v1/extensions/ext-1",
@@ -109,6 +113,22 @@ describe("updateExtension", () => {
     expect(received.request?.headers.get("x-extra")).toBe("preserved");
     expect(received.request?.headers.has("if-match")).toBe(false);
   });
+
+  test("returns stale-config when the version to update is not the current one", async () => {
+    serve(() =>
+      problem(412, {
+        code: "stale-config",
+        detail: "If-Match does not match the current version.",
+      }),
+    );
+
+    await expect(
+      client.updateExtension({ extensionId: "ext-1", ifMatch: '"2"' }),
+    ).resolves.toEqual({
+      kind: "stale-config",
+      message: "If-Match does not match the current version.",
+    });
+  });
 });
 
 describe("deleteExtension", () => {
@@ -121,7 +141,7 @@ describe("deleteExtension", () => {
 
     await expect(
       client.deleteExtension({ extensionId: "ext-1" }),
-    ).resolves.toEqual(answer);
+    ).resolves.toEqual({ kind: "unassociated", unassociation: answer });
     expect(received.request).toMatchObject({
       body: "",
       method: "DELETE",
@@ -130,12 +150,43 @@ describe("deleteExtension", () => {
     expect(received.request?.headers.get("x-ac-env")).toBe("paas");
   });
 
-  test("returns null when the extension was already unassociated", async () => {
+  test("returns already-unassociated for a 204", async () => {
     serveNoContent();
 
     await expect(
       client.deleteExtension({ extensionId: "ext-1" }),
-    ).resolves.toBeNull();
+    ).resolves.toEqual({ kind: "already-unassociated" });
+  });
+
+  test.each([
+    ["uninstall-required", "The app is still installed."],
+    [
+      "in-progress",
+      "The app is being uninstalled; sync the attempt to finish it.",
+    ],
+  ])("returns %s", async (code, detail) => {
+    serve(() =>
+      problem(409, { code, detail, retryable: code === "in-progress" }),
+    );
+
+    await expect(
+      client.deleteExtension({ extensionId: "ext-1" }),
+    ).resolves.toMatchObject({ kind: code, message: detail });
+  });
+
+  test("throws when the app cannot clear its configuration", async () => {
+    serve(() =>
+      problem(502, {
+        code: "app-cleanup-failed",
+        detail:
+          "The app could not clear its stored Commerce configuration, so it was not unassociated.",
+        retryable: true,
+      }),
+    );
+
+    await expect(
+      client.deleteExtension({ extensionId: "ext-1" }),
+    ).rejects.toMatchObject({ code: "app-cleanup-failed", retryable: true });
   });
 
   test("rejects an unknown cleanup result", async () => {
@@ -174,5 +225,134 @@ describe("syncExtensionScopes", () => {
     await expect(
       client.syncExtensionScopes({ extensionId: "ext-1" }),
     ).rejects.toThrow("unexpected answer");
+  });
+});
+
+describe("unassociateExtension", () => {
+  const BASE = "/v1/extensions/ext-1";
+  const UNASSOCIATION = {
+    appCleanup: "DONE",
+    extension: { ...EXTENSION, currentStatus: "UNASSOCIATED" },
+  };
+  const SUCCEEDED = { ...RUN, operation: "uninstall", status: "succeeded" };
+  const json =
+    (body: unknown, status = 200) =>
+    () =>
+      HttpResponse.json(body as object, { status });
+
+  test("uninstalls with the plan, follows the run until it succeeds and then unassociates", async () => {
+    const start = serveInOrder("post", `${BASE}/uninstallation`, [
+      json({ ...RUN, operation: "uninstall" }, 202),
+    ]);
+    serveInOrder("post", `${BASE}/uninstallation/preview`, [
+      json({
+        ...PLAN_PREVIEW,
+        plan: { ...PLAN_PREVIEW.plan, operation: "uninstall" },
+      }),
+    ]);
+    const sync = serveInOrder("post", `${BASE}/uninstallation/run-1/sync`, [
+      json({ ...RUN, operation: "uninstall" }),
+      json(SUCCEEDED),
+    ]);
+    const deletion = serveInOrder("delete", BASE, [json(UNASSOCIATION)]);
+
+    await expect(
+      client.unassociateExtension(
+        { extensionId: "ext-1" },
+        { pollInterval: 0 },
+      ),
+    ).resolves.toEqual({
+      kind: "unassociated",
+      run: SUCCEEDED,
+      unassociation: UNASSOCIATION,
+    });
+    expect([start.count, sync.count, deletion.count]).toEqual([1, 2, 1]);
+  });
+
+  test("unassociates without a run when the uninstallation needs no plan", async () => {
+    serveInOrder("post", `${BASE}/uninstallation/preview`, [
+      () => new HttpResponse(null, { status: 204 }),
+    ]);
+    serveInOrder("delete", BASE, [json(UNASSOCIATION)]);
+
+    await expect(
+      client.unassociateExtension({ extensionId: "ext-1" }),
+    ).resolves.toEqual({
+      kind: "unassociated",
+      run: null,
+      unassociation: UNASSOCIATION,
+    });
+  });
+
+  test("returns already-unassociated for an extension that is no longer associated", async () => {
+    serveInOrder("post", `${BASE}/uninstallation/preview`, [
+      () => problem(409, { code: "not-associated", detail: "Unassociated" }),
+    ]);
+    serveInOrder("delete", BASE, [
+      () => new HttpResponse(null, { status: 204 }),
+    ]);
+
+    await expect(
+      client.unassociateExtension({ extensionId: "ext-1" }),
+    ).resolves.toEqual({ kind: "already-unassociated" });
+  });
+
+  test("returns uninstall-required when CAMS still needs an uninstallation without a plan", async () => {
+    serveInOrder("post", `${BASE}/uninstallation/preview`, [
+      () => new HttpResponse(null, { status: 204 }),
+    ]);
+    serveInOrder("delete", BASE, [
+      () =>
+        problem(409, {
+          code: "uninstall-required",
+          detail: "The app is still installed.",
+          retryable: false,
+        }),
+    ]);
+
+    await expect(
+      client.unassociateExtension({ extensionId: "ext-1" }),
+    ).resolves.toEqual({
+      kind: "uninstall-required",
+      message: "The app is still installed.",
+    });
+  });
+
+  test("returns uninstall-failed with the failed run and keeps the association", async () => {
+    const FAILED = {
+      ...RUN,
+      error: {
+        key: "EVENTS_FAILED",
+        message: "Events failed",
+        path: ["events"],
+      },
+      status: "failed",
+    };
+    serveInOrder("post", `${BASE}/uninstallation/preview`, [
+      json(PLAN_PREVIEW),
+    ]);
+    serveInOrder("post", `${BASE}/uninstallation`, [json(RUN, 202)]);
+    serveInOrder("post", `${BASE}/uninstallation/run-1/sync`, [json(FAILED)]);
+    const deletion = serveInOrder("delete", BASE, [json(UNASSOCIATION)]);
+
+    await expect(
+      client.unassociateExtension({ extensionId: "ext-1" }),
+    ).resolves.toEqual({ kind: "uninstall-failed", run: FAILED });
+    expect(deletion.count).toBe(0);
+  });
+
+  test("returns the refusal of the start without following or unassociating", async () => {
+    serveInOrder("post", `${BASE}/uninstallation/preview`, [
+      json(PLAN_PREVIEW),
+    ]);
+    serveInOrder("post", `${BASE}/uninstallation`, [
+      json({ code: "stale-plan", message: "Plan again" }, 409),
+    ]);
+    const deletion = serveInOrder("delete", BASE, [json(UNASSOCIATION)]);
+
+    await expect(
+      client.unassociateExtension({ extensionId: "ext-1" }),
+    ).resolves.toEqual({ kind: "stale-plan", message: "Plan again" });
+    expect(deletion.count).toBe(0);
   });
 });

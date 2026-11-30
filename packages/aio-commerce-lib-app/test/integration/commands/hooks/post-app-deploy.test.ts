@@ -98,7 +98,20 @@ const SERVICE = "https://service.example.com";
 const EXTENSIONS = `${SERVICE}/v1/extensions`;
 const WORKSPACE_EXTENSIONS = `${SERVICE}/v1/workspaces/:workspaceId/extensions`;
 const UPGRADES = `${EXTENSIONS}/ext-1/upgrades`;
-const PLAN = { id: "plan-1", issues: [], operation: "upgrade" };
+const PLAN = {
+  domains: [],
+  id: "plan-1",
+  issues: [],
+  operation: "upgrade",
+  sourceVersion: "1.0.0",
+  targetVersion: "2.0.0",
+  upgradeMode: "auto",
+};
+const VALIDATION = {
+  result: { children: [], issues: [], name: "upgrade", path: [] },
+  summary: { errors: 0, totalIssues: 0, warnings: 0 },
+  valid: true,
+};
 const AUTO_ACK_WARNING = /non-blocking issues of the plan are acknowledged/u;
 let servedPlan: object = PLAN;
 const NOT_PLANNED = /The upgrade was not planned: .*Refused/u;
@@ -153,7 +166,10 @@ function serveUpgrade(statuses: object[] = [attempt("succeeded")]) {
     http.post(`${UPGRADES}/preview`, ({ request }) => {
       calls.plan += 1;
       recordCommerceHeaders(request);
-      return HttpResponse.json({ plan: servedPlan }, { status: 201 });
+      return HttpResponse.json(
+        { ...VALIDATION, plan: servedPlan },
+        { status: 201 },
+      );
     }),
     http.post(UPGRADES, async ({ request }) => {
       calls.start += 1;
@@ -180,9 +196,9 @@ function answer(method: "get" | "post", url: string, respond: () => Response) {
   apiServer.use(http[method](url, respond));
 }
 
-const refusePlan = (code: string) =>
+const refusePlan = (code: string, extra: object = {}) =>
   answer("post", `${UPGRADES}/preview`, () =>
-    HttpResponse.json({ code, message: "Refused" }, { status: 409 }),
+    HttpResponse.json({ code, message: "Refused", ...extra }, { status: 409 }),
   );
 
 /** Every message that the hook printed at the default level of consola. */
@@ -279,8 +295,8 @@ describe("post-app-deploy hook", () => {
     servedPlan = {
       ...PLAN,
       issues: [
-        { blocking: false, key: "A" },
-        { blocking: false, key: "B" },
+        { blocking: false, code: "A", domain: "events", message: "A" },
+        { blocking: false, code: "B", domain: "events", message: "B" },
       ],
     };
     serveUpgrade();
@@ -302,7 +318,10 @@ describe("post-app-deploy hook", () => {
   });
 
   test("does not warn about acknowledged issues in manual mode", async () => {
-    servedPlan = { ...PLAN, issues: [{ blocking: false, key: "A" }] };
+    servedPlan = {
+      ...PLAN,
+      issues: [{ blocking: false, code: "A", domain: "events", message: "A" }],
+    };
     serveUpgrade();
 
     await runHook(MANUAL_PROJECT);
@@ -422,6 +441,16 @@ describe("post-app-deploy hook", () => {
         expect(spawnDetachedMock).not.toHaveBeenCalled();
       },
     );
+
+    test("fails when the plan has blocking issues", async () => {
+      serveUpgrade();
+      refusePlan("plan-blocked", {
+        issues: [{ blocking: true, code: "A", domain: "events", message: "A" }],
+      });
+
+      await expect(runHook()).rejects.toThrow(NOT_PLANNED);
+      expect(spawnDetachedMock).not.toHaveBeenCalled();
+    });
 
     test("fails when the upgrade cannot start", async () => {
       serveUpgrade();

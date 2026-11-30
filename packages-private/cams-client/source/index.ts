@@ -40,19 +40,34 @@ export { CamsHttpClient } from "./lib/http-client";
 export type { AssociationParams } from "./api/association/schema";
 export type {
   Association,
+  AssociationOutcome,
   AssociationPreview,
 } from "./api/association/types";
 export type { UpdateExtensionParams } from "./api/extensions/schema";
 export type {
   AppConfig,
   Extension,
+  ExtensionDeletionOutcome,
+  ExtensionUpdateOutcome,
   ScopeSync,
   Unassociation,
+  UnassociationOutcome,
 } from "./api/extensions/types";
-export type { InstallationPreview } from "./api/installation/types";
-export type { AttemptStatus, UpgradePlan } from "./api/upgrades/types";
+export type {
+  InstallationPreviewOutcome,
+  InstallationStartOutcome,
+} from "./api/installation/types";
+export type {
+  UninstallationPreviewOutcome,
+  UninstallationStartOutcome,
+} from "./api/uninstallation/types";
+export type {
+  UpgradePreviewOutcome,
+  UpgradeStartOutcome,
+} from "./api/upgrades/types";
 export type { WorkspaceParams } from "./api/workspaces/schema";
 export type { WorkspaceExtension } from "./api/workspaces/types";
+export type { CamsErrorOrigin } from "./lib/answer";
 export type {
   CamsApiFunction,
   CamsInstanceApiClient,
@@ -67,9 +82,12 @@ export type {
   CamsHttpClientParams,
   CommerceInstance,
 } from "./lib/http-client";
+export type { Refusal } from "./lib/outcomes";
+export type { FollowRunOptions } from "./lib/runs";
 export type {
   ExtensionParams,
   Plan,
+  PlanningIssue,
   PlanPreview,
   RunParams,
   RunStatus,

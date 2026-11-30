@@ -15,6 +15,7 @@ import ky, { HTTPError } from "ky";
 
 import { CAMS_REQUEST_TIMEOUT_MS, PROD_CAMS_URL } from "#lib/config";
 import { CamsClientError } from "#lib/errors";
+import { RETRYABLE_STATUSES } from "#lib/retry";
 
 import type { CommerceEnv } from "@adobe/aio-commerce-lib-core/commerce";
 import type { KyInstance, KyRequest, Options } from "ky";
@@ -92,35 +93,32 @@ function buildAuthHook(auth: CamsAuth, commerceInstance?: CommerceInstance) {
   };
 }
 
-/** Determines if an error is retryable based on the CAMS response. */
-async function isRetryable(error: unknown) {
+/**
+ * Tells ky not to retry a failure that cannot pass: a token that cannot be read, or an answer whose
+ * `retryable` flag is `false`. ky retries the other answers when their status is one of
+ * {@link RETRYABLE_STATUSES}.
+ */
+async function shouldRetry({ error }: { error: Error }) {
   if (error instanceof CamsClientError) {
     return error.retryable;
   }
 
-  const isObject = (value: unknown): value is Record<string, unknown> =>
-    typeof value === "object" && value !== null;
-
-  // Check the response is an object and contains a boolean "retryable" property.
-  const isCamsResponseWithRetryable = (
-    value: unknown,
-  ): value is { retryable: boolean } =>
-    isObject(value) &&
-    "retryable" in value &&
-    typeof value.retryable === "boolean";
-
-  if (error instanceof HTTPError) {
-    return error.response
-      .clone()
-      .json()
-      .then((body) =>
-        isCamsResponseWithRetryable(body) ? body.retryable : undefined,
-      )
-      .catch(() => undefined);
+  if (!(error instanceof HTTPError)) {
+    return;
   }
 
-  // biome-ignore lint/complexity/noUselessUndefined: Explicit undefined for clarity. Falls back to ky's default rules.
-  return undefined;
+  const body: unknown = await error.response
+    .clone()
+    .json()
+    .catch(() => undefined);
+
+  const isRefused =
+    typeof body === "object" &&
+    body !== null &&
+    "retryable" in body &&
+    body.retryable === false;
+
+  return isRefused ? false : undefined;
 }
 
 type KyHttpClient = Omit<KyInstance, "extend" | "create">;
@@ -164,11 +162,7 @@ export class CamsHttpClient implements KyHttpClient {
         beforeRequest: [buildAuthHook(auth, this.config.commerceInstance)],
       },
       prefixUrl: this.config.baseUrl,
-      retry: {
-        async shouldRetry({ error }) {
-          return isRetryable(error);
-        },
-      },
+      retry: { shouldRetry, statusCodes: RETRYABLE_STATUSES },
       timeout: CAMS_REQUEST_TIMEOUT_MS,
     });
 

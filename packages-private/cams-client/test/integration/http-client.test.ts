@@ -101,4 +101,33 @@ describe("CamsHttpClient", () => {
     expect(getToken).toHaveBeenCalledTimes(1);
     apiServer.events.removeAllListeners();
   });
+
+  test.each([
+    ["a 503 without a retryable flag", 3, 503, {}],
+    ["a 429 without a retryable flag", 3, 429, {}],
+    ["a 502 that CAMS marks as not retryable", 1, 502, { retryable: false }],
+    ["a 409 that CAMS marks as retryable", 1, 409, { retryable: true }],
+    ["a 404", 1, 404, {}],
+  ])(
+    "sends a GET answered with %s %i times",
+    async (_, requests, status, body) => {
+      let received = 0;
+      apiServer.use(
+        http.get(`${BASE_URL}/ping`, () => {
+          received += 1;
+          return HttpResponse.json({ code: "any", ...body }, { status });
+        }),
+      );
+      const client = new CamsHttpClient({
+        auth: { getToken: async () => "token", orgId: ORG_ID },
+        config: { baseUrl: BASE_URL },
+        fetchOptions: { retry: { delay: () => 0 } },
+      });
+
+      await expect(client.get("ping")).rejects.toMatchObject({
+        response: { status },
+      });
+      expect(received).toBe(requests);
+    },
+  );
 });

@@ -14,3 +14,8 @@
 export function extensionPath(extensionId: string) {
   return `v1/extensions/${encodeURIComponent(extensionId)}`;
 }
+
+/** The path of a run under the path of its lifecycle operation. */
+export function runPath(operationPath: string, runId: string) {
+  return `${operationPath}/${encodeURIComponent(runId)}`;
+}

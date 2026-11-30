@@ -10,21 +10,27 @@
  * governing permissions and limitations under the License.
  */
 
-import { HTTP_NO_CONTENT } from "@adobe/aio-commerce-lib-core/responses";
+import { HTTPError } from "ky";
 import * as v from "valibot";
 
-import { CamsClientError } from "#lib/errors";
+import { readErrorAnswer } from "#lib/answer";
+import {
+  CamsClientError,
+  toCamsRequestError,
+  toCamsResponseError,
+} from "#lib/errors";
 
 import type { ResponsePromise } from "ky";
+import type { ErrorAnswer } from "#lib/answer";
 
 /**
- * Reads the JSON body of an answer and checks it against the schema.
- * @throws A {@link CamsClientError} If the body is not JSON or does not match the schema.
+ * Checks a value of an answer against the schema.
+ * @throws A {@link CamsClientError} If the value does not match the schema.
  */
-async function parseBody<TSchema extends v.GenericSchema, TBody = unknown>(
+export function parseBody<TSchema extends v.GenericSchema>(
   schema: TSchema,
-  body: TBody,
-): Promise<v.InferOutput<TSchema>> {
+  body: unknown,
+): v.InferOutput<TSchema> {
   const parsed = v.safeParse(schema, body);
 
   if (!parsed.success) {
@@ -41,34 +47,55 @@ async function parseBody<TSchema extends v.GenericSchema, TBody = unknown>(
  * Reads the JSON body of a response and checks it against the schema.
  * @throws A {@link CamsClientError} If the body is not JSON or does not match the schema.
  */
-export async function readAndParseBody<TSchema extends v.GenericSchema>(
+export async function readBody<TSchema extends v.GenericSchema>(
   schema: TSchema,
-  request: ResponsePromise | Response,
+  response: Response,
 ): Promise<v.InferOutput<TSchema>> {
-  const response = await request;
+  let body: unknown;
   try {
-    return parseBody(schema, await response.json());
+    body = await response.json();
   } catch (error) {
     throw new CamsClientError(
       "The Commerce App Management Service sent an answer that is not JSON",
       { cause: error },
     );
   }
+
+  return parseBody(schema, body);
 }
 
 /**
- * Reads the JSON body of a response and checks it against the schema, or returns `null` when the
- * response is a 204 without a body.
- * @throws A {@link CamsClientError} If the body is not JSON or does not match the schema.
+ * Waits for the answer of a request and reads it. An error answer that `readError` turns into an
+ * outcome is returned as that outcome.
+ *
+ * @param request - The request sent with the HTTP client.
+ * @param read - Reads an answer with a success status.
+ * @param readError - Reads an error answer as an outcome, or returns `undefined` when it is not one.
+ *
+ * @throws A {@link CamsClientError} If the request got no answer, the answer is an error that is not
+ * an outcome, or the answer does not have the expected shape.
  */
-export async function readAndParseOptionalBody<TSchema extends v.GenericSchema>(
-  schema: TSchema,
-  request: ResponsePromise | Response,
-): Promise<v.InferOutput<TSchema> | null> {
-  const response = await request;
-  if (response.status === HTTP_NO_CONTENT) {
-    return null;
+export async function send<TAnswer, TOutcome = never>(
+  request: ResponsePromise,
+  read: (response: Response) => Promise<TAnswer> | TAnswer,
+  readError?: (answer: ErrorAnswer) => TOutcome | undefined,
+): Promise<TAnswer | TOutcome> {
+  let response: Response;
+  try {
+    response = await request;
+  } catch (error) {
+    if (!(error instanceof HTTPError)) {
+      throw toCamsRequestError(error);
+    }
+
+    const answer = await readErrorAnswer(error.response);
+    const outcome = readError?.(answer);
+    if (outcome !== undefined) {
+      return outcome;
+    }
+
+    throw toCamsResponseError(error, answer);
   }
 
-  return await readAndParseBody(schema, response);
+  return await read(response);
 }

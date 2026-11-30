@@ -24,6 +24,8 @@ import {
   createCustomCamsWorkspaceApiClient,
 } from "#lib/api-client";
 import { CamsClientError, CamsConflictError } from "#lib/errors";
+import { appError, problem } from "#test/fixtures/clients";
+import { PLAN_PREVIEW } from "#test/fixtures/responses";
 import { apiServer, setupApiTestLifecycle } from "#test/setup/api";
 
 import type { Options } from "ky";
@@ -138,9 +140,7 @@ describe("the Commerce instance", () => {
       }),
       http.post(UPGRADE_PREVIEW, ({ request }) => {
         seen.headers = request.headers;
-        return HttpResponse.json({
-          plan: { id: "p", issues: [], operation: "upgrade" },
-        });
+        return HttpResponse.json(PLAN_PREVIEW);
       }),
     );
 
@@ -186,7 +186,7 @@ describe("the Commerce instance", () => {
           requests.push(request);
           return HttpResponse.json(
             new URL(request.url).pathname.endsWith("/preview")
-              ? { plan: { id: "plan-1", issues: [], operation: "upgrade" } }
+              ? PLAN_PREVIEW
               : RUNNING,
           );
         }),
@@ -247,6 +247,9 @@ describe("the Commerce instance", () => {
     expect(Object.keys(createClient()).sort()).toEqual([
       "createAssociation",
       "deleteExtension",
+      "followInstallationRun",
+      "followUninstallationRun",
+      "followUpgradeRun",
       "getAllExtensions",
       "getExtensionById",
       "getInstallationRun",
@@ -264,53 +267,36 @@ describe("the Commerce instance", () => {
       "syncInstallationRun",
       "syncUninstallationRun",
       "syncUpgradeRun",
+      "unassociateExtension",
       "updateExtension",
     ]);
   });
 });
 
 describe("previewUpgrade", () => {
-  const PLAN = {
-    id: "plan-1",
-    issues: [],
-    operation: "upgrade",
-    summary: "extra",
-  };
-
-  test("posts without a body and returns the whole plan", async () => {
-    let body: string | undefined;
-    apiServer.use(
-      http.post(UPGRADE_PREVIEW, async ({ request }) => {
-        body = await request.text();
-        return HttpResponse.json({ plan: PLAN, valid: true }, { status: 201 });
-      }),
-    );
-
-    await expect(
-      createClient().previewUpgrade({ extensionId: "ext-1" }),
-    ).resolves.toEqual(PLAN);
-    expect(body).toBe("");
-  });
-
   test.each([
     ["the versions", { sourceVersion: "1.0.0", targetVersion: "2.0.0" }],
     ["no source version", { sourceVersion: null, targetVersion: "2.0.0" }],
     ["no target version", { sourceVersion: "1.0.0", targetVersion: null }],
   ])("keeps %s of the plan", async (_, versions) => {
-    const plan = { ...PLAN, domains: [], ...versions };
-    apiServer.use(
-      http.post(UPGRADE_PREVIEW, () => HttpResponse.json({ plan })),
-    );
+    const preview = {
+      ...PLAN_PREVIEW,
+      plan: { ...PLAN_PREVIEW.plan, operation: "upgrade", ...versions },
+    };
+    apiServer.use(http.post(UPGRADE_PREVIEW, () => HttpResponse.json(preview)));
 
     await expect(
       createClient().previewUpgrade({ extensionId: "ext-1" }),
-    ).resolves.toEqual(plan);
+    ).resolves.toEqual({ kind: "planned", preview });
   });
 
   test("rejects a plan with a version that is not text", async () => {
     apiServer.use(
       http.post(UPGRADE_PREVIEW, () =>
-        HttpResponse.json({ plan: { ...PLAN, targetVersion: 2 } }),
+        HttpResponse.json({
+          ...PLAN_PREVIEW,
+          plan: { ...PLAN_PREVIEW.plan, targetVersion: 2 },
+        }),
       ),
     );
 
@@ -319,35 +305,10 @@ describe("previewUpgrade", () => {
     ).rejects.toThrow("unexpected answer");
   });
 
-  test("throws a conflict error that carries the code of a 409 answer", async () => {
-    apiServer.use(
-      http.post(UPGRADE_PREVIEW, () =>
-        HttpResponse.json(
-          { code: "in-progress", message: "Refused" },
-          { status: 409 },
-        ),
-      ),
-    );
-
-    const error = await failureOf(
-      createClient().previewUpgrade({ extensionId: "ext-1" }),
-    );
-
-    expect(error).toBeInstanceOf(CamsConflictError);
-    expect(error).toMatchObject({
-      code: "in-progress",
-      message: expect.stringContaining("Refused"),
-      retryable: false,
-    });
-  });
-
   test("tells the kind of Commerce instance a refused request was for", async () => {
     apiServer.use(
       http.post(UPGRADE_PREVIEW, () =>
-        HttpResponse.json(
-          { code: "commerce-access-denied", message: "Denied" },
-          { status: 403 },
-        ),
+        problem(403, { code: "commerce-access-denied", detail: "Denied" }),
       ),
     );
 
@@ -358,6 +319,8 @@ describe("previewUpgrade", () => {
     expect(error).toMatchObject({
       code: "commerce-access-denied",
       commerceEnv: "paas",
+      origin: "service",
+      retryable: false,
     });
   });
 
@@ -382,115 +345,18 @@ describe("previewUpgrade", () => {
   );
 });
 
-describe("startUpgrade", () => {
-  test("starts the planned upgrade with its plan id", async () => {
-    let requestBody: string | undefined;
-    let requestPath: string | undefined;
-    apiServer.use(
-      http.post(UPGRADES, async ({ request }) => {
-        requestBody = await request.text();
-        requestPath = new URL(request.url).pathname;
-        return HttpResponse.json(
-          { ...RUNNING, activationId: "act-1", status: "pending" },
-          { status: 202 },
-        );
-      }),
-    );
-
-    const attempt = await createClient().startUpgrade({
-      extensionId: "ext-1",
-      planId: "plan-1",
-    });
-
-    expect(requestPath).toBe("/v1/extensions/ext-1/upgrades");
-    expect(requestBody).toBe(JSON.stringify({ planId: "plan-1" }));
-    expect(attempt).toEqual({ id: "run-1", status: "pending" });
-  });
-});
-
 describe("syncUpgradeRun", () => {
-  test.each([true, false])(
-    "does not retry fallback reads and preserves retryable=%s",
-    async (retryable) => {
-      let reads = 0;
-      apiServer.use(
-        http.post(STATUS_URL, () =>
-          HttpResponse.json({ code: "attempt-not-open" }, { status: 409 }),
-        ),
-        http.get(`${UPGRADES}/run-1`, () => {
-          reads += 1;
-          return HttpResponse.json(
-            { code: "upstream-app", message: "Unavailable", retryable },
-            { status: 502 },
-          );
-        }),
-      );
-      const client = createClient({
-        retry: { delay: () => 0, limit: 2, methods: ["get"] },
-      });
-
-      const error = await failureOf(client.syncUpgradeRun(IDS));
-
-      expect(reads).toBe(1);
-      expect(error).toBeInstanceOf(CamsClientError);
-      expect(error).toMatchObject({
-        code: "upstream-app",
-        retryable,
-        status: 502,
-      });
-    },
-  );
-
-  test("reads a closed attempt when syncing reports that it is not open", async () => {
-    const completed = { id: "run-1", status: "succeeded" };
-    let reads = 0;
-    const requestHeaders: Headers[] = [];
-    apiServer.use(
-      http.post(STATUS_URL, ({ request }) => {
-        requestHeaders.push(request.headers);
-        return HttpResponse.json({ code: "attempt-not-open" }, { status: 409 });
-      }),
-      http.get(`${UPGRADES}/run-1`, ({ request }) => {
-        requestHeaders.push(request.headers);
-        reads += 1;
-        return HttpResponse.json(completed);
-      }),
-    );
-
-    await expect(
-      createClient(undefined, {
-        baseUrl: "https://commerce.example.com",
-        env: "saas",
-      }).syncUpgradeRun(IDS),
-    ).resolves.toEqual(completed);
-    expect(reads).toBe(1);
-    expect(requestHeaders.map((headers) => headers.get("x-ac-url"))).toEqual([
-      "https://commerce.example.com",
-      "https://commerce.example.com",
-    ]);
-    expect(requestHeaders.map((headers) => headers.get("x-ac-env"))).toEqual([
-      "saas",
-      "saas",
-    ]);
-  });
-
-  test("does not fall back to a read for another conflict", async () => {
-    let reads = 0;
+  test("throws a conflict error for a 409 that is not an outcome of a sync", async () => {
     apiServer.use(
       http.post(STATUS_URL, () =>
-        HttpResponse.json({ code: "in-progress" }, { status: 409 }),
+        appError(409, { code: "in-progress", message: "Busy" }),
       ),
-      http.get(`${UPGRADES}/run-1`, () => {
-        reads += 1;
-        return HttpResponse.json(RUNNING);
-      }),
     );
 
     const error = await failureOf(createClient().syncUpgradeRun(IDS));
 
     expect(error).toBeInstanceOf(CamsConflictError);
     expect(error).toMatchObject({ code: "in-progress", retryable: false });
-    expect(reads).toBe(0);
   });
 
   test("posts without a body to the encoded path and ignores fields it does not know", async () => {
@@ -504,7 +370,7 @@ describe("syncUpgradeRun", () => {
             path: new URL(request.url).pathname,
           };
 
-          return HttpResponse.json({ ...RUNNING, step: { nested: true } });
+          return HttpResponse.json({ ...RUNNING, activationId: "act-1" });
         },
       ),
     );
@@ -582,9 +448,22 @@ describe("syncUpgradeRun", () => {
     );
   });
 
-  test.each([400, 401, 403, 404, 500, 502, 503])(
-    "uses the 502/503 fallback for a %s answer without a retryable flag",
-    async (status) => {
+  test.each([
+    [400, false],
+    [401, false],
+    [403, false],
+    [404, false],
+    [408, true],
+    [425, true],
+    [429, true],
+    [500, true],
+    [501, false],
+    [502, true],
+    [503, true],
+    [504, true],
+  ])(
+    "tells from the status whether a %s answer without a retryable flag is retryable",
+    async (status, retryable) => {
       apiServer.use(
         http.post(STATUS_URL, () =>
           HttpResponse.json({ message: "No" }, { status }),
@@ -594,7 +473,7 @@ describe("syncUpgradeRun", () => {
       const error = await failureOf(createClient().syncUpgradeRun(IDS));
 
       expect(error).not.toBeInstanceOf(CamsConflictError);
-      expect(error.retryable).toBe(status === 502 || status === 503);
+      expect(error.retryable).toBe(retryable);
       expect(error.cause).toMatchObject({ response: { status } });
     },
   );
@@ -617,24 +496,52 @@ describe("syncUpgradeRun", () => {
     },
   );
 
-  test("keeps the code and the detail of a problem answer", async () => {
+  test("keeps the code and the detail of a problem of CAMS", async () => {
     apiServer.use(
       http.post(STATUS_URL, () =>
-        HttpResponse.json(
-          { code: "commerce-access-denied", detail: "No access" },
-          { status: 403 },
-        ),
+        problem(403, { code: "project-access-denied", detail: "No access" }),
       ),
     );
 
     const error = await failureOf(createClient().syncUpgradeRun(IDS));
 
     expect(error).toMatchObject({
-      code: "commerce-access-denied",
+      code: "project-access-denied",
       message: "No access",
+      origin: "service",
       retryable: false,
       status: 403,
     });
+  });
+
+  test("tells an error of the app that CAMS passed through", async () => {
+    apiServer.use(
+      http.post(STATUS_URL, () =>
+        appError(400, { code: "validation-error", message: "Bad attempt id" }),
+      ),
+    );
+
+    const error = await failureOf(createClient().syncUpgradeRun(IDS));
+
+    expect(error).toMatchObject({
+      code: "validation-error",
+      message: "Bad attempt id",
+      origin: "app",
+      status: 400,
+    });
+  });
+
+  test("names no origin for an answer that neither CAMS nor the app wrote", async () => {
+    apiServer.use(
+      http.post(
+        STATUS_URL,
+        () => new HttpResponse("Bad gateway", { status: 502 }),
+      ),
+    );
+
+    const error = await failureOf(createClient().syncUpgradeRun(IDS));
+
+    expect(error.origin).toBeUndefined();
   });
 
   test("keeps the status, the code and the request of an error answer, without the host", async () => {
@@ -837,6 +744,14 @@ describe("parameters", () => {
         extensionId: "e",
       }),
     deleteExtension: () => client.deleteExtension({ extensionId: "" }),
+    unassociateExtension: () =>
+      client.unassociateExtension({ extensionId: "" }),
+    followUpgradeRun: () =>
+      client.followUpgradeRun({ extensionId: "", runId: "r" }).next(),
+    followInstallationRun: () =>
+      client.followInstallationRun({ extensionId: "e", runId: "" }).next(),
+    followUninstallationRun: () =>
+      client.followUninstallationRun({ extensionId: "", runId: "r" }).next(),
     syncExtensionScopes: () => client.syncExtensionScopes({ extensionId: "" }),
     previewAssociation: () =>
       client.previewAssociation({ projectId: "", workspaceId: "w" }),
@@ -882,7 +797,10 @@ describe("unexpected answers", () => {
       "a plan without an id",
       () =>
         http.post(UPGRADE_PREVIEW, () =>
-          HttpResponse.json({ plan: { operation: "upgrade" } }),
+          HttpResponse.json({
+            ...PLAN_PREVIEW,
+            plan: { operation: "upgrade" },
+          }),
         ),
       () => client.previewUpgrade({ extensionId: "ext-1" }),
     ],

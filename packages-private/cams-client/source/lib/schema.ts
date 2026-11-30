@@ -54,10 +54,20 @@ export type RunParams = v.InferInput<typeof RunParamsSchema>;
 /** The parameters to start a planned lifecycle operation. */
 export type StartParams = v.InferInput<typeof StartParamsSchema>;
 
+/** An issue that planning a lifecycle operation found. */
+export const PlanningIssueSchema = v.looseObject({
+  blocking: v.boolean(),
+  code: v.string(),
+  domain: v.optional(v.string()),
+  message: v.string(),
+  path: v.optional(v.array(v.string())),
+  severity: v.optional(v.picklist(["error", "warning", "info"])),
+});
+
 /** A plan for review, as the app returns it through CAMS. */
 export const PlanSchema = v.looseObject({
   id: v.string(),
-  issues: v.array(v.looseObject({ blocking: v.boolean() })),
+  issues: v.array(PlanningIssueSchema),
   operation: v.string(),
   sourceVersion: v.optional(v.nullable(v.string())),
   targetVersion: v.optional(v.nullable(v.string())),
@@ -146,7 +156,7 @@ const RunStepSchema: v.GenericSchema<RunStepInput> = v.object({
   status: v.picklist(RUN_STATUSES),
 });
 
-/** The status of an installation or uninstallation run, lifecycle or legacy. */
+/** The status of a lifecycle run: an installation, an uninstallation or an upgrade. */
 export const RunStatusSchema = v.object({
   activations: v.nullish(
     v.object({
@@ -172,12 +182,17 @@ export const RunStatusSchema = v.object({
   planId: v.nullish(v.string()),
   previousAttemptId: v.nullish(v.string()),
   previousPlanId: v.nullish(v.string()),
-  result: v.optional(v.unknown()),
+  result: v.nullish(
+    v.object({ appVersion: v.string(), snapshotId: v.string() }),
+  ),
   startedAt: v.nullish(v.string()),
   status: v.picklist(RUN_STATUSES),
   step: v.nullish(RunStepSchema),
   targetConfig: v.optional(v.unknown()),
 });
+
+/** An issue that planning a lifecycle operation found. */
+export type PlanningIssue = v.InferOutput<typeof PlanningIssueSchema>;
 
 /** A plan for review, as the app returns it through CAMS. */
 export type Plan = v.InferOutput<typeof PlanSchema>;
@@ -188,5 +203,5 @@ export type Validation = v.InferOutput<typeof ValidationSchema>;
 /** A plan for review together with its validation. */
 export type PlanPreview = v.InferOutput<typeof PlanPreviewSchema>;
 
-/** The status of an installation or uninstallation run. */
+/** The status of a lifecycle run: an installation, an uninstallation or an upgrade. */
 export type RunStatus = v.InferOutput<typeof RunStatusSchema>;

@@ -21,8 +21,8 @@ import { reportFailure } from "#commands/common/cams/report";
 import { describeOutcome, isSettled } from "#commands/upgrade/poll";
 
 import type {
-  AttemptStatus,
   CamsInstanceApiClient,
+  RunStatus,
 } from "@aio-commerce-sdk/cams-client";
 
 /** The command line of `upgrade status`. */
@@ -71,7 +71,7 @@ async function resolveRun(
 }
 
 /** Prints how a run stands now. */
-function printStatus(status: AttemptStatus) {
+function printStatus(status: RunStatus) {
   if (!isSettled(status)) {
     consola.info(`The app upgrade (run ${status.id}) is ${status.status}.`);
 

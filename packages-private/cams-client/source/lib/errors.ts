@@ -12,12 +12,13 @@
 
 import { CommerceSdkErrorBase } from "@adobe/aio-commerce-lib-core/error";
 import { HTTP_CONFLICT } from "@adobe/aio-commerce-lib-core/responses";
+import { TimeoutError } from "ky";
+
+import { CAMS_REQUEST_TIMEOUT_MS } from "#lib/config";
 
 import type { CommerceSdkErrorBaseOptions } from "@adobe/aio-commerce-lib-core/error";
 import type { HTTPError } from "ky";
-
-const HTTP_BAD_GATEWAY = 502;
-const HTTP_SERVICE_UNAVAILABLE = 503;
+import type { CamsErrorOrigin, ErrorAnswer } from "#lib/answer";
 
 /** The request that CAMS answered with an error: its method and its path, without the host. */
 export type CamsRequest = {
@@ -33,8 +34,11 @@ type CamsClientErrorOptions = CommerceSdkErrorBaseOptions & {
   /** The HTTP status of the answer. */
   status?: number;
 
-  /** The machine-readable code of the answer, for example `in-progress` or `stale-plan`. */
+  /** The machine-readable code of the answer, for example `commerce-access-denied`. */
   code?: string;
+
+  /** Whether CAMS or the app refused the request. */
+  origin?: CamsErrorOrigin;
 
   /** The request that CAMS answered with an error. */
   request?: CamsRequest;
@@ -45,8 +49,9 @@ type CamsClientErrorOptions = CommerceSdkErrorBaseOptions & {
 
 /**
  * Error of every failure while talking to the Commerce App Management Service (CAMS): the user
- * token cannot be read, CAMS cannot be reached, it answers with an error status, or its answer
- * does not have the expected shape.
+ * token cannot be read, CAMS cannot be reached or does not answer in time, it answers with an error
+ * that is not one of the documented outcomes of the call, or its answer does not have the expected
+ * shape.
  */
 export class CamsClientError extends CommerceSdkErrorBase {
   public static override readonly [CommerceSdkErrorBase.brandKey]: symbol =
@@ -61,6 +66,13 @@ export class CamsClientError extends CommerceSdkErrorBase {
   /** The machine-readable code of the answer, when it has one. */
   public readonly code: string | undefined;
 
+  /**
+   * Whether CAMS refused the request itself (`service`, an `application/problem+json` answer) or
+   * passed through an error of the app (`app`, an `application/json` answer). `undefined` when the
+   * answer is neither, for example a gateway error.
+   */
+  public readonly origin: CamsErrorOrigin | undefined;
+
   /** The request that CAMS answered with an error, when CAMS answered. */
   public readonly request: CamsRequest | undefined;
 
@@ -72,6 +84,7 @@ export class CamsClientError extends CommerceSdkErrorBase {
       retryable = false,
       status,
       code,
+      origin,
       request,
       commerceEnv,
       ...rest
@@ -81,76 +94,36 @@ export class CamsClientError extends CommerceSdkErrorBase {
     this.retryable = retryable;
     this.status = status;
     this.code = code;
+    this.origin = origin;
     this.request = request;
     this.commerceEnv = commerceEnv;
   }
 }
 
-/** Thrown when CAMS refuses a request with a 409. Its `code` tells why. */
+/** Thrown when CAMS refuses a request with a 409 that is not an outcome of the call. Its `code` tells why. */
 export class CamsConflictError extends CamsClientError {
   public static override readonly [CommerceSdkErrorBase.brandKey]: symbol =
     Symbol.for("@adobe/aio-commerce-sdk/CamsConflictError");
 }
 
-/** The `code` and text of an error answer, plus retryability when provided. */
-export async function readAnswer(response: Response) {
-  const body = (
-    await response
-      .clone()
-      .text()
-      .catch(() => "")
-  ).trim();
-
-  try {
-    const json: unknown = JSON.parse(body);
-    if (typeof json === "object" && json !== null) {
-      const { code, message, detail, retryable } = json as Record<
-        string,
-        unknown
-      >;
-      const text = [message, detail].find((value) => typeof value === "string");
-
-      return {
-        code: typeof code === "string" ? code : undefined,
-        retryable: typeof retryable === "boolean" ? retryable : undefined,
-        text: typeof text === "string" ? text : "",
-      };
-    }
-  } catch {
-    // The body is not JSON, so its text is the message.
-  }
-
-  return { code: undefined, retryable: undefined, text: body };
-}
-
-/**
- * Builds the error for an answer with an error status. The backend retryable flag takes precedence;
- * older responses fall back to treating 502 and 503 as retryable.
- */
-export async function toCamsResponseError(error: HTTPError) {
+/** Builds the error for an answer with an error status. */
+export function toCamsResponseError(error: HTTPError, answer: ErrorAnswer) {
   const { status, statusText } = error.response;
-  const {
-    code,
-    retryable: backendRetryable,
-    text,
-  } = await readAnswer(error.response);
-  const retryable =
-    backendRetryable ??
-    (status === HTTP_BAD_GATEWAY || status === HTTP_SERVICE_UNAVAILABLE);
-
-  const answer = [status, statusText].filter(Boolean).join(" ");
+  const answered = [status, statusText].filter(Boolean).join(" ");
   const message =
-    text || `The Commerce App Management Service answered with HTTP ${answer}`;
+    answer.message ||
+    `The Commerce App Management Service answered with HTTP ${answered}`;
 
   const options = {
     cause: error,
-    code,
+    code: answer.code,
     commerceEnv: error.request.headers.get("x-ac-env") ?? undefined,
+    origin: answer.origin,
     request: {
       method: error.request.method,
       path: new URL(error.request.url).pathname,
     },
-    retryable,
+    retryable: answer.retryable,
     status,
   };
 
@@ -159,4 +132,26 @@ export async function toCamsResponseError(error: HTTPError) {
   }
 
   return new CamsClientError(message, options);
+}
+
+/**
+ * Builds the error for a request that got no answer: a timeout or a network failure. Any other
+ * error, such as an abort or a {@link CamsClientError} from the token, is returned as it is.
+ */
+export function toCamsRequestError(error: unknown) {
+  if (error instanceof TimeoutError) {
+    return new CamsClientError(
+      `The Commerce App Management Service did not answer within ${CAMS_REQUEST_TIMEOUT_MS / 1000} seconds`,
+      { cause: error, retryable: true },
+    );
+  }
+
+  if (error instanceof TypeError) {
+    return new CamsClientError(
+      "The Commerce App Management Service could not be reached",
+      { cause: error, retryable: true },
+    );
+  }
+
+  return error;
 }

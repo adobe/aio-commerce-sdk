@@ -12,7 +12,8 @@
 
 import { parseOrThrow } from "@aio-commerce-sdk/common-utils/valibot";
 
-import { readAndParseBody } from "#lib/response";
+import { ASSOCIATION_REFUSALS, readRefusal } from "#lib/outcomes";
+import { readBody, send } from "#lib/response";
 
 import {
   AssociationParamsSchema,
@@ -21,9 +22,11 @@ import {
 } from "./schema";
 
 import type { CommerceSdkValidationError } from "@adobe/aio-commerce-lib-core/error";
-import type { HTTPError, Options } from "ky";
+import type { Options } from "ky";
+import type { CamsClientError } from "#lib/errors";
 import type { CamsHttpClient } from "#lib/http-client";
 import type { AssociationParams } from "./schema";
+import type { AssociationOutcome, AssociationPreview } from "./types";
 
 /**
  * Tells whether a workspace can be associated with the Commerce instance of the HTTP client,
@@ -35,21 +38,21 @@ import type { AssociationParams } from "./schema";
  *
  * @returns The app that the association would create, or the reason it cannot be created.
  * @throws A {@link CommerceSdkValidationError} If the parameters are in the wrong format.
- * @throws An {@link HTTPError} If the status code is not 2XX.
+ * @throws A {@link CamsClientError} If the request fails.
  */
 export async function previewAssociation(
   httpClient: CamsHttpClient,
   params: AssociationParams,
   fetchOptions?: Options,
-) {
+): Promise<AssociationPreview> {
   const json = parseOrThrow(AssociationParamsSchema, params);
 
-  return await readAndParseBody(
-    AssociationPreviewSchema,
+  return await send(
     httpClient.post("v1/extensions/association/preview", {
       ...fetchOptions,
       json,
     }),
+    (response) => readBody(AssociationPreviewSchema, response),
   );
 }
 
@@ -60,19 +63,25 @@ export async function previewAssociation(
  * @param params - The project and the workspace to associate.
  * @param fetchOptions - The {@link Options} to use to make the request.
  *
- * @returns The created extension and how the refresh of its scope tree ended.
+ * @returns The created extension and how the refresh of its scope tree ended, or why the workspace
+ * cannot be associated: `duplicate-association` when it already is with this instance, or
+ * `workspace-already-associated` when it is with another one.
  * @throws A {@link CommerceSdkValidationError} If the parameters are in the wrong format.
- * @throws An {@link HTTPError} If the status code is not 2XX.
+ * @throws A {@link CamsClientError} If the request fails.
  */
 export async function createAssociation(
   httpClient: CamsHttpClient,
   params: AssociationParams,
   fetchOptions?: Options,
-) {
+): Promise<AssociationOutcome> {
   const json = parseOrThrow(AssociationParamsSchema, params);
 
-  return await readAndParseBody(
-    AssociationSchema,
+  return await send(
     httpClient.post("v1/extensions/association", { ...fetchOptions, json }),
+    async (response) => ({
+      association: await readBody(AssociationSchema, response),
+      kind: "associated" as const,
+    }),
+    (answer) => readRefusal(answer, ASSOCIATION_REFUSALS),
   );
 }

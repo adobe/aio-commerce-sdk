@@ -88,3 +88,40 @@ export function serveJson(body: unknown, status = 200) {
 export function serveNoContent() {
   return serve(() => new HttpResponse(null, { status: 204 }));
 }
+
+/**
+ * A problem of CAMS itself, as Spring renders an `ApiException`: `application/problem+json` with
+ * the `code` and the extra properties at the top level.
+ */
+export function problem(status: number, body: Record<string, unknown>) {
+  return new HttpResponse(
+    JSON.stringify({ status, title: "Error", type: "about:blank", ...body }),
+    { headers: { "Content-Type": "application/problem+json" }, status },
+  );
+}
+
+/** An error of the app that CAMS passes through as `application/json`, with its `code` and `message`. */
+export function appError(status: number, body: Record<string, unknown>) {
+  return HttpResponse.json(body, { status });
+}
+
+/**
+ * Answers the requests to one route with the answers in order, repeating the last one, and records
+ * how many requests it got.
+ */
+export function serveInOrder(
+  method: "get" | "post" | "delete",
+  path: string,
+  answers: (() => Response)[],
+) {
+  const calls = { count: 0 };
+  apiServer.use(
+    http[method](`${BASE_URL}${path}`, () => {
+      const answer = answers[Math.min(calls.count, answers.length - 1)];
+      calls.count += 1;
+      return answer();
+    }),
+  );
+
+  return calls;
+}

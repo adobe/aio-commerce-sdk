@@ -37,9 +37,9 @@ import {
 import { parseCommerceAppConfig } from "#config/lib/parser";
 
 import type {
-  AttemptStatus,
   CamsInstanceApiClient,
-  UpgradePlan,
+  Plan,
+  RunStatus,
 } from "@aio-commerce-sdk/cams-client";
 import type { InterruptNotice } from "#commands/hooks/post-app-deploy/interrupt";
 
@@ -58,7 +58,7 @@ type RefusalCode = Exclude<SkipCode, "hook-disabled">;
 /** How the hook ended when it did not fail. */
 type HookResult =
   | { kind: "skipped"; code: SkipCode }
-  | { kind: "planned"; plan: UpgradePlan }
+  | { kind: "planned"; plan: Plan }
   | { kind: "upgraded"; runId: string };
 
 const SKIP_MESSAGES: Record<RefusalCode, string> = {
@@ -81,14 +81,11 @@ function isSkipCode(code: unknown): code is RefusalCode {
  * @returns The plan, or the code of the reason the upgrade does not apply.
  */
 async function planUpgrade(client: CamsInstanceApiClient, extensionId: string) {
+  let preview: Awaited<ReturnType<CamsInstanceApiClient["previewUpgrade"]>>;
   try {
-    return await client.previewUpgrade({ extensionId });
+    preview = await client.previewUpgrade({ extensionId });
   } catch (error) {
     if (error instanceof CamsConflictError) {
-      if (isSkipCode(error.code)) {
-        return error.code;
-      }
-
       throw new Error(`The upgrade was not planned: ${error.message}`, {
         cause: error,
       });
@@ -96,16 +93,27 @@ async function planUpgrade(client: CamsInstanceApiClient, extensionId: string) {
 
     throw error;
   }
+
+  if (preview.kind === "planned") {
+    return preview.preview.plan;
+  }
+
+  if (isSkipCode(preview.kind)) {
+    return preview.kind;
+  }
+
+  throw new Error(`The upgrade was not planned: ${preview.message}`);
 }
 
-/** Starts the planned upgrade and returns the status of the new run. */
+/** Starts the planned upgrade and returns the new run. */
 async function startUpgrade(
   client: CamsInstanceApiClient,
   extensionId: string,
-  plan: UpgradePlan,
+  plan: Plan,
 ) {
+  let started: Awaited<ReturnType<CamsInstanceApiClient["startUpgrade"]>>;
   try {
-    return await client.startUpgrade({ extensionId, planId: plan.id });
+    started = await client.startUpgrade({ extensionId, planId: plan.id });
   } catch (error) {
     if (error instanceof CamsConflictError) {
       throw new Error(`The upgrade was not started: ${error.message}`, {
@@ -115,6 +123,12 @@ async function startUpgrade(
 
     throw error;
   }
+
+  if (started.kind !== "started") {
+    throw new Error(`The upgrade was not started: ${started.message}`);
+  }
+
+  return started.run;
 }
 
 /**
@@ -123,7 +137,7 @@ async function startUpgrade(
  *
  * @returns Whether the watcher started.
  */
-function startBackgroundWatcher(extensionId: string, started: AttemptStatus) {
+function startBackgroundWatcher(extensionId: string, started: RunStatus) {
   const logPath = getTempLogPath(`aio-commerce-upgrade-${started.id}`);
   const args = ["upgrade", "watch", extensionId, started.id];
 
@@ -149,7 +163,7 @@ function startBackgroundWatcher(extensionId: string, started: AttemptStatus) {
 async function followRun(
   client: CamsInstanceApiClient,
   extensionId: string,
-  started: AttemptStatus,
+  started: RunStatus,
 ) {
   const result = await pollUntilSettled({
     onRetry: (error) => {

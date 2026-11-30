@@ -10,10 +10,22 @@
  * governing permissions and limitations under the License.
  */
 
-import type * as v from "valibot";
-import type { InstallationPreviewSchema } from "./schema";
+import type {
+  INSTALLATION_PREVIEW_REFUSALS,
+  INSTALLATION_START_REFUSALS,
+  Refusal,
+} from "#lib/outcomes";
+import type { PlanPreview, RunStatus } from "#lib/schema";
 
-/** The plan of an installation with its validation, or only the validation of an app without plans. */
-export type InstallationPreview = v.InferOutput<
-  typeof InstallationPreviewSchema
->;
+/**
+ * How a preview of an installation ended: the plan with its validation (`planned`), or a refusal
+ * whose `kind` tells why there is no plan.
+ */
+export type InstallationPreviewOutcome =
+  | { kind: "planned"; preview: PlanPreview }
+  | Refusal<(typeof INSTALLATION_PREVIEW_REFUSALS)[number]>;
+
+/** How a start of an installation ended: the new run (`started`), or a refusal whose `kind` tells why. */
+export type InstallationStartOutcome =
+  | { kind: "started"; run: RunStatus }
+  | Refusal<(typeof INSTALLATION_START_REFUSALS)[number]>;

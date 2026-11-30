@@ -10,17 +10,12 @@
  * governing permissions and limitations under the License.
  */
 
-import { CommerceSdkValidationError } from "@adobe/aio-commerce-lib-core/error";
-import { HTTPError, TimeoutError } from "ky";
-
 import * as associationEndpoints from "#api/association/endpoints";
 import * as extensionEndpoints from "#api/extensions/endpoints";
 import * as installationEndpoints from "#api/installation/endpoints";
 import * as uninstallationEndpoints from "#api/uninstallation/endpoints";
 import * as upgradeEndpoints from "#api/upgrades/endpoints";
 import { getWorkspaceExtension } from "#api/workspaces/endpoints";
-import { CAMS_REQUEST_TIMEOUT_MS } from "#lib/config";
-import { CamsClientError, toCamsResponseError } from "#lib/errors";
 import { CamsHttpClient } from "#lib/http-client";
 
 import type {
@@ -33,7 +28,7 @@ import type {
 export type CamsApiFunction<TArgs extends unknown[], TResult> = (
   httpClient: CamsHttpClient,
   ...args: TArgs
-) => Promise<TResult>;
+) => TResult;
 
 /** The functions of a CAMS API client, bound to its HTTP client. */
 type CamsApiClientRecord<
@@ -44,7 +39,7 @@ type CamsApiClientRecord<
     infer TArgs,
     infer TResult
   >
-    ? (...args: TArgs) => Promise<TResult>
+    ? (...args: TArgs) => TResult
     : never;
 };
 
@@ -64,33 +59,7 @@ export type CamsInstanceApiClientParams = Omit<
   config: CamsHttpClientConfig & { commerceInstance: CommerceInstance };
 };
 
-/** Turns a failure of a call into a {@link CamsClientError}. Validation errors pass through. */
-async function toCamsError(error: unknown) {
-  if (
-    error instanceof CamsClientError ||
-    error instanceof CommerceSdkValidationError
-  ) {
-    return error;
-  }
-
-  if (error instanceof HTTPError) {
-    return await toCamsResponseError(error);
-  }
-
-  if (error instanceof TimeoutError) {
-    return new CamsClientError(
-      `The Commerce App Management Service did not answer within ${CAMS_REQUEST_TIMEOUT_MS / 1000} seconds`,
-      { cause: error, retryable: true },
-    );
-  }
-
-  return new CamsClientError(
-    "The Commerce App Management Service could not be reached",
-    { cause: error, retryable: true },
-  );
-}
-
-/** Binds the functions to the HTTP client and reports their failures as {@link CamsClientError}. */
+/** Binds the functions to the HTTP client. */
 function bind<
   // biome-ignore lint/suspicious/noExplicitAny: We can't know the type of the argument/return type.
   TFunctions extends Record<string, CamsApiFunction<any[], any>>,
@@ -98,13 +67,7 @@ function bind<
   return Object.fromEntries(
     Object.entries(functions).map(([key, fn]) => [
       key,
-      async (...args: unknown[]) => {
-        try {
-          return await fn(httpClient, ...args);
-        } catch (error) {
-          throw await toCamsError(error);
-        }
-      },
+      (...args: unknown[]) => fn(httpClient, ...args),
     ]),
   ) as CamsApiClientRecord<TFunctions>;
 }

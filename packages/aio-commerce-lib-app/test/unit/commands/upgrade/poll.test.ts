@@ -22,7 +22,7 @@ import {
   whenStatusChanges,
 } from "#commands/upgrade/poll";
 
-import type { AttemptStatus } from "@aio-commerce-sdk/cams-client";
+import type { RunStatus } from "@aio-commerce-sdk/cams-client";
 import type { PollResult } from "#commands/upgrade/poll";
 
 /** A sleep that does not wait and records the intervals it was asked for. */
@@ -36,16 +36,16 @@ function createSleep() {
 }
 
 function status(
-  value: AttemptStatus["status"],
-  extra: Partial<AttemptStatus> = {},
-): AttemptStatus {
+  value: RunStatus["status"],
+  extra: Partial<RunStatus> = {},
+): RunStatus {
   return { id: "run-1", status: value, ...extra };
 }
 
 const unreachable = () => new CamsClientError("down", { retryable: true });
 
 /** A poll that fails with a transient error `count` times and then gives the answers. */
-function pollAfterFailures(count: number, ...answers: AttemptStatus[]) {
+function pollAfterFailures(count: number, ...answers: RunStatus[]) {
   const poll = vi.fn();
   for (let index = 0; index < count; index += 1) {
     poll.mockRejectedValueOnce(unreachable());
@@ -164,8 +164,8 @@ describe("whenStatusChanges", () => {
 describe("describeOutcome", () => {
   const CHECK = "Check it later with upgrade status run-1.";
   const finished = (
-    value: AttemptStatus["status"],
-    extra?: Partial<AttemptStatus>,
+    value: RunStatus["status"],
+    extra?: Partial<RunStatus>,
   ): PollResult => ({ kind: "finished", status: status(value, extra) });
 
   test.each([

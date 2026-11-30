@@ -2,18 +2,5 @@
   "$schema": "https://biomejs.dev/schemas/2.6.9/schema.json",
 
   "root": false,
-  "extends": "//",
-
-  "overrides": [
-    {
-      "includes": ["**/*.ts"],
-      "linter": {
-        "rules": {
-          "suspicious": {
-            "useAwait": "off"
-          }
-        }
-      }
-    }
-  ]
+  "extends": "//"
 }

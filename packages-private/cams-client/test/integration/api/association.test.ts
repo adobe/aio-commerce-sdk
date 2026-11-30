@@ -12,7 +12,12 @@
 
 import { describe, expect, test } from "vitest";
 
-import { createInstanceClient, serveJson } from "#test/fixtures/clients";
+import {
+  createInstanceClient,
+  problem,
+  serve,
+  serveJson,
+} from "#test/fixtures/clients";
 import { EXTENSION } from "#test/fixtures/responses";
 import { setupApiTestLifecycle } from "#test/setup/api";
 
@@ -92,13 +97,59 @@ describe("createAssociation", () => {
     };
     const received = serveJson(answer, 201);
 
-    await expect(client.createAssociation(WORKSPACE)).resolves.toEqual(answer);
+    await expect(client.createAssociation(WORKSPACE)).resolves.toEqual({
+      association: answer,
+      kind: "associated",
+    });
     expect(received.request).toMatchObject({
       method: "POST",
       path: "/v1/extensions/association",
     });
     expect(JSON.parse(received.request?.body ?? "")).toEqual(WORKSPACE);
     expect(received.request?.headers.get("x-ac-env")).toBe("paas");
+  });
+
+  test("returns workspace-already-associated with the association on another instance", async () => {
+    serve(() =>
+      problem(409, {
+        code: "workspace-already-associated",
+        commerceId: "commerce-2",
+        detail:
+          "This workspace is already associated with another Commerce instance in this org.",
+        existingId: "ext-2",
+      }),
+    );
+
+    await expect(client.createAssociation(WORKSPACE)).resolves.toEqual({
+      commerceId: "commerce-2",
+      existingId: "ext-2",
+      kind: "workspace-already-associated",
+      message:
+        "This workspace is already associated with another Commerce instance in this org.",
+    });
+  });
+
+  test.each([
+    [
+      "the existing association",
+      { divergent: false, existingId: "ext-1" },
+      { divergent: false, existingId: "ext-1" },
+    ],
+    ["no existing association", { divergent: true }, { divergent: true }],
+  ])("returns duplicate-association with %s", async (_, extra, details) => {
+    serve(() =>
+      problem(409, {
+        code: "duplicate-association",
+        detail: "An association for this workspace already exists in this org.",
+        ...extra,
+      }),
+    );
+
+    await expect(client.createAssociation(WORKSPACE)).resolves.toEqual({
+      ...details,
+      kind: "duplicate-association",
+      message: "An association for this workspace already exists in this org.",
+    });
   });
 
   test("rejects an unknown scope sync outcome", async () => {
