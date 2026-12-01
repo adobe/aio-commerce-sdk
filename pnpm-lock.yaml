@@ -323,16 +323,31 @@ importers:
 
   cli/aio-cli-plugin-commerce-app:
     dependencies:
+      '@clack/prompts':
+        specifier: ^1.9.0
+        version: 1.9.0
       '@oclif/core':
         specifier: ^4.14.0
         version: 4.14.0
+      tslog:
+        specifier: ^5.5.0
+        version: 5.5.0
     devDependencies:
+      '@adobe/aio-commerce-lib-config':
+        specifier: workspace:*
+        version: link:../../packages/aio-commerce-lib-config
       '@aio-commerce-sdk/config-tsdown':
         specifier: workspace:*
         version: link:../../configs/tsdown
       '@aio-commerce-sdk/config-typescript':
         specifier: workspace:*
         version: link:../../configs/typescript
+      '@aio-commerce-sdk/config-vitest':
+        specifier: workspace:*
+        version: link:../../configs/vitest
+      '@aio-commerce-sdk/scripting-utils':
+        specifier: workspace:*
+        version: link:../../packages-private/scripting-utils
       '@aio-commerce-sdk/scripts':
         specifier: workspace:*
         version: link:../../scripts
@@ -4931,6 +4946,11 @@ packages:
   tslib@2.9.1:
     resolution: {integrity: sha512-a4Ux9VKuIMHsOS7ENbEq6hK2ZGYIT27Rtl0E4eD9KqwxhKiQeMZE/9xb3IdYwWaSOyIBQLExhQgXDTYoiCxnWA==}
 
+  tslog@5.5.0:
+    resolution: {integrity: sha512-GgdyKPwUtVMKDSHFtZJg3taWUHyL8pV262AfVlak00gE4qwpCpTEZT1tQ/ZS/FQsiTWqjvAD/viTt1vDmNhQ4A==}
+    engines: {node: '>=22'}
+    hasBin: true
+
   tsx@4.23.15:
     resolution: {integrity: sha512-Yiex1Ovn8z2xPpOWckIiysV1SSyRMY9BkLF++q0yKiDxCqRhosKfMg3janKkiLBwZ5c/YryloKwGZcrEmtwxKw==}
     engines: {node: '>=18.0.0'}
@@ -9299,6 +9319,8 @@ snapshots:
       - vue-tsc
 
   tslib@2.9.1: {}
+
+  tslog@5.5.0: {}
 
   tsx@4.23.15:
     dependencies:
