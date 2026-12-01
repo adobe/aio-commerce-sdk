@@ -108,7 +108,7 @@ A failed command prints its message and a hint to stderr. A command with `--json
 | `unsupported-lib-app` | 1 | The project's `@adobe/aio-commerce-lib-app` is of a newer major than this plugin reads. Update the plugin. |
 | `invalid-app-config` | 1 | lib-app can't read or validate `app.commerce.config`. The hint lists the issues. |
 | `invalid-project-file` | 1 | A file that `sync` edits is not valid YAML or JSON. |
-| `inline-extension-point` | 1 | `app.config.yaml` declares an extension point that the app needs inline, without `$include`, so `sync` can't update it. Move its settings to its `ext.config.yaml`. |
+| `invalid-extension-point-entry` | 1 | `app.config.yaml` has an entry for an extension point the app needs that is not only `$include` of its `ext.config.yaml`, such as settings declared inline or an include of another file. `sync` changes nothing. |
 | `hook-conflict` | 1 | A hook in an `ext.config.yaml` runs a script file, which a command can't join. |
 | `install-failed` | 1 | The package manager failed. The hint has the command to run. |
 | `bundle-failed` | 1 | esbuild can't bundle the TypeScript app config. |

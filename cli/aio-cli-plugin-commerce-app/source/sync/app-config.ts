@@ -87,12 +87,33 @@ export function extensionIncludes(doc: Document) {
   });
 }
 
+function assertIncludeEntry(
+  entry: unknown,
+  extensionPointId: string,
+  extConfigPath: string,
+) {
+  const include = isMap(entry) ? entry.get("$include") : undefined;
+  const isInclude =
+    isMap(entry) &&
+    entry.items.length === 1 &&
+    typeof include === "string" &&
+    posix.normalize(include) === extConfigPath;
+
+  if (!isInclude) {
+    throw new CommandError({
+      code: "invalid-extension-point-entry",
+      hint: `Move its settings to ${extConfigPath} and leave only \`$include: ${extConfigPath}\` for it in ${APP_CONFIG_PATH}.`,
+      message: `${APP_CONFIG_PATH} must include ${extConfigPath} for ${extensionPointId}, and nothing else.`,
+    });
+  }
+}
+
 /**
  * Includes each extension point's `ext.config.yaml` in `app.config.yaml`, in the required order,
  * and removes obsolete commands from the hooks declared inline.
  *
- * @throws A {@link CommandError} If `app.config.yaml` declares a needed extension point inline, without `$include`.
  * @returns The ids of the extension points it added, and whether it changed their order.
+ * @throws A {@link CommandError} If a needed extension point has an entry other than `$include` of its `ext.config.yaml`.
  */
 export function reconcileAppConfig(
   doc: Document,
@@ -108,22 +129,12 @@ export function reconcileAppConfig(
 
   for (const { extConfigPath, extensionPointId } of extensions) {
     const path = ["extensions", extensionPointId];
-    if (doc.getIn([...path, "$include"]) === extConfigPath) {
+    if (doc.hasIn(path)) {
+      assertIncludeEntry(doc.getIn(path), extensionPointId, extConfigPath);
       continue;
     }
 
-    if (doc.hasIn(path) && !doc.hasIn([...path, "$include"])) {
-      throw new CommandError({
-        code: "inline-extension-point",
-        hint: `Move its settings to ${extConfigPath}, and replace them in ${APP_CONFIG_PATH} with \`$include: ${extConfigPath}\`.`,
-        message: `${APP_CONFIG_PATH} declares ${extensionPointId} inline, so sync can't update it.`,
-      });
-    }
-
-    if (!doc.hasIn(path)) {
-      added.push(extensionPointId);
-    }
-
+    added.push(extensionPointId);
     const entry = getOrCreateMap(doc, path, {
       onBeforeCreate: (pair) => {
         pair.key.spaceBefore = map.items.length > 0;

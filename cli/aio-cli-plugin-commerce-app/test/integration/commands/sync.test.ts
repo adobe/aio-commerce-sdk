@@ -378,27 +378,39 @@ describe("aio commerce app sync", () => {
     );
   });
 
-  test("exits with 1 when app.config.yaml declares a needed extension point inline", async () => {
-    const appConfig =
-      "extensions:\n  commerce/extensibility/1:\n    hooks:\n      pre-app-build: echo hi\n";
+  test.each([
+    {
+      case: "declares it inline",
+      entry: "    hooks:\n      pre-app-build: echo hi\n",
+    },
+    {
+      case: "includes another file",
+      entry: "    $include: config/extensibility.yaml\n",
+    },
+    {
+      case: "adds settings next to the include",
+      entry: `    $include: ${EXT_CONFIG}\n    hooks:\n      pre-app-build: echo hi\n`,
+    },
+  ])(
+    "exits with 1 and changes nothing when app.config.yaml $case for a needed extension point",
+    async ({ entry }) => {
+      const appConfig = `extensions:\n  commerce/extensibility/1:\n${entry}`;
 
-    await syncProject(
-      { "app.config.yaml": appConfig },
-      { extensions: [EXTENSIBILITY] },
-      async (projectDir, { exitCode, stderr }) => {
-        expect(exitCode).toBe(1);
-        expect(stderr).toContain(
-          "app.config.yaml declares commerce/extensibility/1 inline, so sync can't update it.",
-        );
-        expect(stderr).toContain(
-          `Move its settings to ${EXT_CONFIG}, and replace them in app.config.yaml with \`$include: ${EXT_CONFIG}\`.`,
-        );
-        expect(await readProjectFile(projectDir, "app.config.yaml")).toBe(
-          appConfig,
-        );
-      },
-    );
-  });
+      await syncProject(
+        { "app.config.yaml": appConfig },
+        { extensions: [EXTENSIBILITY] },
+        async (projectDir, { exitCode, stderr }) => {
+          expect(exitCode).toBe(1);
+          expect(stderr).toContain(
+            `app.config.yaml must include ${EXT_CONFIG} for commerce/extensibility/1, and nothing else.`,
+          );
+          expect(await readProjectFile(projectDir, "app.config.yaml")).toBe(
+            appConfig,
+          );
+        },
+      );
+    },
+  );
 
   test("includes the extension points in app.config.yaml in the required order and lists them in install.yaml", async () => {
     await syncProject(
