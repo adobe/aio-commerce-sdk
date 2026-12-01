@@ -16,7 +16,7 @@ import { inspect } from "node:util";
 import { withTempFiles } from "@aio-commerce-sdk/test-utils/filesystem";
 import { stringify } from "yaml";
 
-import { EXTENSION_POINT_ORDER } from "#commands/common/extension-points";
+import { EXTENSION_POINT_ORDER } from "#deprecated/commands/common/extension-points";
 import {
   APP_CONFIG_FILE,
   BACKEND_UI_V2_EXTENSION_POINT_ID,
@@ -24,15 +24,15 @@ import {
   EXTENSIBILITY_EXTENSION_POINT_ID,
   getExtensionPointFolderPath,
   PACKAGE_NAME,
-} from "#commands/constants";
-import { collectUniqueRuntimeActions } from "#commands/generate/actions/config";
-import { runGeneration } from "#commands/init/lib";
+} from "#deprecated/commands/constants";
+import { collectUniqueRuntimeActions } from "#deprecated/commands/generate/actions/config";
+import { runGeneration } from "#deprecated/commands/init/lib";
 import {
   getActionPath,
   getExtConfigPath,
   getManifestPath,
   getSchemaPath,
-} from "#commands/utils";
+} from "#deprecated/commands/utils";
 
 import { makeTemplateFiles } from "./commands";
 import { configWithBusinessConfig, minimalValidConfig } from "./config";

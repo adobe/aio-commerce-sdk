@@ -53,6 +53,11 @@ export const CommerceAppConfigSchemas = {
 /** Individual validatable domains of the commerce app config. */
 export type CommerceAppConfigDomain = keyof typeof CommerceAppConfigSchemas;
 
+/** Every domain of the commerce app config. */
+export const COMMERCE_APP_CONFIG_DOMAINS = Object.freeze(
+  Object.keys(CommerceAppConfigSchemas),
+) as readonly CommerceAppConfigDomain[];
+
 /**
  * Get the config domains that are present in the config.
  * @param config - The configuration to check.

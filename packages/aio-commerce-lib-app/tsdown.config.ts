@@ -10,22 +10,45 @@
  * governing permissions and limitations under the License.
  */
 
+import { readFileSync } from "node:fs";
+
 import { baseConfig } from "@aio-commerce-sdk/config-tsdown/tsdown.config.base";
 import { mergeConfig } from "tsdown";
 
 import { getVariables } from "./build.variables.ts";
+
+const RAW_QUERY = "?raw";
+const RAW_IMPORT_PATTERN = /\?raw$/u;
+
+/** Loads `?raw` imports as strings, as Vitest does. */
+const rawImports = {
+  load: {
+    filter: { id: RAW_IMPORT_PATTERN },
+    handler: (id: string) =>
+      `export default ${JSON.stringify(readFileSync(id.slice(0, -RAW_QUERY.length), "utf-8"))};`,
+  },
+  name: "raw-imports",
+};
 
 const buildVariables = await getVariables();
 
 export default mergeConfig(baseConfig, {
   copy: [
     {
-      from: "./source/commands/generate/actions/templates",
-      to: "./dist/cjs/commands",
+      from: "./source/project/templates",
+      to: "./dist/cjs/project",
     },
     {
-      from: "./source/commands/generate/actions/templates",
-      to: "./dist/es/commands",
+      from: "./source/project/templates",
+      to: "./dist/es/project",
+    },
+    {
+      from: "./source/deprecated/commands/templates",
+      to: "./dist/cjs/deprecated/commands",
+    },
+    {
+      from: "./source/deprecated/commands/templates",
+      to: "./dist/es/deprecated/commands",
     },
   ],
 
@@ -38,7 +61,10 @@ export default mergeConfig(baseConfig, {
     "./source/actions/*/index.ts",
     "./source/config/index.browser.ts",
     "./source/config/index.node.ts",
-    "./source/commands/index.ts",
+    "./source/deprecated/commands/index.ts",
     "./source/management/index.ts",
+    "./source/project/index.ts",
   ],
+
+  plugins: [rawImports],
 });

@@ -11,7 +11,7 @@
 <!-- Internal tracking: https://jira.corp.adobe.com/browse/CEXT-6525 -->
 
 - The generated `app.commerce.config.js`, `app.commerce.manifest.json`, and `configuration-schema.json` compatibility artifacts will be removed, and `#app.commerce.config` will resolve to the root source config for every config format. After the change, importers will receive the input model and must validate it before using it. **Replacement:** import the root `app.commerce.config.*` file as the single source of truth.
-- The `aio-commerce-lib-app` CLI binary will be removed, except for the `hooks` commands that App Builder runs. **Replacement:** the `aio commerce app` commands of the aio plugin `@adobe/aio-cli-plugin-commerce`: `init` becomes `aio commerce app init`, `generate` becomes `aio commerce app setup`, and `upgrade status` becomes `aio commerce app upgrade status`.
+- The `aio-commerce-lib-app` CLI binary will be removed, with its `hooks` commands and the `postinstall` hook. **Replacement:** the `aio commerce app` commands of the aio plugin `@adobe/aio-cli-plugin-commerce`: `init` becomes `aio commerce app init`, `generate` becomes `aio commerce app sync`, and `upgrade status` becomes `aio commerce app upgrade status`. The App Builder hooks in `ext.config.yaml` call hidden `aio commerce app hooks` commands, so every machine that runs `aio app build` or `aio app deploy`, CI included, needs the plugin installed (`aio plugins install @adobe/aio-cli-plugin-commerce`) and an `aio` CLI with adobe/aio-cli-plugin-app#947, #948 and #949. `aio commerce app sync` rewrites the hooks and removes any `postinstall` entry that is left.
 
 ### Deprecated
 

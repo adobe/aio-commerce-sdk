@@ -10,31 +10,19 @@
  * governing permissions and limitations under the License.
  */
 
-// @ts-expect-error - Importing the template as a raw string for testing purposes.
 import webSrcBabelConfig from "#templates/admin-ui/web-src/.babelrc?raw";
-// @ts-expect-error - Importing the template as a raw string for testing purposes.
 import webSrcIndexCss from "#templates/admin-ui/web-src/index.css?raw";
-// @ts-expect-error - Importing the template as a raw string for testing purposes.
 import webSrcIndexHtml from "#templates/admin-ui/web-src/index.html?raw";
-// @ts-expect-error - Importing the template as a raw string for testing purposes.
 import webSrcApp from "#templates/admin-ui/web-src/src/app.jsx?raw";
-// @ts-expect-error - Importing the template as a raw string for testing purposes.
 import webSrcWelcome from "#templates/admin-ui/web-src/src/components/welcome.jsx?raw";
-// @ts-expect-error - Importing the template as a raw string for testing purposes.
 import webSrcMainPage from "#templates/admin-ui/web-src/src/pages/main-page.jsx?raw";
 
-// @ts-expect-error - Importing the template as a raw string for testing purposes.
-import appConfigTemplate from "../../source/commands/generate/actions/templates/app-management/app-config.js.template?raw";
-// @ts-expect-error - Importing the template as a raw string for testing purposes.
-import associationTemplate from "../../source/commands/generate/actions/templates/app-management/association.js.template?raw";
-// @ts-expect-error - Importing the template as a raw string for testing purposes.
-import customScripts from "../../source/commands/generate/actions/templates/app-management/custom-scripts.js.template?raw";
-// @ts-expect-error - Importing the template as a raw string for testing purposes.
-import installationTemplate from "../../source/commands/generate/actions/templates/app-management/installation.js.template?raw";
-// @ts-expect-error - Importing the template as a raw string for testing purposes.
-import businessConfigTemplate from "../../source/commands/generate/actions/templates/business-configuration/config.js.template?raw";
-// @ts-expect-error - Importing the template as a raw string for testing purposes.
-import scopeTreeTemplate from "../../source/commands/generate/actions/templates/business-configuration/scope-tree.js.template?raw";
+import appConfigTemplate from "../../source/project/templates/app-management/app-config.js.template?raw";
+import associationTemplate from "../../source/project/templates/app-management/association.js.template?raw";
+import customScripts from "../../source/project/templates/app-management/custom-scripts.js.template?raw";
+import installationTemplate from "../../source/project/templates/app-management/installation.js.template?raw";
+import businessConfigTemplate from "../../source/project/templates/business-configuration/config.js.template?raw";
+import scopeTreeTemplate from "../../source/project/templates/business-configuration/scope-tree.js.template?raw";
 
 export const templates = {
   appConfig: appConfigTemplate as string,

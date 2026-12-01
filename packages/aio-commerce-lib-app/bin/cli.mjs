@@ -13,7 +13,7 @@
  */
 
 const REPLACEMENTS = {
-  generate: "aio commerce app setup",
+  generate: "aio commerce app sync",
   init: "aio commerce app init",
   upgrade: "aio commerce app upgrade status",
 };
@@ -32,7 +32,7 @@ if (!isHookRun) {
 }
 
 try {
-  await import("../dist/es/commands/index.mjs");
+  await import("../dist/es/deprecated/commands/index.mjs");
 } catch (e) {
   if (e.code && e.code === "ERR_MODULE_NOT_FOUND") {
     console.error("CLI was not built!");

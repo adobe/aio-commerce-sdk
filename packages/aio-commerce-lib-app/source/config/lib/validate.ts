@@ -17,15 +17,16 @@ import {
   CommerceAppConfigSchema,
   RecordedCommerceAppConfigSchema,
 } from "#config/schema/app";
-import { CommerceAppConfigSchemas } from "#config/schema/domains";
+import {
+  COMMERCE_APP_CONFIG_DOMAINS,
+  CommerceAppConfigSchemas,
+} from "#config/schema/domains";
 
 import type { Get } from "type-fest";
 import type { CommerceAppConfigOutputModel } from "#config/schema/app";
 import type { CommerceAppConfigDomain } from "#config/schema/domains";
 
-const commerceAppConfigDomainsSchema = v.picklist(
-  Object.keys(CommerceAppConfigSchemas),
-);
+const commerceAppConfigDomainsSchema = v.picklist(COMMERCE_APP_CONFIG_DOMAINS);
 
 /**
  * Validates a complete commerce app configuration object against the schema.

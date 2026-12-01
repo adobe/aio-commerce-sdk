@@ -19,6 +19,7 @@
 
 export { defineConfig } from "./lib/define";
 export {
+  hasNamedCommerceAppConfigExports,
   isTypeScriptConfig,
   parseCommerceAppConfig,
   readCommerceAppConfig,
@@ -33,7 +34,9 @@ export {
   hasBusinessConfig,
   hasBusinessConfigSchema,
 } from "./schema/business-configuration";
+export { COMMERCE_APP_CONFIG_DOMAIN_DEFAULTS } from "./schema/domain-defaults";
 export {
+  COMMERCE_APP_CONFIG_DOMAINS,
   CommerceAppConfigSchemas,
   getConfigDomains,
   hasConfigDomain,

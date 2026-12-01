@@ -31,7 +31,7 @@
     "#*": "./source/*.ts",
     "#openapi.json": "./docs/openapi.json",
     "#test/*": "./test/*.ts",
-    "#templates/admin-ui/*": "./source/commands/generate/actions/templates/admin-ui/*"
+    "#templates/admin-ui/*": "./source/project/templates/admin-ui/*"
   },
   "exports": {
     ".": "./source/index.ts",
@@ -41,6 +41,7 @@
       "default": "./source/config/index.node.ts"
     },
     "./management": "./source/management/index.ts",
+    "./project": "./source/project/index.ts",
     "./package.json": "./package.json"
   },
   "bin": {
@@ -74,7 +75,7 @@
     "test:ui": "vitest --ui --coverage",
     "test:watch": "vitest --coverage",
     "typecheck": "tsc --noEmit && pnpm run typecheck:templates && echo '✅ No type errors found.'",
-    "typecheck:templates": "tsc -p source/commands/generate/actions/templates/admin-ui/tsconfig.json",
+    "typecheck:templates": "tsc -p source/project/templates/admin-ui/tsconfig.json",
     "version": "pnpm exec tsx scripts/sync-openapi-version.ts && pnpm run format:openapi"
   },
   "dependencies": {
@@ -186,6 +187,16 @@
         "require": {
           "types": "./dist/cjs/management/index.d.cts",
           "default": "./dist/cjs/management/index.cjs"
+        }
+      },
+      "./project": {
+        "import": {
+          "types": "./dist/es/project/index.d.mts",
+          "default": "./dist/es/project/index.mjs"
+        },
+        "require": {
+          "types": "./dist/cjs/project/index.d.cts",
+          "default": "./dist/cjs/project/index.cjs"
         }
       },
       "./package.json": "./package.json"

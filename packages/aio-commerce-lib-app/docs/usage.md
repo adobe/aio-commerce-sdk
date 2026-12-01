@@ -72,7 +72,7 @@ npm install @adobe/aio-commerce-lib-app @adobe/aio-commerce-sdk
 >
 > The generated runtime actions require `@adobe/aio-commerce-sdk` at runtime. Make sure it is installed before deploying your application.
 
-Add a `postinstall` hook to your `package.json` to ensure that everything keeps running as expected after each install.
+Add a `postinstall` hook to your `package.json` to ensure that everything keeps running as expected after each install. The hook is deprecated: once the `aio commerce app` commands of the aio plugin `@adobe/aio-cli-plugin-commerce` manage the project, which shows in its hooks calling `aio commerce app hooks`, the hook removes itself from `package.json` on the next install.
 
 ```json
 {
@@ -1198,6 +1198,25 @@ adminUi: {
   ],
 }
 ```
+
+### Describing a Project
+
+The `@adobe/aio-commerce-lib-app/project` entry point is for tools that set up and update an app project, such as the `aio commerce app sync` command of the aio plugin `@adobe/aio-cli-plugin-commerce`. `describeProject` returns what the project needs to work with the installed version of the library: the generated files, the scaffolds, the extension points and their `ext.config.yaml` entries, what `package.json` needs, and the runtime actions the config references. It reads no files, so the same config always gives the same description.
+
+```typescript
+import {
+  hasNamedCommerceAppConfigExports,
+  parseCommerceAppConfig,
+} from "@adobe/aio-commerce-lib-app/config";
+import { describeProject } from "@adobe/aio-commerce-lib-app/project";
+
+const description = describeProject(await parseCommerceAppConfig(), {
+  hasNamedExports: await hasNamedCommerceAppConfigExports(),
+  path: "app.commerce.config.ts",
+});
+```
+
+The `config` entry point also exports `COMMERCE_APP_CONFIG_DOMAINS`, every domain of the app config, and `COMMERCE_APP_CONFIG_DOMAIN_DEFAULTS`, the label and starting value of each domain that `init` offers.
 
 ### CLI Commands
 
