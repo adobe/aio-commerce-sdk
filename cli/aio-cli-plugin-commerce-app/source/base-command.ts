@@ -104,11 +104,14 @@ export abstract class BaseCommand<T extends typeof Command> extends Command {
     }),
   };
 
+  /** Whether the command runs in an app project, whose root becomes the working directory. */
+  public static requiresProject = true;
+
   protected flags!: CommandFlags<T>;
   protected args!: CommandArgs<T>;
   protected logger!: Logger<ILogObj>;
 
-  /** The root of the app project the command runs in, which is also the working directory. */
+  /** The root of the app project the command runs in, which is also the working directory. Unset when the command doesn't require a project. */
   protected projectRoot!: string;
 
   public override async init() {
@@ -141,7 +144,9 @@ export abstract class BaseCommand<T extends typeof Command> extends Command {
       );
     }
 
-    this.projectRoot = enterProject();
+    if ((this.ctor as typeof BaseCommand).requiresProject) {
+      this.projectRoot = enterProject();
+    }
   }
 
   protected override catch(error: Error) {

@@ -20,6 +20,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import EncryptionDoctor from "#commands/commerce/app/config/encryption/doctor";
 import { FailingJsonCommand } from "#test/fixtures/failing-json-command";
+import { installLibApp } from "#test/fixtures/lib-app";
 import { runCommand } from "#test/fixtures/run-command";
 
 const VALID_KEY = "0123456789abcdef".repeat(4);
@@ -109,6 +110,7 @@ describe("BaseCommand", () => {
       vi.stubEnv("DEBUG", debug);
 
       await withTempFiles(PROJECT, async (projectDir) => {
+        await installLibApp(projectDir);
         const result = await withChdir(projectDir, () =>
           runCommand(EncryptionDoctor, argv),
         );

@@ -10,16 +10,15 @@
  * governing permissions and limitations under the License.
  */
 
-import { join } from "node:path";
-
-import { validateEncryptionKey } from "@adobe/aio-commerce-lib-config";
 import { log } from "@clack/prompts";
 
 import { BaseCommand } from "#base-command";
-import { CommandError } from "#command-error";
-import { ENCRYPTION_KEY_ENV_VAR, readEncryptionKey } from "#encryption-key";
-
-const SETUP_COMMAND = "aio commerce app config encryption setup";
+import {
+  ENCRYPTION_KEY_ENV_VAR,
+  requireValidEncryptionKey,
+} from "#encryption-key";
+import { envFilePath } from "#env-file";
+import { loadLibConfig } from "#lib-app";
 
 export default class EncryptionDoctor extends BaseCommand<
   typeof EncryptionDoctor
@@ -28,33 +27,14 @@ export default class EncryptionDoctor extends BaseCommand<
     "Check that the project has a valid encryption key for password config fields.";
 
   public static override description =
-    `Reads ${ENCRYPTION_KEY_ENV_VAR} from the environment, else from the .env file at the project root, and checks that it is 64 hex characters. Exits with 1 when the key is missing or invalid.`;
+    `Reads ${ENCRYPTION_KEY_ENV_VAR} from the environment, else from the .env file at the project root, and checks it with the project's @adobe/aio-commerce-lib-config. Exits with 1 when the key is missing or invalid.`;
 
   public async run() {
-    const envPath = join(this.projectRoot, ".env");
-    this.logger.debug(`Using the env file ${envPath}`);
-
-    const key = await readEncryptionKey(envPath);
-    if (!key) {
-      throw new CommandError({
-        code: "encryption-key-not-set",
-        hint: `Run \`${SETUP_COMMAND}\` to generate one.`,
-        message: `${ENCRYPTION_KEY_ENV_VAR} is not set in ${envPath} or in the environment.`,
-      });
-    }
-
-    try {
-      validateEncryptionKey(key);
-    } catch (error) {
-      throw new CommandError(
-        {
-          code: "encryption-key-invalid",
-          hint: `Fix the value, or remove it and run \`${SETUP_COMMAND}\` to generate a new one.`,
-          message: `${ENCRYPTION_KEY_ENV_VAR} is invalid. ${error instanceof Error ? error.message : ""}`,
-        },
-        { cause: error },
-      );
-    }
+    this.logger.debug(`Using the env file ${envFilePath(this.projectRoot)}`);
+    await requireValidEncryptionKey(
+      this.projectRoot,
+      loadLibConfig(this.projectRoot),
+    );
 
     log.success(`${ENCRYPTION_KEY_ENV_VAR} is valid.`);
   }

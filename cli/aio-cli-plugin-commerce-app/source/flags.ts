@@ -29,6 +29,22 @@ export const dryRunFlag = Flags.boolean({
     "Run every read and check, and show what would change, without changing it.",
 });
 
+const EXTENSION_DESCRIPTION =
+  "The extension point to update, such as commerce/extensibility/1, besides the files every extension point shares. Defaults to every extension point.";
+
+/** `--extension` of `sync`, which updates one extension point as a hook does. */
+export const extensionFlag = Flags.string({
+  description: EXTENSION_DESCRIPTION,
+  helpValue: "<id>",
+});
+
+/** `--extension` of the hook commands, which App Builder runs for one extension point. */
+export const hookExtensionFlag = Flags.string({
+  description: EXTENSION_DESCRIPTION,
+  env: "EXTENSION",
+  helpValue: "<id>",
+});
+
 /** `--follow` and `--timeout` of the commands that start or read a run. */
 export const followFlags = {
   follow: Flags.boolean({

@@ -17,6 +17,7 @@ import {
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import EncryptionDoctor from "#commands/commerce/app/config/encryption/doctor";
+import { installLibApp } from "#test/fixtures/lib-app";
 import { runCommand } from "#test/fixtures/run-command";
 
 const VALID_KEY = "0123456789abcdef".repeat(4);
@@ -39,6 +40,7 @@ describe("aio commerce app config encryption doctor", () => {
         "app.commerce.config.ts": "",
       },
       async (projectDir) => {
+        await installLibApp(projectDir);
         const result = await withChdir(projectDir, () =>
           runCommand(EncryptionDoctor),
         );
@@ -77,6 +79,7 @@ describe("aio commerce app config encryption doctor", () => {
     await withTempFiles(
       { ...files, "app.commerce.config.ts": "" },
       async (projectDir) => {
+        await installLibApp(projectDir);
         const result = await withChdir(projectDir, () =>
           runCommand(EncryptionDoctor),
         );

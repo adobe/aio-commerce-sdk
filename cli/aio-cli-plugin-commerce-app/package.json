@@ -40,7 +40,7 @@
     "test": "vitest run --coverage",
     "test:ui": "vitest --ui --coverage",
     "test:watch": "vitest --coverage",
-    "typecheck": "tsc --noEmit && echo '\u2705 No type errors found.'"
+    "typecheck": "tsc --noEmit && echo '✅ No type errors found.'"
   },
   "oclif": {
     "bin": "aio",
@@ -71,22 +71,30 @@
     }
   },
   "dependencies": {
+    "@adobe/aio-cli-lib-app-config": "^4.2.0",
     "@adobe/aio-lib-core-config": "^5.0.1",
     "@adobe/aio-lib-ims": "catalog:",
     "@clack/prompts": "catalog:",
     "@oclif/core": "^4.14.0",
+    "esbuild": "^0.28.2",
     "ky": "catalog:",
+    "magicast": "^0.5.5",
+    "package-manager-detector": "^1.9.0",
+    "prettier": "catalog:",
+    "semver": "^7.8.6",
     "tslog": "^5.5.0",
-    "valibot": "catalog:"
+    "valibot": "catalog:",
+    "yaml": "2.9.1"
   },
   "devDependencies": {
-    "@adobe/aio-commerce-lib-config": "workspace:*",
+    "@adobe/aio-commerce-lib-app": "workspace:*",
     "@aio-commerce-sdk/cams-client": "workspace:*",
     "@aio-commerce-sdk/config-tsdown": "workspace:*",
     "@aio-commerce-sdk/config-typescript": "workspace:*",
     "@aio-commerce-sdk/config-vitest": "workspace:*",
     "@aio-commerce-sdk/scripting-utils": "workspace:*",
     "@aio-commerce-sdk/scripts": "workspace:*",
+    "@types/semver": "^7.8.0",
     "msw": "catalog:",
     "oclif": "^4.22.0",
     "typescript": "catalog:"

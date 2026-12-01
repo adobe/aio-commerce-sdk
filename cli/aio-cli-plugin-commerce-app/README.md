@@ -4,10 +4,14 @@ An oclif plugin for the `aio` CLI that owns the `aio commerce app` commands. The
 
 ## Commands
 
-Every command runs in an app project: the nearest folder, from the working directory up, that has an `app.commerce.config` file. It reads that folder's `.aio` and `.env` files, so it works from any subfolder of the project.
+Every command except `init` runs in an app project: the nearest folder, from the working directory up, that has an `app.commerce.config` file. It reads that folder's `.aio` and `.env` files, so it works from any subfolder of the project.
+
+The commands that read the project use the project's own `@adobe/aio-commerce-lib-app`, so the files they write match the library version the app runs with. `sync`, `doctor`, `init` and the hooks need a 2.x version with the `./project` entry point, which 2.3.0 adds, prereleases included; the `config encryption` commands work with any version, through the `@adobe/aio-commerce-lib-config` that lib-app installed.
 
 | Command | What it does |
 | --- | --- |
+| `aio commerce app init [--name <name>] [--format <ts\|esm\|cjs>] [--domain <feature>...]` | Sets up an app in the current project, or a new one: creates `package.json` when there is none, installs `@adobe/aio-commerce-sdk` and `@adobe/aio-commerce-lib-app`, and, without an `app.commerce.config` file, asks for the app's name, the file's format and its features (`--domain`, repeatable) and writes the file. Then it sets the package's name, description and version from the config, writes the two hook variables below to `.env` when they are missing, and runs `sync`. Without a terminal, every answer needs its flag. |
+| `aio commerce app sync [--extension <id>]` | Updates the project's files to what `app.commerce.config` needs: the generated files, the `ext.config.yaml` of each extension point, `app.config.yaml`, `install.yaml` and `package.json`, keeping what you added to them. It formats with prettier only the files it creates and the webpack config it edits. It installs the packages it declared with the project's package manager, bundles a TypeScript app config, creates the encryption key when a config field is a password and the key is missing, and makes App Builder's webpack build compile TypeScript actions. It is safe to run at any time. `--extension` updates one extension point's `ext.config.yaml`, as the `pre-app-build` hook does. `generate` is a hidden alias. |
 | `aio commerce app config encryption setup [--dry-run]` | Writes a new `AIO_COMMERCE_CONFIG_ENCRYPTION_KEY` to the `.env` file at the project root. Exits with 0 and changes nothing when the key is already set, in that file or in the environment. |
 | `aio commerce app config encryption doctor` | Checks that `AIO_COMMERCE_CONFIG_ENCRYPTION_KEY`, from the environment or else from that `.env` file, is 64 hex characters. |
 | `aio commerce app associate [--instance <base-url> --instance-env <paas\|saas>] [--dry-run] [--json]` | Associates the project's App Builder workspace with a Commerce instance: `--instance`, else the global default that `aio commerce instance use` selects. Exits with 0 when the workspace is already associated with that instance. |
@@ -20,15 +24,58 @@ Every command runs in an app project: the nearest folder, from the working direc
 | `aio commerce app unassociate [PLAN-ID] [--no-follow] [--timeout <duration>] [-y] [--instance <base-url>] [--json]` | Uninstalls the app with `PLAN-ID`, the plan of a new preview or no plan, follows the run and then removes the association. Running it again finishes an unassociation that stopped halfway. |
 | `aio commerce app unassociate preview [--instance <base-url>] [--json]` | Asks the app for an uninstallation plan without starting it. |
 | `aio commerce app unassociate status [RUN-ID] [--follow] [--timeout <duration>] [--instance <base-url>] [--json]` | Shows `RUN-ID`, else the newest uninstallation run. Once the association is removed, it reports `{ "kind": "unassociated" }`. |
-| `aio commerce app doctor [--instance <base-url>] [--json]` | Checks that a workspace is selected, aio is logged in, the workspace is associated and the app is installed. Exits with 1 when a check fails; with `--json` it still prints the checks. |
+| `aio commerce app doctor [--local] [--instance <base-url>] [--json]` | Checks the project's files first: that `sync` would change none of them (`drift`, comparing JSON and YAML by value), that the runtime actions `app.commerce.config` references are declared, exist and are web actions where needed (`action-references`), that the encryption key is valid when a config field is a password (`encryption-key`), and that webpack compiles TypeScript actions (`webpack`). Then it checks that a workspace is selected, aio is logged in, the workspace is associated and the app is installed. `--local` runs only the checks of the files. Exits with 1 when a check fails; with `--json` it still prints the checks. |
+
+When `sync` can't edit the project's webpack config, because it doesn't export an object literal, it prints the rule to add and `doctor` warns about it.
 
 Every command takes `--verbose`, which prints diagnostics to stderr. Setting the `DEBUG` environment variable does the same.
+
+## App Builder hooks
+
+`sync` writes these hooks to the `ext.config.yaml` of each extension point, next to any command the hook already runs. They are hidden commands that only App Builder runs. Each takes `--extension <id>`, else the `EXTENSION` environment variable, else it works on every extension point.
+
+| Hook | What it does |
+| --- | --- |
+| `aio commerce app hooks pre-app-build` | Runs `sync` for the extension point, then the checks of `doctor --local` that `sync` can't fix, and exits with 1 when one fails. For `commerce/extensibility/1` it copies the workspace's OAuth Server-to-Server credential to the deprecated `AIO_COMMERCE_AUTH_IMS_*` variables in `.env`. When the Admin UI has a view, it sets `NODE_ENV=production` in `.env`. |
+| `aio commerce app hooks pre-app-dev`, `pre-app-run` | Set `NODE_ENV=development` in `.env`. |
+| `aio commerce app hooks post-app-deploy` | Plans an upgrade of the installed app to the deployed version. With `metadata.upgradeMode` set to `auto`, it starts the upgrade and follows it until it ends, and exits with 1 when it fails; with `manual`, the plan waits for `aio commerce app upgrade`. It does nothing when the app is not associated or installed, or is already up to date. On stage, `AIO_COMMERCE_APP_SKIP_POST_DEPLOY_HOOK` skips it. |
+
+The hooks need an `aio` CLI whose `@adobe/aio-cli-plugin-app` reloads the app config after a `pre-app-build` hook and fails the build when that hook fails (adobe/aio-cli-plugin-app#947, #948 and #949). Two variables turn that on, and `init` writes both to `.env`:
+
+```sh
+AIO_RELOAD_CONFIG_ON_PRE_HOOKS=pre-app-build
+AIO_FAIL_ON_HOOK_ERROR=pre-app-build
+```
+
+Every machine that runs `aio app build`, `aio app run` or `aio app deploy` needs this plugin, CI included. With `adobe/aio-apps-action`, install it before the build, next to the `oauth_sts` step, and set the variables when `.env` is not in the repository:
+
+```yaml
+- name: Install the aio commerce plugin
+  run: aio plugins install @adobe/aio-cli-plugin-commerce
+- name: Authenticate
+  uses: adobe/aio-apps-action@4.1.0
+  with:
+    command: oauth_sts
+    # ...
+- name: Build and deploy
+  uses: adobe/aio-apps-action@4.1.0
+  env:
+    AIO_RELOAD_CONFIG_ON_PRE_HOOKS: pre-app-build
+    AIO_FAIL_ON_HOOK_ERROR: pre-app-build
+  with:
+    command: deploy
+    # ...
+```
+
+The action records the `oauth_sts` token as expiring 30 minutes after it is generated, so run that step right before the deploy.
 
 ## How this plugin applies the conventions
 
 The `aio commerce` plugins share one set of conventions for flags, exit codes, errors, `--json`, prompts and output: <https://github.com/adobe-commerce/aio-cli-plugin-commerce/blob/main/docs/codebase/conventions.md>. This plugin applies them as follows.
 
-- `--json` is on every command above except `app config encryption setup` and `app config encryption doctor`, whose exit code is the result. The hidden commands don't get it either.
+- `--json` is on every command above except `app init`, `app sync`, `app config encryption setup` and `app config encryption doctor`, whose exit code is the result. The hidden commands don't get it either.
+- `app init` prompts only for an answer whose flag is missing. Without a terminal, a missing answer exits with 2 and `missing-input`.
+- `app sync` changes only local files, so it has no `--dry-run`: `app doctor --local` shows what it would change. The package manager's output goes to stderr.
 - Exit code 0 covers a state that already holds: `already-current`, `already-installed`, `already-unassociated`, a workspace associated with the same instance, an encryption key already set. Exit code 1 covers a state that differs from what the command needs: `not-associated`, `not-installed`, a workspace associated with another instance, `plan-blocked`, `stale-plan`.
 - `app unassociate` asks for a confirmation. Without a terminal, it needs `-y`.
 - `install`, `upgrade` and `unassociate` have no `--dry-run`: their `preview` shows what they would do. Every preview stores a pending plan in the app, and an upgrade preview also records on the service that an upgrade is available. `associate --dry-run` asks the service to validate the association, which changes nothing.
@@ -56,9 +103,19 @@ A failed command prints its message and a hint to stderr. A command with `--json
 | --- | --- | --- |
 | `invalid-usage` | 2 | A flag or argument is wrong or missing. |
 | `not-in-project` | 1 | No folder from the working directory up has an `app.commerce.config` file. |
+| `lib-app-not-installed` | 1 | The project has no `@adobe/aio-commerce-lib-app`. |
+| `lib-app-too-old` | 1 | The project's `@adobe/aio-commerce-lib-app` has no `./project` entry point. Update lib-app; the hint names the minimum version. |
+| `unsupported-lib-app` | 1 | The project's `@adobe/aio-commerce-lib-app` is of a newer major than this plugin reads. Update the plugin. |
+| `invalid-app-config` | 1 | lib-app can't read or validate `app.commerce.config`. The hint lists the issues. |
+| `invalid-project-file` | 1 | A file that `sync` edits is not valid YAML or JSON. |
+| `inline-extension-point` | 1 | `app.config.yaml` declares an extension point that the app needs inline, without `$include`, so `sync` can't update it. Move its settings to its `ext.config.yaml`. |
+| `hook-conflict` | 1 | A hook in an `ext.config.yaml` runs a script file, which a command can't join. |
+| `install-failed` | 1 | The package manager failed. The hint has the command to run. |
+| `bundle-failed` | 1 | esbuild can't bundle the TypeScript app config. |
+| `upgrade-not-followed` | 1 | The `post-app-deploy` hook stopped following the upgrade because the service failed to answer. The upgrade keeps going. |
 | `encryption-key-not-set` | 1 | `AIO_COMMERCE_CONFIG_ENCRYPTION_KEY` is in neither the environment nor the `.env` file. |
 | `encryption-key-invalid` | 1 | `AIO_COMMERCE_CONFIG_ENCRYPTION_KEY` is not 64 hex characters. |
-| `missing-input` | 2 | `app associate` has no instance: neither `--instance` nor a global default. |
+| `missing-input` | 2 | `app associate` has no instance: neither `--instance` nor a global default. Or `app init` needs an answer, there is no terminal to ask in, and its flag is missing. |
 | `confirmation-required` | 2 | `app unassociate` needs a confirmation, there is no terminal to ask in, and `-y` is missing. |
 | `cancelled` | 1 | The user declined the confirmation. |
 | `workspace-not-selected` | 1 | aio's config names no App Builder workspace. |

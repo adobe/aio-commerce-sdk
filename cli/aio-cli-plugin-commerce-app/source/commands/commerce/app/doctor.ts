@@ -10,29 +10,20 @@
  * governing permissions and limitations under the License.
  */
 
-import { log } from "@clack/prompts";
+import { Flags } from "@oclif/core";
 
 import { readWorkspace } from "#aio-config";
 import { createTokenReader } from "#auth";
-import { BaseCommand, toCommandError } from "#base-command";
+import { BaseCommand } from "#base-command";
 import { findAssociation, isSameInstance } from "#cams";
+import { failedCheck, localChecks, reportChecks, skippedCheck } from "#checks";
 import { ExitCode } from "#command-error";
 import { associatedInstanceFlag } from "#flags";
 
 import type { Extension } from "@aio-commerce-sdk/cams-client";
 import type { Workspace } from "#aio-config";
 import type { Association } from "#cams";
-
-type CheckStatus = "fail" | "pass" | "skip" | "warn";
-
-/** One check of the diagnosis. `remediation` says what to run when it did not pass. */
-type Check = {
-  message: string;
-  name: string;
-  remediation?: string;
-  scope: "live";
-  status: CheckStatus;
-};
+import type { Check } from "#checks";
 
 type ExtensionStatus = NonNullable<Extension["currentStatus"]>;
 
@@ -91,18 +82,12 @@ const LIFECYCLE_CHECKS: Record<
   },
 };
 
-function failed(name: string, error: unknown): Check {
-  const { hint, message } = toCommandError(error);
-  return { message, name, remediation: hint, scope: "live", status: "fail" };
+function failed(name: string, error: unknown) {
+  return failedCheck(name, "live", error);
 }
 
-function skipped(name: string): Check {
-  return {
-    message: "Skipped because an earlier check failed.",
-    name,
-    scope: "live",
-    status: "skip",
-  };
+function skipped(name: string) {
+  return skippedCheck(name, "live");
 }
 
 async function lifecycleCheck(association: Association): Promise<Check> {
@@ -135,35 +120,31 @@ async function lifecycleCheck(association: Association): Promise<Check> {
   }
 }
 
-const REPORTERS: Record<CheckStatus, (message: string) => void> = {
-  fail: log.error,
-  pass: log.success,
-  skip: log.info,
-  warn: log.warn,
-};
-
 export default class Doctor extends BaseCommand<typeof Doctor> {
   public static override summary =
-    "Diagnose the app's workspace, association and installation.";
+    "Diagnose the app's project files, workspace, association and installation.";
 
   public static override description =
-    "Checks, without changing anything, that a workspace is selected, aio is logged in, the workspace is associated with a Commerce instance and the app is installed there. An explicit --instance is compared with the association, never used instead of it. Exits with 1 when a check fails.";
+    "Checks, without changing anything, the project's files first: that sync would change none of them, that the runtime actions app.commerce.config references exist, that the encryption key is valid when a config field is a password, and that webpack compiles TypeScript actions. Then it checks that a workspace is selected, aio is logged in, the workspace is associated with a Commerce instance and the app is installed there. An explicit --instance is compared with the association, never used instead of it. Exits with 1 when a check fails.";
 
   public static override enableJsonFlag = true;
 
-  public static override flags = { instance: associatedInstanceFlag };
+  public static override flags = {
+    instance: associatedInstanceFlag,
+    local: Flags.boolean({
+      description:
+        "Check only the project's files, without calling any service.",
+    }),
+  };
 
   public async run() {
-    const checks = await this.runChecks();
+    const checks = [
+      ...(await localChecks(this.projectRoot)),
+      ...(this.flags.local ? [] : await this.liveChecks()),
+    ];
 
     if (!this.jsonEnabled()) {
-      for (const check of checks) {
-        REPORTERS[check.status](
-          [`${check.name}: ${check.message}`, check.remediation]
-            .filter(Boolean)
-            .join("\n"),
-        );
-      }
+      reportChecks(checks);
     }
 
     if (checks.some((check) => check.status === "fail")) {
@@ -177,7 +158,7 @@ export default class Doctor extends BaseCommand<typeof Doctor> {
     return { checks };
   }
 
-  private async runChecks(): Promise<Check[]> {
+  private async liveChecks(): Promise<Check[]> {
     let workspace: Workspace;
     try {
       workspace = readWorkspace();

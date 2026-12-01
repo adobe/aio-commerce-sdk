@@ -19,13 +19,22 @@ import { CommandError, ExitCode } from "#command-error";
 export const INTERRUPTED_EXIT_CODE = 130;
 
 /** Whether the command may prompt: stdin and stdout are terminals, `--json` is off and `CI` is unset. */
-function canPrompt(jsonEnabled: boolean) {
+export function canPrompt(jsonEnabled: boolean) {
   return Boolean(
     process.stdin.isTTY &&
       process.stdout.isTTY &&
       !jsonEnabled &&
       !process.env.CI,
   );
+}
+
+/** Ends the command with exit code 130 when the user cancelled a prompt with Ctrl-C, else returns the answer. */
+export function answered<T>(answer: T): Exclude<T, symbol> {
+  if (isCancel(answer)) {
+    return Errors.exit(INTERRUPTED_EXIT_CODE);
+  }
+
+  return answer as Exclude<T, symbol>;
 }
 
 /**
@@ -53,11 +62,7 @@ export async function confirmStep(options: {
     });
   }
 
-  const answer = await confirm({ message: options.message });
-  if (isCancel(answer)) {
-    Errors.exit(INTERRUPTED_EXIT_CODE);
-  }
-
+  const answer = answered(await confirm({ message: options.message }));
   if (!answer) {
     throw new CommandError({
       code: "cancelled",

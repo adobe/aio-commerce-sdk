@@ -10,48 +10,77 @@
  * governing permissions and limitations under the License.
  */
 
-import { readFile, writeFile } from "node:fs/promises";
-import { parseEnv } from "node:util";
+import { CommandError } from "#command-error";
+import { envFilePath, readEnvValue, writeEnvValue } from "#env-file";
+
+import type { LibConfigModule } from "#lib-app";
 
 export const ENCRYPTION_KEY_ENV_VAR = "AIO_COMMERCE_CONFIG_ENCRYPTION_KEY";
 
-const ENCRYPTION_KEY_LINE = new RegExp(`^${ENCRYPTION_KEY_ENV_VAR}=.*$`, "mu");
+const SETUP_COMMAND = "aio commerce app config encryption setup";
 
-async function readEnvFile(envPath: string) {
+/** Reads the encryption key from the environment, else from the project's `.env` file. */
+export function readEncryptionKey(root: string) {
+  return readEnvValue(envFilePath(root), ENCRYPTION_KEY_ENV_VAR);
+}
+
+/** Writes a new encryption key to the project's `.env` file. */
+export async function writeNewEncryptionKey(
+  root: string,
+  libConfig: LibConfigModule,
+) {
+  await writeEnvValue(
+    envFilePath(root),
+    ENCRYPTION_KEY_ENV_VAR,
+    libConfig.generateEncryptionKey(),
+  );
+}
+
+/**
+ * Checks the project's encryption key with lib-config.
+ * @throws A {@link CommandError} If the key is missing or invalid.
+ */
+export async function requireValidEncryptionKey(
+  root: string,
+  libConfig: LibConfigModule,
+) {
+  const key = await readEncryptionKey(root);
+  if (!key) {
+    throw new CommandError({
+      code: "encryption-key-not-set",
+      hint: `Run \`${SETUP_COMMAND}\` to generate one.`,
+      message: `${ENCRYPTION_KEY_ENV_VAR} is not set in ${envFilePath(root)} or in the environment.`,
+    });
+  }
+
   try {
-    return await readFile(envPath, "utf8");
+    libConfig.validateEncryptionKey(key);
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-      return "";
-    }
-
-    throw error;
+    throw new CommandError(
+      {
+        code: "encryption-key-invalid",
+        hint: `Fix the value, or remove it and run \`${SETUP_COMMAND}\` to generate a new one.`,
+        message: `${ENCRYPTION_KEY_ENV_VAR} is invalid. ${error instanceof Error ? error.message : ""}`,
+      },
+      { cause: error },
+    );
   }
 }
 
 /**
- * Reads the encryption key from the environment, else from the `.env` file at `envPath`.
- * Returns `undefined` when neither sets it.
+ * Creates the project's encryption key when it is missing, else checks it.
+ * @returns Whether it created the key.
+ * @throws A {@link CommandError} If the existing key is invalid.
  */
-export async function readEncryptionKey(envPath: string) {
-  if (process.env[ENCRYPTION_KEY_ENV_VAR]) {
-    return process.env[ENCRYPTION_KEY_ENV_VAR];
+export async function ensureEncryptionKey(
+  root: string,
+  libConfig: LibConfigModule,
+) {
+  if (await readEncryptionKey(root)) {
+    await requireValidEncryptionKey(root, libConfig);
+    return false;
   }
 
-  const key = parseEnv(await readEnvFile(envPath))[ENCRYPTION_KEY_ENV_VAR];
-  return key || undefined;
-}
-
-/** Writes `key` to the `.env` file at `envPath`, in place of an existing key line or at the end. Creates the file if needed. */
-export async function writeEncryptionKey(envPath: string, key: string) {
-  const contents = await readEnvFile(envPath);
-  const line = `${ENCRYPTION_KEY_ENV_VAR}=${key}`;
-
-  if (ENCRYPTION_KEY_LINE.test(contents)) {
-    await writeFile(envPath, contents.replace(ENCRYPTION_KEY_LINE, line));
-    return;
-  }
-
-  const separator = contents === "" || contents.endsWith("\n") ? "" : "\n";
-  await writeFile(envPath, `${contents}${separator}${line}\n`);
+  await writeNewEncryptionKey(root, libConfig);
+  return true;
 }

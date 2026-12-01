@@ -11,30 +11,41 @@
  */
 
 import { HttpResponse } from "msw";
-import { describe, expect, test } from "vitest";
+import { beforeEach, describe, expect, test } from "vitest";
 
 import Doctor from "#commands/commerce/app/doctor";
 import {
   extension,
   INSTANCE_URL,
+  projectDir,
   REMOVED_ASSOCIATION,
   serve,
   serveAssociation,
   serveNoAssociation,
   setupCamsTest,
 } from "#test/fixtures/cams";
+import { installLibApp } from "#test/fixtures/lib-app";
 import { runCommand } from "#test/fixtures/run-command";
 
 setupCamsTest();
+
+beforeEach(() => installLibApp(projectDir));
 
 async function doctor(argv: string[] = []) {
   const result = await runCommand(Doctor, ["--json", ...argv]);
   return { ...result, json: JSON.parse(result.stdout) };
 }
 
-/** The name and status of each check. */
-function statuses(json: { checks: { name: string; status: string }[] }) {
-  return json.checks.map(({ name, status }) => `${name}: ${status}`);
+type Check = { name: string; scope: string; status: string };
+
+/** The checks that call the service. */
+function liveChecks(json: { checks: Check[] }) {
+  return json.checks.filter(({ scope }) => scope === "live");
+}
+
+/** The name and status of each check that calls the service. */
+function statuses(json: { checks: Check[] }) {
+  return liveChecks(json).map(({ name, status }) => `${name}: ${status}`);
 }
 
 describe("aio commerce app doctor", () => {
@@ -76,7 +87,8 @@ describe("aio commerce app doctor", () => {
         "association: fail",
         "lifecycle: skip",
       ]);
-      expect(json.checks[2].remediation).toBe(
+      expect(liveChecks(json)[2]).toHaveProperty(
+        "remediation",
         "Run `aio commerce app associate`.",
       );
     },
@@ -92,7 +104,7 @@ describe("aio commerce app doctor", () => {
     ]);
 
     expect(exitCode).toBe(1);
-    expect(json.checks[2]).toMatchObject({
+    expect(liveChecks(json)[2]).toMatchObject({
       message: `The workspace is associated with ${INSTANCE_URL}, not https://other.example.com.`,
       status: "fail",
     });

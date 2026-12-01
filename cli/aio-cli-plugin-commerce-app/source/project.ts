@@ -28,15 +28,38 @@ const APP_CONFIG_FILES = [
   "app.commerce.config.cts",
 ];
 
+/** Whether the folder has an `app.commerce.config` file. */
+export function hasAppConfigFile(dir: string) {
+  return APP_CONFIG_FILES.some((name) => existsSync(join(dir, name)));
+}
+
 /** Finds the nearest folder, from `start` up, that has an `app.commerce.config` file. */
 export function findProjectRoot(start: string) {
   for (let dir = start; ; dir = dirname(dir)) {
-    if (APP_CONFIG_FILES.some((name) => existsSync(join(dir, name)))) {
+    if (hasAppConfigFile(dir)) {
       return dir;
     }
 
     if (dirname(dir) === dir) {
       return;
+    }
+  }
+}
+
+/** The folder `init` sets up: the app project around `start`, else the nearest folder with a `package.json`, else `start`. */
+export function findInitRoot(start: string) {
+  const projectRoot = findProjectRoot(start);
+  if (projectRoot) {
+    return projectRoot;
+  }
+
+  for (let dir = start; ; dir = dirname(dir)) {
+    if (existsSync(join(dir, "package.json"))) {
+      return dir;
+    }
+
+    if (dirname(dir) === dir) {
+      return start;
     }
   }
 }

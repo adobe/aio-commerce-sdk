@@ -20,6 +20,7 @@ import {
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import EncryptionSetup from "#commands/commerce/app/config/encryption/setup";
+import { installLibApp } from "#test/fixtures/lib-app";
 import { runCommand } from "#test/fixtures/run-command";
 
 const EXISTING_KEY = "0123456789abcdef".repeat(4);
@@ -27,7 +28,7 @@ const NEW_KEY_LINE = /^AIO_COMMERCE_CONFIG_ENCRYPTION_KEY=[\da-f]{64}$/u;
 
 /** Reads every file of a flat directory into a name-to-contents record. */
 async function readFiles(dir: string) {
-  const names = await readdir(dir);
+  const names = (await readdir(dir)).filter((name) => name !== "node_modules");
   const contents = await Promise.all(
     names.map((name) => readFile(join(dir, name), "utf8")),
   );
@@ -49,6 +50,7 @@ describe("aio commerce app config encryption setup", () => {
     await withTempFiles(
       { "app.commerce.config.ts": "", "src/index.js": "" },
       async (projectDir) => {
+        await installLibApp(projectDir);
         const result = await withChdir(join(projectDir, "src"), () =>
           runCommand(EncryptionSetup),
         );
@@ -69,6 +71,7 @@ describe("aio commerce app config encryption setup", () => {
         "app.commerce.config.ts": "",
       },
       async (projectDir) => {
+        await installLibApp(projectDir);
         await withChdir(projectDir, () => runCommand(EncryptionSetup));
 
         const lines = (await readFile(join(projectDir, ".env"), "utf8")).split(
@@ -101,6 +104,7 @@ describe("aio commerce app config encryption setup", () => {
     vi.stubEnv("AIO_COMMERCE_CONFIG_ENCRYPTION_KEY", env);
 
     await withTempFiles(files, async (projectDir) => {
+      await installLibApp(projectDir);
       const result = await withChdir(projectDir, () =>
         runCommand(EncryptionSetup),
       );
@@ -117,6 +121,7 @@ describe("aio commerce app config encryption setup", () => {
     await withTempFiles(
       { "app.commerce.config.ts": "" },
       async (projectDir) => {
+        await installLibApp(projectDir);
         const result = await withChdir(projectDir, () =>
           runCommand(EncryptionSetup, ["--dry-run"]),
         );
