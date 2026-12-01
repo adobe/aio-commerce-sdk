@@ -21,13 +21,17 @@ import {
 } from "@aio-commerce-sdk/common-utils/actions";
 import {
   AppDataPathError,
+  AppDbQueryError,
+  findAppDbDocuments,
   listAppData,
+  listAppDbCollections,
   readAppData,
 } from "@aio-commerce-sdk/common-utils/storage";
 import * as v from "valibot";
 
 import { SDK_LIB_VERSIONS_HEADERS } from "#actions/version";
 
+import { resolveAppDbConnection, toAppDbErrorResponse } from "./app-db";
 import {
   requireDeveloperAccess,
   resolveDeveloperConsoleUrl,
@@ -36,6 +40,35 @@ import {
 import type { RuntimeActionParams } from "@adobe/aio-commerce-lib-core/params";
 import type { ActionResponse } from "@adobe/aio-commerce-lib-core/responses";
 import type { BaseContext } from "@aio-commerce-sdk/common-utils/actions";
+
+/** A JSON object received as a query string. */
+const JsonObjectSchema = v.pipe(
+  v.string(),
+  v.rawTransform(({ addIssue, dataset, NEVER }) => {
+    try {
+      const parsed: unknown = JSON.parse(dataset.value);
+      if (
+        parsed !== null &&
+        typeof parsed === "object" &&
+        !Array.isArray(parsed)
+      ) {
+        return parsed as Record<string, unknown>;
+      }
+    } catch {
+      // Reported below.
+    }
+
+    addIssue({ message: "Expected a JSON object" });
+    return NEVER;
+  }),
+);
+
+/** A non negative integer received as a query string. */
+const IntegerSchema = v.pipe(
+  v.string(),
+  v.regex(/^\d+$/u, "Expected a non negative integer"),
+  v.transform(Number),
+);
 
 /** The context for the app-data action. */
 interface AppDataActionContext extends BaseContext {
@@ -71,6 +104,17 @@ async function withDeveloperAccess(
       });
     }
 
+    if (error instanceof AppDbQueryError) {
+      return badRequest({
+        body: { code: "invalid-query", message: error.message },
+      });
+    }
+
+    const dbError = toAppDbErrorResponse(error);
+    if (dbError) {
+      return dbError;
+    }
+
     throw error;
   }
 }
@@ -81,6 +125,9 @@ async function withDeveloperAccess(
  * Routes:
  * - GET /        List the direct children of the folder in `?path=` (the root by default).
  * - GET /value   Read the file in `?path=`, with encrypted values masked.
+ * - GET /db/collections  List the App Builder Database collections with their counts.
+ * - GET /db/documents    Find a page of documents in `?collection=`, with an optional
+ *                        Extended JSON `?filter=` and `?sort=`, and `?skip=` and `?limit=`.
  */
 export const router = new HttpActionRouter<AppDataActionContext>({
   headers: SDK_LIB_VERSIONS_HEADERS,
@@ -113,4 +160,34 @@ router.get("/value", {
       return ok({ body: value });
     }),
   query: v.object({ path: v.string() }),
+});
+
+/** GET /db/collections - List the database collections */
+router.get("/db/collections", {
+  handler: (req, { logger, rawParams }) =>
+    withDeveloperAccess(req.headers, rawParams, async () => {
+      logger.debug("Listing app database collections");
+      const connection = await resolveAppDbConnection(rawParams);
+      return ok({ body: await listAppDbCollections(connection) });
+    }),
+});
+
+/** GET /db/documents - Find documents in a collection */
+router.get("/db/documents", {
+  handler: (req, { logger, rawParams }) =>
+    withDeveloperAccess(req.headers, rawParams, async () => {
+      logger.debug(
+        `Finding app database documents in "${req.query.collection}"`,
+      );
+      const connection = await resolveAppDbConnection(rawParams);
+      const page = await findAppDbDocuments(connection, req.query);
+      return ok({ body: page });
+    }),
+  query: v.object({
+    collection: v.pipe(v.string(), v.minLength(1)),
+    filter: v.optional(JsonObjectSchema),
+    limit: v.optional(IntegerSchema),
+    skip: v.optional(IntegerSchema),
+    sort: v.optional(JsonObjectSchema),
+  }),
 });

@@ -91,12 +91,20 @@ export function getRuntimeActions(extConfig: ExtConfig, dir: string) {
   );
 }
 
+/** Options for the extensibility extension config that come from the project. */
+export type AppManagementExtConfigOptions = {
+  /** The App Builder Database region set in app.config.yaml, if any. */
+  dbRegion?: string;
+};
+
 /**
  * Builds the ext.config.yaml configuration for the extensibility extension.
  * @param appConfig - Parsed app configuration.
+ * @param options - Options that come from the project.
  */
 export function buildAppManagementExtConfig(
   appConfig: CommerceAppConfigOutputModel,
+  options: AppManagementExtConfigOptions = {},
 ) {
   const extConfig = {
     hooks: {
@@ -130,12 +138,13 @@ export function buildAppManagementExtConfig(
             "app-config": createActionDefinition("app-config"),
             "app-data": createActionDefinition(
               "app-data",
-              {},
+              { requiresImsCredentials: true },
               {
                 inputs: {
                   AIO_CLI_ENV: "$AIO_CLI_ENV",
                   AIO_COMMERCE_DEVELOPER_CONSOLE_URL:
                     "$AIO_COMMERCE_DEVELOPER_CONSOLE_URL",
+                  ...(options.dbRegion && { AIO_DB_REGION: options.dbRegion }),
                 },
               },
             ),

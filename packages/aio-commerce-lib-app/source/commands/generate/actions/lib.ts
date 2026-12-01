@@ -25,6 +25,7 @@ import { readYamlFile } from "@aio-commerce-sdk/scripting-utils/yaml/index";
 import { consola } from "consola";
 import { formatTree } from "consola/utils";
 
+import { readAppDbRegion } from "#commands/common/extension-points";
 import {
   APP_CONFIG_IMPORT_ALIAS,
   BACKEND_UI_V2_EXTENSION_POINT_ID,
@@ -392,7 +393,9 @@ export async function updateExtConfig(
 
   switch (extensionPointId) {
     case EXTENSIBILITY_EXTENSION_POINT_ID: {
-      extConfig = buildAppManagementExtConfig(appConfig);
+      extConfig = buildAppManagementExtConfig(appConfig, {
+        dbRegion: await readAppDbRegion(projectRoot),
+      });
       break;
     }
 

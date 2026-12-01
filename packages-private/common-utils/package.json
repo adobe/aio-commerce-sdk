@@ -30,14 +30,16 @@
     "test": "vitest run --coverage",
     "test:ui": "vitest --ui --coverage",
     "test:watch": "vitest --coverage",
-    "typecheck": "tsc --noEmit && echo '✅ No type errors found.'"
+    "typecheck": "tsc --noEmit && echo '\u2705 No type errors found.'"
   },
   "dependencies": {
     "@adobe/aio-commerce-lib-core": "workspace:*",
     "@adobe/aio-lib-core-logging": "catalog:",
+    "@adobe/aio-lib-db": "catalog:",
     "@adobe/aio-lib-files": "catalog:",
     "@adobe/aio-lib-state": "catalog:",
     "@standard-schema/spec": "^1.1.0",
+    "bson": "catalog:",
     "regexparam": "^3.0.0",
     "type-fest": "catalog:",
     "valibot": "catalog:"

@@ -121,3 +121,25 @@ export async function ensureExtensionPointsOrder(projectRoot: string) {
   await writeFile(path, doc.toString(), "utf-8");
   return true;
 }
+
+/**
+ * Read the App Builder Database region from app.config.yaml (`application.runtimeManifest.database.region`).
+ * Returns undefined when the file, the database or the region are missing.
+ * @param projectRoot - The project root containing app.config.yaml.
+ */
+export async function readAppDbRegion(projectRoot: string) {
+  const path = join(projectRoot, APP_CONFIG_FILE);
+  if (!existsSync(path)) {
+    return;
+  }
+
+  const doc = await readYamlFile(path);
+  const region = doc.getIn([
+    "application",
+    "runtimeManifest",
+    "database",
+    "region",
+  ]);
+
+  return typeof region === "string" && region.length > 0 ? region : undefined;
+}

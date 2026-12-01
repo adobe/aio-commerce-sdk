@@ -11,23 +11,43 @@
  */
 
 import { forbidden } from "@adobe/aio-commerce-lib-core/responses";
-import { AppDataPathError } from "@aio-commerce-sdk/common-utils/storage";
+import {
+  AppDataPathError,
+  AppDbQueryError,
+} from "@aio-commerce-sdk/common-utils/storage";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
 import { appDataRuntimeAction } from "#actions/app-data/index";
 import { createRuntimeActionParams } from "#test/fixtures/actions";
 
-const { listAppDataMock, readAppDataMock, requireDeveloperAccessMock } =
-  vi.hoisted(() => ({
-    listAppDataMock: vi.fn(),
-    readAppDataMock: vi.fn(),
-    requireDeveloperAccessMock: vi.fn(),
-  }));
+const {
+  findAppDbDocumentsMock,
+  getAccessTokenMock,
+  listAppDataMock,
+  listAppDbCollectionsMock,
+  readAppDataMock,
+  requireDeveloperAccessMock,
+} = vi.hoisted(() => ({
+  findAppDbDocumentsMock: vi.fn(),
+  getAccessTokenMock: vi.fn(),
+  listAppDataMock: vi.fn(),
+  listAppDbCollectionsMock: vi.fn(),
+  readAppDataMock: vi.fn(),
+  requireDeveloperAccessMock: vi.fn(),
+}));
 
 vi.mock("@aio-commerce-sdk/common-utils/storage", async (importOriginal) => ({
   ...(await importOriginal<object>()),
+  findAppDbDocuments: findAppDbDocumentsMock,
   listAppData: listAppDataMock,
+  listAppDbCollections: listAppDbCollectionsMock,
   readAppData: readAppDataMock,
+}));
+
+vi.mock("@adobe/aio-commerce-lib-auth", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  getImsAuthProvider: () => ({ getAccessToken: getAccessTokenMock }),
+  resolveImsAuthParams: (params: Record<string, unknown>) => params,
 }));
 
 vi.mock("#actions/app-data/developer-access", async (importOriginal) => ({
@@ -62,6 +82,7 @@ describe("appDataRuntimeAction", () => {
     vi.unstubAllEnvs();
     vi.stubEnv("__OW_NAMESPACE", "1234-app-stage");
     requireDeveloperAccessMock.mockResolvedValue(null);
+    getAccessTokenMock.mockResolvedValue("db-token");
   });
 
   test("checks developer access with the request headers and namespace", async () => {
@@ -180,6 +201,141 @@ describe("appDataRuntimeAction", () => {
 
       expect(result).toMatchObject({ error: { statusCode: 400 } });
       expect(readAppDataMock).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("GET /db/collections", () => {
+    test("lists the collections with the app credentials, region and environment", async () => {
+      listAppDbCollectionsMock.mockResolvedValue({
+        collections: [{ count: 2, name: "orders" }],
+      });
+
+      const result = await appDataRuntimeAction(
+        createRuntimeActionParams({
+          AIO_CLI_ENV: "stage",
+          AIO_DB_REGION: "amer",
+          headers: HEADERS,
+          path: "/db/collections",
+        }),
+      );
+
+      expect(listAppDbCollectionsMock).toHaveBeenCalledWith({
+        namespace: "1234-app-stage",
+        region: "amer",
+        token: "db-token",
+      });
+      expect(process.env.AIO_DB_ENVIRONMENT).toBe("stage");
+      expect(result).toMatchObject({
+        body: { collections: [{ count: 2, name: "orders" }] },
+        statusCode: 200,
+      });
+    });
+
+    test("returns a 503 when the app has no IMS credentials", async () => {
+      getAccessTokenMock.mockRejectedValue(new Error("no credentials"));
+
+      const result = await appDataRuntimeAction(
+        createRuntimeActionParams({
+          headers: HEADERS,
+          path: "/db/collections",
+        }),
+      );
+
+      expect(result).toMatchObject({
+        error: { body: { code: "db-unavailable" }, statusCode: 503 },
+      });
+    });
+
+    test.each([
+      [404, 404, "db-not-provisioned"],
+      [403, 503, "db-unavailable"],
+      [500, 502, "db-error"],
+    ])("maps a database %i to a %i %s", async (dbStatus, status, code) => {
+      listAppDbCollectionsMock.mockRejectedValue(
+        Object.assign(new Error("db"), {
+          httpStatusCode: dbStatus,
+          name: "DbError",
+          requestId: "req",
+        }),
+      );
+
+      const result = await appDataRuntimeAction(
+        createRuntimeActionParams({
+          headers: HEADERS,
+          path: "/db/collections",
+        }),
+      );
+
+      expect(result).toMatchObject({
+        error: { body: { code }, statusCode: status },
+      });
+    });
+  });
+
+  describe("GET /db/documents", () => {
+    test("finds documents with the parsed query", async () => {
+      const page = {
+        collection: "orders",
+        documents: [{ total: 1 }],
+        limit: 5,
+        skip: 10,
+        total: 11,
+      };
+      findAppDbDocumentsMock.mockResolvedValue(page);
+
+      const result = await appDataRuntimeAction(
+        createRuntimeActionParams({
+          headers: HEADERS,
+          path: "/db/documents",
+          query: `collection=orders&filter=${encodeURIComponent('{"status":"paid"}')}&sort=${encodeURIComponent('{"total":-1}')}&skip=10&limit=5`,
+        }),
+      );
+
+      expect(findAppDbDocumentsMock).toHaveBeenCalledWith(
+        expect.objectContaining({ token: "db-token" }),
+        {
+          collection: "orders",
+          filter: { status: "paid" },
+          limit: 5,
+          skip: 10,
+          sort: { total: -1 },
+        },
+      );
+      expect(result).toMatchObject({ body: page, statusCode: 200 });
+    });
+
+    test.each(["filter=not-json", "filter=%5B%5D", "limit=-1"])(
+      "returns a 400 for an invalid query: %s",
+      async (query) => {
+        const result = await appDataRuntimeAction(
+          createRuntimeActionParams({
+            headers: HEADERS,
+            path: "/db/documents",
+            query: `collection=orders&${query}`,
+          }),
+        );
+
+        expect(result).toMatchObject({ error: { statusCode: 400 } });
+        expect(findAppDbDocumentsMock).not.toHaveBeenCalled();
+      },
+    );
+
+    test("returns a 400 when the filter runs code", async () => {
+      findAppDbDocumentsMock.mockRejectedValue(
+        new AppDbQueryError('The "$where" operator is not allowed'),
+      );
+
+      const result = await appDataRuntimeAction(
+        createRuntimeActionParams({
+          headers: HEADERS,
+          path: "/db/documents",
+          query: "collection=orders",
+        }),
+      );
+
+      expect(result).toMatchObject({
+        error: { body: { code: "invalid-query" }, statusCode: 400 },
+      });
     });
   });
 });

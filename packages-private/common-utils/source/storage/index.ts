@@ -27,6 +27,13 @@ export {
   normalizeAppDataFolder,
   readAppData,
 } from "./app-data";
+export {
+  AppDbQueryError,
+  DEFAULT_APP_DB_LIMIT,
+  findAppDbDocuments,
+  listAppDbCollections,
+  MAX_APP_DB_LIMIT,
+} from "./app-db";
 export { createCombinedStore } from "./combined-store";
 export { createFilesStore } from "./files-store";
 export { createStateStore } from "./state-store";
@@ -40,6 +47,13 @@ export type {
   ListAppDataOptions,
   ReadAppDataOptions,
 } from "./app-data";
+export type {
+  AppDbCollection,
+  AppDbCollections,
+  AppDbConnectionOptions,
+  AppDbDocuments,
+  FindAppDbDocumentsQuery,
+} from "./app-db";
 export type {
   CombinedStoreOptions,
   FilesStoreOptions,

@@ -266,7 +266,10 @@ describe("buildAppManagementExtConfig", () => {
 
     expect(appData).toEqual(
       expect.objectContaining({
-        annotations: expect.objectContaining({ "require-adobe-auth": true }),
+        annotations: expect.objectContaining({
+          "include-ims-credentials": true,
+          "require-adobe-auth": true,
+        }),
         function: expect.stringContaining("app-data.js"),
         inputs: {
           AIO_CLI_ENV: "$AIO_CLI_ENV",
@@ -275,6 +278,16 @@ describe("buildAppManagementExtConfig", () => {
         },
       }),
     );
+  });
+
+  test("passes the database region to the app-data action when set", () => {
+    const result = buildAppManagementExtConfig(minimalValidConfig, {
+      dbRegion: "emea",
+    });
+    const appData =
+      result.runtimeManifest?.packages?.[PACKAGE_NAME]?.actions?.["app-data"];
+
+    expect(appData?.inputs).toMatchObject({ AIO_DB_REGION: "emea" });
   });
 });
 

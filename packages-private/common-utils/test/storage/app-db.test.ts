@@ -1,0 +1,181 @@
+/*
+ * Copyright 2026 Adobe. All rights reserved.
+ * This file is licensed to you under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License. You may obtain a copy
+ * of the License at http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software distributed under
+ * the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR REPRESENTATIONS
+ * OF ANY KIND, either express or implied. See the License for the specific language
+ * governing permissions and limitations under the License.
+ */
+
+import { ObjectId } from "bson";
+import { beforeEach, describe, expect, test, vi } from "vitest";
+
+import { MASKED_VALUE } from "#storage/app-data";
+import {
+  AppDbQueryError,
+  findAppDbDocuments,
+  listAppDbCollections,
+  MAX_APP_DB_LIMIT,
+} from "#storage/app-db";
+
+import type { DbClient } from "@adobe/aio-lib-db";
+
+const mocks = vi.hoisted(() => ({ init: vi.fn() }));
+vi.mock("@adobe/aio-lib-db", () => ({ init: mocks.init }));
+
+const ID = "665f1c2e8b3e4a0012345678";
+
+/** Builds a database client whose collections return the given documents. */
+function mockClient(collections: Record<string, unknown[]>) {
+  const findArray = vi.fn((_filter: unknown, _options: unknown) =>
+    Promise.resolve(Object.values(collections)[0] ?? []),
+  );
+  const countDocuments = vi.fn((_filter: unknown, _options: unknown) =>
+    Promise.resolve(7),
+  );
+
+  const client = {
+    close: vi.fn(() => Promise.resolve()),
+    collection: vi.fn(() => ({ countDocuments, findArray })),
+    listCollections: vi.fn(() =>
+      Promise.resolve(Object.keys(collections).map((name) => ({ name }))),
+    ),
+  };
+
+  return {
+    client: client as unknown as DbClient,
+    close: client.close,
+    collection: client.collection,
+    countDocuments,
+    findArray,
+  };
+}
+
+describe("app-db", () => {
+  beforeEach(() => {
+    mocks.init.mockReset();
+  });
+
+  describe("listAppDbCollections", () => {
+    test("returns the collections sorted by name with their counts", async () => {
+      const { client } = mockClient({ orders: [], customers: [] });
+
+      await expect(
+        listAppDbCollections({ client, token: "token" }),
+      ).resolves.toEqual({
+        collections: [
+          { count: 7, name: "customers" },
+          { count: 7, name: "orders" },
+        ],
+      });
+    });
+
+    test("connects with the token, region and namespace and closes the client", async () => {
+      const { client, close } = mockClient({ orders: [] });
+      const connect = vi.fn(() => Promise.resolve(client));
+      mocks.init.mockResolvedValue({ connect });
+
+      await listAppDbCollections({
+        namespace: "ns",
+        region: "amer",
+        token: "token",
+      });
+
+      expect(mocks.init).toHaveBeenCalledWith({
+        ow: { namespace: "ns" },
+        region: "amer",
+        token: "token",
+      });
+      expect(close).toHaveBeenCalledOnce();
+    });
+
+    test("closes the client when the operation fails", async () => {
+      const { client, close } = mockClient({});
+      vi.mocked(client.listCollections).mockRejectedValue(new Error("boom"));
+      mocks.init.mockResolvedValue({ connect: () => Promise.resolve(client) });
+
+      await expect(listAppDbCollections({ token: "token" })).rejects.toThrow(
+        "boom",
+      );
+      expect(close).toHaveBeenCalledOnce();
+    });
+  });
+
+  describe("findAppDbDocuments", () => {
+    test("returns documents as relaxed Extended JSON with encrypted values masked", async () => {
+      const { client } = mockClient({
+        orders: [
+          {
+            _id: new ObjectId(ID),
+            createdAt: new Date("2026-01-02T03:04:05.000Z"),
+            secret: "enc:abc",
+            total: 10,
+          },
+        ],
+      });
+
+      await expect(
+        findAppDbDocuments(
+          { client, token: "token" },
+          { collection: "orders" },
+        ),
+      ).resolves.toEqual({
+        collection: "orders",
+        documents: [
+          {
+            _id: { $oid: ID },
+            createdAt: { $date: "2026-01-02T03:04:05Z" },
+            secret: MASKED_VALUE,
+            total: 10,
+          },
+        ],
+        limit: 20,
+        skip: 0,
+        total: 7,
+      });
+    });
+
+    test("parses Extended JSON filters and clamps the page", async () => {
+      const { client, countDocuments, findArray } = mockClient({ orders: [] });
+
+      await findAppDbDocuments(
+        { client, token: "token" },
+        {
+          collection: "orders",
+          filter: { _id: { $oid: ID } },
+          limit: 1000,
+          skip: -5,
+          sort: { total: -1 },
+        },
+      );
+
+      const [filter, options] = findArray.mock.calls[0];
+      expect((filter as { _id: unknown })._id).toBeInstanceOf(ObjectId);
+      expect(options).toMatchObject({
+        limit: MAX_APP_DB_LIMIT,
+        skip: 0,
+        sort: { total: -1 },
+      });
+      expect(countDocuments.mock.calls[0][0]).toEqual(filter);
+    });
+
+    test.each([
+      { $where: "this.a == 1" },
+      { $expr: { $function: { body: "" } } },
+      { $or: [{ a: 1 }, { $where: "1" }] },
+    ])("rejects filters that run code: %o", async (filter) => {
+      const { client, findArray } = mockClient({ orders: [] });
+
+      await expect(
+        findAppDbDocuments(
+          { client, token: "token" },
+          { collection: "orders", filter },
+        ),
+      ).rejects.toBeInstanceOf(AppDbQueryError);
+      expect(findArray).not.toHaveBeenCalled();
+    });
+  });
+});

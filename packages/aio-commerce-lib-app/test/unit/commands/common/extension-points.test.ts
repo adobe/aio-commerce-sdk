@@ -22,6 +22,7 @@ import {
   ensureExtensionPointsOrder,
   getExtensionPointRank,
   isExtensionPointsOrdered,
+  readAppDbRegion,
 } from "#commands/common/extension-points";
 import {
   APP_CONFIG_FILE,
@@ -198,6 +199,35 @@ extensions:
           "other/b/1",
           "other/a/1",
         ]);
+      },
+    );
+  });
+});
+
+describe("readAppDbRegion", () => {
+  test("is undefined when the file is missing", async () => {
+    await withTempFiles({}, async (tempDir) => {
+      expect(await readAppDbRegion(tempDir)).toBeUndefined();
+    });
+  });
+
+  test("is undefined when the app has no database", async () => {
+    await withTempFiles(
+      { [APP_CONFIG_FILE]: "application:\n  runtimeManifest: {}\n" },
+      async (tempDir) => {
+        expect(await readAppDbRegion(tempDir)).toBeUndefined();
+      },
+    );
+  });
+
+  test("reads the database region", async () => {
+    await withTempFiles(
+      {
+        [APP_CONFIG_FILE]:
+          "application:\n  runtimeManifest:\n    database:\n      region: emea\n",
+      },
+      async (tempDir) => {
+        expect(await readAppDbRegion(tempDir)).toBe("emea");
       },
     );
   });

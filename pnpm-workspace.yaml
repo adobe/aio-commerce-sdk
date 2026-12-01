@@ -8,10 +8,12 @@ packages:
 
 catalog:
   "@adobe/aio-lib-core-logging": ^3.0.2
+  "@adobe/aio-lib-db": ^1.1.0
   "@adobe/aio-lib-files": ^4.1.2
   "@adobe/aio-lib-ims": ^8.1.1
   "@adobe/aio-lib-state": ^5.3.1
   ansis: ^4.1.0
+  bson: ^6.10.3
   camelcase: ^10.0.0
   consola: ^3.4.2
   ky: ^1.9.0
