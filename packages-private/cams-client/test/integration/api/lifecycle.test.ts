@@ -15,6 +15,7 @@ import { describe, expect, test, vi } from "vitest";
 
 import { CamsClientError, CamsConflictError } from "#lib/errors";
 import {
+  appError,
   createInstanceClient,
   problem,
   serve,
@@ -126,6 +127,81 @@ test.each([
     kind: "no-plan",
   });
 });
+
+// Each code is in the call's own refusal list and missing from every other list that its outcome
+// type accepts, so passing the wrong list fails.
+test.each([
+  {
+    answer: () =>
+      problem(409, { code: "not-installable", detail: "Already installed." }),
+    call: () => client.previewInstallation({ extensionId: "ext-1" }),
+    expected: { kind: "not-installable", message: "Already installed." },
+    name: "previewInstallation",
+  },
+  {
+    answer: () =>
+      appError(409, {
+        code: "missing-required-configuration",
+        fields: ["api-key"],
+        message:
+          "Required global configuration is missing for install: api-key.",
+      }),
+    call: () =>
+      client.startInstallation({ extensionId: "ext-1", planId: "plan-1" }),
+    expected: {
+      fields: ["api-key"],
+      kind: "missing-required-configuration",
+      message: "Required global configuration is missing for install: api-key.",
+    },
+    name: "startInstallation",
+  },
+  {
+    answer: () =>
+      problem(409, { code: "not-associated", detail: "Not associated." }),
+    call: () => client.previewUninstallation({ extensionId: "ext-1" }),
+    expected: { kind: "not-associated", message: "Not associated." },
+    name: "previewUninstallation",
+  },
+  {
+    answer: () =>
+      problem(409, {
+        code: "nothing-to-uninstall",
+        detail: "Start without a plan.",
+      }),
+    call: () =>
+      client.startUninstallation({ extensionId: "ext-1", planId: "plan-1" }),
+    expected: {
+      kind: "nothing-to-uninstall",
+      message: "Start without a plan.",
+    },
+    name: "startUninstallation",
+  },
+  {
+    answer: () =>
+      problem(409, {
+        code: "upgrade-conflict",
+        detail: "An upgrade runs.",
+        retryable: true,
+      }),
+    call: () => client.previewUpgrade({ extensionId: "ext-1" }),
+    expected: { kind: "upgrade-conflict", message: "An upgrade runs." },
+    name: "previewUpgrade",
+  },
+  {
+    answer: () =>
+      appError(409, { code: "stale-plan", message: "The plan is stale." }),
+    call: () => client.startUpgrade({ extensionId: "ext-1", planId: "plan-1" }),
+    expected: { kind: "stale-plan", message: "The plan is stale." },
+    name: "startUpgrade",
+  },
+])(
+  "$name returns the $expected.kind refusal",
+  async ({ answer, call, expected }) => {
+    serve(answer);
+
+    await expect(call()).resolves.toEqual(expected);
+  },
+);
 
 describe("previewInstallation", () => {
   test("returns the validation of an app without lifecycle plans", async () => {
@@ -277,6 +353,34 @@ describe("following a run", () => {
       collect(client.followUpgradeRun(RUN_IDS, { pollInterval: 0 })),
     ).resolves.toEqual([{ ...RUN, status: "pending" }, RUN, SUCCEEDED]);
     expect(calls.count).toBe(3);
+  });
+
+  test("waits 2 seconds between two syncs by default", async () => {
+    vi.useFakeTimers({
+      now: 0,
+      toFake: ["Date", "setTimeout", "clearTimeout"],
+    });
+    try {
+      serveInOrder("post", SYNC_PATH, [
+        () => HttpResponse.json(RUN),
+        () => HttpResponse.json(SUCCEEDED),
+      ]);
+      const syncedAt: number[] = [];
+      const runs = client
+        .followUpgradeRun(RUN_IDS, {
+          hooks: { beforeRequest: [() => void syncedAt.push(Date.now())] },
+        })
+        [Symbol.asyncIterator]();
+      await runs.next();
+
+      const next = runs.next();
+      await vi.advanceTimersByTimeAsync(2000);
+
+      expect(syncedAt).toEqual([0, 2000]);
+      await next;
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   test("syncs again after a failure that can pass", async () => {

@@ -37,6 +37,25 @@ setupApiTestLifecycle();
 
 const client = createInstanceClient();
 const PARAMS = { extensionId: "ext-1" };
+const encoder = new TextEncoder();
+
+/**
+ * An answer whose body breaks off, as when the connection drops. msw fails the read only when
+ * `Content-Length` promises more bytes and the stream errors after the headers went out.
+ */
+function cutOff(init: ResponseInit = {}) {
+  const body = new ReadableStream({
+    start(controller) {
+      controller.enqueue(encoder.encode('{"id":'));
+      setTimeout(() => controller.error(new Error("Connection reset")), 10);
+    },
+  });
+
+  return new HttpResponse(body, {
+    ...init,
+    headers: { "Content-Length": "100", "Content-Type": "application/json" },
+  });
+}
 
 /** The error a call rejects with. */
 async function failureOf(call: Promise<unknown>) {
@@ -142,6 +161,41 @@ describe("a call of the API client", () => {
     await expect(client.previewUpgrade(PARAMS)).rejects.toThrow(
       "The Commerce App Management Service sent an answer that is not JSON",
     );
+  });
+
+  test("rejects an answer whose body cannot be read", async () => {
+    serve(() => cutOff());
+
+    await expect(client.getExtensionById(PARAMS)).rejects.toBeInstanceOf(
+      CamsClientError,
+    );
+  });
+
+  test("words an error answer whose body cannot be read with its status", async () => {
+    serve(() => cutOff({ status: 503, statusText: "Service Unavailable" }));
+
+    await expect(client.previewUpgrade(PARAMS)).rejects.toMatchObject({
+      constructor: CamsClientError,
+      message:
+        "The Commerce App Management Service answered with HTTP 503 Service Unavailable",
+      retryable: true,
+      status: 503,
+    });
+  });
+
+  test("stops with the reason of the signal when it aborts during the request", async () => {
+    const controller = new AbortController();
+    const reason = new Error("Stopped");
+    const received = serve(async () => {
+      controller.abort(reason);
+      await delay("infinite");
+      return HttpResponse.json({ id: "ext-1" });
+    });
+
+    await expect(
+      client.getExtensionById(PARAMS, { signal: controller.signal }),
+    ).rejects.toBe(reason);
+    expect(received).toHaveLength(1);
   });
 
   test("fails with a retryable error when CAMS cannot be reached", async () => {

@@ -2,5 +2,19 @@
   "$schema": "https://biomejs.dev/schemas/2.6.9/schema.json",
 
   "root": false,
-  "extends": "//"
+  "extends": "//",
+
+  "overrides": [
+    {
+      // The client also runs in browsers.
+      "includes": ["source/**"],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noNodejsModules": "error"
+          }
+        }
+      }
+    }
+  ]
 }

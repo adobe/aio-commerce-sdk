@@ -18,7 +18,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { CAMS_URL_ENV_VAR } from "#commands/common/cams/config";
 import { exec, runWatcher } from "#commands/upgrade/watcher/main";
-import { skipPollWaits } from "#test/fixtures/timers";
+import { withFakeClock } from "#test/fixtures/timers";
 import { apiServer, setupApiTestLifecycle } from "#test/setup/api";
 
 const { aio, owner } = vi.hoisted(() => ({
@@ -89,7 +89,6 @@ const json =
 
 describe("runWatcher", () => {
   const log = vi.fn();
-  let timers: ReturnType<typeof skipPollWaits>;
   const createClient = vi.fn(async () =>
     createCamsInstanceApiClient({
       auth: {
@@ -106,22 +105,15 @@ describe("runWatcher", () => {
     }),
   );
 
-  /** Runs the watcher. The owner exit settles with `signal` at once, or never when it is `undefined`. */
-  function watch(signal?: "pipe" | "pid") {
-    owner.waitForOwnerExit.mockReturnValue(
-      signal ? Promise.resolve(signal) : new Promise(() => undefined),
-    );
+  /** Runs the watcher after the owner exit settles with `signal`. */
+  function watch(signal: "pipe" | "pid") {
+    owner.waitForOwnerExit.mockResolvedValue(signal);
 
-    return runWatcher(ARGS, { createClient, log });
+    return withFakeClock(() => runWatcher(ARGS, { createClient, log }));
   }
 
   beforeEach(() => {
     vi.clearAllMocks();
-    timers = skipPollWaits();
-  });
-
-  afterEach(() => {
-    timers.restore();
   });
 
   test("stays idle while the hook is alive, and then follows the run", async () => {
@@ -166,7 +158,6 @@ describe("runWatcher", () => {
       "Status succeeded.",
       "App upgrade completed. The app is now at version 2.0.0.",
     ]);
-    expect(timers.waits()).toBe(2);
   });
 
   test("names the Commerce instance of the extension in its polls", async () => {

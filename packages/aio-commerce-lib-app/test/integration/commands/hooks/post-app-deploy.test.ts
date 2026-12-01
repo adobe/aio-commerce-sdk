@@ -27,7 +27,7 @@ import {
   makeProjectFiles,
   withTempProject,
 } from "#test/fixtures/project";
-import { skipPollWaits } from "#test/fixtures/timers";
+import { withFakeClock } from "#test/fixtures/timers";
 import { apiServer, setupApiTestLifecycle } from "#test/setup/api";
 
 const { aio, detectPackageManagerMock, spawnDetachedMock } = vi.hoisted(() => ({
@@ -216,9 +216,11 @@ function printedMessages() {
 /** Runs the hook inside a temporary project and returns what it resolved with. */
 async function runHook(files = MINIMAL_PROJECT) {
   let result: Awaited<ReturnType<typeof run>> | undefined;
-  await withTempProject(files, async () => {
-    result = await run();
-  });
+  await withFakeClock(() =>
+    withTempProject(files, async () => {
+      result = await run();
+    }),
+  );
 
   return result;
 }
@@ -226,8 +228,6 @@ async function runHook(files = MINIMAL_PROJECT) {
 setupApiTestLifecycle();
 
 describe("post-app-deploy hook", () => {
-  const onPollWait = vi.fn();
-  let timers: ReturnType<typeof skipPollWaits>;
   const processExitMock = vi
     .spyOn(process, "exit")
     .mockImplementation(() => undefined as never);
@@ -254,13 +254,10 @@ describe("post-app-deploy hook", () => {
     aio.getAioCliEnv.mockReturnValue("prod");
     aio.getUserToken.mockResolvedValue("ims-token");
     spawnDetachedMock.mockReturnValue({ child: {} });
-    timers = skipPollWaits(onPollWait);
     detectPackageManagerMock.mockResolvedValue("npm");
   });
 
   afterEach(() => {
-    timers.restore();
-    onPollWait.mockReset();
     vi.unstubAllEnvs();
   });
 
@@ -280,7 +277,6 @@ describe("post-app-deploy hook", () => {
     });
 
     expect(calls).toMatchObject({ plan: 1, polls: 4, start: 1 });
-    expect(timers.waits()).toBe(3);
     expect(vi.mocked(consola.start).mock.calls).toEqual([
       ["Checking the status of the app..."],
       ["Checking if the app needs an upgrade..."],
@@ -569,16 +565,22 @@ describe("post-app-deploy hook", () => {
     const NPX = "npx aio-commerce-lib-app upgrade status";
     const PNPM = "pnpm exec aio-commerce-lib-app upgrade status";
 
-    /** Presses Ctrl+C during the first wait between two polls. */
-    function interruptWhileWaiting() {
+    /** Presses Ctrl+C during the first poll of the run. */
+    function interruptWhileFollowing() {
       serveUpgrade([attempt("in-progress"), attempt("succeeded")]);
-      onPollWait.mockImplementationOnce(() => {
-        process.emit("SIGINT");
-      });
+      apiServer.use(
+        http.post(
+          `${UPGRADES}/run-1/sync`,
+          () => {
+            process.emit("SIGINT");
+          },
+          { once: true },
+        ),
+      );
     }
 
     test("tells that the upgrade keeps running in the background and how to check it", async () => {
-      interruptWhileWaiting();
+      interruptWhileFollowing();
 
       await runHook();
 
@@ -587,7 +589,7 @@ describe("post-app-deploy hook", () => {
     });
 
     test("tells that nothing follows the upgrade when the watcher could not start", async () => {
-      interruptWhileWaiting();
+      interruptWhileFollowing();
       spawnDetachedMock.mockReturnValue(undefined);
 
       await runHook();
@@ -596,7 +598,7 @@ describe("post-app-deploy hook", () => {
     });
 
     test("does not name the log of the watcher", async () => {
-      interruptWhileWaiting();
+      interruptWhileFollowing();
 
       await runHook();
 
@@ -607,7 +609,7 @@ describe("post-app-deploy hook", () => {
 
     test("uses the command of the package manager of the project", async () => {
       detectPackageManagerMock.mockResolvedValue("pnpm");
-      interruptWhileWaiting();
+      interruptWhileFollowing();
 
       await runHook();
 
@@ -631,7 +633,7 @@ describe("post-app-deploy hook", () => {
 
     test("uses npx and still runs the hook when the package manager cannot be detected", async () => {
       detectPackageManagerMock.mockRejectedValue(new Error("No access"));
-      interruptWhileWaiting();
+      interruptWhileFollowing();
 
       await runHook();
 

@@ -12,40 +12,35 @@
 
 import { vi } from "vitest";
 
-/** The time the CAMS client waits between two syncs of a run. */
-const POLL_INTERVAL_MS = 2000;
+/** How far the fake clock moves after each turn of the event loop. */
+const STEP_MS = 100;
 
 /**
- * Makes the waits between two syncs of a run end at once. Other timers, such as request timeouts,
- * keep their delay.
- *
- * @param onWait - Called at the start of each wait.
- * @returns The spy on `setTimeout`, whose `waits` counts the waits.
+ * Runs the call on a fake clock that moves forward until the call settles, so the waits between two
+ * syncs of a run pass at once. The clock moves in small steps, so a request gets its answer long
+ * before its timeout.
  */
-export function skipPollWaits(onWait?: () => void) {
-  type Handler = (...args: unknown[]) => void;
-  const realSetTimeout = globalThis.setTimeout as (
-    handler: Handler,
-    delay?: number,
-    ...args: unknown[]
-  ) => ReturnType<typeof setTimeout>;
+export async function withFakeClock<T>(call: () => Promise<T>): Promise<T> {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    let settled = false;
+    const result = call();
+    result.then(
+      () => {
+        settled = true;
+      },
+      () => {
+        settled = true;
+      },
+    );
 
-  const spy = vi.spyOn(globalThis, "setTimeout").mockImplementation(((
-    handler: Handler,
-    delay?: number,
-    ...args: unknown[]
-  ) => {
-    if (delay !== POLL_INTERVAL_MS) {
-      return realSetTimeout(handler, delay, ...args);
+    while (!settled) {
+      // biome-ignore lint/performance/noAwaitInLoops: Each step waits for a turn of the event loop.
+      await vi.advanceTimersByTimeAsync(STEP_MS);
     }
 
-    onWait?.();
-    return realSetTimeout(handler, 0, ...args);
-  }) as typeof setTimeout);
-
-  return {
-    restore: () => spy.mockRestore(),
-    waits: () =>
-      spy.mock.calls.filter(([, delay]) => delay === POLL_INTERVAL_MS).length,
-  };
+    return await result;
+  } finally {
+    vi.useRealTimers();
+  }
 }
