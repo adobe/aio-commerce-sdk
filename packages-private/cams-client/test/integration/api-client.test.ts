@@ -163,12 +163,14 @@ describe("a call of the API client", () => {
     );
   });
 
-  test("rejects an answer whose body cannot be read", async () => {
+  test("rejects a cut-off answer as retryable", async () => {
     serve(() => cutOff());
 
-    await expect(client.getExtensionById(PARAMS)).rejects.toBeInstanceOf(
-      CamsClientError,
-    );
+    await expect(client.getExtensionById(PARAMS)).rejects.toMatchObject({
+      constructor: CamsClientError,
+      message: "The answer of the Commerce App Management Service was cut off",
+      retryable: true,
+    });
   });
 
   test("words an error answer whose body cannot be read with its status", async () => {

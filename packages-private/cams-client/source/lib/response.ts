@@ -51,9 +51,19 @@ export async function readBody<TSchema extends v.GenericSchema>(
   schema: TSchema,
   response: Response,
 ): Promise<v.InferOutput<TSchema>> {
+  let text: string;
+  try {
+    text = await response.text();
+  } catch (error) {
+    throw new CamsClientError(
+      "The answer of the Commerce App Management Service was cut off",
+      { cause: error, retryable: true },
+    );
+  }
+
   let body: unknown;
   try {
-    body = await response.json();
+    body = JSON.parse(text);
   } catch (error) {
     throw new CamsClientError(
       "The Commerce App Management Service sent an answer that is not JSON",
