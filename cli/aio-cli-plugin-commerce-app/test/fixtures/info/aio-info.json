@@ -1,0 +1,61 @@
+{
+  "System": {
+    "OS": "macOS 26.6.2",
+    "CPU": "(16) arm64 Apple M4 Max",
+    "Memory": "209.95 MB / 48.00 GB",
+    "Shell": {
+      "version": "5.9",
+      "path": "/bin/zsh"
+    }
+  },
+  "Binaries": {
+    "Node": {
+      "version": "24.11.0",
+      "path": "/usr/local/bin/node"
+    },
+    "Yarn": "Not Found",
+    "npm": {
+      "version": "11.6.1",
+      "path": "/usr/local/bin/npm"
+    }
+  },
+  "Virtualization": {
+    "Docker": {
+      "version": "29.9.2",
+      "path": "/usr/local/bin/docker"
+    }
+  },
+  "npmGlobalPackages": {
+    "@adobe/aio-cli": "11.2.0"
+  },
+  "Proxies": {
+    "http": "http://developer:proxy-password@proxy.example.com:8080",
+    "https": ""
+  },
+  "CLI Plugins": {
+    "core": [
+      {
+        "name": "@adobe/aio-cli",
+        "version": "11.2.0",
+        "type": "core"
+      },
+      {
+        "name": "@adobe/aio-cli-plugin-app",
+        "version": "14.10.0",
+        "type": "core"
+      }
+    ],
+    "user": [
+      {
+        "name": "@adobe/aio-cli-plugin-commerce",
+        "version": "1.0.0",
+        "type": "user"
+      },
+      {
+        "name": "@adobe/aio-cli-plugin-commerce-app",
+        "version": "1.0.0",
+        "type": "user"
+      }
+    ]
+  }
+}

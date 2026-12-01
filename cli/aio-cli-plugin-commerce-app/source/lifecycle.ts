@@ -172,7 +172,10 @@ export function newestStatusEntry(extension: Extension) {
 }
 
 /** The id of the newest run of the operation in the extension's status history. */
-function newestRunIdInHistory(extension: Extension, operation: Operation) {
+export function newestRunIdInHistory(
+  extension: Extension,
+  operation: Operation,
+) {
   const { runningStatus } = OPERATIONS[operation];
 
   return statusHistory(extension).findLast(

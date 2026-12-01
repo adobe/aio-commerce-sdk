@@ -1,0 +1,9 @@
+{
+  "name": "@adobe/commerce-checkout-payment-method",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "@adobe/aio-commerce-lib-app": "^2.0.0",
+    "@adobe/aio-commerce-sdk": "^2.0.0"
+  }
+}

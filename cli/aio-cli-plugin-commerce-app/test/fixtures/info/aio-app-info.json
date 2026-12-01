@@ -1,0 +1,69 @@
+{
+  "all": {
+    "commerce/extensibility/1": {
+      "app": {
+        "hasBackend": true,
+        "hasFrontend": false,
+        "name": "my-app",
+        "version": "1.0.0"
+      },
+      "ow": {
+        "apihost": "https://adobeioruntime.net",
+        "auth": "<hidden>",
+        "namespace": "1234-myapp-stage",
+        "package": "my-app-1.0.0"
+      },
+      "manifest": {
+        "src": "manifest.yml",
+        "full": {
+          "packages": {
+            "app-management": {
+              "license": "Apache-2.0",
+              "actions": {
+                "installation": {
+                  "function": "src/commerce-extensibility-1/.generated/actions/app-management/installation.js",
+                  "web": "yes",
+                  "runtime": "nodejs:24",
+                  "inputs": {
+                    "LOG_LEVEL": "debug",
+                    "AIO_COMMERCE_AUTH_IMS_CLIENT_SECRETS": "[\"p8e-client-secret\"]"
+                  }
+                }
+              }
+            },
+            "events": {
+              "actions": {
+                "customer-login": {
+                  "function": "src/commerce-extensibility-1/actions/customer-login.js",
+                  "web": "no",
+                  "runtime": "nodejs:24",
+                  "inputs": {
+                    "SLACK_WEBHOOK": "https://hooks.slack.com/services/T000/B000/s3cr3t-webhook-path"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "application": {
+      "app": {
+        "hasBackend": false,
+        "hasFrontend": true
+      },
+      "ow": {
+        "namespace": "1234-myapp-stage"
+      },
+      "manifest": {
+        "full": {}
+      }
+    }
+  },
+  "implements": ["commerce/extensibility/1", "application"],
+  "packagejson": {
+    "name": "my-app",
+    "version": "1.0.0"
+  },
+  "root": "/home/developer/my-app"
+}

@@ -1,0 +1,137 @@
+{
+  "templates": [
+    {
+      "name": "integration",
+      "group": "starter-kit",
+      "repository": "adobe/commerce-integration-starter-kit",
+      "path": "",
+      "description": "Integration with back-office systems such as an ERP."
+    },
+    {
+      "name": "payment-method",
+      "group": "starter-kit",
+      "repository": "adobe/commerce-checkout-starter-kit",
+      "path": "apps/payment-method",
+      "description": "Out-of-process payment methods: validates payments and filters the methods at checkout."
+    },
+    {
+      "name": "shipping-method",
+      "group": "starter-kit",
+      "repository": "adobe/commerce-checkout-starter-kit",
+      "path": "apps/shipping-method",
+      "description": "Out-of-process shipping methods and carrier setup."
+    },
+    {
+      "name": "tax-integration",
+      "group": "starter-kit",
+      "repository": "adobe/commerce-checkout-starter-kit",
+      "path": "apps/tax-integration",
+      "description": "Out-of-process tax calculation and tax integration setup."
+    },
+    {
+      "name": "totals-collector",
+      "group": "starter-kit",
+      "repository": "adobe/commerce-checkout-starter-kit",
+      "path": "apps/totals-collector",
+      "description": "Out-of-process discount rules for the cart totals collector."
+    },
+    {
+      "name": "customer-grid-columns",
+      "group": "sample",
+      "repository": "adobe/adobe-commerce-samples",
+      "path": "admin-ui-sdk/v2/customer/custom-grid-columns",
+      "description": "Admin UI SDK: custom columns in the customer grid."
+    },
+    {
+      "name": "customer-mass-action",
+      "group": "sample",
+      "repository": "adobe/adobe-commerce-samples",
+      "path": "admin-ui-sdk/v2/customer/custom-mass-action",
+      "description": "Admin UI SDK: a custom mass action in the customer grid."
+    },
+    {
+      "name": "custom-menu",
+      "group": "sample",
+      "repository": "adobe/adobe-commerce-samples",
+      "path": "admin-ui-sdk/v2/menu/custom-menu",
+      "description": "Admin UI SDK: a custom menu in the Admin."
+    },
+    {
+      "name": "custom-menu-navigation",
+      "group": "sample",
+      "repository": "adobe/adobe-commerce-samples",
+      "path": "admin-ui-sdk/v2/menu/custom-menu-with-navigation",
+      "description": "Admin UI SDK: a custom menu with an in-app navigation pane."
+    },
+    {
+      "name": "order-grid-columns",
+      "group": "sample",
+      "repository": "adobe/adobe-commerce-samples",
+      "path": "admin-ui-sdk/v2/order/custom-grid-columns",
+      "description": "Admin UI SDK: custom columns in the order grid."
+    },
+    {
+      "name": "order-mass-action",
+      "group": "sample",
+      "repository": "adobe/adobe-commerce-samples",
+      "path": "admin-ui-sdk/v2/order/custom-mass-action",
+      "description": "Admin UI SDK: a custom mass action in the order grid."
+    },
+    {
+      "name": "order-view-button",
+      "group": "sample",
+      "repository": "adobe/adobe-commerce-samples",
+      "path": "admin-ui-sdk/v2/order/custom-view-button",
+      "description": "Admin UI SDK: a custom button on the order view page."
+    },
+    {
+      "name": "product-grid-columns",
+      "group": "sample",
+      "repository": "adobe/adobe-commerce-samples",
+      "path": "admin-ui-sdk/v2/product/custom-grid-columns",
+      "description": "Admin UI SDK: custom columns in the product grid."
+    },
+    {
+      "name": "product-mass-action",
+      "group": "sample",
+      "repository": "adobe/adobe-commerce-samples",
+      "path": "admin-ui-sdk/v2/product/custom-mass-action",
+      "description": "Admin UI SDK: a custom mass action in the product grid."
+    },
+    {
+      "name": "purchase-approval",
+      "group": "sample",
+      "repository": "adobe/adobe-commerce-samples",
+      "path": "apps/purchase-approval",
+      "description": "B2B approval rules that webhooks check at checkout, with a dashboard for pending approvals."
+    },
+    {
+      "name": "circuit-breaker",
+      "group": "sample",
+      "repository": "adobe/adobe-commerce-samples",
+      "path": "events/circuit-breaker",
+      "description": "Events: two-way product sync with a back-office system that stops infinite loops."
+    },
+    {
+      "name": "customer-login",
+      "group": "sample",
+      "repository": "adobe/adobe-commerce-samples",
+      "path": "events/commerce-customer-login",
+      "description": "Events: a Slack notification whenever a customer logs in."
+    },
+    {
+      "name": "multi-event-consumer",
+      "group": "sample",
+      "repository": "adobe/adobe-commerce-samples",
+      "path": "events/multi-event-consumer",
+      "description": "Events: one runtime action that dispatches several events to their own handler actions."
+    },
+    {
+      "name": "stock-validation",
+      "group": "sample",
+      "repository": "adobe/adobe-commerce-samples",
+      "path": "webhooks/add-to-cart-stock-validation",
+      "description": "Webhooks: checks product stock when a shopper adds an item to the cart."
+    }
+  ]
+}

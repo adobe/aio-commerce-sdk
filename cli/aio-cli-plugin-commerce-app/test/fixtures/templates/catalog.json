@@ -1,0 +1,25 @@
+{
+  "templates": [
+    {
+      "description": "A template that only the catalog on GitHub has.",
+      "group": "sample",
+      "name": "remote-only",
+      "path": "apps/payment-method",
+      "repository": "adobe/commerce-checkout-starter-kit"
+    },
+    {
+      "description": "A template whose folder the repository doesn't have.",
+      "group": "sample",
+      "name": "missing",
+      "path": "apps/missing",
+      "repository": "adobe/commerce-checkout-starter-kit"
+    },
+    {
+      "description": "A template whose package-lock.json pins a lib-app without the ./project entry point.",
+      "group": "sample",
+      "name": "outdated",
+      "path": "apps/outdated",
+      "repository": "adobe/commerce-checkout-starter-kit"
+    }
+  ]
+}

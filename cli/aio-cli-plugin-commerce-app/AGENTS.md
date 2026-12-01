@@ -19,7 +19,7 @@ The `aio commerce` plugins follow one written contract for flags, exit codes, er
 
 The test rules of the `aio-commerce-cli` workspace (its `AGENTS.md`, section "Tests") apply here:
 
-- Integration tests at the mocking boundary by default. Run the real command with the `runCommand` test fixture, from a real app project in a temporary directory, and set environment variables with `vi.stubEnv`. aio's config reads `AIO_*` variables, so tests set the workspace, login and global default that way. Mock HTTP with msw. Don't mock our own modules; the exceptions are the adapters that spawn a process: the detached watcher and the package manager.
+- Integration tests at the mocking boundary by default. Run the real command with the `runCommand` test fixture, from a real app project in a temporary directory, and set environment variables with `vi.stubEnv`. aio's config reads `AIO_*` variables, so tests set the workspace, login and global default that way. Mock HTTP with msw. Don't mock our own modules; the exceptions are the adapters that spawn a process: the detached watcher, the package manager and `aio`.
 - The tests run with `CI` set, so aio's login never opens a browser.
 - The commands load `@adobe/aio-commerce-lib-app` and `@adobe/aio-commerce-lib-config` from the project, so tests install a fake of each in the project's `node_modules` with the `installLibApp` fixture.
 - Unit tests only for code that needs no mocks at all.

@@ -11,10 +11,13 @@
  */
 
 import { existsSync, realpathSync } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
+import { dependencyTypes, parse as parseLock } from "lockparse";
 import { resolveCommand } from "package-manager-detector/commands";
+import { LOCKS } from "package-manager-detector/constants";
 import { detect, getUserAgent } from "package-manager-detector/detect";
 import { satisfies, validRange } from "semver";
 
@@ -22,6 +25,7 @@ import { CommandError } from "#command-error";
 import { runPackageManagerProcess } from "#package-manager-process";
 import { formatList } from "#style";
 
+import type { ParsedDependency } from "lockparse";
 import type { Agent } from "package-manager-detector";
 
 const PACKAGE_MANAGERS = ["npm", "pnpm", "yarn", "bun"] as const;
@@ -36,11 +40,15 @@ function isPackageManager(value: unknown): value is PackageManager {
   return PACKAGE_MANAGERS.includes(value as PackageManager);
 }
 
-/** Detects the project's package manager from its lock file, else the one that runs the CLI, else npm. */
+/**
+ * Detects the project's package manager from its lock file, else the one that runs the CLI, else npm.
+ * @param stopDir - The last folder to look for a lock file in, from `root` up.
+ */
 export async function detectPackageManager(
   root: string,
+  stopDir?: string,
 ): Promise<ProjectPackageManager> {
-  const detected = await detect({ cwd: root });
+  const detected = await detect({ cwd: root, stopDir });
   if (detected && isPackageManager(detected.name)) {
     return { agent: detected.agent, name: detected.name };
   }
@@ -49,6 +57,79 @@ export async function detectPackageManager(
   return isPackageManager(userAgent)
     ? { agent: userAgent, name: userAgent }
     : { agent: "npm", name: "npm" };
+}
+
+/** The files of a folder that decide its package manager: the lock files, `rush.json` and `package.json`. */
+const DETECTION_FILES = [...Object.keys(LOCKS), "rush.json", "package.json"];
+
+/**
+ * Detects the package manager of a project that isn't on disk yet, as {@link detectPackageManager}
+ * would once its files are written.
+ *
+ * @param readFileOf - The content of a file of the project, by path, or `undefined` when it has none.
+ */
+export async function detectPackageManagerOfFiles(
+  readFileOf: (path: string) => string | undefined,
+) {
+  const dir = await mkdtemp(join(tmpdir(), "aio-commerce-detect-"));
+  try {
+    await Promise.all(
+      DETECTION_FILES.map((name) => {
+        const content = readFileOf(name);
+        return content === undefined
+          ? undefined
+          : writeFile(join(dir, name), content);
+      }),
+    );
+    return await detectPackageManager(dir, dir);
+  } finally {
+    await rm(dir, { force: true, recursive: true });
+  }
+}
+
+/** The lock files `lockparse` reads, by name, in the order a package manager prefers them. */
+const READABLE_LOCKS = [
+  "npm-shrinkwrap.json",
+  "package-lock.json",
+  "pnpm-lock.yaml",
+  "yarn.lock",
+  "bun.lock",
+];
+
+/**
+ * The version of a direct dependency that the lock file of `packageManager` pins, or `undefined`
+ * when the project has no lock file `lockparse` can read for it, or the lock doesn't pin the package.
+ *
+ * @param readFileOf - The content of a file of the project, by path, or `undefined` when it has none.
+ */
+export async function lockedVersion(
+  packageManager: ProjectPackageManager,
+  readFileOf: (path: string) => string | undefined,
+  name: string,
+) {
+  const lockFile = READABLE_LOCKS.find(
+    (file) =>
+      LOCKS[file] === packageManager.name && readFileOf(file) !== undefined,
+  );
+  if (!lockFile) {
+    return;
+  }
+
+  const packageJson = readFileOf("package.json");
+  let root: ParsedDependency;
+  try {
+    ({ root } = await parseLock(
+      readFileOf(lockFile) as string,
+      lockFile === "npm-shrinkwrap.json" ? "npm" : lockFile,
+      packageJson ? JSON.parse(packageJson) : undefined,
+    ));
+  } catch {
+    return;
+  }
+
+  return dependencyTypes
+    .flatMap((type) => root[type])
+    .find((dependency) => dependency.name === name)?.version;
 }
 
 /**

@@ -25,17 +25,25 @@ import type {
   ProjectDescription,
 } from "@adobe/aio-commerce-lib-app/project";
 
-const LIB_APP = "@adobe/aio-commerce-lib-app";
+/** The package name of lib-app. */
+export const LIB_APP = "@adobe/aio-commerce-lib-app";
 const LIB_CONFIG = "@adobe/aio-commerce-lib-config";
 
 /** The first lib-app release with the `./project` entry point. */
-const MINIMUM_LIB_APP_VERSION = "2.3.0";
+export const MINIMUM_LIB_APP_VERSION = "2.3.0";
 
 /** The lib-app versions `init` installs. */
 export const LIB_APP_INSTALL_RANGE = `^${MINIMUM_LIB_APP_VERSION}`;
 
 /** The lib-app versions whose project description this plugin reads: any with `./project` before the next major, prereleases included. */
 const SUPPORTED_LIB_APP_RANGE = "<3.0.0-0";
+
+/** Whether a lib-app version is older than the first one with the `./project` entry point, whose prereleases count. */
+export function isLibAppTooOld(version: string) {
+  return !satisfies(version, `>=${MINIMUM_LIB_APP_VERSION}-0`, {
+    includePrerelease: true,
+  });
+}
 
 /** What the plugin uses from lib-app's `./config` entry point. */
 export type LibAppConfigModule = Pick<
@@ -201,6 +209,22 @@ export async function readAppConfig(libApp: LibApp, root: string) {
         path: relative(root, path),
       },
     };
+  } catch (error) {
+    throw appConfigError(error);
+  }
+}
+
+/**
+ * Reads and validates the app config of the project at `root` with its lib-app, whatever its version.
+ * @throws A {@link CommandError} If the project has no lib-app, or lib-app can't read the config.
+ */
+export async function readAppConfigWithAnyLibApp(root: string) {
+  const { requireFromLibApp } = findLibApp(root);
+  const config: Pick<LibAppConfigModule, "parseCommerceAppConfig"> =
+    requireFromLibApp(`${LIB_APP}/config`);
+
+  try {
+    return await config.parseCommerceAppConfig(root);
   } catch (error) {
     throw appConfigError(error);
   }

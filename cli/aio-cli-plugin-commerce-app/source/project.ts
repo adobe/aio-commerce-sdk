@@ -28,9 +28,14 @@ const APP_CONFIG_FILES = [
   "app.commerce.config.cts",
 ];
 
+/** The name of the folder's `app.commerce.config` file, or `undefined` when it has none. */
+export function findAppConfigFile(dir: string) {
+  return APP_CONFIG_FILES.find((name) => existsSync(join(dir, name)));
+}
+
 /** Whether the folder has an `app.commerce.config` file. */
 export function hasAppConfigFile(dir: string) {
-  return APP_CONFIG_FILES.some((name) => existsSync(join(dir, name)));
+  return findAppConfigFile(dir) !== undefined;
 }
 
 /** Finds the nearest folder, from `start` up, that has an `app.commerce.config` file. */

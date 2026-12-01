@@ -11,6 +11,7 @@ The commands that read the project use the project's own `@adobe/aio-commerce-li
 | Command | What it does |
 | --- | --- |
 | `aio commerce app init [--name <name>] [--format <ts\|esm\|cjs>] [--domain <feature>...]` | Sets up an app in the current project, or a new one: creates `package.json` when there is none, installs `@adobe/aio-commerce-sdk` and `@adobe/aio-commerce-lib-app`, and, without an `app.commerce.config` file, asks for the app's name, the file's format and its features (`--domain`, repeatable) and writes the file. Then it sets the package's name, description and version from the config, writes the two hook variables below to `.env` when they are missing, and runs `sync`. Without a terminal, every answer needs its flag. |
+| `aio commerce app init --template <template> [--name <name>]` | Starts the app from an App Management starter kit or sample instead: downloads its folder from GitHub into the current folder, sets `metadata.displayName` and `metadata.id` in its `app.commerce.config` to the name, installs the template's dependencies at the versions it declares, then finishes as `init` does. It writes nothing when the current folder is in an app project, when a file of the template exists, or when the lock file of the package manager that installs it (npm, pnpm, yarn or bun, detected as for any project) pins an `@adobe/aio-commerce-lib-app` older than 2.3.0, the first with the `./project` entry point. Without such a lock file, the install decides, and an older lib-app ends with `lib-app-too-old`. Without `--template` and `--format` or `--domain`, `init` on a terminal asks whether to start from scratch, from a starter kit or from a sample. The list of templates is `templates.json` in this package, which the plugin reads from the SDK repository's default branch, else uses the copy it ships with. `<template>` is a name of that list, such as `payment-method`, or `github:<owner>/<repo>/<path>` for a folder of any GitHub repository, such as a fork. Either one takes `#<ref>` for a branch, tag or commit instead of the default branch, such as `payment-method#beta`. |
 | `aio commerce app sync [--extension <id>]` | Updates the project's files to what `app.commerce.config` needs: the generated files, the `ext.config.yaml` of each extension point, `app.config.yaml`, `install.yaml` and `package.json`, keeping what you added to them. It formats with prettier only the files it creates and the webpack config it edits. It installs the packages it declared with the project's package manager, bundles a TypeScript app config, creates the encryption key when a config field is a password and the key is missing, and makes App Builder's webpack build compile TypeScript actions. It is safe to run at any time. `--extension` updates one extension point's `ext.config.yaml`, as the `pre-app-build` hook does. `generate` is a hidden alias. |
 | `aio commerce app config encryption setup [--dry-run]` | Writes a new `AIO_COMMERCE_CONFIG_ENCRYPTION_KEY` to the `.env` file at the project root. Exits with 0 and changes nothing when the key is already set, in that file or in the environment. |
 | `aio commerce app config encryption doctor` | Checks that `AIO_COMMERCE_CONFIG_ENCRYPTION_KEY`, from the environment or else from that `.env` file, is 64 hex characters. |
@@ -25,6 +26,7 @@ The commands that read the project use the project's own `@adobe/aio-commerce-li
 | `aio commerce app unassociate preview [--instance <base-url>] [--json]` | Asks the app for an uninstallation plan without starting it. |
 | `aio commerce app unassociate status [RUN-ID] [--follow] [--timeout <duration>] [--instance <base-url>] [--json]` | Shows `RUN-ID`, else the newest uninstallation run. Once the association is removed, it reports `{ "kind": "unassociated" }`. |
 | `aio commerce app doctor [--local] [--instance <base-url>] [--json]` | Checks the project's files first: that `sync` would change none of them (`drift`, comparing JSON and YAML by value), that the runtime actions `app.commerce.config` references are declared, exist and are web actions where needed (`action-references`), that the encryption key is valid when a config field is a password (`encryption-key`), and that webpack compiles TypeScript actions (`webpack`). Then it checks that a workspace is selected, aio is logged in, the workspace is associated and the app is installed. `--local` runs only the checks of the files. Exits with 1 when a check fails; with `--json` it still prints the checks. |
+| `aio commerce app info [--json]` | Shows what someone who helps with a problem needs, from the fields it names and nothing else: the versions of the `aio commerce` plugins, Node and the project's `@adobe/aio-commerce-*` packages, the package manager; from `aio info`, the OS, the aio version and aio's plugins; the project's root and `app.commerce.config` file, with its format, its domains and how many items each list has, without any value; the App Builder org, project and workspace ids; from `aio app info`, the extension points and their package and action names, and whether each action is a web action; the association, the app's status and its latest runs; and a summary of `doctor`. |
 
 When `sync` can't edit the project's webpack config, because it doesn't export an object literal, it prints the rule to add and `doctor` warns about it.
 
@@ -74,7 +76,8 @@ The action records the `oauth_sts` token as expiring 30 minutes after it is gene
 The `aio commerce` plugins share one set of conventions for flags, exit codes, errors, `--json`, prompts and output: <https://github.com/adobe-commerce/aio-cli-plugin-commerce/blob/main/docs/codebase/conventions.md>. This plugin applies them as follows.
 
 - `--json` is on every command above except `app init`, `app sync`, `app config encryption setup` and `app config encryption doctor`, whose exit code is the result. The hidden commands don't get it either.
-- `app init` prompts only for an answer whose flag is missing. Without a terminal, a missing answer exits with 2 and `missing-input`.
+- `app init` prompts only for an answer whose flag is missing. Without a terminal, a missing answer exits with 2 and `missing-input`; with `--template`, only `--name` is needed.
+- `app info` exits with 0 inside a project, whatever it can't read. A fact it can't read is `{ "error": { "code", "message" } }` in its place under `--json`; `aio-command-failed` means `aio info` or `aio app info` failed or printed no JSON.
 - `app sync` changes only local files, so it has no `--dry-run`: `app doctor --local` shows what it would change. The package manager's output goes to stderr.
 - Exit code 0 covers a state that already holds: `already-current`, `already-installed`, `already-unassociated`, a workspace associated with the same instance, an encryption key already set. Exit code 1 covers a state that differs from what the command needs: `not-associated`, `not-installed`, a workspace associated with another instance, `plan-blocked`, `stale-plan`.
 - `app unassociate` asks for a confirmation. Without a terminal, it needs `-y`.
@@ -101,7 +104,7 @@ A failed command prints its message and a hint to stderr. A command with `--json
 
 | Code | Exit code | Meaning |
 | --- | --- | --- |
-| `invalid-usage` | 2 | A flag or argument is wrong or missing. |
+| `invalid-usage` | 2 | A flag or argument is wrong or missing, such as a `github:` template that names no `<owner>/<repo>`. |
 | `not-in-project` | 1 | No folder from the working directory up has an `app.commerce.config` file. |
 | `lib-app-not-installed` | 1 | The project has no `@adobe/aio-commerce-lib-app`. |
 | `lib-app-too-old` | 1 | The project's `@adobe/aio-commerce-lib-app` has no `./project` entry point. Update lib-app; the hint names the minimum version. |
@@ -110,6 +113,11 @@ A failed command prints its message and a hint to stderr. A command with `--json
 | `invalid-project-file` | 1 | A file that `sync` edits is not valid YAML or JSON. |
 | `invalid-extension-point-entry` | 1 | `app.config.yaml` has an entry for an extension point the app needs that is not only `$include` of its `ext.config.yaml`, such as settings declared inline or an include of another file. `sync` changes nothing. |
 | `hook-conflict` | 1 | A hook in an `ext.config.yaml` runs a script file, which a command can't join. |
+| `project-exists` | 1 | `app init --template` runs in a folder of an app project. Run `app init` without `--template` to finish setting it up. |
+| `would-overwrite` | 1 | `app init --template` would overwrite a file in the current folder. The hint lists the files. |
+| `template-not-found` | 3 | The list has no template of that name, or the repository, the ref or the folder of the template doesn't exist. |
+| `template-incompatible` | 1 | The template's lock file pins an `@adobe/aio-commerce-lib-app` older than this plugin reads. The template must be updated. |
+| `template-download-failed` | 1 | The template could not be downloaded from GitHub. |
 | `install-failed` | 1 | The package manager failed. The hint has the command to run. |
 | `bundle-failed` | 1 | esbuild can't bundle the TypeScript app config. |
 | `upgrade-not-followed` | 1 | The `post-app-deploy` hook stopped following the upgrade because the service failed to answer. The upgrade keeps going. |

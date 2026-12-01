@@ -46,6 +46,7 @@ export let projectDir = "";
 export function setupCamsTest() {
   let configFile = "";
   const startDir = process.cwd();
+  const { env } = process;
 
   beforeAll(() => {
     camsServer.listen({ onUnhandledFrame: "error" });
@@ -83,6 +84,8 @@ export function setupCamsTest() {
 
   afterEach(async () => {
     camsServer.resetHandlers();
+    // A command replaces `process.env`, so the stubs are undone on the object they were set on.
+    process.env = env;
     vi.unstubAllEnvs();
     process.chdir(startDir);
     await rm(configFile, { force: true });

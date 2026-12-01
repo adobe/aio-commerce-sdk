@@ -31,18 +31,29 @@ import {
   detectPackageManager,
   findInstalledVersion,
   INSTALLED_MESSAGE,
+  installDeclared,
   installingMessage,
 } from "#package-manager";
-import { findInitRoot, hasAppConfigFile } from "#project";
+import { findInitRoot, findProjectRoot, hasAppConfigFile } from "#project";
 import { formatNewFile, ProjectFiles } from "#project-files";
 import { answered, canPrompt } from "#prompts";
 import { formatList, style } from "#style";
 import { editJson } from "#sync/documents";
 import { PACKAGE_JSON_PATH } from "#sync/package-json";
 import { syncProject } from "#sync/run";
+import {
+  appId,
+  loadTemplateCatalog,
+  prepareTemplate,
+  renameApp,
+  resolveTemplate,
+  TEMPLATE_GROUPS,
+  templateUrl,
+} from "#templates";
 
-import type { LibApp } from "#lib-app";
+import type { AppConfig, LibApp } from "#lib-app";
 import type { ProjectPackageManager } from "#package-manager";
+import type { Template, TemplateSource } from "#templates";
 
 const LIB_APP = "@adobe/aio-commerce-lib-app";
 const SDK = "@adobe/aio-commerce-sdk";
@@ -68,8 +79,6 @@ const NEW_PACKAGE_JSON = {
 
 const PLACEHOLDER_DESCRIPTION =
   "A custom Adobe Commerce application. Fill description for your app.";
-
-const SPACES = / /gu;
 
 /** The app config file of a format, which also depends on the module type of the package. */
 function configFileName(format: Format, isModule: boolean) {
@@ -107,7 +116,7 @@ function buildConfig(libApp: LibApp, { domains, name }: Answers) {
     metadata: {
       description: PLACEHOLDER_DESCRIPTION,
       displayName: name,
-      id: name.toLowerCase().replace(SPACES, "-"),
+      id: appId(name),
       version: "1.0.0",
     },
   };
@@ -136,6 +145,31 @@ function missingInput(flag: string, what: string) {
     hint: `Pass ${flag}.`,
     message: `The project has no app.commerce.config, and there is no terminal to ask for ${what}.`,
   });
+}
+
+/** Sets the package's name, description and version from the app config, sets the hook variables and runs sync. */
+async function finishInit(root: string, config: AppConfig) {
+  const files = new ProjectFiles(root);
+  await editJson(files, PACKAGE_JSON_PATH, (pkg) => {
+    pkg.name = config.metadata.id;
+    pkg.description = config.metadata.description;
+    pkg.version = config.metadata.version;
+  });
+  await files.commit();
+  await setHookVariables(root);
+
+  await syncProject(root, {
+    report: (message, level) => log[level](message),
+  });
+
+  log.success("Initialization complete!");
+  note(
+    formatList([
+      `Review and customize ${CONFIG_NAME}.*`,
+      "Build and deploy your app",
+    ]),
+    "Next steps",
+  );
 }
 
 /**
@@ -202,7 +236,7 @@ export default class Init extends BaseCommand<typeof Init> {
     "Set up an App Management app in the current folder.";
 
   public static override description =
-    `Creates package.json when there is none, installs ${SDK} and ${LIB_APP}, and, when there is no app.commerce.config file, asks for the app's name, the file's format and the features to start with, then writes it. It sets the package's name, description and version from the config's metadata, makes aio reload the config after the pre-app-build hook and fail the build when the hook fails, and runs sync. Without a terminal, pass every answer as a flag.`;
+    `Creates package.json when there is none, installs ${SDK} and ${LIB_APP}, and, when there is no app.commerce.config file, asks for the app's name, the file's format and the features to start with, then writes it. With --template, it starts instead from an App Management starter kit or sample: it downloads it into the current folder, which must not be in an app project or have any of its files, sets the app's name in its config and installs its dependencies. Then it sets the package's name, description and version from the config's metadata, makes aio reload the config after the pre-app-build hook and fail the build when the hook fails, and runs sync. Without a terminal, pass every answer as a flag.`;
 
   public static override flags = {
     domain: Flags.string({
@@ -218,9 +252,20 @@ export default class Init extends BaseCommand<typeof Init> {
     name: Flags.string({
       description: "The app's display name. Its id is the name in kebab case.",
     }),
+    template: Flags.string({
+      description:
+        "The starter kit or sample to start from: a name of the list, such as payment-method, or github:<owner>/<repo>/<path> for a folder of any GitHub repository. Add #<ref> to either for a branch, tag or commit instead of the default branch. Without it, a terminal offers the list.",
+      exclusive: ["domain", "format"],
+    }),
   };
 
   public async run() {
+    const template = await this.chooseTemplate();
+    if (template) {
+      await this.initFromTemplate(template);
+      return;
+    }
+
     const root = findInitRoot(process.cwd());
     process.chdir(root);
     if (!(hasAppConfigFile(root) || canPrompt(false))) {
@@ -246,27 +291,101 @@ export default class Init extends BaseCommand<typeof Init> {
       log.success(`${CONFIG_NAME} found and is valid. Continuing...`);
     }
 
-    const files = new ProjectFiles(root);
-    await editJson(files, PACKAGE_JSON_PATH, (pkg) => {
-      pkg.name = config.metadata.id;
-      pkg.description = config.metadata.description;
-      pkg.version = config.metadata.version;
-    });
-    await files.commit();
-    await setHookVariables(root);
+    await finishInit(root, config);
+  }
 
-    await syncProject(root, {
-      report: (message, level) => log[level](message),
-    });
+  /**
+   * The template that `--template` names, else on a terminal in a folder without an app the one
+   * the user picks, or `undefined` to start from scratch.
+   */
+  private async chooseTemplate(): Promise<TemplateSource | undefined> {
+    const { domain, format, template } = this.flags;
+    if (template !== undefined) {
+      return await resolveTemplate(template, this.logger);
+    }
 
-    log.success("Initialization complete!");
-    note(
-      formatList([
-        `Review and customize ${CONFIG_NAME}.*`,
-        "Build and deploy your app",
-      ]),
-      "Next steps",
+    if (
+      domain ||
+      format ||
+      findProjectRoot(process.cwd()) ||
+      !canPrompt(false)
+    ) {
+      return;
+    }
+
+    const start = answered(
+      await select<keyof typeof TEMPLATE_GROUPS | "scratch">({
+        message: "How do you want to start?",
+        options: [
+          {
+            hint: "Pick the config file's format and features",
+            label: "From scratch",
+            value: "scratch",
+          },
+          ...Object.entries(TEMPLATE_GROUPS).map(([value, label]) => ({
+            label,
+            value: value as keyof typeof TEMPLATE_GROUPS,
+          })),
+        ],
+      }),
     );
+
+    if (start === "scratch") {
+      return;
+    }
+
+    const catalog = await loadTemplateCatalog(this.logger);
+    return answered(
+      await select<Template>({
+        message: "Which one do you want to start from?",
+        options: catalog
+          .filter(({ group }) => group === start)
+          .map((entry) => ({
+            hint: entry.description,
+            label: entry.name,
+            value: entry,
+          })),
+      }),
+    );
+  }
+
+  /** Downloads the template into the current folder, names the app, installs the template's dependencies and finishes the init. */
+  private async initFromTemplate(template: TemplateSource) {
+    const root = process.cwd();
+    const projectRoot = findProjectRoot(root);
+    if (projectRoot) {
+      throw new CommandError({
+        code: "project-exists",
+        hint: "Run `aio commerce app init` without --template to finish setting up that project, or run the command in a folder outside it.",
+        message: `${projectRoot} is already an app project, with an ${CONFIG_NAME} file.`,
+      });
+    }
+
+    if (this.flags.name === undefined && !canPrompt(false)) {
+      throw missingInput("--name", "the app's name");
+    }
+
+    const name = await this.askName();
+    log.step(`Initializing app from the ${template.name} template...`);
+
+    const writeTemplate = await prepareTemplate(template, root);
+    const count = await writeTemplate();
+    log.success(`Copied ${count} file(s) from ${templateUrl(template)}`);
+    if (!(await renameApp(root, name))) {
+      log.warn(
+        `Could not set the app's name in ${CONFIG_NAME}. Set metadata.displayName and metadata.id in it yourself.`,
+      );
+    }
+
+    const packageManager = await detectPackageManager(root);
+    log.step(
+      `Installing the template's dependencies with ${packageManager.name}...`,
+    );
+    installDeclared(packageManager, root);
+    log.success(INSTALLED_MESSAGE);
+
+    const { config } = await readAppConfig(loadLibApp(root), root);
+    await finishInit(root, config);
   }
 
   private async writeConfig(root: string, libApp: LibApp, isNew: boolean) {
@@ -353,16 +472,7 @@ export default class Init extends BaseCommand<typeof Init> {
       );
     }
 
-    let { name } = this.flags;
-    if (name === undefined) {
-      name = answered(
-        await text({
-          defaultValue: "My Application",
-          message: "What is the name of your app?",
-          placeholder: "Application Display Name",
-        }),
-      );
-    }
+    const name = await this.askName();
 
     let domains = this.flags.domain;
     if (domains === undefined) {
@@ -375,6 +485,21 @@ export default class Init extends BaseCommand<typeof Init> {
       );
     }
 
-    return { domains, format, name: name.trim() };
+    return { domains, format, name };
+  }
+
+  /** The app's name from `--name`, else from a prompt. */
+  private async askName() {
+    const name =
+      this.flags.name ??
+      answered(
+        await text({
+          defaultValue: "My Application",
+          message: "What is the name of your app?",
+          placeholder: "Application Display Name",
+        }),
+      );
+
+    return name.trim();
   }
 }
