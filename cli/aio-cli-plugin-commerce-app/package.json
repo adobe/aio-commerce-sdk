@@ -48,7 +48,7 @@
     "topicSeparator": " ",
     "topics": {
       "commerce:app": {
-        "description": "Manage Adobe Commerce apps."
+        "description": "Run operations on the App Builder app in the current project: associate it with a Commerce instance, install, upgrade and configure it. Run from the app's folder or any subfolder."
       },
       "commerce:app:config": {
         "description": "Manage the app's configuration."
