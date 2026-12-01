@@ -48,7 +48,7 @@
     "topicSeparator": " ",
     "topics": {
       "commerce:app": {
-        "description": "Manage the App Management app in the current project: associate it with a Commerce instance, then install, upgrade and configure it."
+        "description": "Create, develop and operate App Management apps from their project folder."
       },
       "commerce:app:config": {
         "description": "Manage the app's configuration."
