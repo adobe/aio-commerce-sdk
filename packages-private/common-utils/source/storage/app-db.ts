@@ -13,7 +13,7 @@
 import { init as initDb } from "@adobe/aio-lib-db";
 import { EJSON } from "bson";
 
-import { maskEncryptedValues } from "./app-data";
+import { maskEncryptedValues, restoreMaskedValues } from "./app-data";
 
 import type { DbClient, Document } from "@adobe/aio-lib-db";
 
@@ -71,6 +71,24 @@ export type AppDbDocuments = {
   total: number;
   skip: number;
   limit: number;
+};
+
+/** A document that replaces the stored one with the same `_id`. */
+export type ReplaceAppDbDocumentInput = {
+  collection: string;
+  document: Record<string, unknown>;
+};
+
+/** A document to delete, identified by its `_id` in Extended JSON. */
+export type DeleteAppDbDocumentInput = {
+  collection: string;
+  id: unknown;
+};
+
+/** A stored document, in relaxed Extended JSON with encrypted values masked. */
+export type AppDbDocument = {
+  collection: string;
+  document: unknown;
 };
 
 /** Thrown when a database query is not valid. */
@@ -212,5 +230,64 @@ export async function findAppDbDocuments(
       skip,
       total,
     };
+  });
+}
+
+/**
+ * Replaces a document of the App Builder Database, matched by its `_id`.
+ *
+ * The document is received as Extended JSON. Masked values are restored from the stored
+ * document, so editing a document does not lose its encrypted values.
+ *
+ * @param options - How to reach the database.
+ * @param input - The collection and the new document, which must have an `_id`.
+ * @returns The new document, or `null` when no document has that `_id`.
+ */
+export async function replaceAppDbDocument(
+  options: AppDbConnectionOptions,
+  input: ReplaceAppDbDocumentInput,
+): Promise<AppDbDocument | null> {
+  if (!("_id" in input.document)) {
+    throw new AppDbQueryError("The document must have an _id");
+  }
+
+  const filter = toBson({ _id: input.document._id });
+
+  return await withClient(options, async (client) => {
+    const collection = client.collection(input.collection);
+    const stored = await collection.findOne(filter, {
+      maxTimeMS: MAX_QUERY_TIME_MS,
+    });
+
+    if (!stored) {
+      return null;
+    }
+
+    const restored = restoreMaskedValues(
+      input.document,
+      EJSON.serialize(stored, { relaxed: true }),
+    ) as Record<string, unknown>;
+
+    const replacement = toBson(restored);
+    await collection.replaceOne(filter, replacement);
+    return { collection: input.collection, document: toJson(replacement) };
+  });
+}
+
+/**
+ * Deletes a document of the App Builder Database, matched by its `_id`.
+ * @param options - How to reach the database.
+ * @param input - The collection and the `_id` of the document, in Extended JSON.
+ * @returns Whether a document was deleted.
+ */
+export async function deleteAppDbDocument(
+  options: AppDbConnectionOptions,
+  input: DeleteAppDbDocumentInput,
+): Promise<boolean> {
+  const filter = toBson({ _id: input.id });
+
+  return await withClient(options, async (client) => {
+    const result = await client.collection(input.collection).deleteOne(filter);
+    return Number(result.deletedCount ?? 0) > 0;
   });
 }

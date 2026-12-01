@@ -19,26 +19,34 @@
 
 export {
   AppDataPathError,
+  AppDataValueError,
   DEFAULT_APP_DATA_MAX_BYTES,
+  deleteAppData,
   listAppData,
   MASKED_VALUE,
   maskEncryptedValues,
   normalizeAppDataFile,
   normalizeAppDataFolder,
   readAppData,
+  restoreMaskedValues,
+  writeAppData,
 } from "./app-data";
 export {
   AppDbQueryError,
   DEFAULT_APP_DB_LIMIT,
+  deleteAppDbDocument,
   findAppDbDocuments,
   listAppDbCollections,
   MAX_APP_DB_LIMIT,
+  replaceAppDbDocument,
 } from "./app-db";
 export { createCombinedStore } from "./combined-store";
 export { createFilesStore } from "./files-store";
 export { createStateStore } from "./state-store";
 
 export type {
+  AppDataContent,
+  AppDataDeletion,
   AppDataEntry,
   AppDataFileEntry,
   AppDataFolderEntry,
@@ -46,13 +54,17 @@ export type {
   AppDataValue,
   ListAppDataOptions,
   ReadAppDataOptions,
+  WriteAppDataOptions,
 } from "./app-data";
 export type {
   AppDbCollection,
   AppDbCollections,
   AppDbConnectionOptions,
+  AppDbDocument,
   AppDbDocuments,
+  DeleteAppDbDocumentInput,
   FindAppDbDocumentsQuery,
+  ReplaceAppDbDocumentInput,
 } from "./app-db";
 export type {
   CombinedStoreOptions,

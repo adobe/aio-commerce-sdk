@@ -16,9 +16,11 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { MASKED_VALUE } from "#storage/app-data";
 import {
   AppDbQueryError,
+  deleteAppDbDocument,
   findAppDbDocuments,
   listAppDbCollections,
   MAX_APP_DB_LIMIT,
+  replaceAppDbDocument,
 } from "#storage/app-db";
 
 import type { DbClient } from "@adobe/aio-lib-db";
@@ -37,9 +39,25 @@ function mockClient(collections: Record<string, unknown[]>) {
     Promise.resolve(7),
   );
 
+  const findOne = vi.fn((_filter: unknown, _options?: unknown) =>
+    Promise.resolve((Object.values(collections)[0]?.[0] ?? null) as unknown),
+  );
+  const replaceOne = vi.fn((_filter: unknown, _replacement: unknown) =>
+    Promise.resolve({ matchedCount: 1, modifiedCount: 1 }),
+  );
+  const deleteOne = vi.fn((_filter: unknown) =>
+    Promise.resolve({ deletedCount: 1 }),
+  );
+
   const client = {
     close: vi.fn(() => Promise.resolve()),
-    collection: vi.fn(() => ({ countDocuments, findArray })),
+    collection: vi.fn(() => ({
+      countDocuments,
+      deleteOne,
+      findArray,
+      findOne,
+      replaceOne,
+    })),
     listCollections: vi.fn(() =>
       Promise.resolve(Object.keys(collections).map((name) => ({ name }))),
     ),
@@ -50,7 +68,10 @@ function mockClient(collections: Record<string, unknown[]>) {
     close: client.close,
     collection: client.collection,
     countDocuments,
+    deleteOne,
     findArray,
+    findOne,
+    replaceOne,
   };
 }
 
@@ -176,6 +197,78 @@ describe("app-db", () => {
         ),
       ).rejects.toBeInstanceOf(AppDbQueryError);
       expect(findArray).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("replaceAppDbDocument", () => {
+    test("replaces the document and keeps the encrypted values", async () => {
+      const { client, findOne, replaceOne } = mockClient({
+        customers: [{ _id: new ObjectId(ID), name: "a", token: "enc:abc" }],
+      });
+
+      const result = await replaceAppDbDocument(
+        { client },
+        {
+          collection: "customers",
+          document: { _id: { $oid: ID }, name: "b", token: MASKED_VALUE },
+        },
+      );
+
+      expect(findOne.mock.calls[0][0]).toEqual({ _id: new ObjectId(ID) });
+      expect(replaceOne).toHaveBeenCalledWith(
+        { _id: new ObjectId(ID) },
+        { _id: new ObjectId(ID), name: "b", token: "enc:abc" },
+      );
+      expect(result).toEqual({
+        collection: "customers",
+        document: { _id: { $oid: ID }, name: "b", token: MASKED_VALUE },
+      });
+    });
+
+    test("returns null when the document does not exist", async () => {
+      const { client, replaceOne } = mockClient({ customers: [] });
+
+      await expect(
+        replaceAppDbDocument(
+          { client },
+          { collection: "customers", document: { _id: 1 } },
+        ),
+      ).resolves.toBeNull();
+      expect(replaceOne).not.toHaveBeenCalled();
+    });
+
+    test("requires an _id", async () => {
+      const { client } = mockClient({ customers: [] });
+
+      await expect(
+        replaceAppDbDocument(
+          { client },
+          { collection: "customers", document: { name: "a" } },
+        ),
+      ).rejects.toBeInstanceOf(AppDbQueryError);
+    });
+  });
+
+  describe("deleteAppDbDocument", () => {
+    test("deletes the document matching the _id", async () => {
+      const { client, deleteOne } = mockClient({ customers: [] });
+
+      await expect(
+        deleteAppDbDocument(
+          { client },
+          { collection: "customers", id: { $oid: ID } },
+        ),
+      ).resolves.toBe(true);
+      expect(deleteOne).toHaveBeenCalledWith({ _id: new ObjectId(ID) });
+    });
+
+    test("returns false when nothing was deleted", async () => {
+      const { client, deleteOne } = mockClient({ customers: [] });
+      deleteOne.mockResolvedValue({ deletedCount: 0 });
+
+      await expect(
+        deleteAppDbDocument({ client }, { collection: "customers", id: 1 }),
+      ).resolves.toBe(false);
     });
   });
 });

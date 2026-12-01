@@ -14,12 +14,16 @@ import { describe, expect, test, vi } from "vitest";
 
 import {
   AppDataPathError,
+  AppDataValueError,
+  deleteAppData,
   listAppData,
   MASKED_VALUE,
   maskEncryptedValues,
   normalizeAppDataFile,
   normalizeAppDataFolder,
   readAppData,
+  restoreMaskedValues,
+  writeAppData,
 } from "#storage/app-data";
 
 import type { Files, RemoteFileProperties } from "@adobe/aio-lib-files";
@@ -77,9 +81,26 @@ function memoryFiles(contents: Record<string, string>) {
     },
   );
 
-  return { list, read } as unknown as Files & {
+  const write = vi.fn((path: string, content: string) => {
+    contents[path] = content;
+    return Promise.resolve(Buffer.byteLength(content));
+  });
+
+  const remove = vi.fn((path: string) => {
+    const deleted = Object.keys(contents).filter((name) =>
+      path.endsWith("/") ? name.startsWith(path) : name === path,
+    );
+    for (const name of deleted) {
+      delete contents[name];
+    }
+    return Promise.resolve(deleted);
+  });
+
+  return { delete: remove, list, read, write } as unknown as Files & {
+    delete: typeof remove;
     list: typeof list;
     read: typeof read;
+    write: typeof write;
   };
 }
 
@@ -291,5 +312,125 @@ describe("readAppData", () => {
     await expect(
       readAppData("../a.json", { files: memoryFiles({}) }),
     ).rejects.toThrow(AppDataPathError);
+  });
+});
+
+describe("restoreMaskedValues", () => {
+  test("restores masked values from the original", () => {
+    expect(
+      restoreMaskedValues(
+        { list: [MASKED_VALUE, "b"], nested: { secret: MASKED_VALUE }, x: 2 },
+        { list: ["enc:1", "a"], nested: { secret: "enc:2" }, x: 1 },
+      ),
+    ).toEqual({ list: ["enc:1", "b"], nested: { secret: "enc:2" }, x: 2 });
+  });
+
+  test("rejects masked values where there was no encrypted value", () => {
+    expect(() =>
+      restoreMaskedValues({ secret: MASKED_VALUE }, { secret: "plain" }),
+    ).toThrow(AppDataValueError);
+    expect(() => restoreMaskedValues({ added: MASKED_VALUE }, {})).toThrow(
+      AppDataValueError,
+    );
+  });
+});
+
+describe("writeAppData", () => {
+  test("writes JSON and keeps the encrypted values", async () => {
+    const files = memoryFiles({
+      "config/app.json": JSON.stringify({ name: "a", secret: "enc:abc" }),
+    });
+
+    const result = await writeAppData(
+      "config/app.json",
+      { format: "json", value: { name: "b", secret: MASKED_VALUE } },
+      { files },
+    );
+
+    expect(files.write).toHaveBeenCalledWith(
+      "config/app.json",
+      JSON.stringify({ name: "b", secret: "enc:abc" }),
+    );
+    expect(result?.value).toEqual({ name: "b", secret: MASKED_VALUE });
+  });
+
+  test("writes text files as is", async () => {
+    const files = memoryFiles({ "notes.txt": "old" });
+
+    const result = await writeAppData(
+      "notes.txt",
+      { format: "text", value: "new" },
+      { files },
+    );
+
+    expect(files.write).toHaveBeenCalledWith("notes.txt", "new");
+    expect(result?.value).toBe("new");
+  });
+
+  test("rejects text edits of files with encrypted values", async () => {
+    const files = memoryFiles({ "secret.txt": "enc:abc" });
+
+    await expect(
+      writeAppData("secret.txt", { format: "text", value: "x" }, { files }),
+    ).rejects.toBeInstanceOf(AppDataValueError);
+    expect(files.write).not.toHaveBeenCalled();
+  });
+
+  test("returns null when the file does not exist", async () => {
+    const files = memoryFiles({});
+
+    await expect(
+      writeAppData("missing.json", { format: "json", value: {} }, { files }),
+    ).resolves.toBeNull();
+    expect(files.write).not.toHaveBeenCalled();
+  });
+
+  test("uses the default client when none is given", async () => {
+    const files = memoryFiles({ "a.json": "{}" });
+    mocks.init.mockResolvedValue(files);
+
+    await writeAppData("a.json", { format: "json", value: { a: 1 } });
+
+    expect(files.write).toHaveBeenCalledWith("a.json", '{"a":1}');
+  });
+});
+
+describe("deleteAppData", () => {
+  test("deletes a file", async () => {
+    const files = memoryFiles({ "a.json": "{}", "b.json": "{}" });
+
+    await expect(deleteAppData("a.json", { files })).resolves.toEqual({
+      deleted: 1,
+      path: "a.json",
+    });
+    expect(files.delete).toHaveBeenCalledWith("a.json");
+  });
+
+  test("deletes a folder", async () => {
+    const files = memoryFiles({
+      "config/a.json": "{}",
+      "config/b.json": "{}",
+      "other.json": "{}",
+    });
+
+    await expect(deleteAppData("config/", { files })).resolves.toEqual({
+      deleted: 2,
+      path: "config/",
+    });
+  });
+
+  test("returns null when nothing is deleted", async () => {
+    const files = memoryFiles({});
+
+    await expect(deleteAppData("a.json", { files })).resolves.toBeNull();
+  });
+
+  test("refuses to delete the root folder", async () => {
+    const files = memoryFiles({ "a.json": "{}" });
+
+    await expect(deleteAppData("/", { files })).rejects.toBeInstanceOf(
+      AppDataPathError,
+    );
+    expect(files.delete).not.toHaveBeenCalled();
   });
 });

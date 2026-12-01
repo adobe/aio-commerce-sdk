@@ -21,11 +21,16 @@ import {
 } from "@aio-commerce-sdk/common-utils/actions";
 import {
   AppDataPathError,
+  AppDataValueError,
   AppDbQueryError,
+  deleteAppData,
+  deleteAppDbDocument,
   findAppDbDocuments,
   listAppData,
   listAppDbCollections,
   readAppData,
+  replaceAppDbDocument,
+  writeAppData,
 } from "@aio-commerce-sdk/common-utils/storage";
 import * as v from "valibot";
 
@@ -63,6 +68,25 @@ const JsonObjectSchema = v.pipe(
   }),
 );
 
+/** Any JSON value received as a query string. */
+const JsonValueSchema = v.pipe(
+  v.string(),
+  v.rawTransform(({ addIssue, dataset, NEVER }) => {
+    try {
+      return JSON.parse(dataset.value) as unknown;
+    } catch {
+      addIssue({ message: "Expected a JSON value" });
+      return NEVER;
+    }
+  }),
+);
+
+/** The new content of a file. */
+const AppDataContentSchema = v.variant("format", [
+  v.object({ format: v.literal("json"), path: v.string(), value: v.unknown() }),
+  v.object({ format: v.literal("text"), path: v.string(), value: v.string() }),
+]);
+
 /** A non negative integer received as a query string. */
 const IntegerSchema = v.pipe(
   v.string(),
@@ -76,15 +100,15 @@ interface AppDataActionContext extends BaseContext {
 }
 
 /**
- * Checks developer access, then runs the read operation and maps invalid paths to a 400.
+ * Checks developer access, then runs the operation and maps invalid input to a 400.
  * @param headers - The request headers.
  * @param rawParams - The action params, carrying the Developer Console inputs.
- * @param read - The read operation to run once access is granted.
+ * @param operation - The operation to run once access is granted.
  */
 async function withDeveloperAccess(
   headers: Record<string, string>,
   rawParams: RuntimeActionParams,
-  read: () => Promise<ActionResponse>,
+  operation: () => Promise<ActionResponse>,
 ) {
   const denied = await requireDeveloperAccess(headers, {
     consoleUrl: resolveDeveloperConsoleUrl(rawParams),
@@ -96,11 +120,17 @@ async function withDeveloperAccess(
   }
 
   try {
-    return await read();
+    return await operation();
   } catch (error) {
     if (error instanceof AppDataPathError) {
       return badRequest({
         body: { code: "invalid-path", message: error.message },
+      });
+    }
+
+    if (error instanceof AppDataValueError) {
+      return badRequest({
+        body: { code: "invalid-value", message: error.message },
       });
     }
 
@@ -120,14 +150,20 @@ async function withDeveloperAccess(
 }
 
 /**
- * App Data action router. Read only access to the app file storage for app developers.
+ * App Data action router. Access to the app file storage and database for app developers.
  *
  * Routes:
  * - GET /        List the direct children of the folder in `?path=` (the root by default).
  * - GET /value   Read the file in `?path=`, with encrypted values masked.
+ * - PUT /value   Replace an existing file with `{ path, format, value }`. Masked values
+ *                are restored from the stored file.
+ * - DELETE /value  Delete the file in `?path=`, or the folder when it ends with a slash.
  * - GET /db/collections  List the App Builder Database collections with their counts.
  * - GET /db/documents    Find a page of documents in `?collection=`, with an optional
  *                        Extended JSON `?filter=` and `?sort=`, and `?skip=` and `?limit=`.
+ * - PUT /db/documents    Replace the document with the `_id` of `{ collection, document }`.
+ *                        Masked values are restored from the stored document.
+ * - DELETE /db/documents Delete the document in `?collection=` with the Extended JSON `?id=`.
  */
 export const router = new HttpActionRouter<AppDataActionContext>({
   headers: SDK_LIB_VERSIONS_HEADERS,
@@ -162,6 +198,43 @@ router.get("/value", {
   query: v.object({ path: v.string() }),
 });
 
+/** PUT /value - Replace a file */
+router.put("/value", {
+  body: AppDataContentSchema,
+  handler: (req, { logger, rawParams }) =>
+    withDeveloperAccess(req.headers, rawParams, async () => {
+      const { path, ...content } = req.body;
+      logger.info(`Writing app data at "${path}"`);
+      const value = await writeAppData(path, content);
+
+      if (!value) {
+        return notFound({
+          body: { code: "not-found", message: "The file does not exist" },
+        });
+      }
+
+      return ok({ body: value });
+    }),
+});
+
+/** DELETE /value - Delete a file or a folder */
+router.delete("/value", {
+  handler: (req, { logger, rawParams }) =>
+    withDeveloperAccess(req.headers, rawParams, async () => {
+      logger.info(`Deleting app data at "${req.query.path}"`);
+      const deletion = await deleteAppData(req.query.path);
+
+      if (!deletion) {
+        return notFound({
+          body: { code: "not-found", message: "Nothing to delete" },
+        });
+      }
+
+      return ok({ body: deletion });
+    }),
+  query: v.object({ path: v.pipe(v.string(), v.minLength(1)) }),
+});
+
 /** GET /db/collections - List the database collections */
 router.get("/db/collections", {
   handler: (req, { logger, rawParams }) =>
@@ -189,5 +262,53 @@ router.get("/db/documents", {
     limit: v.optional(IntegerSchema),
     skip: v.optional(IntegerSchema),
     sort: v.optional(JsonObjectSchema),
+  }),
+});
+
+/** PUT /db/documents - Replace a document */
+router.put("/db/documents", {
+  body: v.object({
+    collection: v.pipe(v.string(), v.minLength(1)),
+    document: v.record(v.string(), v.unknown()),
+  }),
+  handler: (req, { logger, rawParams }) =>
+    withDeveloperAccess(req.headers, rawParams, async () => {
+      logger.info(
+        `Replacing an app database document in "${req.body.collection}"`,
+      );
+      const connection = await resolveAppDbConnection(rawParams);
+      const result = await replaceAppDbDocument(connection, req.body);
+
+      if (!result) {
+        return notFound({
+          body: { code: "not-found", message: "The document does not exist" },
+        });
+      }
+
+      return ok({ body: result });
+    }),
+});
+
+/** DELETE /db/documents - Delete a document */
+router.delete("/db/documents", {
+  handler: (req, { logger, rawParams }) =>
+    withDeveloperAccess(req.headers, rawParams, async () => {
+      logger.info(
+        `Deleting an app database document in "${req.query.collection}"`,
+      );
+      const connection = await resolveAppDbConnection(rawParams);
+      const deleted = await deleteAppDbDocument(connection, req.query);
+
+      if (!deleted) {
+        return notFound({
+          body: { code: "not-found", message: "The document does not exist" },
+        });
+      }
+
+      return ok({ body: { collection: req.query.collection, deleted: 1 } });
+    }),
+  query: v.object({
+    collection: v.pipe(v.string(), v.minLength(1)),
+    id: JsonValueSchema,
   }),
 });

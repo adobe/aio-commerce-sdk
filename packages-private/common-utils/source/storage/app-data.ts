@@ -100,6 +100,30 @@ export type ListAppDataOptions = {
   files?: Files;
 };
 
+/** Options for {@link writeAppData} and {@link deleteAppData}. */
+export type WriteAppDataOptions = {
+  files?: Files;
+};
+
+/** The new content of a file. JSON values are serialized, text is written as is. */
+export type AppDataContent =
+  | { format: "json"; value: unknown }
+  | { format: "text"; value: string };
+
+/** The result of deleting a file or a folder of the app data storage. */
+export type AppDataDeletion = {
+  path: string;
+  deleted: number;
+};
+
+/** Error thrown when a new value cannot be written without losing data. */
+export class AppDataValueError extends Error {
+  public constructor(message: string) {
+    super(message);
+    this.name = "AppDataValueError";
+  }
+}
+
 /** Error thrown when a path is not a valid app data path. */
 export class AppDataPathError extends Error {
   public constructor(message: string) {
@@ -363,4 +387,135 @@ export async function readAppData(
     ...parseContent(buffer.toString("utf8")),
     truncated: false,
   };
+}
+
+/**
+ * Checks whether a value is a plain object.
+ * @param value - The value to check.
+ */
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+/**
+ * Puts back the encrypted values that were masked when the value was read.
+ *
+ * A masked value is only restored when the original holds an encrypted value at the same
+ * position. A masked value anywhere else would replace a secret with the placeholder, so it
+ * is rejected.
+ *
+ * @param edited - The edited value, as JSON.
+ * @param original - The stored value, as JSON and not masked.
+ */
+export function restoreMaskedValues(
+  edited: unknown,
+  original: unknown,
+): unknown {
+  if (edited === MASKED_VALUE) {
+    if (
+      typeof original === "string" &&
+      (original.startsWith(ENCRYPTED_PREFIX) || original === MASKED_VALUE)
+    ) {
+      return original;
+    }
+
+    throw new AppDataValueError(
+      "Masked values can only be kept where they were read",
+    );
+  }
+
+  if (Array.isArray(edited)) {
+    const items = Array.isArray(original) ? original : [];
+    return edited.map((item, index) => restoreMaskedValues(item, items[index]));
+  }
+
+  if (isRecord(edited)) {
+    const fields = isRecord(original) ? original : {};
+    return Object.fromEntries(
+      Object.entries(edited).map(([key, item]) => [
+        key,
+        restoreMaskedValues(item, fields[key]),
+      ]),
+    );
+  }
+
+  return edited;
+}
+
+/**
+ * Serializes the new content of a file, keeping the encrypted values of the stored one.
+ * @param stored - The stored content of the file.
+ * @param content - The new content.
+ */
+function serializeContent(stored: string, content: AppDataContent) {
+  if (content.format === "text") {
+    if (maskText(stored) !== stored) {
+      throw new AppDataValueError(
+        "The file holds encrypted values and cannot be edited as text",
+      );
+    }
+
+    return content.value;
+  }
+
+  let original: unknown;
+  try {
+    original = JSON.parse(stored);
+  } catch {
+    original = undefined;
+  }
+
+  return JSON.stringify(restoreMaskedValues(content.value, original));
+}
+
+/**
+ * Replaces the content of an existing file of the app data storage.
+ *
+ * Masked values are restored from the stored file, so editing a file does not lose its
+ * encrypted values.
+ *
+ * @param path - The file to write, relative to the storage root.
+ * @param content - The new content.
+ * @param options - Optional aio-lib-files client.
+ * @returns The new content with encrypted values masked, or `null` when the file does not exist.
+ */
+export async function writeAppData(
+  path: string,
+  content: AppDataContent,
+  options: WriteAppDataOptions = {},
+): Promise<AppDataValue | null> {
+  const filePath = normalizeAppDataFile(path);
+  const files = options.files ?? (await initFiles());
+
+  const [info] = await files.list(filePath);
+  if (!info) {
+    return null;
+  }
+
+  const stored = (await files.read(filePath)).toString("utf8");
+  await files.write(filePath, serializeContent(stored, content));
+  return readAppData(filePath, { files });
+}
+
+/**
+ * Deletes a file, or a folder with everything in it when the path ends with a slash.
+ * @param path - The file or folder to delete, relative to the storage root.
+ * @param options - Optional aio-lib-files client.
+ * @returns The number of deleted files, or `null` when nothing was found.
+ */
+export async function deleteAppData(
+  path: string,
+  options: WriteAppDataOptions = {},
+): Promise<AppDataDeletion | null> {
+  const target = path.endsWith("/")
+    ? normalizeAppDataFolder(path)
+    : normalizeAppDataFile(path);
+
+  if (target === "") {
+    throw new AppDataPathError("The root folder cannot be deleted");
+  }
+
+  const files = options.files ?? (await initFiles());
+  const deleted = await files.delete(target);
+  return deleted.length > 0 ? { deleted: deleted.length, path: target } : null;
 }

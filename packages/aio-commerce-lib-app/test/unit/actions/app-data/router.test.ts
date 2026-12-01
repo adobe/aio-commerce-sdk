@@ -13,6 +13,7 @@
 import { forbidden } from "@adobe/aio-commerce-lib-core/responses";
 import {
   AppDataPathError,
+  AppDataValueError,
   AppDbQueryError,
 } from "@aio-commerce-sdk/common-utils/storage";
 import { beforeEach, describe, expect, test, vi } from "vitest";
@@ -21,27 +22,39 @@ import { appDataRuntimeAction } from "#actions/app-data/index";
 import { createRuntimeActionParams } from "#test/fixtures/actions";
 
 const {
+  deleteAppDataMock,
+  deleteAppDbDocumentMock,
   findAppDbDocumentsMock,
   getAccessTokenMock,
   listAppDataMock,
   listAppDbCollectionsMock,
   readAppDataMock,
+  replaceAppDbDocumentMock,
   requireDeveloperAccessMock,
+  writeAppDataMock,
 } = vi.hoisted(() => ({
+  deleteAppDataMock: vi.fn(),
+  deleteAppDbDocumentMock: vi.fn(),
   findAppDbDocumentsMock: vi.fn(),
   getAccessTokenMock: vi.fn(),
   listAppDataMock: vi.fn(),
   listAppDbCollectionsMock: vi.fn(),
   readAppDataMock: vi.fn(),
+  replaceAppDbDocumentMock: vi.fn(),
   requireDeveloperAccessMock: vi.fn(),
+  writeAppDataMock: vi.fn(),
 }));
 
 vi.mock("@aio-commerce-sdk/common-utils/storage", async (importOriginal) => ({
   ...(await importOriginal<object>()),
+  deleteAppData: deleteAppDataMock,
+  deleteAppDbDocument: deleteAppDbDocumentMock,
   findAppDbDocuments: findAppDbDocumentsMock,
   listAppData: listAppDataMock,
   listAppDbCollections: listAppDbCollectionsMock,
   readAppData: readAppDataMock,
+  replaceAppDbDocument: replaceAppDbDocumentMock,
+  writeAppData: writeAppDataMock,
 }));
 
 vi.mock("@adobe/aio-commerce-lib-auth", async (importOriginal) => ({
@@ -336,6 +349,224 @@ describe("appDataRuntimeAction", () => {
       expect(result).toMatchObject({
         error: { body: { code: "invalid-query" }, statusCode: 400 },
       });
+    });
+  });
+
+  describe("PUT /value", () => {
+    test("writes the file", async () => {
+      writeAppDataMock.mockResolvedValue(VALUE);
+
+      const result = await appDataRuntimeAction(
+        createRuntimeActionParams({
+          body: { format: "json", path: "scope/tree.json", value: { a: 1 } },
+          headers: HEADERS,
+          method: "put",
+          path: "/value",
+        }),
+      );
+
+      expect(writeAppDataMock).toHaveBeenCalledWith("scope/tree.json", {
+        format: "json",
+        value: { a: 1 },
+      });
+      expect(result).toMatchObject({ body: VALUE, statusCode: 200 });
+    });
+
+    test("returns a 404 when the file does not exist", async () => {
+      writeAppDataMock.mockResolvedValue(null);
+
+      const result = await appDataRuntimeAction(
+        createRuntimeActionParams({
+          body: { format: "text", path: "missing.txt", value: "x" },
+          headers: HEADERS,
+          method: "put",
+          path: "/value",
+        }),
+      );
+
+      expect(result).toMatchObject({
+        error: { body: { code: "not-found" }, statusCode: 404 },
+      });
+    });
+
+    test("returns a 400 when a masked value cannot be restored", async () => {
+      writeAppDataMock.mockRejectedValue(new AppDataValueError("masked"));
+
+      const result = await appDataRuntimeAction(
+        createRuntimeActionParams({
+          body: { format: "json", path: "a.json", value: {} },
+          headers: HEADERS,
+          method: "put",
+          path: "/value",
+        }),
+      );
+
+      expect(result).toMatchObject({
+        error: { body: { code: "invalid-value" }, statusCode: 400 },
+      });
+    });
+
+    test("returns a 400 for an invalid body", async () => {
+      const result = await appDataRuntimeAction(
+        createRuntimeActionParams({
+          body: { format: "text", path: "a.txt", value: 1 },
+          headers: HEADERS,
+          method: "put",
+          path: "/value",
+        }),
+      );
+
+      expect(result).toMatchObject({ error: { statusCode: 400 } });
+      expect(writeAppDataMock).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("DELETE /value", () => {
+    test("deletes the path", async () => {
+      deleteAppDataMock.mockResolvedValue({ deleted: 2, path: "scope/" });
+
+      const result = await appDataRuntimeAction(
+        createRuntimeActionParams({
+          headers: HEADERS,
+          method: "delete",
+          path: "/value",
+          query: "path=scope/",
+        }),
+      );
+
+      expect(deleteAppDataMock).toHaveBeenCalledWith("scope/");
+      expect(result).toMatchObject({
+        body: { deleted: 2, path: "scope/" },
+        statusCode: 200,
+      });
+    });
+
+    test("returns a 404 when nothing is deleted", async () => {
+      deleteAppDataMock.mockResolvedValue(null);
+
+      const result = await appDataRuntimeAction(
+        createRuntimeActionParams({
+          headers: HEADERS,
+          method: "delete",
+          path: "/value",
+          query: "path=missing.json",
+        }),
+      );
+
+      expect(result).toMatchObject({ error: { statusCode: 404 } });
+    });
+
+    test("returns a 400 when deleting the root", async () => {
+      deleteAppDataMock.mockRejectedValue(new AppDataPathError("root"));
+
+      const result = await appDataRuntimeAction(
+        createRuntimeActionParams({
+          headers: HEADERS,
+          method: "delete",
+          path: "/value",
+          query: "path=/",
+        }),
+      );
+
+      expect(result).toMatchObject({
+        error: { body: { code: "invalid-path" }, statusCode: 400 },
+      });
+    });
+  });
+
+  describe("PUT /db/documents", () => {
+    test("replaces the document", async () => {
+      const document = { _id: { $oid: "1" }, name: "b" };
+      replaceAppDbDocumentMock.mockResolvedValue({
+        collection: "orders",
+        document,
+      });
+
+      const result = await appDataRuntimeAction(
+        createRuntimeActionParams({
+          body: { collection: "orders", document },
+          headers: HEADERS,
+          method: "put",
+          path: "/db/documents",
+        }),
+      );
+
+      expect(replaceAppDbDocumentMock).toHaveBeenCalledWith(
+        expect.objectContaining({ token: "db-token" }),
+        { collection: "orders", document },
+      );
+      expect(result).toMatchObject({
+        body: { collection: "orders", document },
+        statusCode: 200,
+      });
+    });
+
+    test("returns a 404 when the document does not exist", async () => {
+      replaceAppDbDocumentMock.mockResolvedValue(null);
+
+      const result = await appDataRuntimeAction(
+        createRuntimeActionParams({
+          body: { collection: "orders", document: { _id: 1 } },
+          headers: HEADERS,
+          method: "put",
+          path: "/db/documents",
+        }),
+      );
+
+      expect(result).toMatchObject({ error: { statusCode: 404 } });
+    });
+  });
+
+  describe("DELETE /db/documents", () => {
+    test("deletes the document with the parsed id", async () => {
+      deleteAppDbDocumentMock.mockResolvedValue(true);
+
+      const result = await appDataRuntimeAction(
+        createRuntimeActionParams({
+          headers: HEADERS,
+          method: "delete",
+          path: "/db/documents",
+          query: `collection=orders&id=${encodeURIComponent('{"$oid":"1"}')}`,
+        }),
+      );
+
+      expect(deleteAppDbDocumentMock).toHaveBeenCalledWith(
+        expect.objectContaining({ token: "db-token" }),
+        { collection: "orders", id: { $oid: "1" } },
+      );
+      expect(result).toMatchObject({
+        body: { collection: "orders", deleted: 1 },
+        statusCode: 200,
+      });
+    });
+
+    test("returns a 404 when nothing is deleted", async () => {
+      deleteAppDbDocumentMock.mockResolvedValue(false);
+
+      const result = await appDataRuntimeAction(
+        createRuntimeActionParams({
+          headers: HEADERS,
+          method: "delete",
+          path: "/db/documents",
+          query: "collection=orders&id=1",
+        }),
+      );
+
+      expect(result).toMatchObject({ error: { statusCode: 404 } });
+    });
+
+    test("returns a 400 when the id is not JSON", async () => {
+      const result = await appDataRuntimeAction(
+        createRuntimeActionParams({
+          headers: HEADERS,
+          method: "delete",
+          path: "/db/documents",
+          query: "collection=orders&id=nope",
+        }),
+      );
+
+      expect(result).toMatchObject({ error: { statusCode: 400 } });
+      expect(deleteAppDbDocumentMock).not.toHaveBeenCalled();
     });
   });
 });
