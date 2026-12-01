@@ -10,8 +10,6 @@
  * governing permissions and limitations under the License.
  */
 
-import { rm, stat } from "node:fs/promises";
-
 import { spawnDetached } from "@aio-commerce-sdk/scripting-utils/process";
 import { HttpResponse } from "msw";
 import { describe, expect, test, vi } from "vitest";
@@ -212,10 +210,6 @@ describe("aio commerce app unassociate", () => {
     expect(args).toEqual(["commerce", "app", "watch", "uninstall", "run-1"]);
     expect(env).toMatchObject({ CI: "true" });
     expect(env).not.toHaveProperty("DEBUG");
-    expect((await stat(json.watcherLog)).mode.toString(8).slice(-3)).toBe(
-      "600",
-    );
-    await rm(json.watcherLog);
     expect(camsRequests).toEqual([WORKSPACE, PREVIEW, START]);
   });
 });

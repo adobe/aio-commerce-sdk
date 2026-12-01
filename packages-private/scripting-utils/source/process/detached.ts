@@ -11,7 +11,7 @@
  */
 
 import { spawn } from "node:child_process";
-import { closeSync, openSync } from "node:fs";
+import { closeSync, fchmodSync, openSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -19,6 +19,9 @@ import { LIVENESS_FD_ENV, OWNER_PID_ENV } from "./liveness";
 
 import type { ChildProcess } from "node:child_process";
 import type { Socket } from "node:net";
+
+/** Only the user may read the log, because it can hold details of the project and its login. */
+const LOG_MODE = 0o600;
 
 /**
  * The path of a log file in the temp folder, for {@link SpawnDetachedOptions.logPath}.
@@ -95,7 +98,8 @@ export function spawnDetached(
   let logFd: number | undefined;
 
   try {
-    logFd = openSync(logPath, "a");
+    logFd = openSync(logPath, "a", LOG_MODE);
+    fchmodSync(logFd, LOG_MODE);
     const child = spawnProcess(process.execPath, [script, ...args], {
       cwd,
       // A new session, so signals sent to this process group do not reach the child.

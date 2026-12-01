@@ -20,7 +20,11 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { getTempLogPath, spawnDetached } from "#process/detached";
 import { LIVENESS_FD_ENV, OWNER_PID_ENV } from "#process/liveness";
 
-vi.mock("node:fs", () => ({ closeSync: vi.fn(), openSync: vi.fn() }));
+vi.mock("node:fs", () => ({
+  closeSync: vi.fn(),
+  fchmodSync: vi.fn(),
+  openSync: vi.fn(),
+}));
 
 const LOG_FD = 42;
 const LOG_PATH = "/logs/process.log";
@@ -58,7 +62,7 @@ describe("spawnDetached", () => {
     });
 
     expect(started?.child).toBe(child);
-    expect(openSync).toHaveBeenCalledWith(LOG_PATH, "a");
+    expect(openSync).toHaveBeenCalledWith(LOG_PATH, "a", 0o600);
     expect(spawnProcess).toHaveBeenCalledExactlyOnceWith(
       process.execPath,
       ["/path/to/script.mjs", "one", "two"],

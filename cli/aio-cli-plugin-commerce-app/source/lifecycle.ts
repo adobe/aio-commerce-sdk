@@ -10,8 +10,6 @@
  * governing permissions and limitations under the License.
  */
 
-import { chmodSync, closeSync, openSync } from "node:fs";
-
 import { CamsClientError } from "@aio-commerce-sdk/cams-client";
 import {
   getTempLogPath,
@@ -63,8 +61,6 @@ const HTTP_NOT_FOUND = 404;
 /** How many syncs in a row may fail before a command stops following a run. */
 const MAX_CONSECUTIVE_FAILURES = 10;
 
-/** Only the user may read the watcher's log, which may hold details of the project. */
-const WATCHER_LOG_MODE = 0o600;
 const INTERRUPTED = Symbol("interrupted");
 
 /** The command of the operation, such as `aio commerce app install`. */
@@ -398,13 +394,6 @@ export function startWatcher(operation: Operation, runId: string) {
   }
 
   const logPath = getTempLogPath(`aio-commerce-app-${operation}-${runId}`);
-  try {
-    closeSync(openSync(logPath, "a", WATCHER_LOG_MODE));
-    chmodSync(logPath, WATCHER_LOG_MODE);
-  } catch {
-    return;
-  }
-
   // Without DEBUG and AIO_LOG_LEVEL, because aio's libraries then log tokens.
   const { AIO_LOG_LEVEL: _logLevel, DEBUG: _debug, ...env } = process.env;
   const watcher = spawnDetached({

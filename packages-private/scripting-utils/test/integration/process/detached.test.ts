@@ -10,7 +10,13 @@
  * governing permissions and limitations under the License.
  */
 
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -72,6 +78,7 @@ process.exit(0);
       },
     );
     expect(read()).not.toContain("owner gone");
+    expect(statSync(logPath).mode.toString(8).slice(-3)).toBe("600");
 
     (started.child.stdio[3] as Socket).destroy();
 
