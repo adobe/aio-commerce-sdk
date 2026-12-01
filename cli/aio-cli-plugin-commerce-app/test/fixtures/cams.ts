@@ -1,0 +1,191 @@
+/*
+ * Copyright 2026 Adobe. All rights reserved.
+ * This file is licensed to you under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License. You may obtain a copy
+ * of the License at http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software distributed under
+ * the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR REPRESENTATIONS
+ * OF ANY KIND, either express or implied. See the License for the specific language
+ * governing permissions and limitations under the License.
+ */
+
+import { randomUUID } from "node:crypto";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+// @ts-expect-error - The library doesn't export types.
+import aioConfig from "@adobe/aio-lib-core-config";
+import { HttpResponse, http } from "msw";
+import { setupServer } from "msw/node";
+import { afterAll, afterEach, beforeAll, beforeEach, vi } from "vitest";
+
+import type { HttpResponseResolver } from "msw";
+
+export const CAMS_URL = "https://app-management.api.commerce.adobe.com";
+export const INSTANCE_URL = "https://commerce.example.com";
+export const ORG_ID = "org-1@AdobeOrg";
+export const TOKEN = "user-token";
+
+const EXTENSION_PATH = "/v1/extensions/ext-1";
+
+export const camsServer = setupServer();
+
+/** The `method path` of every request CAMS got, in order. */
+export const camsRequests: string[] = [];
+
+/** The app project of the running test. Each test runs in its `src` folder. */
+export let projectDir = "";
+
+/**
+ * Runs every test of the file against an msw server for CAMS, from the `src` folder of a new app
+ * project, with aio's config set through environment variables: a workspace, a valid login and no
+ * global default instance.
+ */
+export function setupCamsTest() {
+  let configFile = "";
+  const startDir = process.cwd();
+
+  beforeAll(() => {
+    camsServer.listen({ onUnhandledFrame: "error" });
+    camsServer.events.on("request:start", ({ request }) => {
+      camsRequests.push(`${request.method} ${new URL(request.url).pathname}`);
+    });
+  });
+
+  beforeEach(async () => {
+    configFile = join(tmpdir(), `aio-config-${randomUUID()}`);
+    camsRequests.length = 0;
+
+    projectDir = await mkdtemp(join(tmpdir(), "app-"));
+    await writeFile(join(projectDir, "app.commerce.config.ts"), "");
+    await mkdir(join(projectDir, "src"));
+    process.chdir(join(projectDir, "src"));
+
+    vi.stubEnv("AIO_CONFIG_FILE", configFile);
+    vi.stubEnv("AIO_PROJECT_ID", "project-1");
+    vi.stubEnv("AIO_PROJECT_WORKSPACE_ID", "ws-1");
+    vi.stubEnv("AIO_PROJECT_WORKSPACE_NAME", "Stage");
+    vi.stubEnv("AIO_PROJECT_ORG_IMS__ORG__ID", ORG_ID);
+    vi.stubEnv("AIO_IMS_CONTEXTS_CLI_ACCESS__TOKEN_TOKEN", TOKEN);
+    vi.stubEnv(
+      "AIO_IMS_CONTEXTS_CLI_ACCESS__TOKEN_EXPIRY",
+      String(Date.now() + 3_600_000),
+    );
+    vi.stubEnv("AIO_COMMERCE_INSTANCE_URL", undefined);
+    vi.stubEnv("AIO_COMMERCE_INSTANCE_ENV", undefined);
+    vi.stubEnv("AIO_COMMERCE_APP_MANAGEMENT_SERVICE_URL", undefined);
+    vi.stubEnv("AIO_CLI_ENV", undefined);
+    vi.stubEnv("DEBUG", undefined);
+    aioConfig.reload();
+  });
+
+  afterEach(async () => {
+    camsServer.resetHandlers();
+    vi.unstubAllEnvs();
+    process.chdir(startDir);
+    await rm(configFile, { force: true });
+    await rm(projectDir, { force: true, recursive: true });
+  });
+
+  afterAll(() => camsServer.close());
+}
+
+/**
+ * Stubs environment variables of aio's config and makes aio's config read them again, as a new
+ * process would.
+ */
+export function stubAioConfigEnv(
+  variables: Record<string, string | undefined>,
+) {
+  for (const [name, value] of Object.entries(variables)) {
+    vi.stubEnv(name, value);
+  }
+
+  aioConfig.reload();
+}
+
+/** Serves `resolver` for the CAMS route, relative to the extension when it starts with `/`. */
+export function serve(
+  method: "delete" | "get" | "post",
+  path: string,
+  resolver: HttpResponseResolver,
+) {
+  const fullPath = path.startsWith("/v1/") ? path : `${EXTENSION_PATH}${path}`;
+  camsServer.use(http[method](`${CAMS_URL}${fullPath}`, resolver));
+}
+
+/** Answers like CAMS refusing a request: a problem with the code and the details. */
+export function problem(
+  code: string,
+  details: Record<string, unknown> = {},
+  status = 409,
+) {
+  return HttpResponse.json(
+    { code, detail: `Refused: ${code}`, ...details },
+    { headers: { "content-type": "application/problem+json" }, status },
+  );
+}
+
+/** Associates the workspace with `INSTANCE_URL`, a PaaS instance, as extension `ext-1`. */
+export function serveAssociation() {
+  serve("get", "/v1/workspaces/ws-1/extensions", () =>
+    HttpResponse.json([
+      {
+        id: "ext-1",
+        scope: {
+          commerceBaseUrl: INSTANCE_URL,
+          commerceEnv: "paas",
+          commerceId: "commerce-1",
+        },
+      },
+    ]),
+  );
+}
+
+/** An association that was removed, which CAMS still lists for the workspace for a while. */
+export const REMOVED_ASSOCIATION = {
+  currentStatus: "UNASSOCIATED",
+  id: "ext-0",
+  scope: { commerceBaseUrl: INSTANCE_URL, commerceEnv: "paas" },
+};
+
+/** Leaves the workspace without an association. CAMS lists `extensions` for it. */
+export function serveNoAssociation(extensions: object[] = []) {
+  serve("get", "/v1/workspaces/ws-1/extensions", () =>
+    HttpResponse.json(extensions),
+  );
+}
+
+/** A run as the app reports it through CAMS. */
+export function run(
+  id: string,
+  status: "failed" | "in-progress" | "pending" | "succeeded",
+  details: Record<string, unknown> = {},
+) {
+  return { id, status, ...details };
+}
+
+/** A plan for review, without issues unless given. */
+export function planPreview(id: string, issues: unknown[] = []) {
+  return {
+    plan: { id, issues, operation: "install", targetVersion: "1.0.0" },
+    result: { children: [], issues: [], name: "plan", path: [] },
+    summary: { errors: 0, totalIssues: 0, warnings: 0 },
+    valid: true,
+  };
+}
+
+/** An extension with its status history, oldest entry first. */
+export function extension(
+  currentStatus: string,
+  history: { attemptId?: string; seq: number; status: string }[] = [],
+) {
+  return {
+    configuration: { status: history },
+    currentStatus,
+    currentVersion: "1.0.0",
+    id: "ext-1",
+  };
+}

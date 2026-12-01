@@ -22,7 +22,7 @@ export const WorkspaceParamsSchema = v.object({
 
 /** The extensions associated with a workspace, with only their id and their scope. */
 export const WorkspaceExtensionListSchema = v.array(
-  v.pick(ExtensionSchema, ["id", "scope"]),
+  v.pick(ExtensionSchema, ["currentStatus", "id", "scope"]),
 );
 
 /** The parameters of the calls that act on one workspace. */

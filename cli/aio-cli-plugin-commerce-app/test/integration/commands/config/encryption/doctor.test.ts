@@ -36,7 +36,7 @@ describe("aio commerce app config encryption doctor", () => {
     await withTempFiles(
       {
         ".env": `AIO_COMMERCE_CONFIG_ENCRYPTION_KEY=${VALID_KEY}\n`,
-        "package.json": "{}",
+        "app.commerce.config.ts": "",
       },
       async (projectDir) => {
         const result = await withChdir(projectDir, () =>
@@ -75,7 +75,7 @@ describe("aio commerce app config encryption doctor", () => {
     },
   ])("exits with 1 when $case", async ({ files, stderr }) => {
     await withTempFiles(
-      { ...files, "package.json": "{}" },
+      { ...files, "app.commerce.config.ts": "" },
       async (projectDir) => {
         const result = await withChdir(projectDir, () =>
           runCommand(EncryptionDoctor),

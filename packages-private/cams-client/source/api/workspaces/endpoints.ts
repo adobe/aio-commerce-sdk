@@ -24,7 +24,8 @@ import type { WorkspaceParams } from "./schema";
 import type { WorkspaceExtension } from "./types";
 
 /**
- * Gets the extension associated with a workspace.
+ * Gets the extension associated with a workspace. CAMS also lists the workspace's unassociated
+ * extensions for a while, which this skips.
  *
  * @param httpClient - The {@link CamsHttpClient} to use to make the request.
  * @param params - The workspace to look the extension up by.
@@ -41,7 +42,7 @@ export async function getWorkspaceExtension(
 ): Promise<WorkspaceExtension | null> {
   const { workspaceId } = parseOrThrow(WorkspaceParamsSchema, params);
 
-  const [extension] = await send(
+  const extensions = await send(
     httpClient.get(
       `v1/workspaces/${encodeURIComponent(workspaceId)}/extensions`,
       fetchOptions,
@@ -49,5 +50,9 @@ export async function getWorkspaceExtension(
     (response) => readBody(WorkspaceExtensionListSchema, response),
   );
 
-  return extension ?? null;
+  return (
+    extensions.find(
+      (extension) => extension.currentStatus !== "UNASSOCIATED",
+    ) ?? null
+  );
 }

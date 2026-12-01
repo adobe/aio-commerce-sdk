@@ -10,6 +10,8 @@
  * governing permissions and limitations under the License.
  */
 
+import { join } from "node:path";
+
 import { generateEncryptionKey } from "@adobe/aio-commerce-lib-config";
 import { log } from "@clack/prompts";
 import { Flags } from "@oclif/core";
@@ -17,7 +19,6 @@ import { Flags } from "@oclif/core";
 import { BaseCommand } from "#base-command";
 import {
   ENCRYPTION_KEY_ENV_VAR,
-  findEnvFile,
   readEncryptionKey,
   writeEncryptionKey,
 } from "#encryption-key";
@@ -29,7 +30,7 @@ export default class EncryptionSetup extends BaseCommand<
     "Add an encryption key for password config fields to the project's .env file.";
 
   public static override description =
-    `Writes a new ${ENCRYPTION_KEY_ENV_VAR} to the .env file next to the nearest package.json. When the key is already set, in that file or in the environment, the command changes nothing.`;
+    `Writes a new ${ENCRYPTION_KEY_ENV_VAR} to the .env file at the project root. When the key is already set, in that file or in the environment, the command changes nothing.`;
 
   public static override flags = {
     "dry-run": Flags.boolean({
@@ -38,7 +39,7 @@ export default class EncryptionSetup extends BaseCommand<
   };
 
   public async run() {
-    const envPath = findEnvFile();
+    const envPath = join(this.projectRoot, ".env");
     this.logger.debug(`Using the env file ${envPath}`);
 
     if (await readEncryptionKey(envPath)) {

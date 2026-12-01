@@ -40,7 +40,7 @@
     "test": "vitest run --coverage",
     "test:ui": "vitest --ui --coverage",
     "test:watch": "vitest --coverage",
-    "typecheck": "tsc --noEmit && echo '✅ No type errors found.'"
+    "typecheck": "tsc --noEmit && echo '\u2705 No type errors found.'"
   },
   "oclif": {
     "bin": "aio",
@@ -49,21 +49,42 @@
     "topics": {
       "commerce:app": {
         "description": "Manage Adobe Commerce apps."
+      },
+      "commerce:app:config": {
+        "description": "Manage the app's configuration."
+      },
+      "commerce:app:config:encryption": {
+        "description": "Manage the key that encrypts password config fields."
+      },
+      "commerce:app:install": {
+        "description": "Install the app on the Commerce instance it is associated with."
+      },
+      "commerce:app:unassociate": {
+        "description": "Uninstall the app and remove its association."
+      },
+      "commerce:app:upgrade": {
+        "description": "Upgrade the app to the deployed version."
       }
     }
   },
   "dependencies": {
+    "@adobe/aio-lib-core-config": "^5.0.1",
+    "@adobe/aio-lib-ims": "catalog:",
     "@clack/prompts": "catalog:",
     "@oclif/core": "^4.14.0",
-    "tslog": "^5.5.0"
+    "ky": "catalog:",
+    "tslog": "^5.5.0",
+    "valibot": "catalog:"
   },
   "devDependencies": {
     "@adobe/aio-commerce-lib-config": "workspace:*",
+    "@aio-commerce-sdk/cams-client": "workspace:*",
     "@aio-commerce-sdk/config-tsdown": "workspace:*",
     "@aio-commerce-sdk/config-typescript": "workspace:*",
     "@aio-commerce-sdk/config-vitest": "workspace:*",
     "@aio-commerce-sdk/scripting-utils": "workspace:*",
     "@aio-commerce-sdk/scripts": "workspace:*",
+    "msw": "catalog:",
     "oclif": "^4.22.0",
     "typescript": "catalog:"
   },

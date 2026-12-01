@@ -13,4 +13,13 @@
 import { baseConfig } from "@aio-commerce-sdk/config-vitest/vitest.config.base";
 import { defineConfig, mergeConfig } from "vitest/config";
 
-export default mergeConfig(baseConfig, defineConfig({}));
+export default mergeConfig(
+  baseConfig,
+  defineConfig({
+    test: {
+      // aio's login reads CI when it loads, and in CI it fails instead of opening a browser.
+      env: { CI: "true" },
+      setupFiles: ["./test/setup.ts"],
+    },
+  }),
+);

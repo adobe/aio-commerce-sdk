@@ -1,0 +1,178 @@
+/*
+ * Copyright 2026 Adobe. All rights reserved.
+ * This file is licensed to you under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License. You may obtain a copy
+ * of the License at http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software distributed under
+ * the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR REPRESENTATIONS
+ * OF ANY KIND, either express or implied. See the License for the specific language
+ * governing permissions and limitations under the License.
+ */
+
+import { clearScreenDown, moveCursor } from "node:readline";
+
+import { unicodeOr } from "@clack/prompts";
+
+import type { CamsClientError, RunStatus } from "@aio-commerce-sdk/cams-client";
+
+type RunStep = NonNullable<RunStatus["step"]>;
+
+/** Prints the progress of a run while a command follows it. */
+export type RunProgress = {
+  /** Shows the run after a poll. */
+  update: (run: RunStatus) => void;
+
+  /** Shows that a poll failed and is tried again: the failure, its number in a row and the limit. */
+  retry: (error: CamsClientError, attempt: number, limit: number) => void;
+};
+
+const HEARTBEAT_MS = 30_000;
+
+const STATUS_SYMBOLS: Record<RunStep["status"], string> = {
+  failed: unicodeOr("✖", "x"),
+  "in-progress": unicodeOr("◐", "~"),
+  pending: unicodeOr("○", "-"),
+  succeeded: unicodeOr("✔", "+"),
+};
+
+function stepLabel(step: RunStep) {
+  return step.meta?.label || step.name;
+}
+
+function flattenSteps(
+  step: RunStep,
+  depth = 0,
+): { depth: number; step: RunStep }[] {
+  return [
+    { depth, step },
+    ...(step.children ?? []).flatMap((child) => flattenSteps(child, depth + 1)),
+  ];
+}
+
+/** The step tree of a run, one line per step: indented by depth, with a symbol for its status. */
+export function renderStepTree(run: RunStatus) {
+  return run.step
+    ? flattenSteps(run.step).map(
+        ({ depth, step }) =>
+          `${"  ".repeat(depth)}${STATUS_SYMBOLS[step.status]} ${stepLabel(step)}`,
+      )
+    : [];
+}
+
+/** One line per step whose status changed since the previous poll, or that is new. */
+export function describeStepChanges(
+  previous: RunStatus | undefined,
+  next: RunStatus,
+) {
+  const before = new Map(
+    previous?.step
+      ? flattenSteps(previous.step).map(({ step }) => [step.id, step.status])
+      : [],
+  );
+
+  return next.step
+    ? flattenSteps(next.step)
+        .filter(({ step }) => before.get(step.id) !== step.status)
+        .map(({ step }) => `${stepLabel(step)}: ${step.status}`)
+    : [];
+}
+
+function describeRetry(error: CamsClientError, attempt: number, limit: number) {
+  const failure = error.status
+    ? `CAMS answered with HTTP ${error.status}`
+    : "CAMS did not answer";
+  return `${failure} (${attempt}/${limit}), trying again.`;
+}
+
+function clock(now: Date) {
+  return now.toTimeString().slice(0, 8);
+}
+
+/**
+ * Redraws the run and its step tree in place on every poll, with the time of the last check and
+ * any retry in progress. For a terminal.
+ */
+export function createLiveProgress(
+  title: (run: RunStatus) => string,
+  stream: NodeJS.WriteStream = process.stdout,
+): RunProgress {
+  let run: RunStatus | undefined;
+  let retryLine: string | undefined;
+  let drawnLines = 0;
+
+  const draw = () => {
+    if (!run) {
+      return;
+    }
+
+    const width = Math.max((stream.columns ?? 80) - 1, 20);
+    const lines = [
+      title(run),
+      ...renderStepTree(run),
+      retryLine ?? `Last checked at ${clock(new Date())}.`,
+    ].map((line) => line.slice(0, width));
+
+    moveCursor(stream, 0, -drawnLines);
+    clearScreenDown(stream);
+    stream.write(`${lines.join("\n")}\n`);
+    drawnLines = lines.length;
+  };
+
+  return {
+    retry: (error, attempt, limit) => {
+      retryLine = describeRetry(error, attempt, limit);
+      draw();
+    },
+    update: (next) => {
+      run = next;
+      retryLine = undefined;
+      draw();
+    },
+  };
+}
+
+/**
+ * Prints a line when the run or one of its steps changes status, each retry, and a heartbeat line
+ * when nothing was printed for 30 seconds. For CI logs and the watcher's log file.
+ */
+export function createLineProgress(
+  title: (run: RunStatus) => string,
+  print: (line: string) => void,
+): RunProgress {
+  let run: RunStatus | undefined;
+  let printedAt = Date.now();
+
+  const printLines = (lines: string[]) => {
+    for (const line of lines) {
+      print(line);
+    }
+
+    if (lines.length > 0) {
+      printedAt = Date.now();
+    }
+  };
+
+  const heartbeat = () => {
+    if (run && Date.now() - printedAt >= HEARTBEAT_MS) {
+      printLines([
+        `Still ${run.status}, last checked at ${clock(new Date())}.`,
+      ]);
+    }
+  };
+
+  return {
+    retry: (error, attempt, limit) => {
+      printLines([describeRetry(error, attempt, limit)]);
+    },
+    update: (next) => {
+      const lines = [
+        ...(run?.status === next.status ? [] : [title(next)]),
+        ...describeStepChanges(run, next),
+      ];
+      run = next;
+      printLines(lines);
+      heartbeat();
+    },
+  };
+}

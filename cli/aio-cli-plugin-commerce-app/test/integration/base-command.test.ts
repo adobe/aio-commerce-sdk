@@ -10,6 +10,8 @@
  * governing permissions and limitations under the License.
  */
 
+import { join } from "node:path";
+
 import {
   withChdir,
   withTempFiles,
@@ -21,6 +23,7 @@ import { FailingJsonCommand } from "#test/fixtures/failing-json-command";
 import { runCommand } from "#test/fixtures/run-command";
 
 const VALID_KEY = "0123456789abcdef".repeat(4);
+const PROJECT = { "app.commerce.config.ts": "" };
 
 describe("BaseCommand", () => {
   beforeEach(() => {
@@ -73,16 +76,28 @@ describe("BaseCommand", () => {
   ])(
     "prints only the error document on stdout with --json ($fail)",
     async ({ document, exitCode, fail }) => {
-      const result = await runCommand(FailingJsonCommand, [
-        "--json",
-        `--fail=${fail}`,
-      ]);
+      await withTempFiles(PROJECT, async (projectDir) => {
+        const result = await withChdir(projectDir, () =>
+          runCommand(FailingJsonCommand, ["--json", `--fail=${fail}`]),
+        );
 
-      expect(result.exitCode).toBe(exitCode);
-      expect(JSON.parse(result.stdout)).toEqual(document);
-      expect(result.stderr).toBe("");
+        expect(result.exitCode).toBe(exitCode);
+        expect(JSON.parse(result.stdout)).toEqual(document);
+        expect(result.stderr).toBe("");
+      });
     },
   );
+
+  test("exits with 1 outside an app project", async () => {
+    await withTempFiles({ "src/index.js": "" }, async (folder) => {
+      const result = await withChdir(join(folder, "src"), () =>
+        runCommand(FailingJsonCommand, ["--json", "--fail=command-error"]),
+      );
+
+      expect(result.exitCode).toBe(1);
+      expect(JSON.parse(result.stdout).error.code).toBe("not-in-project");
+    });
+  });
 
   test.each([
     { argv: ["--verbose"], debug: undefined, diagnostics: true },
@@ -93,7 +108,7 @@ describe("BaseCommand", () => {
     async ({ argv, debug, diagnostics }) => {
       vi.stubEnv("DEBUG", debug);
 
-      await withTempFiles({ "package.json": "{}" }, async (projectDir) => {
+      await withTempFiles(PROJECT, async (projectDir) => {
         const result = await withChdir(projectDir, () =>
           runCommand(EncryptionDoctor, argv),
         );

@@ -1,0 +1,162 @@
+/*
+ * Copyright 2026 Adobe. All rights reserved.
+ * This file is licensed to you under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License. You may obtain a copy
+ * of the License at http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software distributed under
+ * the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR REPRESENTATIONS
+ * OF ANY KIND, either express or implied. See the License for the specific language
+ * governing permissions and limitations under the License.
+ */
+
+import { HttpResponse } from "msw";
+import { describe, expect, test } from "vitest";
+
+import Associate from "#commands/commerce/app/associate";
+import {
+  camsRequests,
+  INSTANCE_URL,
+  ORG_ID,
+  problem,
+  serve,
+  setupCamsTest,
+  stubAioConfigEnv,
+} from "#test/fixtures/cams";
+import { runCommand } from "#test/fixtures/run-command";
+
+setupCamsTest();
+
+const DEFAULT_INSTANCE = {
+  AIO_COMMERCE_INSTANCE_ENV: "paas",
+  AIO_COMMERCE_INSTANCE_URL: INSTANCE_URL,
+};
+
+async function associate(argv: string[] = []) {
+  const result = await runCommand(Associate, ["--json", ...argv]);
+  return { ...result, json: JSON.parse(result.stdout) };
+}
+
+describe("aio commerce app associate", () => {
+  test.each([
+    {
+      argv: [],
+      env: "paas",
+      name: "the global default",
+      url: INSTANCE_URL,
+    },
+    {
+      argv: [
+        "--instance",
+        "https://saas.example.com/tenant-1/",
+        "--instance-env",
+        "saas",
+      ],
+      env: "saas",
+      name: "--instance over the global default",
+      url: "https://saas.example.com/tenant-1",
+    },
+  ])("associates the workspace with $name", async ({ argv, env, url }) => {
+    stubAioConfigEnv(DEFAULT_INSTANCE);
+    let request: Request | undefined;
+    serve("post", "/v1/extensions/association", ({ request: received }) => {
+      request = received.clone();
+      return HttpResponse.json({ id: "ext-1" }, { status: 201 });
+    });
+
+    const { exitCode, json } = await associate(argv);
+
+    expect(exitCode).toBe(0);
+    expect(json).toEqual({ association: { id: "ext-1" }, kind: "associated" });
+    expect(request?.headers.get("x-ac-url")).toBe(url);
+    expect(request?.headers.get("x-ac-env")).toBe(env);
+    expect(await request?.json()).toEqual({
+      projectId: "project-1",
+      workspaceId: "ws-1",
+    });
+  });
+
+  test.each([
+    {
+      answer: () =>
+        problem("duplicate-association", {
+          divergent: false,
+          existingId: "ext-1",
+        }),
+      exitCode: 0,
+      json: { associationId: "ext-1", kind: "already-associated" },
+      name: "with this instance",
+    },
+    {
+      answer: () =>
+        problem("workspace-already-associated", {
+          commerceId: "commerce-2",
+          existingId: "ext-2",
+        }),
+      exitCode: 1,
+      json: {
+        error: {
+          code: "workspace-already-associated",
+          hint: "Run `aio commerce app unassociate` first, then associate the app again.",
+          message: "Refused: workspace-already-associated",
+        },
+      },
+      name: "with another instance",
+    },
+  ])(
+    "exits with $exitCode when the workspace is already associated $name",
+    async ({ answer, exitCode, json }) => {
+      stubAioConfigEnv(DEFAULT_INSTANCE);
+      serve("post", "/v1/extensions/association", answer);
+
+      const result = await associate();
+
+      expect(result.exitCode).toBe(exitCode);
+      expect(result.json).toEqual(json);
+    },
+  );
+
+  test("exits with 2 when there is no instance to associate with", async () => {
+    const { exitCode, json } = await associate();
+
+    expect(exitCode).toBe(2);
+    expect(json.error.code).toBe("missing-input");
+    expect(camsRequests).toEqual([]);
+  });
+
+  test("--dry-run checks the association with the service and creates nothing", async () => {
+    stubAioConfigEnv(DEFAULT_INSTANCE);
+    serve("post", "/v1/extensions/association/preview", () =>
+      HttpResponse.json({ canAssociate: true }),
+    );
+
+    const { exitCode, json } = await associate(["--dry-run"]);
+
+    expect(exitCode).toBe(0);
+    expect(json).toEqual({
+      changes: [{ action: "create", resource: "association" }],
+      dryRun: true,
+      target: { instance: { env: "paas", url: INSTANCE_URL }, org: ORG_ID },
+    });
+    expect(camsRequests).toEqual(["POST /v1/extensions/association/preview"]);
+  });
+
+  test("--dry-run exits with 1 when the service says the app can't be associated", async () => {
+    stubAioConfigEnv(DEFAULT_INSTANCE);
+    serve("post", "/v1/extensions/association/preview", () =>
+      HttpResponse.json({
+        canAssociate: false,
+        message: "The app config is invalid.",
+        reasonCode: "invalid-app-config",
+      }),
+    );
+
+    const { exitCode, json } = await associate(["--dry-run"]);
+
+    expect(exitCode).toBe(1);
+    expect(json.error).toMatchObject({
+      code: "invalid-app-config",
+      message: "The app config is invalid.",
+    });
+  });
+});

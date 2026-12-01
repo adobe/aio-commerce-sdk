@@ -10,15 +10,14 @@
  * governing permissions and limitations under the License.
  */
 
+import { join } from "node:path";
+
 import { validateEncryptionKey } from "@adobe/aio-commerce-lib-config";
 import { log } from "@clack/prompts";
 
-import { BaseCommand, CommandError } from "#base-command";
-import {
-  ENCRYPTION_KEY_ENV_VAR,
-  findEnvFile,
-  readEncryptionKey,
-} from "#encryption-key";
+import { BaseCommand } from "#base-command";
+import { CommandError } from "#command-error";
+import { ENCRYPTION_KEY_ENV_VAR, readEncryptionKey } from "#encryption-key";
 
 const SETUP_COMMAND = "aio commerce app config encryption setup";
 
@@ -29,10 +28,10 @@ export default class EncryptionDoctor extends BaseCommand<
     "Check that the project has a valid encryption key for password config fields.";
 
   public static override description =
-    `Reads ${ENCRYPTION_KEY_ENV_VAR} from the environment, else from the .env file next to the nearest package.json, and checks that it is 64 hex characters. Exits with 1 when the key is missing or invalid.`;
+    `Reads ${ENCRYPTION_KEY_ENV_VAR} from the environment, else from the .env file at the project root, and checks that it is 64 hex characters. Exits with 1 when the key is missing or invalid.`;
 
   public async run() {
-    const envPath = findEnvFile();
+    const envPath = join(this.projectRoot, ".env");
     this.logger.debug(`Using the env file ${envPath}`);
 
     const key = await readEncryptionKey(envPath);

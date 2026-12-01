@@ -45,36 +45,28 @@ describe("aio commerce app config encryption setup", () => {
     vi.unstubAllEnvs();
   });
 
-  test.each<{ envFile: string; files: Record<string, string>; where: string }>([
-    {
-      envFile: ".env",
-      files: { "package.json": "{}", "src/index.js": "" },
-      where: "next to the nearest package.json",
-    },
-    {
-      envFile: "src/.env",
-      files: { "src/index.js": "" },
-      where: "in the working directory without a package.json",
-    },
-  ])("writes a new key to the .env file $where", async ({ envFile, files }) => {
-    await withTempFiles(files, async (tempDir) => {
-      const result = await withChdir(join(tempDir, "src"), () =>
-        runCommand(EncryptionSetup),
-      );
+  test("writes a new key to the .env file at the project root", async () => {
+    await withTempFiles(
+      { "app.commerce.config.ts": "", "src/index.js": "" },
+      async (projectDir) => {
+        const result = await withChdir(join(projectDir, "src"), () =>
+          runCommand(EncryptionSetup),
+        );
 
-      expect(result.exitCode).toBe(0);
-      const lines = (await readFile(join(tempDir, envFile), "utf8")).split(
-        "\n",
-      );
-      expect(lines).toEqual([expect.stringMatching(NEW_KEY_LINE), ""]);
-    });
+        expect(result.exitCode).toBe(0);
+        const lines = (await readFile(join(projectDir, ".env"), "utf8")).split(
+          "\n",
+        );
+        expect(lines).toEqual([expect.stringMatching(NEW_KEY_LINE), ""]);
+      },
+    );
   });
 
   test("fills in an empty key line and keeps the other lines", async () => {
     await withTempFiles(
       {
         ".env": "FOO=bar\nAIO_COMMERCE_CONFIG_ENCRYPTION_KEY=\nBAZ=1\n",
-        "package.json": "{}",
+        "app.commerce.config.ts": "",
       },
       async (projectDir) => {
         await withChdir(projectDir, () => runCommand(EncryptionSetup));
@@ -96,13 +88,13 @@ describe("aio commerce app config encryption setup", () => {
     {
       files: {
         ".env": `AIO_COMMERCE_CONFIG_ENCRYPTION_KEY=${EXISTING_KEY}\n`,
-        "package.json": "{}",
+        "app.commerce.config.ts": "",
       },
       where: "the .env file",
     },
     {
       env: EXISTING_KEY,
-      files: { "package.json": "{}" },
+      files: { "app.commerce.config.ts": "" },
       where: "the environment",
     },
   ])("changes nothing when $where sets the key", async ({ env, files }) => {
@@ -122,16 +114,21 @@ describe("aio commerce app config encryption setup", () => {
   });
 
   test("--dry-run says what it would write and writes nothing", async () => {
-    await withTempFiles({ "package.json": "{}" }, async (projectDir) => {
-      const result = await withChdir(projectDir, () =>
-        runCommand(EncryptionSetup, ["--dry-run"]),
-      );
+    await withTempFiles(
+      { "app.commerce.config.ts": "" },
+      async (projectDir) => {
+        const result = await withChdir(projectDir, () =>
+          runCommand(EncryptionSetup, ["--dry-run"]),
+        );
 
-      expect(result.exitCode).toBe(0);
-      expect(result.stdout).toContain(
-        "Would add a new AIO_COMMERCE_CONFIG_ENCRYPTION_KEY",
-      );
-      expect(await readFiles(projectDir)).toEqual({ "package.json": "{}" });
-    });
+        expect(result.exitCode).toBe(0);
+        expect(result.stdout).toContain(
+          "Would add a new AIO_COMMERCE_CONFIG_ENCRYPTION_KEY",
+        );
+        expect(await readFiles(projectDir)).toEqual({
+          "app.commerce.config.ts": "",
+        });
+      },
+    );
   });
 });

@@ -4,21 +4,27 @@ The oclif plugin with the `aio commerce app` commands. The facade plugin `@adobe
 
 ## Conventions
 
-Both plugins follow one written contract for flags, exit codes, errors, `--json`, prompts and output: `CONVENTIONS.md` in the facade's repository, <https://github.com/adobe-commerce/aio-cli-plugin-commerce/blob/main/CONVENTIONS.md>. That file is the source of truth; fetch it instead of keeping a copy here. Read it before you add or change a command, and raise a gap in it instead of inventing a rule.
+The `aio commerce` plugins follow one written contract for flags, exit codes, errors, `--json`, prompts and output: <https://github.com/adobe-commerce/aio-cli-plugin-commerce/blob/main/docs/codebase/conventions.md>. That file is the source of truth; fetch it instead of keeping a copy here. Read it before you add or change a command, and raise a gap in it instead of inventing a rule. How this plugin applies it is in the README, section "How this plugin applies the conventions"; keep that section current when a command changes.
 
-How this package applies it:
+## Commands
 
-- Every command extends `BaseCommand` from `source/base-command.ts`, which parses the flags into `this.flags`, adds `--verbose` and turns a thrown error into the error output and exit code.
-- A command reports a failure by throwing `CommandError` with a kebab-case `code`, a `message`, an optional `hint` and an exit code. Any other error becomes `unexpected-error` with exit code 1. Add every new code to the table in `README.md`.
+- Every command extends the plugin's base command, which parses flags and arguments, adds `--verbose`, runs the command from the app project's root and turns a thrown error into the error output and exit code.
+- A command reports a failure by throwing the plugin's command error with a kebab-case `code`, a `message`, an optional `hint` and an exit code. Any other error becomes `unexpected-error` with exit code 1. Add every new code to the table in `README.md`.
 - A command gets `--json` (`static enableJsonFlag = true`) only when a script uses its result. `run()` returns that result.
-- Human output goes through `@clack/prompts`. Diagnostics go through `this.logger` (tslog), which writes to stderr only with `--verbose` or `DEBUG`. No `consola` and no `console.log`.
+- Human output goes through `@clack/prompts`. Diagnostics go through the command's tslog logger, which writes to stderr only with `--verbose` or `DEBUG`. No `consola` and no `console.log`.
 - Command logic lives here. The SDK libraries expose programmatic functions only. When a command needs something a library doesn't export, the library gains a public function for it.
-- Each command is one file under `source/commands/`, because oclif finds commands by file path. Shared code goes next to `base-command.ts`, outside `source/commands/`.
-- The build bundles the workspace libraries the commands import (they are `devDependencies`), so the built plugin runs from the repository with `./bin/run.js`. Keep runtime `dependencies` to packages the bundle can't include.
+- Each command is one file under `source/commands/`, because oclif finds commands by file path. Shared code goes outside `source/commands/`.
 
 ## Tests
 
-- Integration tests at the mocking boundary by default. Run the real command with `runCommand` from `test/fixtures/run-command.ts`, against real files in a temporary directory (`withTempFiles` and `withChdir` from `@aio-commerce-sdk/scripting-utils/filesystem`) and with `vi.stubEnv` for environment variables. Mock HTTP with msw. Don't mock our own modules.
+The test rules of the `aio-commerce-cli` workspace (its `AGENTS.md`, section "Tests") apply here:
+
+- Integration tests at the mocking boundary by default. Run the real command with the `runCommand` test fixture, from a real app project in a temporary directory, and set environment variables with `vi.stubEnv`. aio's config reads `AIO_*` variables, so tests set the workspace, login and global default that way. Mock HTTP with msw. Don't mock our own modules; the one exception is the adapter that spawns a detached process.
+- The tests run with `CI` set, so aio's login never opens a browser.
 - Unit tests only for code that needs no mocks at all.
-- No tautological tests, and one test per distinct behavior: test `BaseCommand` behavior once in `test/integration/base-command.test.ts`, not again for each command.
+- No tautological tests, and one test per distinct behavior. Behavior shared by every command (the base command) or by every command that calls the service (login, association, error mapping, following a run) is tested once, not again for each command.
 - Take expected values from literals, not from the code under test.
+
+## Tooling
+
+Biome for lint and format, tsdown for the build, Vitest for tests, as in the rest of the SDK. Run `pnpm build`, `pnpm typecheck`, `pnpm check:ci` and `pnpm test` in this folder before a commit. The built plugin must run from the repository with `./bin/run.js`, so keep runtime `dependencies` to packages the build can't bundle.

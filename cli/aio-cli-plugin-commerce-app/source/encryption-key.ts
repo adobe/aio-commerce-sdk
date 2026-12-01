@@ -10,29 +10,12 @@
  * governing permissions and limitations under the License.
  */
 
-import { existsSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
 import { parseEnv } from "node:util";
 
 export const ENCRYPTION_KEY_ENV_VAR = "AIO_COMMERCE_CONFIG_ENCRYPTION_KEY";
 
 const ENCRYPTION_KEY_LINE = new RegExp(`^${ENCRYPTION_KEY_ENV_VAR}=.*$`, "mu");
-
-/** Returns the path of the project's `.env` file: next to the nearest `package.json`, else in the working directory. */
-export function findEnvFile() {
-  const cwd = process.cwd();
-
-  for (let dir = cwd; ; dir = dirname(dir)) {
-    if (existsSync(join(dir, "package.json"))) {
-      return join(dir, ".env");
-    }
-
-    if (dirname(dir) === dir) {
-      return join(cwd, ".env");
-    }
-  }
-}
 
 async function readEnvFile(envPath: string) {
   try {

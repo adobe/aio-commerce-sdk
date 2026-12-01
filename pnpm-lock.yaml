@@ -326,19 +326,34 @@ importers:
 
   cli/aio-cli-plugin-commerce-app:
     dependencies:
+      '@adobe/aio-lib-core-config':
+        specifier: ^5.0.1
+        version: 5.0.1(supports-color@8.1.1)
+      '@adobe/aio-lib-ims':
+        specifier: 'catalog:'
+        version: 8.1.2(supports-color@8.1.1)
       '@clack/prompts':
         specifier: 'catalog:'
         version: 1.9.0
       '@oclif/core':
         specifier: ^4.14.0
         version: 4.14.0
+      ky:
+        specifier: 'catalog:'
+        version: 1.14.3
       tslog:
         specifier: ^5.5.0
         version: 5.5.0
+      valibot:
+        specifier: 'catalog:'
+        version: 1.5.0(typescript@6.0.3)
     devDependencies:
       '@adobe/aio-commerce-lib-config':
         specifier: workspace:*
         version: link:../../packages/aio-commerce-lib-config
+      '@aio-commerce-sdk/cams-client':
+        specifier: workspace:*
+        version: link:../../packages-private/cams-client
       '@aio-commerce-sdk/config-tsdown':
         specifier: workspace:*
         version: link:../../configs/tsdown
@@ -354,6 +369,9 @@ importers:
       '@aio-commerce-sdk/scripts':
         specifier: workspace:*
         version: link:../../scripts
+      msw:
+        specifier: 'catalog:'
+        version: 3.0.8(@types/node@24.19.4)(graphql@16.15.0)(supports-color@8.1.1)(typescript@6.0.3)(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))
       oclif:
         specifier: ^4.22.0
         version: 4.24.0(@types/node@24.19.4)(supports-color@8.1.1)
