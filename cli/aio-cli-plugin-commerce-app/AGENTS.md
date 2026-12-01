@@ -4,7 +4,7 @@ The oclif plugin with the `aio commerce app` commands. The facade plugin `@adobe
 
 ## Conventions
 
-Both plugins follow one written contract for flags, exit codes, errors, `--json`, prompts and output: [`cli/CONVENTIONS.md`](../CONVENTIONS.md). Read it before you add or change a command, and raise a gap in it instead of inventing a rule.
+Both plugins follow one written contract for flags, exit codes, errors, `--json`, prompts and output: `CONVENTIONS.md` in the facade's repository, <https://github.com/adobe-commerce/aio-cli-plugin-commerce/blob/main/CONVENTIONS.md>. That file is the source of truth; fetch it instead of keeping a copy here. Read it before you add or change a command, and raise a gap in it instead of inventing a rule.
 
 How this package applies it:
 
