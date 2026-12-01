@@ -48,7 +48,7 @@
     "topicSeparator": " ",
     "topics": {
       "commerce:app": {
-        "description": "Run operations on the App Builder app in the current project: associate it with a Commerce instance, install, upgrade and configure it. Run from the app's folder or any subfolder."
+        "description": "Manage the App Management app in the current project: associate it with a Commerce instance, then install, upgrade and configure it."
       },
       "commerce:app:config": {
         "description": "Manage the app's configuration."
@@ -57,13 +57,16 @@
         "description": "Manage the key that encrypts password config fields."
       },
       "commerce:app:install": {
-        "description": "Install the app on the Commerce instance it is associated with."
+        "description": "Install the app on the Commerce instance it is associated with.",
+        "hidden": true
       },
       "commerce:app:unassociate": {
-        "description": "Uninstall the app and remove its association."
+        "description": "Uninstall the app and remove its association.",
+        "hidden": true
       },
       "commerce:app:upgrade": {
-        "description": "Upgrade the app to the deployed version."
+        "description": "Upgrade the app to the deployed version.",
+        "hidden": true
       }
     }
   },
