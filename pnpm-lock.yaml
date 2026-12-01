@@ -197,6 +197,9 @@ catalogs:
     '@adobe/aio-lib-state':
       specifier: ^5.3.1
       version: 5.4.0
+    '@clack/prompts':
+      specifier: ^1.9.0
+      version: 1.9.0
     ansis:
       specifier: ^4.1.0
       version: 4.5.0
@@ -324,7 +327,7 @@ importers:
   cli/aio-cli-plugin-commerce-app:
     dependencies:
       '@clack/prompts':
-        specifier: ^1.9.0
+        specifier: 'catalog:'
         version: 1.9.0
       '@oclif/core':
         specifier: ^4.14.0
@@ -1089,7 +1092,7 @@ importers:
   turbo/generators:
     dependencies:
       '@clack/prompts':
-        specifier: ^1.0.0-alpha.1
+        specifier: 'catalog:'
         version: 1.9.0
       ansis:
         specifier: 'catalog:'

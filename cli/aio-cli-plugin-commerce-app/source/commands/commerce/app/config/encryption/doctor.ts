@@ -22,11 +22,11 @@ import {
 
 const SETUP_COMMAND = "aio commerce app config encryption setup";
 
-export default class EncryptionValidate extends BaseCommand<
-  typeof EncryptionValidate
+export default class EncryptionDoctor extends BaseCommand<
+  typeof EncryptionDoctor
 > {
   public static override summary =
-    "Check the encryption key for password config fields.";
+    "Check that the project has a valid encryption key for password config fields.";
 
   public static override description =
     `Reads ${ENCRYPTION_KEY_ENV_VAR} from the environment, else from the .env file next to the nearest package.json, and checks that it is 64 hex characters. Exits with 1 when the key is missing or invalid.`;

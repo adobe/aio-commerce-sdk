@@ -7,7 +7,7 @@ An oclif plugin for the `aio` CLI that owns the `aio commerce app` commands. The
 | Command | What it does |
 | --- | --- |
 | `aio commerce app config encryption setup [--dry-run]` | Writes a new `AIO_COMMERCE_CONFIG_ENCRYPTION_KEY` to the `.env` file next to the nearest `package.json`. Exits with 0 and changes nothing when the key is already set, in that file or in the environment. |
-| `aio commerce app config encryption validate` | Checks that `AIO_COMMERCE_CONFIG_ENCRYPTION_KEY`, from the environment or else from that `.env` file, is 64 hex characters. |
+| `aio commerce app config encryption doctor` | Checks that `AIO_COMMERCE_CONFIG_ENCRYPTION_KEY`, from the environment or else from that `.env` file, is 64 hex characters. |
 
 Every command takes `--verbose`, which prints diagnostics to stderr. Setting the `DEBUG` environment variable does the same.
 
@@ -34,7 +34,7 @@ oclif finds commands by file path, so each command is a file in `source/commands
 
 ```sh
 pnpm --filter @adobe/aio-cli-plugin-commerce-app build
-./cli/aio-cli-plugin-commerce-app/bin/run.js commerce app config encryption validate
+./cli/aio-cli-plugin-commerce-app/bin/run.js commerce app config encryption doctor
 ```
 
 The build bundles the SDK libraries the commands import, so the built plugin runs from the repository. To try it inside `aio`, run `pnpm pack` in this folder, which writes the tarball to `.local-testing/` at the repository root, then `aio plugins install file:<tarball>`. `pnpm pack` writes `oclif.manifest.json` before packing and removes it afterwards.

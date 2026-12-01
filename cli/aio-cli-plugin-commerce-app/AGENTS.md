@@ -4,7 +4,7 @@ The oclif plugin with the `aio commerce app` commands. The facade plugin `@adobe
 
 ## Conventions
 
-Both plugins follow one written contract for flags, exit codes, errors, `--json`, prompts and output. While the CLI is in development it lives outside this repository, in the `aio-commerce-cli` workspace at `.local/cli-conventions.md`. Read it before you add or change a command, and raise a gap in it instead of inventing a rule.
+Both plugins follow one written contract for flags, exit codes, errors, `--json`, prompts and output: [`cli/CONVENTIONS.md`](../CONVENTIONS.md). Read it before you add or change a command, and raise a gap in it instead of inventing a rule.
 
 How this package applies it:
 
@@ -17,8 +17,6 @@ How this package applies it:
 - The build bundles the workspace libraries the commands import (they are `devDependencies`), so the built plugin runs from the repository with `./bin/run.js`. Keep runtime `dependencies` to packages the bundle can't include.
 
 ## Tests
-
-The test rules of the `aio-commerce-cli` workspace (its `AGENTS.md`, section "Tests") apply here:
 
 - Integration tests at the mocking boundary by default. Run the real command with `runCommand` from `test/fixtures/run-command.ts`, against real files in a temporary directory (`withTempFiles` and `withChdir` from `@aio-commerce-sdk/scripting-utils/filesystem`) and with `vi.stubEnv` for environment variables. Mock HTTP with msw. Don't mock our own modules.
 - Unit tests only for code that needs no mocks at all.

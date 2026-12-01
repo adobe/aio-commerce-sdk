@@ -16,13 +16,13 @@ import {
 } from "@aio-commerce-sdk/scripting-utils/filesystem";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
-import EncryptionValidate from "#commands/commerce/app/config/encryption/validate";
+import EncryptionDoctor from "#commands/commerce/app/config/encryption/doctor";
 import { runCommand } from "#test/fixtures/run-command";
 
 const VALID_KEY = "0123456789abcdef".repeat(4);
 const STACK_FRAME = /^\s+at /mu;
 
-describe("aio commerce app config encryption validate", () => {
+describe("aio commerce app config encryption doctor", () => {
   beforeEach(() => {
     vi.stubEnv("AIO_COMMERCE_CONFIG_ENCRYPTION_KEY", undefined);
     vi.stubEnv("DEBUG", undefined);
@@ -40,7 +40,7 @@ describe("aio commerce app config encryption validate", () => {
       },
       async (projectDir) => {
         const result = await withChdir(projectDir, () =>
-          runCommand(EncryptionValidate),
+          runCommand(EncryptionDoctor),
         );
 
         expect(result).toMatchObject({ exitCode: 0, stderr: "" });
@@ -78,7 +78,7 @@ describe("aio commerce app config encryption validate", () => {
       { ...files, "package.json": "{}" },
       async (projectDir) => {
         const result = await withChdir(projectDir, () =>
-          runCommand(EncryptionValidate),
+          runCommand(EncryptionDoctor),
         );
 
         expect(result.exitCode).toBe(1);

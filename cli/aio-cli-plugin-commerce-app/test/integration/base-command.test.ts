@@ -16,7 +16,7 @@ import {
 } from "@aio-commerce-sdk/scripting-utils/filesystem";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
-import EncryptionValidate from "#commands/commerce/app/config/encryption/validate";
+import EncryptionDoctor from "#commands/commerce/app/config/encryption/doctor";
 import { FailingJsonCommand } from "#test/fixtures/failing-json-command";
 import { runCommand } from "#test/fixtures/run-command";
 
@@ -33,7 +33,7 @@ describe("BaseCommand", () => {
   });
 
   test("exits with 2 on an unknown flag", async () => {
-    const result = await runCommand(EncryptionValidate, ["--bogus"]);
+    const result = await runCommand(EncryptionDoctor, ["--bogus"]);
 
     expect(result.exitCode).toBe(2);
     expect(result.stderr).toContain("Nonexistent flag: --bogus");
@@ -95,7 +95,7 @@ describe("BaseCommand", () => {
 
       await withTempFiles({ "package.json": "{}" }, async (projectDir) => {
         const result = await withChdir(projectDir, () =>
-          runCommand(EncryptionValidate, argv),
+          runCommand(EncryptionDoctor, argv),
         );
 
         expect(result.exitCode).toBe(0);
