@@ -40,7 +40,6 @@ import type { Plan, RunStatus } from "@aio-commerce-sdk/cams-client";
 import type { Association } from "#cams/association";
 
 const SKIP_VARIABLE = "AIO_COMMERCE_APP_SKIP_POST_DEPLOY_HOOK";
-
 const UPGRADE_MODE = value("metadata.upgradeMode");
 
 /** The command that shows the run, as a `code` span. */
@@ -51,13 +50,11 @@ function statusCommand(runId: string) {
 /** The error of a run that ended `failed`, with its activation and reason. */
 function upgradeFailedError(run: RunStatus) {
   const execution = run.activations?.execution;
-
   const activation = execution
     ? `, execution activation ${value(execution)}`
     : "";
 
   const reason = run.error?.message ?? run.error?.key ?? "No reason was given";
-
   return new CommandError({
     code: run.error ? { passthrough: run.error.key } : "run-failed",
     hint: `Check it later with ${statusCommand(run.id)}.`,
@@ -68,7 +65,6 @@ function upgradeFailedError(run: RunStatus) {
 /** The error of a run the hook stopped following because the service failed to answer it. */
 function followFailedError(runId: string, error: unknown) {
   const run = `run ${value(runId)}`;
-
   const message =
     error instanceof CommandError &&
     error.cause instanceof CamsClientError &&
@@ -88,7 +84,6 @@ function followFailedError(runId: string, error: unknown) {
 
 export default class PostAppDeploy extends BaseCommand<typeof PostAppDeploy> {
   public static override hidden = true;
-
   public static override summary =
     "Upgrade the app after App Builder deploys it. The post-app-deploy hook runs it.";
 
@@ -109,14 +104,12 @@ export default class PostAppDeploy extends BaseCommand<typeof PostAppDeploy> {
     }
 
     const libApp = loadLibApp(this.projectRoot);
-
     const { config } = await readAppConfig(libApp, this.projectRoot);
 
     // A blank line sets the hook's output apart from aio's deploy output.
     this.output.stdout.write("\n");
 
     log.step("Checking the status of the app...");
-
     const association = await findAssociation(readWorkspace());
 
     if (!association) {
@@ -126,7 +119,6 @@ export default class PostAppDeploy extends BaseCommand<typeof PostAppDeploy> {
     }
 
     log.step.tight("Checking if the app needs an upgrade...");
-
     const plan = await this.planUpgrade(association);
 
     if (!plan) {
@@ -190,7 +182,6 @@ export default class PostAppDeploy extends BaseCommand<typeof PostAppDeploy> {
 
   private async upgrade(association: Association, plan: Plan) {
     const { client, extensionId } = association;
-
     const { log } = this.output;
 
     const started = await client.startUpgrade({ extensionId, planId: plan.id });
@@ -200,7 +191,6 @@ export default class PostAppDeploy extends BaseCommand<typeof PostAppDeploy> {
     }
 
     log.info(`App upgrade started (run ${value(started.run.id)}).`);
-
     const watcherLog = startWatcher("upgrade", started.run.id);
 
     if (watcherLog) {
@@ -208,7 +198,6 @@ export default class PostAppDeploy extends BaseCommand<typeof PostAppDeploy> {
     }
 
     let run: RunStatus;
-
     try {
       ({ run } = await followRun({
         association,
@@ -235,7 +224,6 @@ export default class PostAppDeploy extends BaseCommand<typeof PostAppDeploy> {
     }
 
     const version = run.result?.appVersion;
-
     log.success(
       `App upgrade ${runStatus("succeeded", "completed")}.${version ? ` The app is now at version ${value(version)}.` : ""}\n`,
     );

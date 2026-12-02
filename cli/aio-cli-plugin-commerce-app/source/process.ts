@@ -17,7 +17,6 @@ const STDERR = 2;
 /** The environment of a child process: this one's, without `AIO_LOG_LEVEL` and `DEBUG`, which make aio's libraries log tokens. */
 export function childEnv() {
   const { AIO_LOG_LEVEL: _logLevel, DEBUG: _debug, ...env } = process.env;
-
   return env;
 }
 
@@ -47,18 +46,15 @@ export async function run(
   });
 
   let stdout = "";
-
   child.stdout?.setEncoding("utf-8").on("data", (chunk: string) => {
     stdout += chunk;
   });
 
   return await new Promise<string>((resolve, reject) => {
     child.once("error", reject);
-
     child.once("close", (code, signal) => {
       if (code === 0) {
         resolve(stdout);
-
         return;
       }
 

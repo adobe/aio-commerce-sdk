@@ -19,7 +19,6 @@ import { followFlags, LifecycleCommand } from "#cams/lifecycle-commands";
 
 export default class Upgrade extends LifecycleCommand<typeof Upgrade> {
   public static override summary = "Upgrade the app to the deployed version.";
-
   public static override description =
     "Starts the upgrade with PLAN-ID, else with the plan that a new preview returns. A start that finds an upgrade in progress, such as one the deploy hook started, follows that run instead. A background process follows the run after the command ends. Exits with 0 when the app is already up to date.";
 
@@ -37,7 +36,6 @@ export default class Upgrade extends LifecycleCommand<typeof Upgrade> {
 
   public async run() {
     const association = await requireAssociation(this.flags);
-
     const { afterPlan, outcome } = await this.startWithPlan(
       association,
       "upgrade",
@@ -66,7 +64,6 @@ export default class Upgrade extends LifecycleCommand<typeof Upgrade> {
 
       case "already-current": {
         this.report(REFUSALS[outcome.kind]("upgrade").message);
-
         return outcome;
       }
 

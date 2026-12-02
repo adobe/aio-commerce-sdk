@@ -31,7 +31,6 @@ const PLUGINS = [
 /** A fact that could not be read, in the error shape of the CLI conventions. */
 function errorJson(reason: unknown) {
   const { code, message } = toCommandError(reason);
-
   return { error: { code, message } };
 }
 
@@ -51,7 +50,6 @@ function camsJson(cams: AppInfo["cams"]) {
   }
 
   const { latestRuns } = cams.value;
-
   return {
     ...cams.value,
     latestRuns: { ...latestRuns, upgrade: settledValue(latestRuns.upgrade) },
@@ -97,7 +95,6 @@ function labeledTree(label: string, items: string[]) {
 
 function versionLines({ versions }: AppInfo) {
   const { aio, libraries, node, packageManager, plugins } = versions;
-
   return [
     ...Object.entries(plugins).map(
       ([name, version]) => `${name} ${value(version)}`,
@@ -149,7 +146,6 @@ function projectLines({ appConfig, project }: AppInfo) {
 
 function appBuilderLines({ appBuilder }: AppInfo) {
   const { extensionPoints, workspace } = appBuilder;
-
   return [
     workspace.status === "fulfilled"
       ? `Org ${value(workspace.value.orgId)}, project ${value(workspace.value.projectId)}, workspace ${value(workspace.value.workspaceId)}`
@@ -181,7 +177,6 @@ function camsLines({ cams }: AppInfo) {
 
   const { extensionId, instance, latestRuns, status, version } = cams.value;
   const { upgrade } = latestRuns;
-
   const runs = Object.entries({
     ...latestRuns,
     upgrade: upgrade.status === "fulfilled" ? upgrade.value : undefined,

@@ -33,7 +33,6 @@ function objectAt(parent: JsonObject, key: string) {
   }
 
   const created: JsonObject = {};
-
   parent[key] = created;
 
   return created;
@@ -70,12 +69,10 @@ function addScripts(
 ) {
   for (const script of scripts) {
     const map = objectAt(pkg, "scripts");
-
     map[script.name] = script.command;
 
     if (script.partOf) {
       const chain = map[script.partOf];
-
       map[script.partOf] = appendCommand(
         typeof chain === "string" ? chain : undefined,
         getRunScriptCommand(packageManager, script.name),
@@ -97,7 +94,6 @@ function addPackages(
 
     if (!declared) {
       const map = objectAt(pkg, key);
-
       map[name] = range;
 
       sortKeys(map);
@@ -120,9 +116,7 @@ export function reconcilePackageJson(
     }
 
     addScripts(pkg, packageManager, need.scripts);
-
     addPackages(pkg, "dependencies", need.dependencies);
-
     addPackages(pkg, "devDependencies", need.devDependencies);
 
     for (const { path, value } of need.fields ?? []) {

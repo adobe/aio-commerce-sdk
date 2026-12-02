@@ -124,7 +124,6 @@ function missingInput(flag: string, what: string) {
 
 async function setHookVariables(root: string) {
   const envPath = join(root, ".env");
-
   const current = (await readEnvFile(envPath)) ?? {};
 
   await writeEnvValues(
@@ -149,11 +148,9 @@ async function finishInit(root: string, config: AppConfig, output: Output) {
   });
 
   await files.commit();
-
   await setHookVariables(root);
 
   const { changes, createdKey, installed } = await syncProject(root, { log });
-
   const afterChangeList =
     changes.length > 0 && installed.length === 0 && !createdKey;
 
@@ -190,7 +187,6 @@ async function ensurePackageJson(root: string, log: Output["log"]) {
   log.warn.tight("package.json not found. Creating one...");
 
   await files.commit();
-
   log.success.tight("Wrote package.json");
 
   return true;
@@ -214,14 +210,12 @@ async function installLibraries(
     log.step(installingMessage(packageManager, missing));
 
     await addPackages(packageManager, missing, root);
-
     log.success(INSTALLED_MESSAGE);
   }
 }
 
 export default class Init extends BaseCommand<typeof Init> {
   public static override requiresProject = false;
-
   public static override summary =
     "Set up an App Management app in the current folder.";
 
@@ -254,12 +248,10 @@ export default class Init extends BaseCommand<typeof Init> {
 
     if (template) {
       await this.initFromTemplate(template);
-
       return;
     }
 
     const root = await findInitRoot(process.cwd());
-
     process.chdir(root);
 
     if (
@@ -270,17 +262,13 @@ export default class Init extends BaseCommand<typeof Init> {
     }
 
     const { log } = this.output;
-
     log.step("Initializing app...");
 
     const packageJsonCreated = await ensurePackageJson(root, log);
-
     const packageManager = await detectPackageManager(root);
-
     await installLibraries(root, packageManager, log);
 
     const libApp = loadLibApp(root);
-
     const configExists = Boolean(
       await libApp.config.resolveCommerceAppConfig(root),
     );
@@ -338,7 +326,6 @@ export default class Init extends BaseCommand<typeof Init> {
     }
 
     const catalog = await loadTemplateCatalog(this.logger);
-
     return answered(
       await select<Template>({
         message: "Which one do you want to start from?",
@@ -372,13 +359,11 @@ export default class Init extends BaseCommand<typeof Init> {
     }
 
     const name = await this.askName();
-
     const { log } = this.output;
 
     log.step(`Initializing app from the ${template.name} template...`);
 
     const writeTemplate = await prepareTemplate(template, root);
-
     const count = await writeTemplate();
 
     log.success.tight(`Copied ${count} file(s) from ${templateUrl(template)}`);
@@ -390,23 +375,19 @@ export default class Init extends BaseCommand<typeof Init> {
     }
 
     const packageManager = await detectPackageManager(root);
-
     log.step.tight(
       `Installing the template's dependencies with ${packageManager}...`,
     );
 
     await installDeclared(packageManager, root);
-
     log.success.tight(INSTALLED_MESSAGE);
 
     const { config } = await readAppConfig(loadLibApp(root), root);
-
     await finishInit(root, config, this.output);
   }
 
   private async writeConfig(root: string, libApp: LibApp, isNew: boolean) {
     const answers = await this.ask(libApp);
-
     const config = buildConfig(libApp, answers);
 
     try {
@@ -416,18 +397,15 @@ export default class Init extends BaseCommand<typeof Init> {
     }
 
     const pkg = await readPackageJson(root);
-
     const name = appConfigFileName(
       answers.format,
       !isNew && pkg?.type === "module",
     );
 
     const path = join(root, name);
-
     const { log } = this.output;
 
     log.info.tight(`Creating ${name}...`);
-
     await writeFile(
       path,
       await formatNewFile(path, renderAppConfig(config, answers.format)),
@@ -465,7 +443,6 @@ export default class Init extends BaseCommand<typeof Init> {
   /** Takes each answer from its flag, else asks for it. */
   private async ask(libApp: LibApp) {
     const defaults = libApp.config.COMMERCE_APP_CONFIG_DOMAIN_DEFAULTS;
-
     const domainOptions = Object.entries(defaults).map(([value, entry]) => ({
       label: entry?.label ?? value,
       value,
@@ -499,7 +476,6 @@ export default class Init extends BaseCommand<typeof Init> {
       );
 
     const name = await this.askName();
-
     const domains =
       this.flags.domain ??
       answered(

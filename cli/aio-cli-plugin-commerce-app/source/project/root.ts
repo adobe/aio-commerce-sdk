@@ -22,7 +22,6 @@ import { APP_CONFIG_FILES } from "#project/app-config-file";
 /** Finds the nearest folder, from `start` up, that has an `app.commerce.config` file. */
 export async function findProjectRoot(start: string) {
   const file = await findUp(APP_CONFIG_FILES, { cwd: start });
-
   return file === undefined ? undefined : dirname(file);
 }
 
@@ -35,7 +34,6 @@ export async function findInitRoot(start: string) {
   }
 
   const packageJson = await findUp("package.json", { cwd: start });
-
   return packageJson === undefined ? start : dirname(packageJson);
 }
 
@@ -58,7 +56,6 @@ export async function enterProject() {
   }
 
   process.chdir(root);
-
   aioConfig.reload();
 
   return root;

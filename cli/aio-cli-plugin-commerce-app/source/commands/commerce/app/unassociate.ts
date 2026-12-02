@@ -74,7 +74,6 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
     }
 
     const { extensionId, instance } = association;
-
     await confirmStep({
       hint: "Check the uninstallation with `aio commerce app unassociate preview`, then add -y to confirm it.",
       jsonEnabled: this.jsonEnabled(),
@@ -94,7 +93,6 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
     }
 
     const run = started && (await this.follow(association, started.run));
-
     const removed = await removeAssociation(association);
 
     this.report(

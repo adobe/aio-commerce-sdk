@@ -63,7 +63,6 @@ function isObjectNode(node: unknown): node is ObjectNode {
 
 function keyName(property: AstNode) {
   const key = property.key as AstNode | undefined;
-
   return key?.type === "Identifier" ? key.name : key?.value;
 }
 
@@ -80,7 +79,6 @@ function expressionNode(code: string) {
 
 function addProperty(object: ObjectNode, name: string, valueCode: string) {
   const wrapper = expressionNode(`({ ${name}: ${valueCode} })`) as ObjectNode;
-
   object.properties.push(wrapper.properties[0]);
 }
 
@@ -122,7 +120,6 @@ function exportedObject(program: { body: AstNode[] }) {
 /** Whether a rule's `test` is a regular expression that matches TypeScript files. */
 function isTypeScriptRule(rule: AstNode) {
   const test = isObjectNode(rule) ? propertyValue(rule, "test") : undefined;
-
   return (
     test?.type === "RegExpLiteral" &&
     new RegExp(String(test.pattern), String(test.flags)).test("action.ts")
@@ -135,7 +132,6 @@ function isTypeScriptRule(rule: AstNode) {
  */
 function addTypeScriptRule(code: string) {
   let module: ReturnType<typeof parseModule>;
-
   try {
     module = parseModule(code);
   } catch {

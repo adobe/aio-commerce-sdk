@@ -47,7 +47,6 @@ import type { Reconciliation } from "#sync/reconcile";
 /** The packages that `needs` names and the project doesn't resolve at the range `package.json` declares. */
 async function findMissingPackages(root: string, needs: PackageNeeds[]) {
   const pkg = await readPackageJson(root);
-
   const declared = { ...pkg?.devDependencies, ...pkg?.dependencies };
 
   const { incompatible, missing } = await getPackageDependencyInstallPlan(
@@ -156,7 +155,6 @@ async function installMissing(
 
   if (missing.length > 0) {
     log.step(installingMessage(packageManager, missing));
-
     await installDeclared(packageManager, root);
 
     log.success(INSTALLED_MESSAGE);
@@ -177,11 +175,8 @@ export async function syncProject(
   options: { log: Output["log"]; scope?: string },
 ) {
   const { log, scope } = options;
-
   const { description } = await describeProject(root);
-
   const packageManager = await detectPackageManager(root);
-
   const files = new ProjectFiles(root);
 
   const reconciliation = await reconcileProject(files, description, {
@@ -190,11 +185,9 @@ export async function syncProject(
   });
 
   const changes = files.changes();
-
   await files.commit();
 
   reportChanges(changes, description.files.generated, reconciliation, log);
-
   const installed = await installMissing(
     root,
     packageManager,

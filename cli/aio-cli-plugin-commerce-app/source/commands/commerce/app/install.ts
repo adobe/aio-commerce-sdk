@@ -81,7 +81,6 @@ export default class Install extends LifecycleCommand<typeof Install> {
 
       case "already-current": {
         this.report(REFUSALS[outcome.kind]("install").message);
-
         return outcome;
       }
 

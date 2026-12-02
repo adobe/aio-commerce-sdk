@@ -14,7 +14,6 @@ import { RunStatusCommand } from "#cams/lifecycle-commands";
 
 export default class InstallStatus extends RunStatusCommand {
   public static override summary = "Show an installation run of the app.";
-
   public static override description =
     "Reads RUN-ID, else the newest installation run, without changing anything. With --follow, it syncs the run until it ends, which records its outcome in the Commerce App Management Service. Exits with 1 when the run failed.";
 

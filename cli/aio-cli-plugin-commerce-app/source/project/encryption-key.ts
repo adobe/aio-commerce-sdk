@@ -34,7 +34,6 @@ export async function readEncryptionKey(root: string) {
   }
 
   const variables = await readEnvFile(join(root, ".env"));
-
   return variables?.[ENCRYPTION_KEY_ENV_VAR] || undefined;
 }
 
@@ -91,11 +90,9 @@ export async function ensureEncryptionKey(
 ) {
   if (await readEncryptionKey(root)) {
     await requireValidEncryptionKey(root, libConfig);
-
     return false;
   }
 
   await writeNewEncryptionKey(root, libConfig);
-
   return true;
 }

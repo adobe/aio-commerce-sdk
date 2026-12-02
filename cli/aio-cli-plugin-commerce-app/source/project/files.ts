@@ -29,7 +29,6 @@ export type FileChange = {
 type Entry = FileChange & { format: boolean };
 
 const YAML_FILE = /\.ya?ml$/u;
-
 const DependenciesSchema = v.optional(v.record(v.string(), v.string()), {});
 
 /** The fields of a `package.json` that the plugin reads. */
@@ -66,7 +65,6 @@ export async function formatNewFile(path: string, content: string) {
   }
 
   const options = (await resolveConfig(path)) ?? {};
-
   return await format(content, { ...options, filepath: path });
 }
 
@@ -108,7 +106,6 @@ export class ProjectFiles {
 
     if (!entry) {
       const content = await readOptionalFile(join(this.root, path));
-
       entry = { after: content, before: content, format: false, path };
 
       this.#entries.set(path, entry);
@@ -120,7 +117,6 @@ export class ProjectFiles {
   /** The content of a file, relative to the root, or `undefined` when it doesn't exist. */
   public async read(path: string) {
     const entry = await this.#entry(path);
-
     return entry.after;
   }
 
@@ -142,7 +138,6 @@ export class ProjectFiles {
 
   public async delete(path: string) {
     const entry = await this.#entry(path);
-
     entry.after = undefined;
   }
 
@@ -161,7 +156,6 @@ export class ProjectFiles {
 
         if (after === undefined) {
           await rm(fullPath, { force: true });
-
           return;
         }
 
@@ -171,7 +165,6 @@ export class ProjectFiles {
             : after;
 
         await mkdir(dirname(fullPath), { recursive: true });
-
         await writeFile(fullPath, content);
       }),
     );

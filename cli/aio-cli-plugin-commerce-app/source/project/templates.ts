@@ -51,10 +51,9 @@ export const TEMPLATE_GROUPS = [
   { label: "Samples", value: "sample" },
 ] as const;
 
-const REPOSITORY = /^[\w.-]+\/[\w.-]+$/u;
-
 /** The prefix of a `--template` value that names a folder of a GitHub repository instead of a catalog entry, as giget writes it. */
 const GITHUB_PREFIX = "github:";
+const REPOSITORY = /^[\w.-]+\/[\w.-]+$/u;
 
 const TemplateSchema = v.object({
   description: v.string(),
@@ -205,7 +204,6 @@ function templateFiles(
   template: TemplateSource,
 ) {
   const prefix = template.path ? `${template.path}/` : "";
-
   return entries.flatMap(({ data, header }) => {
     // GitHub puts every file of the archive under a folder named after the repository and ref.
     const path = header.name.slice(header.name.indexOf("/") + 1);
@@ -243,7 +241,6 @@ export async function prepareTemplate(template: TemplateSource, root: string) {
   }
 
   await requireUsableLockedLibApp(template, files);
-
   const conflicts = files
     .map(({ path }) => path)
     .filter((path) => existsSync(join(root, path)));
@@ -262,7 +259,6 @@ export async function prepareTemplate(template: TemplateSource, root: string) {
 
       // biome-ignore lint/performance/noAwaitInLoops: a file's folder must exist before the file.
       await mkdir(dirname(target), { recursive: true });
-
       await writeFile(target, data);
     }
 
@@ -280,15 +276,12 @@ async function requireUsableLockedLibApp(
   files: ReturnType<typeof templateFiles>,
 ) {
   const decoder = new TextDecoder();
-
   const readFileOf = (path: string) => {
     const file = files.find((entry) => entry.path === path);
-
     return file && decoder.decode(file.data);
   };
 
   const packageManager = await detectPackageManagerOfFiles(readFileOf);
-
   const version = await lockedVersion(packageManager, readFileOf, LIB_APP);
 
   if (version && isLibAppTooOld(version)) {

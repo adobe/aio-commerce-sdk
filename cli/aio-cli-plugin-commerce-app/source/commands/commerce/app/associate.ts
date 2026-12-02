@@ -28,7 +28,6 @@ export default class Associate extends BaseCommand<typeof Associate> {
     "Links the App Builder workspace of this folder to a Commerce instance through the Commerce App Management Service. The instance is --instance with --instance-env, else the global default that `aio commerce instance use` selects. Exits with 0 when the workspace is already associated with that instance.";
 
   public static override enableJsonFlag = true;
-
   public static override flags = {
     "dry-run": dryRunFlag,
     ...instanceFlags,
@@ -94,7 +93,6 @@ export default class Associate extends BaseCommand<typeof Associate> {
 
   private reportAlreadyAssociated(associationId: string | undefined) {
     this.report("The workspace is already associated with this instance.");
-
     return { associationId, kind: "already-associated" as const };
   }
 }
@@ -102,7 +100,6 @@ export default class Associate extends BaseCommand<typeof Associate> {
 /** The error of an association that CAMS refused, which the preview and the creation both report. */
 function refusedError(code: string, message: string | undefined) {
   const isAssociated = code === "workspace-already-associated";
-
   return new CommandError({
     code: { passthrough: code },
     hint: isAssociated

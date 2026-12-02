@@ -74,7 +74,6 @@ export function removeObsoleteHookCommands(
     }
 
     const commands = splitCommands(value);
-
     const kept = commands.filter(
       (command) => !obsolete.some((text) => command.includes(text)),
     );
@@ -84,7 +83,6 @@ export function removeObsoleteHookCommands(
     }
 
     changed = true;
-
     const name = pairKey(pair);
 
     if (kept.length === 0 && !keep.includes(name)) {
@@ -143,7 +141,6 @@ function setOperations(
 
   if (workerProcess.length > 0) {
     getOrCreateMap(doc, operationsPath, { onBeforeCreate: spaced });
-
     const workers = getOrCreateSeq(doc, workerPath, {
       onBeforeCreate: (pair) => {
         pair.key.commentBefore =
@@ -160,7 +157,6 @@ function setOperations(
 
   if (view.length > 0) {
     getOrCreateMap(doc, operationsPath, { onBeforeCreate: spaced });
-
     const views = getOrCreateSeq(doc, ["operations", "view"]);
 
     if (views.items.length === 0) {
@@ -180,9 +176,7 @@ function actionNode(doc: Document, action: ActionNeeds, existing?: YAMLMap) {
   const node = new YAMLMap();
 
   node.set("function", action.function);
-
   node.set("web", action.web);
-
   node.set(
     "runtime",
     getExistingString("runtime", existing) ?? action.defaults.runtime,
@@ -211,7 +205,6 @@ function setPackages(
   }
 
   getOrCreateMap(doc, ["runtimeManifest"], { onBeforeCreate: spaced });
-
   getOrCreateMap(doc, ["runtimeManifest", "packages"]);
 
   for (const [name, needs] of Object.entries(packages)) {
@@ -254,7 +247,6 @@ function setPackages(
 function removeObsoleteInputs(doc: Document, inputs: ObsoleteInput[]) {
   for (const { action, input, value } of inputs) {
     const [packageName, actionName] = action.split("/");
-
     const path = [
       "runtimeManifest",
       "packages",
@@ -296,10 +288,7 @@ export function reconcileExtConfig(
   }
 
   setHooks(doc, path, needs.hooks);
-
   setOperations(doc, needs);
-
   removeObsoleteInputs(doc, needs.obsoleteInputs);
-
   setPackages(doc, needs.packages);
 }

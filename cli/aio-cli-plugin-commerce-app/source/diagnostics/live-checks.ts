@@ -35,7 +35,6 @@ function lifecycleCheck(extension: Extension) {
   }
 
   const { check } = EXTENSION_STATES[status];
-
   return {
     ...check,
     message: `${check.message} Version ${extension.currentVersion}.`,
@@ -75,7 +74,6 @@ function associationCheck(
   }
 
   const { baseUrl, env } = association.instance;
-
   return {
     message: `Associated with ${baseUrl} (${env}).`,
     name: "association",
@@ -90,7 +88,6 @@ function associationCheck(
  */
 export async function diagnoseLive(instanceFlag: URL | undefined) {
   let workspace: Workspace;
-
   try {
     workspace = readWorkspace();
   } catch (error) {
@@ -115,10 +112,8 @@ export async function diagnoseLive(instanceFlag: URL | undefined) {
   ];
 
   const getToken = createTokenReader();
-
   try {
     await getToken();
-
     checks.push({
       message: "aio is logged in.",
       name: "login",
@@ -138,7 +133,6 @@ export async function diagnoseLive(instanceFlag: URL | undefined) {
   }
 
   let association: Association | null;
-
   try {
     association = await findAssociation(workspace, getToken);
   } catch (error) {

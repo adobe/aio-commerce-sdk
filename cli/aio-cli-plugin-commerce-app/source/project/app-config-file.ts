@@ -86,7 +86,6 @@ export function appConfigFileName(format: AppConfigFormat, isModule: boolean) {
 /** The source of an app config file. */
 export function renderAppConfig(config: object, format: AppConfigFormat) {
   const value = JSON.stringify(config, null, 2);
-
   const lines =
     format === "cjs"
       ? [
@@ -122,17 +121,14 @@ export async function renameApp(root: string, name: string) {
   }
 
   const path = join(root, file);
-
   try {
     const module = parseModule(await readFile(path, "utf-8"));
-
     const { metadata } = getDefaultExportOptions(module);
 
     metadata.displayName = name;
     metadata.id = appId(name);
 
     const { code } = generateCode(module);
-
     await writeFile(path, code.endsWith("\n") ? code : `${code}\n`);
 
     return true;

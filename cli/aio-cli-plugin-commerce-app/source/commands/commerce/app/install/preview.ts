@@ -14,7 +14,6 @@ import { PreviewCommand } from "#cams/lifecycle-commands";
 
 export default class InstallPreview extends PreviewCommand {
   public static override summary = "Preview the installation of the app.";
-
   public static override description =
     "Asks the app for an installation plan without starting it. The app keeps the plan as its pending plan, which `aio commerce app install` starts.";
 

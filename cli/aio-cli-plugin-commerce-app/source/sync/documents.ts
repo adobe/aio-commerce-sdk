@@ -52,7 +52,6 @@ export async function editYaml(
   options?: ToStringOptions,
 ) {
   const content = await files.read(path);
-
   const doc: Document = parseDocument(content ?? "", {
     keepSourceTokens: true,
   });
@@ -62,7 +61,6 @@ export async function editYaml(
   }
 
   doc.contents ??= new YAMLMap();
-
   const before = JSON.stringify(doc.toJS());
 
   edit(doc);
@@ -72,7 +70,6 @@ export async function editYaml(
   }
 
   await files.write(path, doc.toString(options));
-
   return true;
 }
 
@@ -90,7 +87,6 @@ export async function editJson(
   const content = await files.read(path);
 
   let value: unknown;
-
   try {
     value = content === undefined ? {} : JSON.parse(content);
   } catch (error) {
@@ -102,7 +98,6 @@ export async function editJson(
   }
 
   const before = JSON.stringify(value);
-
   edit(value);
 
   if (JSON.stringify(value) === before) {
@@ -110,6 +105,5 @@ export async function editJson(
   }
 
   const indent = content?.match(INDENT)?.groups?.indent ?? DEFAULT_INDENT;
-
   await files.write(path, `${JSON.stringify(value, null, indent)}\n`);
 }

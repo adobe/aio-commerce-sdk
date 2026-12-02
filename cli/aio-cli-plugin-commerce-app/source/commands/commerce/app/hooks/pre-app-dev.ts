@@ -17,7 +17,6 @@ import { hookExtensionFlag } from "#base/flags";
 
 export default class PreAppDev extends BaseCommand<typeof PreAppDev> {
   public static override hidden = true;
-
   public static override summary =
     "Prepare the project for `aio app dev`. The pre-app-dev hook runs it.";
 

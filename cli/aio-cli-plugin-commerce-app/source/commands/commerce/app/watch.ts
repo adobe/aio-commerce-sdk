@@ -44,7 +44,6 @@ const MAX_CONSECUTIVE_FAILURES = 1800;
 
 export default class Watch extends BaseCommand<typeof Watch> {
   public static override hidden = true;
-
   public static override summary =
     "Follow a lifecycle run in the background after the command that started it ends.";
 
@@ -74,7 +73,6 @@ export default class Watch extends BaseCommand<typeof Watch> {
     }
 
     log(`Following the ${operation} run ${runId}.`);
-
     const association = await findAssociation(
       readWorkspace(),
       createTokenReader(TOKEN_TIMEOUT_MS),
@@ -82,12 +80,10 @@ export default class Watch extends BaseCommand<typeof Watch> {
 
     if (!association) {
       log("The workspace is not associated with a Commerce instance anymore.");
-
       return;
     }
 
     const started = await readRun(association, operation, runId);
-
     const { run } = isRunFinished(started)
       ? { run: started }
       : await followRun({
@@ -128,7 +124,6 @@ export default class Watch extends BaseCommand<typeof Watch> {
     }
 
     const removed = await removeAssociation(association);
-
     log(
       removed.kind === "unassociated"
         ? "Removed the association."

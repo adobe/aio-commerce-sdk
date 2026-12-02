@@ -54,7 +54,6 @@ async function applyScaffold(files: ProjectFiles, scaffold: Scaffold) {
     // biome-ignore lint/performance/noAwaitInLoops: reads are cached, and the order of the created files is the order of the changes.
     if (!(await files.exists(path))) {
       await files.write(path, content, { format: true });
-
       created = true;
     }
   }
@@ -96,7 +95,6 @@ export async function reconcileProject(
   }
 
   const { extensions, obsoleteHookCommands } = description;
-
   let appConfig: ReturnType<typeof reconcileAppConfig> = {
     added: [],
     reordered: false,
@@ -107,13 +105,11 @@ export async function reconcileProject(
   });
 
   const { added } = appConfig;
-
   await editYaml(files, INSTALL_YAML_PATH, (doc) => {
     reconcileInstallYaml(doc, extensions);
   });
 
   const appConfigDoc = parseDocument((await files.read(APP_CONFIG_PATH)) ?? "");
-
   const inScope = (id: string) =>
     options.scope === undefined || id === options.scope || added.includes(id);
 

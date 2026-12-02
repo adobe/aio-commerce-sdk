@@ -28,7 +28,6 @@ export default class Doctor extends BaseCommand<typeof Doctor> {
     "Checks, without changing anything, the project's files first: that sync would change none of them, that the runtime actions app.commerce.config references exist, that the encryption key is valid when a config field is a password, and that webpack compiles TypeScript actions. Then it checks that a workspace is selected, aio is logged in, the workspace is associated with a Commerce instance and the app is installed there. An explicit --instance is compared with the association, never used instead of it. Exits with 1 when a check fails.";
 
   public static override enableJsonFlag = true;
-
   public static override flags = {
     instance: associatedInstanceFlag,
     local: Flags.boolean({
@@ -42,7 +41,6 @@ export default class Doctor extends BaseCommand<typeof Doctor> {
 
     if (!this.flags.local) {
       const live = await diagnoseLive(this.flags.instance);
-
       checks.push(...live.checks);
     }
 

@@ -74,7 +74,6 @@ async function runAioJson<const TSchema extends v.GenericSchema>(
   }
 
   let json: unknown;
-
   try {
     json = JSON.parse(stdout);
   } catch (error) {
@@ -113,7 +112,6 @@ const AioInfoSchema = v.looseObject({
 /** The OS, the aio version and its plugins, from `aio info`. */
 async function readAioInfo(root: string) {
   const info = await runAioJson(["info"], root, AioInfoSchema);
-
   const plugins = Object.values(info["CLI Plugins"] ?? {})
     .flat()
     .map(({ name, type, version }) => ({ name, type, version }));
@@ -128,7 +126,6 @@ async function readAioInfo(root: string) {
 /** Every `@adobe/aio-commerce-*` package that the project declares or has in `node_modules`, with the version it resolves. */
 async function readLibraries(root: string) {
   const pkg = await readPackageJson(root);
-
   const declared = Object.keys({
     ...pkg?.dependencies,
     ...pkg?.devDependencies,
@@ -199,7 +196,6 @@ function summarizeAppConfig(config: Record<string, unknown>) {
 }
 
 const ActionSchema = v.looseObject({ web: v.optional(v.unknown()) });
-
 const AppBuilderConfigSchema = v.looseObject({
   all: v.record(
     v.string(),
@@ -260,7 +256,6 @@ async function readCams({ association, error, extension }: LiveDiagnosis) {
   }
 
   const { extensionId, instance } = association;
-
   const [upgrade] = await Promise.allSettled([
     latestRunId(association, "upgrade", extension),
   ]);
@@ -352,7 +347,6 @@ export async function collectInfo(
           ))(),
     Promise.resolve().then(() => {
       const { orgId, projectId, workspaceId } = readWorkspace();
-
       return { orgId, projectId, workspaceId };
     }),
   ]);
@@ -376,7 +370,6 @@ export async function collectInfo(
 
   // Every step ends before the collection does, so a step that throws leaves no other step's progress running.
   await Promise.allSettled([facts, required]);
-
   const [
     [aio, extensionPoints, libraries, appConfig, format, workspace],
     [local, { cams, live }, packageManager],

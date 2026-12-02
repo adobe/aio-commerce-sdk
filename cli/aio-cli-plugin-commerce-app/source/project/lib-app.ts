@@ -132,7 +132,6 @@ export function requireUsableLibApp(root: string) {
  */
 export function loadLibApp(root: string): LibApp {
   const { requireFromLibApp } = requireUsableLibApp(root);
-
   return {
     config: requireFromLibApp(`${LIB_APP}/config`),
     project: requireFromLibApp(`${LIB_APP}/project`),
@@ -145,7 +144,6 @@ export function loadLibApp(root: string): LibApp {
  */
 export function loadLibConfig(root: string): LibConfigModule {
   const { packageJsonPath } = findLibApp(root);
-
   return createRequire(packageJsonPath)(LIB_CONFIG);
 }
 
@@ -200,7 +198,6 @@ export async function readAppConfig(libApp: LibApp, root: string) {
  */
 export async function readAppConfigWithAnyLibApp(root: string) {
   const { requireFromLibApp } = findLibApp(root);
-
   const config: Pick<LibAppConfigModule, "parseCommerceAppConfig"> =
     requireFromLibApp(`${LIB_APP}/config`);
 
@@ -214,7 +211,6 @@ export async function readAppConfigWithAnyLibApp(root: string) {
 /** Describes what the project at `root` needs, with its own lib-app. */
 export async function describeProject(root: string) {
   const libApp = loadLibApp(root);
-
   const { config, source } = await readAppConfig(libApp, root);
 
   return {

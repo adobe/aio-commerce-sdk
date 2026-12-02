@@ -35,7 +35,6 @@ export const INSTALL_YAML_PATH = "install.yaml";
 function sortExtensions(extensions: YAMLMap, ids: string[]) {
   const rank = (pair: Pair) => {
     const index = ids.indexOf(pairKey(pair));
-
     return index === -1 ? ids.length : index;
   };
 
@@ -51,7 +50,6 @@ function sortExtensions(extensions: YAMLMap, ids: string[]) {
   // The yaml library keeps the comment above the first entry on the map, so it would stay at the top instead of moving with its entry.
   if (extensions.commentBefore && isNode(first.key)) {
     first.key.commentBefore = extensions.commentBefore;
-
     extensions.commentBefore = undefined;
   }
 
@@ -95,7 +93,6 @@ function assertIncludeEntry(
   extConfigPath: string,
 ) {
   const include = isMap(entry) ? entry.get("$include") : undefined;
-
   const isInclude =
     isMap(entry) &&
     entry.items.length === 1 &&
@@ -135,12 +132,10 @@ export function reconcileAppConfig(
 
     if (doc.hasIn(path)) {
       assertIncludeEntry(doc.getIn(path), extensionPointId, extConfigPath);
-
       continue;
     }
 
     added.push(extensionPointId);
-
     const entry = getOrCreateMap(doc, path, {
       onBeforeCreate: (pair) => {
         pair.key.spaceBefore = map.items.length > 0;
@@ -183,7 +178,6 @@ export function reconcileInstallYaml(
 
     if (!listed) {
       const node = doc.createNode({ extensionPointId });
-
       node.spaceBefore = list.items.length > 0;
 
       list.items.push(node);

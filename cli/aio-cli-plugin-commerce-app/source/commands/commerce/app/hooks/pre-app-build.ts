@@ -26,7 +26,6 @@ const EXTENSIBILITY_EXTENSION_POINT_ID = "commerce/extensibility/1";
 
 export default class PreAppBuild extends BaseCommand<typeof PreAppBuild> {
   public static override hidden = true;
-
   public static override summary =
     "Prepare the project for App Builder's build. The pre-app-build hook runs it.";
 
@@ -72,7 +71,6 @@ export default class PreAppBuild extends BaseCommand<typeof PreAppBuild> {
     });
 
     const problems = checks.filter(({ status }) => status !== "pass");
-
     reportChecks(problems, log);
 
     if (problems.some(({ status }) => status === "fail")) {
@@ -84,7 +82,6 @@ export default class PreAppBuild extends BaseCommand<typeof PreAppBuild> {
     const { log } = this.output;
 
     log.info("Syncing IMS credentials...");
-
     log.warn.tight(
       "Deprecated: if your actions use AIO_COMMERCE_AUTH_IMS_* inputs for OAuth Server-to-Server credentials, replace them with the `include-ims-credentials: true` action annotation. This hook still syncs legacy credentials for compatibility; that sync will be removed in a future major release.",
     );

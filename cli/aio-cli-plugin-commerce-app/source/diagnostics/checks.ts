@@ -48,7 +48,6 @@ export type Check = {
 };
 
 const SYNC_COMMAND = "aio commerce app sync";
-
 const REPORTERS = {
   fail: "error",
   pass: "success",
@@ -72,7 +71,6 @@ export function reportChecks(checks: Check[], log: Output["log"]) {
       !messages[index].includes("\n");
 
     const print = log[REPORTERS[check.status]];
-
     (tight ? print.tight : print)(messages[index]);
   }
 }
@@ -84,7 +82,6 @@ export function failedCheck(
   error: unknown,
 ) {
   const { hint, message } = toCommandError(error);
-
   return {
     message,
     name,
@@ -240,7 +237,6 @@ async function encryptionKeyCheck(root: string, needed: boolean) {
 
 function webpackCheck(webpack: WebpackTypeScript, synced: boolean) {
   const check = { name: "webpack", scope: "local" } as const;
-
   const compiles = (path: string) =>
     ({
       ...check,
@@ -313,7 +309,6 @@ export async function projectChecks(
   },
 ) {
   const { description, scope } = options;
-
   const references = description.actionReferences.filter(
     (reference) => scope === undefined || reference.extensionPointId === scope,
   );

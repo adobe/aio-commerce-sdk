@@ -42,7 +42,6 @@ export async function detectPackageManagerOfFiles(
   readFileOf: (path: string) => string | undefined,
 ) {
   const dir = await mkdtemp(join(tmpdir(), "aio-commerce-detect-"));
-
   try {
     await Promise.all(
       DETECTION_FILES.map(async (name) => {
@@ -118,7 +117,6 @@ async function runInstall(
 ) {
   if (!(await runPackageManagerProcess(command, args, root))) {
     const line = [command, ...args].join(" ");
-
     throw new CommandError({
       code: "install-failed",
       hint: `Run \`${line}\` in ${root} to see why.`,

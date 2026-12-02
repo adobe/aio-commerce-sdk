@@ -14,7 +14,6 @@ import { PreviewCommand } from "#cams/lifecycle-commands";
 
 export default class UpgradePreview extends PreviewCommand {
   public static override summary = "Preview the upgrade of the app.";
-
   public static override description =
     "Asks the app for an upgrade plan to the deployed version without starting it. The app keeps the plan as its pending plan, which `aio commerce app upgrade` starts, and the Commerce App Management Service records that an upgrade is available.";
 
