@@ -13,13 +13,14 @@
 import { withTempFiles } from "@aio-commerce-sdk/scripting-utils/filesystem";
 import { describe, expect, test } from "vitest";
 
-import { ProjectFiles } from "#project/files";
-import { reconcileProject } from "#sync/reconcile";
+import { writeChanges } from "#sync/files";
+import { reconcileProject } from "#sync/sync";
 import { EMPTY_DESCRIPTION } from "#test/fixtures/lib-app";
 import {
   APP_PROJECT,
   expectProjectFiles,
   fixtureFiles,
+  PNPM_LOCK,
   readProjectFile,
 } from "#test/fixtures/project";
 
@@ -27,7 +28,7 @@ import type {
   ExtensionNeeds,
   ProjectDescription,
 } from "@adobe/aio-commerce-lib-app/project";
-import type { PackageManager } from "@aio-commerce-sdk/scripting-utils/project";
+import type { Reconciliation } from "#sync/sync";
 import type { WebpackTypeScript } from "#sync/webpack";
 
 const EXT_CONFIG = "src/commerce-extensibility-1/ext.config.yaml";
@@ -86,20 +87,17 @@ const BACKEND_UI: ExtensionNeeds = {
 async function reconcile(
   files: Record<string, string>,
   description: Partial<ProjectDescription>,
-  check: (
-    projectDir: string,
-    reconciliation: Awaited<ReturnType<typeof reconcileProject>>,
-  ) => Promise<void>,
-  options: { packageManager?: PackageManager; scope?: string } = {},
+  check: (projectDir: string, reconciliation: Reconciliation) => Promise<void>,
+  options: { scope?: string } = {},
 ) {
   await withTempFiles({ ...APP_PROJECT, ...files }, async (projectDir) => {
-    const projectFiles = new ProjectFiles(projectDir);
     const reconciliation = await reconcileProject(
-      projectFiles,
+      projectDir,
       { ...EMPTY_DESCRIPTION, ...description },
-      { packageManager: "npm", ...options },
+      options,
     );
-    await projectFiles.commit();
+
+    await writeChanges(projectDir, reconciliation.changes);
 
     await check(projectDir, reconciliation);
   });
@@ -113,11 +111,10 @@ async function reconcileError(
   return await withTempFiles(
     { ...APP_PROJECT, ...files },
     async (projectDir) =>
-      await reconcileProject(
-        new ProjectFiles(projectDir),
-        { ...EMPTY_DESCRIPTION, ...description },
-        { packageManager: "npm" },
-      ).catch((error: unknown) => error),
+      await reconcileProject(projectDir, {
+        ...EMPTY_DESCRIPTION,
+        ...description,
+      }).catch((error: unknown) => error),
   );
 }
 
@@ -438,6 +435,7 @@ describe("reconcileProject", () => {
   test("updates package.json and keeps its indentation", async () => {
     await reconcile(
       {
+        ...PNPM_LOCK,
         "package.json": [
           "{",
           '    "dependencies": {',
@@ -480,7 +478,6 @@ describe("reconcileProject", () => {
           await fixtureFiles("sync/package-json/expected"),
         );
       },
-      { packageManager: "pnpm" },
     );
   });
 

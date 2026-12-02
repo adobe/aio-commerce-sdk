@@ -20,7 +20,6 @@ import {
   readEncryptionKey,
   writeNewEncryptionKey,
 } from "#project/encryption-key";
-import { loadLibConfig } from "#project/lib-app";
 
 export default class EncryptionSetup extends BaseCommand<
   typeof EncryptionSetup
@@ -40,8 +39,6 @@ export default class EncryptionSetup extends BaseCommand<
 
     this.logger.debug(`Using the env file ${envPath}`);
 
-    const libConfig = loadLibConfig(this.projectRoot);
-
     if (await readEncryptionKey(this.projectRoot)) {
       this.output.log.info(`${value(ENCRYPTION_KEY_ENV_VAR)} is already set.`);
       return;
@@ -55,7 +52,7 @@ export default class EncryptionSetup extends BaseCommand<
       return;
     }
 
-    await writeNewEncryptionKey(this.projectRoot, libConfig);
+    await writeNewEncryptionKey(this.projectRoot);
 
     this.output.log.success(
       `Added a new ${value(ENCRYPTION_KEY_ENV_VAR)} to ${envPath}.`,

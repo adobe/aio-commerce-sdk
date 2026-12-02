@@ -37,7 +37,7 @@ import {
 } from "#cams/lifecycle";
 import { createLineProgress } from "#cams/progress";
 import { runStatus, value } from "#output/style";
-import { loadLibApp, readAppConfig } from "#project/lib-app";
+import { readAppConfig } from "#project/lib-app";
 
 import type { Plan, RunStatus } from "@aio-commerce-sdk/cams-client";
 import type { Association } from "#cams/association";
@@ -98,8 +98,7 @@ export default class PostAppDeploy extends BaseCommand<typeof PostAppDeploy> {
       return;
     }
 
-    const libApp = loadLibApp(this.projectRoot);
-    const { config } = await readAppConfig(libApp, this.projectRoot);
+    const config = await readAppConfig(this.projectRoot);
 
     log.step("Checking the status of the app...");
     const association = await findAssociation(readWorkspace());

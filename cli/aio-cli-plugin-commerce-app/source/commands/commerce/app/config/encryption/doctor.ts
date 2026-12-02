@@ -18,7 +18,6 @@ import {
   ENCRYPTION_KEY_ENV_VAR,
   requireValidEncryptionKey,
 } from "#project/encryption-key";
-import { loadLibConfig } from "#project/lib-app";
 
 export default class EncryptionDoctor extends BaseCommand<
   typeof EncryptionDoctor
@@ -32,10 +31,7 @@ export default class EncryptionDoctor extends BaseCommand<
   public async run() {
     this.logger.debug(`Using the env file ${join(this.projectRoot, ".env")}`);
 
-    await requireValidEncryptionKey(
-      this.projectRoot,
-      loadLibConfig(this.projectRoot),
-    );
+    await requireValidEncryptionKey(this.projectRoot);
 
     this.output.log.success(`${value(ENCRYPTION_KEY_ENV_VAR)} is valid.`);
   }

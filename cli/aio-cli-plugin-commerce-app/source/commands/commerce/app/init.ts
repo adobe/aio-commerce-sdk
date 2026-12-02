@@ -10,6 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
+import { existsSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { styleText } from "node:util";
@@ -20,13 +21,11 @@ import {
 } from "@aio-commerce-sdk/scripting-utils/env";
 import {
   detectPackageManager,
-  getInstallCommand,
-  getInstalledPackageVersion,
+  findUp,
   getProjectInstallCommand,
 } from "@aio-commerce-sdk/scripting-utils/project";
 import { multiselect, note, select, text } from "@clack/prompts";
 import { Flags } from "@oclif/core";
-import { set } from "es-toolkit/compat";
 
 import { BaseCommand } from "#base/command";
 import { CommandError, ExitCode } from "#base/error";
@@ -34,50 +33,33 @@ import { answered, canPrompt } from "#output/prompts";
 import { formatTree } from "#output/style";
 import {
   APP_CONFIG_FORMATS,
-  appConfigFileName,
-  appId,
+  appConfigDomains,
+  createAppConfig,
   renameApp,
-  renderAppConfig,
 } from "#project/app-config-file";
-import { formatNewFile, ProjectFiles, readPackageJson } from "#project/files";
 import {
-  appConfigError,
   findAppConfigFile,
+  installLibraries,
   LIB_APP,
-  LIB_APP_INSTALL_RANGE,
-  loadLibApp,
   readAppConfig,
-  requireUsableLibApp,
+  SDK,
 } from "#project/lib-app";
+import { INSTALLED_MESSAGE, runPackageManager } from "#project/package-manager";
 import {
-  INSTALLED_MESSAGE,
-  installPackages,
-  runPackageManager,
-} from "#project/package-manager";
-import { findInitRoot } from "#project/root";
-import {
+  copyTemplate,
   loadTemplateCatalog,
-  prepareTemplate,
   resolveTemplate,
   TEMPLATE_GROUPS,
-  templateUrl,
-  writeTemplateFiles,
 } from "#project/templates";
-import { editJson } from "#sync/documents";
-import { PACKAGE_JSON_PATH } from "#sync/package-json";
-import { syncProject } from "#sync/run";
+import { ProjectFiles, writeChanges } from "#sync/files";
+import { syncProject } from "#sync/sync";
 
-import type { PackageManager } from "@aio-commerce-sdk/scripting-utils/project";
 import type { Output } from "#output/streams";
 import type { AppConfigFormat } from "#project/app-config-file";
-import type { AppConfig, LibApp } from "#project/lib-app";
+import type { AppConfig } from "#project/lib-app";
 import type { Template, TemplateSource } from "#project/templates";
 
-const SDK = "@adobe/aio-commerce-sdk";
 const CONFIG_NAME = "app.commerce.config";
-
-/** What `init` asks for when the project has no app config. */
-type Answers = { domains: string[]; format: AppConfigFormat; name: string };
 
 /** The variables that make aio reload the config after pre-app-build and fail the build when the hook fails. */
 const HOOK_VARIABLES = {
@@ -91,30 +73,6 @@ const NEW_PACKAGE_JSON = {
   version: "1.0.0",
 };
 
-const PLACEHOLDER_DESCRIPTION =
-  "A custom Adobe Commerce application. Fill description for your app.";
-
-/** An app config with the metadata of `name` and the default value of each domain, at the domain's path. */
-function buildConfig(libApp: LibApp, { domains, name }: Answers) {
-  const config: Record<string, unknown> = {
-    metadata: {
-      description: PLACEHOLDER_DESCRIPTION,
-      displayName: name,
-      id: appId(name),
-      version: "1.0.0",
-    },
-  };
-
-  const defaults: Record<string, { value: unknown } | undefined> =
-    libApp.config.COMMERCE_APP_CONFIG_DOMAIN_DEFAULTS;
-
-  for (const domain of domains) {
-    set(config, domain.split("."), defaults[domain]?.value);
-  }
-
-  return config;
-}
-
 function missingInput(flag: string, what: string) {
   return new CommandError({
     code: "missing-input",
@@ -122,22 +80,6 @@ function missingInput(flag: string, what: string) {
     hint: `Pass ${flag}.`,
     message: `The project has no app.commerce.config, and there is no terminal to ask for ${what}.`,
   });
-}
-
-/** The app config file that the project's lib-app finds from `dir`, or `undefined` when there is none or lib-app isn't installed yet. */
-async function findConfigBeforeInstall(dir: string) {
-  try {
-    return await findAppConfigFile(dir);
-  } catch (error) {
-    if (
-      error instanceof CommandError &&
-      error.code === "lib-app-not-installed"
-    ) {
-      return;
-    }
-
-    throw error;
-  }
 }
 
 async function setHookVariables(root: string) {
@@ -159,13 +101,13 @@ async function finishInit(root: string, config: AppConfig, output: Output) {
   const { log } = output;
   const files = new ProjectFiles(root);
 
-  await editJson(files, PACKAGE_JSON_PATH, (pkg) => {
+  await files.editJson("package.json", (pkg) => {
     pkg.name = config.metadata.id;
     pkg.description = config.metadata.description;
     pkg.version = config.metadata.version;
   });
 
-  await files.commit();
+  await writeChanges(root, files.changes());
   await setHookVariables(root);
 
   await syncProject(root, { log });
@@ -183,44 +125,15 @@ async function finishInit(root: string, config: AppConfig, output: Output) {
 
 /** Creates `package.json` when the project has none. */
 async function ensurePackageJson(root: string, log: Output["log"]) {
-  const files = new ProjectFiles(root);
+  const path = join(root, "package.json");
 
-  if (await files.exists(PACKAGE_JSON_PATH)) {
+  if (existsSync(path)) {
     return;
   }
 
   log.warn.tight("package.json not found. Creating one...");
-  await files.write(
-    PACKAGE_JSON_PATH,
-    `${JSON.stringify(NEW_PACKAGE_JSON, null, 2)}\n`,
-  );
-  await files.commit();
+  await writeFile(path, `${JSON.stringify(NEW_PACKAGE_JSON, null, 2)}\n`);
   log.success.tight("Wrote package.json");
-}
-
-async function installLibraries(
-  root: string,
-  packageManager: PackageManager,
-  log: Output["log"],
-) {
-  const missing =
-    (await getInstalledPackageVersion(SDK, root)) === null ? [SDK] : [];
-
-  try {
-    requireUsableLibApp(root);
-  } catch {
-    missing.push(`${LIB_APP}@${LIB_APP_INSTALL_RANGE}`);
-  }
-
-  if (missing.length > 0) {
-    await installPackages(
-      root,
-      packageManager,
-      missing,
-      getInstallCommand(packageManager, missing),
-      log,
-    );
-  }
 }
 
 export default class Init extends BaseCommand<typeof Init> {
@@ -261,32 +174,31 @@ export default class Init extends BaseCommand<typeof Init> {
       return;
     }
 
-    const root = await findInitRoot(process.cwd());
+    const packageJson = await findUp("package.json", { cwd: process.cwd() });
+    const root =
+      packageJson === undefined ? process.cwd() : dirname(packageJson);
     process.chdir(root);
 
     const { log } = this.output;
     log.step("Initializing app...");
 
     await ensurePackageJson(root, log);
-    const packageManager = await detectPackageManager(root);
-    await installLibraries(root, packageManager, log);
+    await installLibraries(root, log);
+    const configFile = await findAppConfigFile(root);
 
-    const libApp = loadLibApp(root);
-    const configExists = Boolean(
-      await libApp.config.resolveCommerceAppConfig(root),
-    );
+    if (configFile === undefined) {
+      const domains = appConfigDomains(root);
 
-    if (!configExists) {
       if (!canPrompt(this.output, false)) {
         this.requireAnswerFlags();
       }
 
-      await this.writeConfig(root, libApp);
+      await createAppConfig(root, await this.ask(domains), log);
     }
 
-    const { config } = await readAppConfig(libApp, root);
+    const config = await readAppConfig(root);
 
-    if (configExists) {
+    if (configFile !== undefined) {
       log.success.tight(`${CONFIG_NAME} found and is valid. Continuing...`);
     }
 
@@ -307,7 +219,7 @@ export default class Init extends BaseCommand<typeof Init> {
     if (
       domain !== undefined ||
       format ||
-      (await findConfigBeforeInstall(process.cwd())) !== undefined ||
+      (await findAppConfigFile(process.cwd())) !== undefined ||
       !canPrompt(this.output, false)
     ) {
       return;
@@ -351,7 +263,7 @@ export default class Init extends BaseCommand<typeof Init> {
   /** Downloads the template into the current folder, installs its dependencies, names the app and finishes the init. */
   private async initFromTemplate(template: TemplateSource) {
     const root = process.cwd();
-    const existingConfig = await findConfigBeforeInstall(root);
+    const existingConfig = await findAppConfigFile(root);
 
     if (existingConfig !== undefined) {
       throw new CommandError({
@@ -369,12 +281,8 @@ export default class Init extends BaseCommand<typeof Init> {
     const { log } = this.output;
 
     log.step(`Initializing app from the ${template.name} template...`);
-    const files = await prepareTemplate(template, root);
-    await writeTemplateFiles(files, root);
-
-    log.success.tight(
-      `Copied ${files.length} file(s) from ${templateUrl(template)}`,
-    );
+    const { count, url } = await copyTemplate(template, root);
+    log.success.tight(`Copied ${count} file(s) from ${url}`);
 
     const packageManager = await detectPackageManager(root);
     log.step.tight(
@@ -383,42 +291,14 @@ export default class Init extends BaseCommand<typeof Init> {
     await runPackageManager(getProjectInstallCommand(packageManager), root);
     log.success.tight(INSTALLED_MESSAGE);
 
-    const configFile = await findAppConfigFile(root);
-    const renamed =
-      configFile !== undefined && (await renameApp(configFile, name));
-
-    if (!renamed) {
+    if (!(await renameApp(root, name))) {
       log.warn.tight(
         `Could not set the app's name in ${CONFIG_NAME}. Set metadata.displayName and metadata.id in it yourself.`,
       );
     }
 
-    const { config } = await readAppConfig(loadLibApp(root), root);
+    const config = await readAppConfig(root);
     await finishInit(root, config, this.output);
-  }
-
-  private async writeConfig(root: string, libApp: LibApp) {
-    const answers = await this.ask(libApp);
-    const config = buildConfig(libApp, answers);
-
-    try {
-      libApp.config.validateCommerceAppConfig(config);
-    } catch (error) {
-      throw appConfigError(error);
-    }
-
-    const pkg = await readPackageJson(root);
-    const name = appConfigFileName(answers.format, pkg?.type === "module");
-    const path = join(root, name);
-    const { log } = this.output;
-
-    log.info.tight(`Creating ${name}...`);
-    await writeFile(
-      path,
-      await formatNewFile(path, renderAppConfig(config, answers.format)),
-    );
-
-    log.success.tight(`Created ${name}`);
   }
 
   /**
@@ -440,16 +320,15 @@ export default class Init extends BaseCommand<typeof Init> {
     }
   }
 
-  /** Takes each answer from its flag, else asks for it. */
-  private async ask(libApp: LibApp) {
-    const defaults = libApp.config.COMMERCE_APP_CONFIG_DOMAIN_DEFAULTS;
-    const domainOptions = Object.entries(defaults).map(([value, entry]) => ({
-      label: entry?.label ?? value,
-      value,
-    }));
-
+  /**
+   * Takes each answer from its flag, else asks for it.
+   *
+   * @param domainOptions - The features the project's lib-app offers.
+   * @throws A {@link CommandError} If `--domain` names a feature lib-app doesn't offer.
+   */
+  private async ask(domainOptions: { label: string; value: string }[]) {
     const unknown = (this.flags.domain ?? []).filter(
-      (domain) => !Object.hasOwn(defaults, domain),
+      (domain) => !domainOptions.some(({ value }) => value === domain),
     );
 
     if (unknown.length > 0) {
@@ -487,7 +366,7 @@ export default class Init extends BaseCommand<typeof Init> {
         }),
       );
 
-    return { domains, format, name } satisfies Answers;
+    return { domains, format, name };
   }
 
   /** The app's name from `--name`, else from a prompt. */

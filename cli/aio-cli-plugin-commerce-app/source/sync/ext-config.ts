@@ -24,7 +24,7 @@ import {
 import { isMap, isScalar, YAMLMap } from "yaml";
 
 import { CommandError } from "#base/error";
-import { pairKey } from "#sync/documents";
+import { pairKey } from "#sync/files";
 
 import type {
   ActionNeeds,

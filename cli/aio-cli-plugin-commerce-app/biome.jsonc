@@ -31,7 +31,7 @@
     {
       // A sync edits the project's files one after another: an edit reads what an earlier one
       // wrote, and the order of the edits is the order the sync reports the changes in.
-      "includes": ["source/sync/reconcile.ts"],
+      "includes": ["source/sync/sync.ts"],
       "linter": {
         "rules": {
           "performance": {

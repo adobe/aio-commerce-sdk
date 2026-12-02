@@ -19,8 +19,8 @@ import {
 import { isMap, isNode } from "yaml";
 
 import { CommandError } from "#base/error";
-import { pairKey } from "#sync/documents";
 import { removeObsoleteHookCommands } from "#sync/ext-config";
+import { pairKey } from "#sync/files";
 
 import type { ExtensionNeeds } from "@adobe/aio-commerce-lib-app/project";
 import type { Document, Pair, YAMLMap } from "yaml";

@@ -19,7 +19,7 @@ import { BaseCommand } from "#base/command";
 import { ExitCode } from "#base/error";
 import { hookExtensionFlag } from "#base/flags";
 import { projectChecks, reportChecks } from "#diagnostics/checks";
-import { syncProject } from "#sync/run";
+import { syncProject } from "#sync/sync";
 
 /** The extension point whose actions read the IMS credentials from legacy inputs. */
 const EXTENSIBILITY_EXTENSION_POINT_ID = "commerce/extensibility/1";

@@ -11,15 +11,19 @@
  */
 
 import { existsSync } from "node:fs";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, normalize } from "node:path";
 import { gunzipSync } from "node:zlib";
 
 import { stringifyError } from "@adobe/aio-commerce-lib-core/error";
 import { HTTP_NOT_FOUND } from "@adobe/aio-commerce-lib-core/responses";
 import { parseOrThrow } from "@aio-commerce-sdk/common-utils/valibot";
+import { detectPackageManager } from "@aio-commerce-sdk/scripting-utils/project";
 import ky, { HTTPError } from "ky";
+import { dependencyTypes, parse as parseLock } from "lockparse";
 import { unpackTar } from "modern-tar";
+import { LOCKS } from "package-manager-detector/constants";
 import * as v from "valibot";
 
 import { CommandError, ExitCode } from "#base/error";
@@ -29,13 +33,10 @@ import {
   LIB_APP,
   MINIMUM_LIB_APP_VERSION,
 } from "#project/lib-app";
-import {
-  detectPackageManagerOfFiles,
-  lockedVersion,
-} from "#project/package-manager";
 
 import shippedCatalog from "../../templates.json" with { type: "json" };
 
+import type { PackageManager } from "@aio-commerce-sdk/scripting-utils/project";
 import type { ParsedTarEntryWithData } from "modern-tar";
 import type { ILogObj, Logger } from "tslog";
 
@@ -161,7 +162,7 @@ export async function resolveTemplate(
 }
 
 /** Where the template lives on GitHub, for people. */
-export function templateUrl({ path, ref, repository }: TemplateSource) {
+function templateUrl({ path, ref, repository }: TemplateSource) {
   const url = `https://github.com/${repository}`;
 
   if (!(path || ref)) {
@@ -237,14 +238,15 @@ function templateFiles(
 }
 
 /**
- * Downloads the template from GitHub and checks that it can be written to `root`, without writing anything.
+ * Downloads the template from GitHub and writes its files to `root`. It checks before it writes
+ * anything that the lock file of the template's package manager doesn't pin a lib-app older than
+ * this plugin reads, and that no file of the template exists in `root`.
  *
- * @returns The template's files.
+ * @returns How many files it wrote, and where the template lives on GitHub, for people.
  * @throws A {@link CommandError} If the download fails, the repository has no such folder, the lock
- * file of the template's package manager pins a lib-app older than this plugin reads, or a file of
- * the template already exists in `root`.
+ * file pins a lib-app that is too old, or a file of the template already exists in `root`.
  */
-export async function prepareTemplate(template: TemplateSource, root: string) {
+export async function copyTemplate(template: TemplateSource, root: string) {
   const files = templateFiles(await downloadRepository(template), template);
 
   if (files.length === 0) {
@@ -270,16 +272,6 @@ export async function prepareTemplate(template: TemplateSource, root: string) {
     });
   }
 
-  return files;
-}
-
-/**
- * Writes the template's files to `root`.
- *
- * @param files - The files that {@link prepareTemplate} returned.
- * @param root - The folder to write them to.
- */
-export async function writeTemplateFiles(files: TemplateFile[], root: string) {
   await Promise.all(
     files.map(async ({ data, path }) => {
       const target = join(root, path);
@@ -287,6 +279,87 @@ export async function writeTemplateFiles(files: TemplateFile[], root: string) {
       await writeFile(target, data);
     }),
   );
+
+  return { count: files.length, url: templateUrl(template) };
+}
+
+/** The files of a folder that decide its package manager: the lock files, `rush.json` and `package.json`. */
+const DETECTION_FILES = new Set([
+  ...Object.keys(LOCKS),
+  "rush.json",
+  "package.json",
+]);
+
+/** The lock files `lockparse` reads, by name, in the order a package manager prefers them. */
+const READABLE_LOCKS = [
+  "npm-shrinkwrap.json",
+  "package-lock.json",
+  "pnpm-lock.yaml",
+  "yarn.lock",
+  "bun.lock",
+];
+
+/**
+ * Detects the package manager of files that aren't on disk yet, as `detectPackageManager` of
+ * scripting-utils would once they are written.
+ *
+ * @param files - The content of each of {@link DETECTION_FILES} the project has, by path.
+ */
+async function detectPackageManagerOfFiles(files: Map<string, string>) {
+  const dir = await mkdtemp(join(tmpdir(), "aio-commerce-detect-"));
+  try {
+    await Promise.all(
+      [...files].map(async ([name, content]) => {
+        await writeFile(join(dir, name), content);
+      }),
+    );
+
+    return await detectPackageManager(dir, { stopDir: dir });
+  } finally {
+    await rm(dir, { force: true, recursive: true });
+  }
+}
+
+/**
+ * The lib-app version that the lock file of `packageManager` pins, or `undefined` when there is no
+ * lock file `lockparse` can read for it, or the lock doesn't pin lib-app.
+ *
+ * @param packageManager - The project's package manager.
+ * @param files - The content of each of {@link DETECTION_FILES} the project has, by path.
+ */
+async function lockedLibAppVersion(
+  packageManager: PackageManager,
+  files: Map<string, string>,
+) {
+  let lock: { content: string; file: string } | undefined;
+  for (const file of READABLE_LOCKS) {
+    const content =
+      LOCKS[file] === packageManager ? files.get(file) : undefined;
+
+    if (content !== undefined) {
+      lock = { content, file };
+      break;
+    }
+  }
+
+  if (!lock) {
+    return;
+  }
+
+  const packageJson = files.get("package.json");
+  try {
+    const { root } = await parseLock(
+      lock.content,
+      lock.file === "npm-shrinkwrap.json" ? "npm" : lock.file,
+      packageJson ? JSON.parse(packageJson) : undefined,
+    );
+
+    return dependencyTypes
+      .flatMap((type) => root[type])
+      .find((dependency) => dependency.name === LIB_APP)?.version;
+  } catch {
+    // A lock that lockparse can't read pins nothing, and the check after the install decides.
+  }
 }
 
 /**
@@ -300,13 +373,14 @@ async function requireUsableLockedLibApp(
   files: TemplateFile[],
 ) {
   const decoder = new TextDecoder();
-  const readFileOf = (path: string) => {
-    const file = files.find((entry) => entry.path === path);
-    return file && decoder.decode(file.data);
-  };
+  const detectionFiles = new Map(
+    files
+      .filter(({ path }) => DETECTION_FILES.has(path))
+      .map(({ data, path }) => [path, decoder.decode(data)]),
+  );
 
-  const packageManager = await detectPackageManagerOfFiles(readFileOf);
-  const version = await lockedVersion(packageManager, readFileOf, LIB_APP);
+  const packageManager = await detectPackageManagerOfFiles(detectionFiles);
+  const version = await lockedLibAppVersion(packageManager, detectionFiles);
 
   if (version && isLibAppTooOld(version)) {
     throw new CommandError({

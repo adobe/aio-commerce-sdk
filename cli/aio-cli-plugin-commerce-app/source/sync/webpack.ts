@@ -16,8 +16,7 @@ import { join } from "node:path";
 
 import * as v from "valibot";
 
-import type { PackageNeeds } from "@adobe/aio-commerce-lib-app/project";
-import type { ProjectFiles } from "#project/files";
+import type { ProjectFiles } from "#sync/files";
 
 /** The webpack config files App Builder reads at the project root, in the order it looks for them. */
 const WEBPACK_CONFIG_PATHS = ["webpack-config.js", "webpack-config.cjs"];
@@ -49,11 +48,6 @@ module.exports = {
   },
 };
 `;
-
-/** What the project needs for the TypeScript rule of {@link TYPESCRIPT_WEBPACK_CONFIG}: its loader. */
-export const TYPESCRIPT_LOADER_PACKAGE: PackageNeeds = {
-  devDependencies: { "ts-loader": "^9.6.2" },
-};
 
 /** How the webpack build compiles TypeScript actions after a sync. */
 export type WebpackTypeScript =

@@ -10,103 +10,12 @@
  * governing permissions and limitations under the License.
  */
 
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-
-import { detectPackageManager } from "@aio-commerce-sdk/scripting-utils/project";
-import { dependencyTypes, parse as parseLock } from "lockparse";
-import { LOCKS } from "package-manager-detector/constants";
-
 import { CommandError } from "#base/error";
 import { formatTree } from "#output/style";
 import { run } from "#process";
 
 import type { PackageManager } from "@aio-commerce-sdk/scripting-utils/project";
 import type { Log } from "#output/log";
-
-/** The files of a folder that decide its package manager: the lock files, `rush.json` and `package.json`. */
-const DETECTION_FILES = [...Object.keys(LOCKS), "rush.json", "package.json"];
-
-/**
- * Detects the package manager of a project that isn't on disk yet, as `detectPackageManager` of
- * scripting-utils would once its files are written.
- *
- * @param readFileOf - The content of a file of the project, by path, or `undefined` when it has none.
- */
-export async function detectPackageManagerOfFiles(
-  readFileOf: (path: string) => string | undefined,
-) {
-  const dir = await mkdtemp(join(tmpdir(), "aio-commerce-detect-"));
-  try {
-    await Promise.all(
-      DETECTION_FILES.map(async (name) => {
-        const content = readFileOf(name);
-
-        if (content !== undefined) {
-          await writeFile(join(dir, name), content);
-        }
-      }),
-    );
-
-    return await detectPackageManager(dir, { stopDir: dir });
-  } finally {
-    await rm(dir, { force: true, recursive: true });
-  }
-}
-
-/** The lock files `lockparse` reads, by name, in the order a package manager prefers them. */
-const READABLE_LOCKS = [
-  "npm-shrinkwrap.json",
-  "package-lock.json",
-  "pnpm-lock.yaml",
-  "yarn.lock",
-  "bun.lock",
-];
-
-/**
- * The version of a direct dependency that the lock file of `packageManager` pins, or `undefined`
- * when the project has no lock file `lockparse` can read for it, or the lock doesn't pin the package.
- *
- * @param packageManager - The project's package manager.
- * @param readFileOf - The content of a file of the project, by path, or `undefined` when it has none.
- * @param name - The name of the dependency.
- */
-export async function lockedVersion(
-  packageManager: PackageManager,
-  readFileOf: (path: string) => string | undefined,
-  name: string,
-) {
-  let lock: { content: string; file: string } | undefined;
-  for (const file of READABLE_LOCKS) {
-    const content =
-      LOCKS[file] === packageManager ? readFileOf(file) : undefined;
-
-    if (content !== undefined) {
-      lock = { content, file };
-      break;
-    }
-  }
-
-  if (!lock) {
-    return;
-  }
-
-  const packageJson = readFileOf("package.json");
-  try {
-    const { root } = await parseLock(
-      lock.content,
-      lock.file === "npm-shrinkwrap.json" ? "npm" : lock.file,
-      packageJson ? JSON.parse(packageJson) : undefined,
-    );
-
-    return dependencyTypes
-      .flatMap((type) => root[type])
-      .find((dependency) => dependency.name === name)?.version;
-  } catch {
-    // A lock that lockparse can't read pins nothing, and the check after the install decides.
-  }
-}
 
 /**
  * Runs a package manager command line in the project at `root`, with its output on stderr.

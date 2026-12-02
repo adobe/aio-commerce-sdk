@@ -12,7 +12,7 @@
 
 import { BaseCommand } from "#base/command";
 import { extensionFlag } from "#base/flags";
-import { syncProject } from "#sync/run";
+import { syncProject } from "#sync/sync";
 
 export default class Sync extends BaseCommand<typeof Sync> {
   public static override summary =

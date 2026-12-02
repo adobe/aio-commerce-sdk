@@ -10,8 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
-import { mkdir, rm, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 
 import { parseOrThrow } from "@aio-commerce-sdk/common-utils/valibot";
 import { readOptionalFile } from "@aio-commerce-sdk/scripting-utils/filesystem/helpers";
@@ -19,14 +18,7 @@ import { format, getFileInfo, resolveConfig } from "prettier";
 import * as v from "valibot";
 import { parse as parseYaml } from "yaml";
 
-/** A file whose content a sync changes. `undefined` content means the file doesn't exist. */
-export type FileChange = {
-  after: string | undefined;
-  before: string | undefined;
-  path: string;
-};
-
-type Entry = FileChange & { format: boolean };
+import type { FileChange } from "#sync/files";
 
 const YAML_FILE = /\.ya?ml$/u;
 const DependenciesSchema = v.optional(v.record(v.string(), v.string()), {});
@@ -89,91 +81,5 @@ export function changesMeaning({ after, before, path }: FileChange) {
     return meaning(path, before) !== meaning(path, after);
   } catch {
     return before !== after;
-  }
-}
-
-/**
- * The files of a project as a sync sees them: each is read from disk once and changed in memory,
- * so the changes can be written at the end or only compared.
- */
-export class ProjectFiles {
-  public readonly root: string;
-  readonly #entries = new Map<string, Entry>();
-
-  public constructor(root: string) {
-    this.root = root;
-  }
-
-  async #entry(path: string) {
-    let entry = this.#entries.get(path);
-
-    if (!entry) {
-      const content = await readOptionalFile(join(this.root, path));
-      entry = { after: content, before: content, format: false, path };
-      this.#entries.set(path, entry);
-    }
-
-    return entry;
-  }
-
-  /** The content of a file, relative to the root, or `undefined` when it doesn't exist. */
-  public async read(path: string) {
-    const entry = await this.#entry(path);
-    return entry.after;
-  }
-
-  public async exists(path: string) {
-    return (await this.read(path)) !== undefined;
-  }
-
-  /** Sets the content of a file. With `format`, the file is formatted when it is written. */
-  public async write(
-    path: string,
-    content: string,
-    options?: { format?: boolean },
-  ) {
-    const entry = await this.#entry(path);
-
-    entry.after = content;
-    entry.format = options?.format ?? false;
-  }
-
-  public async delete(path: string) {
-    const entry = await this.#entry(path);
-    entry.after = undefined;
-  }
-
-  /** The files whose content differs from the disk, in the order they were first read. */
-  public changes() {
-    return [...this.#entries.values()]
-      .filter(({ after, before }) => after !== before)
-      .map(({ after, before, path }) => ({ after, before, path }));
-  }
-
-  /** Writes the changes to disk. */
-  public async commit() {
-    await Promise.all(
-      [...this.#entries.values()].map(
-        async ({ after, before, format: shouldFormat, path }) => {
-          if (after === before) {
-            return;
-          }
-
-          const fullPath = join(this.root, path);
-
-          if (after === undefined) {
-            await rm(fullPath, { force: true });
-            return;
-          }
-
-          const content = shouldFormat
-            ? await formatNewFile(fullPath, after)
-            : after;
-
-          await mkdir(dirname(fullPath), { recursive: true });
-          await writeFile(fullPath, content);
-        },
-      ),
-    );
   }
 }

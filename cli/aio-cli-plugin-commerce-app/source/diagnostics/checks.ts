@@ -14,7 +14,6 @@ import { existsSync } from "node:fs";
 import { relative } from "node:path";
 
 import { listExtensionRuntimeActions } from "@aio-commerce-sdk/scripting-utils/aio/app-config";
-import { detectPackageManager } from "@aio-commerce-sdk/scripting-utils/project";
 
 import { toCommandError } from "#base/command";
 import { formatTree } from "#output/style";
@@ -22,9 +21,9 @@ import {
   ENCRYPTION_KEY_ENV_VAR,
   requireValidEncryptionKey,
 } from "#project/encryption-key";
-import { changesMeaning, ProjectFiles } from "#project/files";
-import { describeProject, loadLibConfig } from "#project/lib-app";
-import { reconcileProject } from "#sync/reconcile";
+import { changesMeaning } from "#project/files";
+import { describeProject } from "#project/lib-app";
+import { reconcileProject } from "#sync/sync";
 import { TYPESCRIPT_WEBPACK_CONFIG } from "#sync/webpack";
 
 import type {
@@ -34,8 +33,8 @@ import type {
 import type { CommerceEnv } from "@adobe/aio-commerce-lib-core/commerce";
 import type { DeclaredRuntimeAction } from "@aio-commerce-sdk/scripting-utils/aio/app-config";
 import type { Log } from "#output/log";
-import type { FileChange } from "#project/files";
-import type { Reconciliation } from "#sync/reconcile";
+import type { FileChange } from "#sync/files";
+import type { Reconciliation } from "#sync/sync";
 import type { WebpackTypeScript } from "#sync/webpack";
 
 /** How a check ended. */
@@ -294,7 +293,7 @@ async function encryptionKeyCheck(root: string, needed: boolean) {
   }
 
   try {
-    await requireValidEncryptionKey(root, loadLibConfig(root));
+    await requireValidEncryptionKey(root);
   } catch (error) {
     return {
       ...failedCheck(name, "local", error),
@@ -391,12 +390,9 @@ export async function localChecks(root: string) {
     ];
   }
 
-  const files = new ProjectFiles(root);
   let reconciliation: Reconciliation;
   try {
-    reconciliation = await reconcileProject(files, description, {
-      packageManager: await detectPackageManager(root),
-    });
+    reconciliation = await reconcileProject(root, description);
   } catch (error) {
     return [
       failedCheck("drift", "local", error),
@@ -407,7 +403,7 @@ export async function localChecks(root: string) {
   }
 
   return [
-    driftCheck(files.changes()),
+    driftCheck(reconciliation.changes),
     ...(await projectChecks(root, {
       description,
       synced: false,

@@ -22,7 +22,7 @@ import { LOGIN_HINT } from "#aio/auth";
 import { CommandError, ExitCode } from "#base/error";
 import { createLog } from "#output/log";
 import { ENCRYPTION_KEY_ENV_VAR } from "#project/encryption-key";
-import { enterProject } from "#project/root";
+import { enterProject } from "#project/lib-app";
 
 import type { CommerceEnv } from "@adobe/aio-commerce-lib-core/commerce";
 import type { CommerceInstance } from "@aio-commerce-sdk/cams-client";

@@ -34,7 +34,7 @@ import { appConfigFormat } from "#project/app-config-file";
 import { readPackageJson } from "#project/files";
 import { findAppConfigFile, parseAppConfig } from "#project/lib-app";
 import { APP_CONFIG_PATH } from "#sync/app-config";
-import { invalidFile } from "#sync/documents";
+import { invalidFile } from "#sync/files";
 
 import type { Config } from "@oclif/core";
 import type { Check, CheckStatus } from "#diagnostics/checks";
