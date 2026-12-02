@@ -37,11 +37,13 @@ export type LiveDiagnosis = {
     | { kind: "unreadable"; error: unknown };
 };
 
+/** How the lifecycle check reports an app that is not installed. */
 const NOT_INSTALLED = {
   message: "The app is not installed.",
   remediation: INSTALL_HINT,
   status: "warn",
 } as const;
+/** How the lifecycle check reports an installed app. */
 const INSTALLED = { message: "The app is installed.", status: "pass" } as const;
 
 /** How the lifecycle check reports each status of the app's extension. */
@@ -92,6 +94,7 @@ const LIFECYCLE: Record<
   },
 };
 
+/** The `lifecycle` check: how the app's extension stands, from its status. */
 function lifecycleCheck({ currentStatus, currentVersion }: Extension) {
   if (!currentStatus) {
     return {
@@ -114,6 +117,10 @@ function lifecycleCheck({ currentStatus, currentVersion }: Extension) {
   } satisfies Check;
 }
 
+/**
+ * The `association` check: the workspace is associated with the instance `--instance` names, when
+ * given.
+ */
 function associationCheck(association: Association, instance?: URL) {
   try {
     assertSameInstance(association.instance, instance);

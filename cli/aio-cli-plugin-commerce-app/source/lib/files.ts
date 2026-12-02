@@ -86,6 +86,10 @@ export function neededPackageNames(needs: PackageNeeds[]) {
   ];
 }
 
+/**
+ * Adds the `scripts` the project needs, and runs each one that is `partOf` another from that
+ * script.
+ */
 function addScripts(
   pkg: PackageJson,
   packageManager: PackageManager,
@@ -160,6 +164,7 @@ export type FileChange = {
   path: string;
 };
 
+/** The indentation of the first indented key of a JSON file. */
 const INDENT = /^(?<indent>[ \t]+)"/mu;
 const DEFAULT_INDENT = 2;
 
@@ -214,13 +219,16 @@ export async function writeChanges(root: string, changes: FileChange[]) {
  * so the changes can be written at the end or only compared.
  */
 export class ProjectFiles {
+  /** The project root. */
   public readonly root: string;
+  /** Each file read so far, by path. */
   readonly #entries = new Map<string, FileChange>();
 
   public constructor(root: string) {
     this.root = root;
   }
 
+  /** The entry of a file, read from disk the first time. */
   async #entry(path: string) {
     let entry = this.#entries.get(path);
 
@@ -239,10 +247,12 @@ export class ProjectFiles {
     return entry.after;
   }
 
+  /** Whether a file, relative to the root, exists. */
   public async exists(path: string) {
     return (await this.read(path)) !== undefined;
   }
 
+  /** Sets the content of a file, relative to the root. */
   public async write(path: string, content: string) {
     const entry = await this.#entry(path);
     entry.after = content;
@@ -253,6 +263,7 @@ export class ProjectFiles {
     await this.write(path, await formatNewFile(join(this.root, path), content));
   }
 
+  /** Marks a file, relative to the root, for removal. */
   public async delete(path: string) {
     const entry = await this.#entry(path);
     entry.after = undefined;
@@ -328,8 +339,7 @@ export class ProjectFiles {
 
     const before = JSON.stringify(value);
     edit(pkg);
-    // valibot's output lists the schema's fields first, so the edits go back into the object that
-    // JSON.parse read, which keeps the file's order.
+    // valibot's output puts the schema's fields first, so the edits go back into the parsed object.
     Object.assign(value, pkg);
 
     if (JSON.stringify(value) === before) {

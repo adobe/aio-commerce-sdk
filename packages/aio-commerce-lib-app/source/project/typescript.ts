@@ -12,6 +12,7 @@
 
 import type { PackageNeeds, Scaffold } from "./types";
 
+/** The content of the root `tsconfig.json`. */
 const ROOT_TYPESCRIPT_CONFIG = {
   compilerOptions: {
     allowJs: true,

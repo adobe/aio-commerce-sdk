@@ -12,6 +12,7 @@
 
 import { spawn } from "node:child_process";
 
+/** The file descriptor of stderr. */
 const STDERR = 2;
 
 /** This process's environment without `AIO_LOG_LEVEL` and `DEBUG`, for a child process. */
@@ -23,7 +24,7 @@ export function childEnv() {
 
 /**
  * Runs a command in `cwd` with the {@link childEnv}, with all of its output on this process's
- * stderr, so stdout keeps only what the plugin prints.
+ * stderr.
  *
  * @throws An error naming the exit code or the signal if the command fails, or Node's error if it
  * can't start.

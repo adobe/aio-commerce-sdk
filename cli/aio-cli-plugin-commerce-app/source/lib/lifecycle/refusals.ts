@@ -30,13 +30,17 @@ import type { Operation, RunCalls } from "#lib/lifecycle/run";
 /** What to do when the app needs to be installed. */
 export const INSTALL_HINT = "Run `aio commerce app install`.";
 
+/** The message of an installation of an installed app. */
 export const ALREADY_INSTALLED = "The app is already installed.";
 
+/** The message of an upgrade of an app that is up to date. */
 export const UP_TO_DATE = "The app is already up to date.";
 
+/** The message of an operation that needs the app installed. */
 export const NOT_INSTALLED =
   "The app is not installed on the Commerce instance.";
 
+/** The message of an upgrade refused for another one. */
 export const UPGRADE_CONFLICT =
   "Another upgrade of this app is in progress or an automatic upgrade is pending.";
 

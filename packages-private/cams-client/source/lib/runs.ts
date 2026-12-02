@@ -26,6 +26,7 @@ import type { RunParams, RunStatus } from "#lib/schema";
 /** How many syncs in a row may fail in a way that can pass before following a run stops. */
 export const DEFAULT_MAX_CONSECUTIVE_FAILURES = 10;
 
+/** The default milliseconds between two syncs of a followed run. */
 const POLL_INTERVAL_MS = 2000;
 
 /**
@@ -104,7 +105,7 @@ function readRunNotOpen(answer: ErrorAnswer) {
  *
  * - `syncRun` syncs a run once: CAMS reads it from the app and records its outcome once it ended.
  *   A run that is no longer the open one is returned as the app reports it, and nothing is
- *   recorded. The request is not retried, because following the run is the retry.
+ *   recorded. The request is not retried.
  * - `followRun` syncs a run until it succeeds or fails and yields its status after each sync. A
  *   failure that can pass, such as a timeout or a 503, is synced again after the poll interval,
  *   until too many syncs in a row failed. It throws any other failure, and the reason of the

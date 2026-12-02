@@ -19,11 +19,12 @@ export const ExitCode = {
   Interrupted: 130,
 } as const;
 
+/** An exit code of {@link ExitCode}. */
 type ExitCodeValue = (typeof ExitCode)[keyof typeof ExitCode];
 
 /**
- * The codes the plugin defines, which the table in the README documents. A command error carries
- * one of them, or a code that another service sent, such as a CAMS refusal's.
+ * The codes the plugin defines. A command error carries one of them, or a code that another service
+ * sent, such as a CAMS refusal's.
  */
 export type ErrorCode =
   | "association-incomplete"
@@ -58,19 +59,25 @@ export type ErrorCode =
   | "workspace-not-selected"
   | "would-overwrite";
 
+/** The fields of a {@link CommandError}. */
 type CommandErrorOptions = {
   /** Printed as `error.code` under `--json`: an {@link ErrorCode}, or a code another service sent. */
   code: string;
+  /** What went wrong, for people. */
   message: string;
   /** What the user can do next, printed on its own line. */
   hint?: string;
+  /** The exit code of the command, 1 by default. */
   exitCode?: ExitCodeValue;
 };
 
 /** An error a command reports to the user. The command exits with its `exitCode` (1 by default). */
 export class CommandError extends Error {
+  /** Printed as `error.code` under `--json`. */
   public readonly code: string;
+  /** What the user can do next. */
   public readonly hint?: string;
+  /** The exit code of the command. */
   public readonly exitCode: ExitCodeValue;
 
   public constructor(

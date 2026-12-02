@@ -206,6 +206,7 @@ async function bundleAppConfig(
   }
 }
 
+/** How sync reports a change: a generated file, or a file it created, deleted or updated. */
 function changeKind(
   { after, before, path }: FileChange,
   generated: Record<string, string>,

@@ -34,12 +34,14 @@ const HOOK_VARIABLES = {
   AIO_RELOAD_CONFIG_ON_PRE_HOOKS: "pre-app-build",
 };
 
+/** The `package.json` that `init` creates in a folder without one. */
 const NEW_PACKAGE_JSON = {
   name: "my-commerce-app",
   private: true,
   version: "1.0.0",
 };
 
+/** Writes the {@link HOOK_VARIABLES} that the project's `.env` file doesn't set yet. */
 async function setHookVariables(root: string) {
   const envPath = join(root, ".env");
   const current = (await readEnvFile(envPath)) ?? {};

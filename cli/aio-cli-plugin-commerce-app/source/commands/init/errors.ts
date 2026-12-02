@@ -12,6 +12,12 @@
 
 import { CommandError, ExitCode } from "#lib/errors";
 
+/**
+ * The error of `init` without a terminal when the answer that `flag` gives is missing.
+ *
+ * @param flag - The flag that gives the answer.
+ * @param what - What the answer is, for the message.
+ */
 export function missingInput(flag: string, what: string) {
   return new CommandError({
     code: "missing-input",

@@ -12,8 +12,11 @@
 
 import { posix } from "node:path";
 
+/** The id of the extensibility extension point. */
 export const EXTENSIBILITY_EXTENSION_POINT_ID = "commerce/extensibility/1";
+/** The id of the business configuration extension point. */
 export const CONFIGURATION_EXTENSION_POINT_ID = "commerce/configuration/1";
+/** The id of the Admin UI extension point. */
 export const BACKEND_UI_V2_EXTENSION_POINT_ID = "commerce/backend-ui/2";
 
 /** The runtime package of every action lib-app generates. */
@@ -74,16 +77,19 @@ export function generatedActionPath(id: string, action: string) {
   return posix.join(extensionFolder(id), GENERATED_ACTIONS_DIR, `${action}.js`);
 }
 
+/** The app manifest that generated actions read, relative to the project root. */
 export const MANIFEST_PATH = generatedPath(
   EXTENSIBILITY_EXTENSION_POINT_ID,
   "app.commerce.manifest.json",
 );
 
+/** The runtime config module that generated actions import, relative to the project root. */
 export const RUNTIME_APP_CONFIG_PATH = generatedPath(
   EXTENSIBILITY_EXTENSION_POINT_ID,
   "app.commerce.config.js",
 );
 
+/** The business config schema, relative to the project root. */
 export const CONFIG_SCHEMA_PATH = generatedPath(
   CONFIGURATION_EXTENSION_POINT_ID,
   "configuration-schema.json",

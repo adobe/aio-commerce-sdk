@@ -13,8 +13,7 @@
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-// The build bundles this module into `deprecated/commands/index`, and tsdown copies the templates
-// next to it, so the same relative paths work from the source and from the build.
+// tsdown copies the templates next to the bundle, so these paths hold in the source and the build.
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url));
 
 /** The generation templates, shared with `./project`. */

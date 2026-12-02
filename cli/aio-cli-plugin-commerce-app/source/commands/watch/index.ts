@@ -27,10 +27,10 @@ import { removeAssociation } from "#lib/lifecycle/watcher";
 
 import type { RunCalls } from "#lib/lifecycle/run";
 
-/** How long the watcher waits for a token. It has no terminal to answer a login. */
+/** How long the watcher waits for a token. */
 const TOKEN_TIMEOUT_MS = 30_000;
 
-/** How many syncs in a row may fail before the watcher stops: an hour, for a laptop that sleeps. */
+/** How many syncs in a row may fail before the watcher stops, about an hour of polling. */
 const MAX_CONSECUTIVE_FAILURES = 1800;
 
 export default class Watch extends LifecycleCommand<typeof Watch> {

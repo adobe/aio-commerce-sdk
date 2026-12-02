@@ -41,6 +41,11 @@ function changesMeaning({ after, before, path }: FileChange) {
   }
 }
 
+/**
+ * The `drift` check: whether sync would change the meaning of any file.
+ *
+ * @param changes - The changes a sync would make.
+ */
 export function driftCheck(changes: FileChange[]) {
   const paths = changes
     .filter((change) => changesMeaning(change))

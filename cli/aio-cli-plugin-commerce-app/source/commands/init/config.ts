@@ -29,6 +29,7 @@ import type { ProxifiedModule } from "magicast";
 import type { PackageJson } from "#lib/files";
 import type { Log } from "#lib/output/log";
 
+/** The base name of an app config file, without its extension. */
 export const CONFIG_NAME = "app.commerce.config";
 
 /** The formats of an app config file, as `init --format` names them: TypeScript, an ES module and a CommonJS module. */
@@ -37,6 +38,7 @@ export const APP_CONFIG_FORMATS = ["ts", "esm", "cjs"] as const;
 /** A format of an app config file. */
 export type AppConfigFormat = (typeof APP_CONFIG_FORMATS)[number];
 
+/** The description of a new app config, for the user to replace. */
 const PLACEHOLDER_DESCRIPTION =
   "A custom Adobe Commerce application. Fill description for your app.";
 
@@ -62,6 +64,7 @@ function appConfigFileName(
   }
 }
 
+/** The source of a new app config file that exports `config` in `format`. */
 function renderAppConfig(
   config: Record<string, unknown>,
   format: AppConfigFormat,
@@ -173,8 +176,7 @@ export async function renameApp(root: string, name: string) {
   const id = appId(name);
   let module: ProxifiedModule;
   try {
-    // magicast throws for a file it can't parse, or a default export that isn't an object literal
-    // or `defineConfig` of one. A config without `metadata` throws on the assignment.
+    // magicast throws for a default export it can't edit, the assignment for a missing `metadata`.
     module = parseModule(source);
     const { metadata } = getDefaultExportOptions(module);
     metadata.displayName = name;

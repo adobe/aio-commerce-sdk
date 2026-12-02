@@ -24,6 +24,7 @@ import {
 
 import type { PlanPreview, RunStatus } from "#lib/schema";
 
+/** The schema of {@link UpgradeConflictRefusal}. */
 const UpgradeConflictRefusalSchema = v.object({
   kind: v.literal("upgrade-conflict"),
   message: v.string(),
@@ -34,6 +35,7 @@ export type UpgradeConflictRefusal = v.InferOutput<
   typeof UpgradeConflictRefusalSchema
 >;
 
+/** The refusals of an upgrade preview, by `kind`. */
 export const UpgradePreviewRefusalSchema = v.variant("kind", [
   AlreadyCurrentRefusalSchema,
   InProgressRefusalSchema,
@@ -43,6 +45,7 @@ export const UpgradePreviewRefusalSchema = v.variant("kind", [
   UpgradeConflictRefusalSchema,
 ]);
 
+/** The refusals of an upgrade start, by `kind`. */
 export const UpgradeStartRefusalSchema = v.variant("kind", [
   ...UpgradePreviewRefusalSchema.options,
   MissingRequiredConfigurationRefusalSchema,

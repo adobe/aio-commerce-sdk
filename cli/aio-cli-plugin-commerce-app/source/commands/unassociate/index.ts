@@ -25,6 +25,7 @@ import { value } from "#lib/output/style";
 import type { RunStatus } from "@aio-commerce-sdk/cams-client";
 import type { Association } from "#lib/cams";
 
+/** The hint of an unassociation that stopped before it removed the association. */
 const AGAIN_HINT =
   "Run `aio commerce app unassociate` again to keep following the run and remove the association.";
 
@@ -183,7 +184,6 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
 
     const outcome = await client.startUninstallation({ extensionId, planId });
 
-    // The app needs no plan to uninstall after all.
     if (planId !== undefined && outcome.kind === "nothing-to-uninstall") {
       return await client.startUninstallation({ extensionId });
     }

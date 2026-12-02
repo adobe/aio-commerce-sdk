@@ -77,7 +77,8 @@ export async function previewUpgrade(
  * @param params - The extension and the plan to start.
  * @param fetchOptions - The ky options of this request only, such as a `signal`.
  *
- * @returns The new run, or why it did not start: for example `stale-plan` when the plan is no longer
+ * @returns The new run, or why it did not start: for example `stale-plan` when the plan is no
+ * longer
  * the pending one, or `in-progress` with the open run.
  * @throws A {@link CommerceSdkValidationError} If the parameters are in the wrong format.
  * @throws A {@link CamsClientError} If the request fails.
@@ -108,9 +109,32 @@ export async function startUpgrade(
   );
 }
 
+/** The run endpoints of the upgrades. */
 const upgradeRuns = createRunEndpoints("upgrades");
+/**
+ * Syncs an upgrade run once: CAMS reads it from the app and records its outcome once it ended.
+ *
+ * @throws A {@link CommerceSdkValidationError} If the parameters are in the wrong format.
+ * @throws A {@link CamsClientError} If the request fails.
+ */
 export const syncUpgradeRun = upgradeRuns.syncRun;
+/**
+ * Syncs an upgrade run until it succeeds or fails, and yields its status after each sync. A
+ * failure that can pass is synced again after the poll interval, until too many syncs in a row
+ * failed.
+ *
+ * @throws A {@link CommerceSdkValidationError} If the parameters are in the wrong format.
+ * @throws A {@link CamsClientError} If a sync fails in a way that can't pass, or too many in a
+ * row failed.
+ * @throws The reason of the signal once it aborts.
+ */
 export const followUpgradeRun = upgradeRuns.followRun;
+/**
+ * Reads an upgrade run without changing anything.
+ *
+ * @throws A {@link CommerceSdkValidationError} If the parameters are in the wrong format.
+ * @throws A {@link CamsClientError} If the request fails.
+ */
 export const getUpgradeRun = upgradeRuns.getRun;
 
 /**

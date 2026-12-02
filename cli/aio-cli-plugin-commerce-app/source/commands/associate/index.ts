@@ -97,6 +97,7 @@ export default class Associate extends BaseCommand<typeof Associate> {
     };
   }
 
+  /** Reports a workspace already associated with this instance as the command's result. */
   private reportAlreadyAssociated(associationId: string | undefined) {
     this.output.log.info(
       "The workspace is already associated with this instance.",

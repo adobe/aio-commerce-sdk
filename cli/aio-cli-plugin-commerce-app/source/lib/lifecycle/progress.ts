@@ -22,6 +22,7 @@ import type { Operation } from "#lib/lifecycle/run";
 import type { OutputStream } from "#lib/output/log";
 import type { Output } from "#lib/output/streams";
 
+/** A step of a run. */
 type RunStep = NonNullable<RunStatus["step"]>;
 
 /** Prints the progress of a run while a command follows it. */
@@ -33,8 +34,10 @@ export type RunProgress = {
   retry: (error: CamsClientError, attempt: number, limit: number) => void;
 };
 
+/** How often the line progress prints a line while no step changes. */
 const HEARTBEAT_MS = 30_000;
 
+/** Every step of the tree under `step`, `step` first, with its depth. */
 function flattenSteps(step: RunStep, depth = 0) {
   const steps: { depth: number; step: RunStep }[] = [
     { depth, step },
@@ -68,6 +71,7 @@ function describeStepChanges(previous: RunStatus | undefined, next: RunStatus) {
     );
 }
 
+/** The line about a failed poll that is tried again. */
 function describeRetry(error: CamsClientError, attempt: number, limit: number) {
   const failure =
     error.status === undefined
@@ -77,6 +81,7 @@ function describeRetry(error: CamsClientError, attempt: number, limit: number) {
   return `${failure} (${attempt}/${limit}), trying again.`;
 }
 
+/** The line cut to `width` columns, without its styles when it is cut. */
 function truncate(line: string, width: number) {
   const text = stripVTControlCharacters(line);
   return text.length > width ? text.slice(0, width) : line;

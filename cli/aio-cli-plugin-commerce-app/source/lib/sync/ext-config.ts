@@ -40,6 +40,7 @@ export const EXT_CONFIG_OPTIONS: ToStringOptions = {
   lineWidth: 0,
 };
 
+/** A hook that runs a script file instead of a command. */
 const SCRIPT_HOOK = /^\S+\.[cm]?[jt]s$/u;
 
 function addBlankLineBefore(pair: Pair<Node, Node>) {
@@ -180,6 +181,10 @@ function setOperations(
   }
 }
 
+/**
+ * The `ext.config.yaml` entry of an action lib-app owns, with the inputs and runtime the user set
+ * on `existing`.
+ */
 function actionNode(doc: Document, action: ActionNeeds, existing?: YAMLMap) {
   const inputs = { ...getExistingInputs(existing), ...action.inputs };
   const node = new YAMLMap();
@@ -259,6 +264,7 @@ function setPackages(
   }
 }
 
+/** Removes the action inputs that must no longer exist. */
 function removeObsoleteInputs(doc: Document, inputs: ObsoleteInput[]) {
   for (const { action, input, value } of inputs) {
     const [packageName, actionName] = action.split("/");

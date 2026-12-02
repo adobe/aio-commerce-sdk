@@ -23,20 +23,24 @@ export const LIFECYCLE_OPERATIONS = [
   "upgrade",
 ] as const;
 
+/** The schema of {@link ExtensionParams}. */
 export const ExtensionParamsSchema = v.object({
   extensionId: nonEmptyStringValueSchema("extensionId"),
 });
 
+/** The schema of {@link RunParams}. */
 export const RunParamsSchema = v.object({
   ...ExtensionParamsSchema.entries,
   runId: nonEmptyStringValueSchema("runId"),
 });
 
+/** The schema of {@link StartParams}. */
 export const StartParamsSchema = v.object({
   ...ExtensionParamsSchema.entries,
   planId: v.optional(nonEmptyStringValueSchema("planId")),
 });
 
+/** The schema of {@link PlannedStartParams}. */
 export const PlannedStartParamsSchema = v.object({
   ...ExtensionParamsSchema.entries,
   planId: nonEmptyStringValueSchema("planId"),
@@ -60,6 +64,7 @@ export type PlannedStartParams = v.InferInput<typeof PlannedStartParamsSchema>;
 /** The severities of the issues that planning or validating a lifecycle operation finds. */
 const ISSUE_SEVERITIES = ["error", "warning", "info"] as const;
 
+/** The schema of {@link PlanningIssue}. */
 export const PlanningIssueSchema = v.looseObject({
   blocking: v.boolean(),
   code: v.string(),
@@ -69,6 +74,7 @@ export const PlanningIssueSchema = v.looseObject({
   severity: v.optional(v.picklist(ISSUE_SEVERITIES)),
 });
 
+/** The schema of {@link Plan}. */
 export const PlanSchema = v.looseObject({
   id: v.string(),
   issues: v.array(PlanningIssueSchema),
@@ -109,6 +115,7 @@ const StepResultSchema: v.GenericSchema<StepResult> = v.object({
   path: v.array(v.string()),
 });
 
+/** The schema of {@link Validation}. */
 export const ValidationSchema = v.object({
   result: StepResultSchema,
   summary: v.object({
@@ -119,6 +126,7 @@ export const ValidationSchema = v.object({
   valid: v.boolean(),
 });
 
+/** The schema of {@link PlanPreview}. */
 export const PlanPreviewSchema = v.object({
   ...ValidationSchema.entries,
   plan: PlanSchema,
@@ -144,6 +152,7 @@ const RunStepSchema: v.GenericSchema<RunStepInput> = v.object({
   status: v.picklist(RUN_STATUSES),
 });
 
+/** The schema of {@link RunStatus}. */
 export const RunStatusSchema = v.object({
   activations: v.optional(
     v.object({

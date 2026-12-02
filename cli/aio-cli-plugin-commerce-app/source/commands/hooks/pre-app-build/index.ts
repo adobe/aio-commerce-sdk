@@ -71,6 +71,10 @@ export default class PreAppBuild extends BaseCommand<typeof PreAppBuild> {
     }
   }
 
+  /**
+   * Copies the workspace's OAuth Server-to-Server credential to the legacy
+   * `AIO_COMMERCE_AUTH_IMS_*` variables in `.env`.
+   */
   private async syncLegacyImsCredentials() {
     const { log } = this.output;
 

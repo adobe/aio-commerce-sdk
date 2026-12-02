@@ -28,6 +28,7 @@ import type { Workspace } from "#lib/aio/config";
 /** What to do when the workspace needs an association. */
 export const ASSOCIATE_HINT = "Run `aio commerce app associate`.";
 
+/** The message of a command that needs an association the workspace doesn't have. */
 export const NOT_ASSOCIATED_MESSAGE =
   "The workspace is not associated with a Commerce instance.";
 

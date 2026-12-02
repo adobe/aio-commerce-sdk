@@ -4,11 +4,11 @@ The oclif plugin with the `aio commerce app` commands. It installs on its own, n
 
 ## Conventions
 
-The `aio commerce` plugins follow one written contract for flags, exit codes, errors, `--json`, prompts and output: <https://github.com/adobe-commerce/aio-cli-plugin-commerce/blob/main/docs/codebase/conventions.md>. Fetch it instead of keeping a copy here, read it before you add or change a command, and raise a gap in it instead of inventing a rule. Keep the README's section on how this plugin applies the conventions current when a command changes.
+The `aio commerce` plugins follow one written contract for flags, exit codes, errors, `--json`, prompts and output: <https://github.com/adobe-commerce/aio-cli-plugin-commerce/blob/main/docs/codebase/conventions.md>. Fetch it instead of keeping a copy here, read it before you add or change a command, and raise a gap in it instead of inventing a rule. Keep the plugin's usage guide and its conventions doc current when a command changes.
 
 ## Commands
 
-- Every command extends the plugin's base command and reports a failure by throwing the plugin's command error with a kebab-case code. Any other error is an unexpected error. A new code goes into the plugin's list of codes and the README's table; a code CAMS sent passes through as it is.
+- Every command extends the plugin's base command and reports a failure by throwing the plugin's command error with a kebab-case code. Any other error is an unexpected error. A new code goes into the plugin's list of codes and the table of its conventions doc; a code CAMS sent passes through as it is.
 - A command gets `--json` only when a script uses its result.
 - A command writes only through the output the base command gives it, never to the process's streams or the console. Each log call site picks the spacing variant that reads best; it never picks it from a condition. Every list or nesting is a tree, never bullets.
 - Command logic lives in this plugin. The SDK libraries expose programmatic functions only; when a command needs something a library doesn't export, the library gains a public function for it.
@@ -24,7 +24,7 @@ The `aio commerce` plugins follow one written contract for flags, exit codes, er
 - No type guards or shape checks over our own values. Validate external input (the network, the CLI, aio's config, environment variables, files, a child process's output) once where it enters, with valibot and `parseOrThrow`, then trust the types.
 - Search the SDK before you write anything, and reuse what it has.
 - Name a module for what it does, not for who calls it.
-- Write a JSDoc comment only when it tells the reader something the name and types don't. Other comments only for a quirk of an external system, an invariant the code can't show, or a link to the issue behind a constraint.
+- JSDoc follows the SDK convention in the repository's root `AGENTS.md`. Other comments only for a quirk of an external system, a lint suppression of a faulty rule, or a link to the issue behind a constraint, each in one short sentence.
 - No cast to please a linter, and no `// SAFETY` comment for one. Fix the type instead.
 - Fix the cause, not the symptom. No feature, option or case nobody asked for.
 

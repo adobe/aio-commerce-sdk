@@ -113,7 +113,6 @@ export async function writeEnvValues(
     const lines = contents.split("\n");
 
     if (lines.some((existing) => existing.startsWith(`${name}=`))) {
-      // A line of a file with CRLF line endings keeps its carriage return.
       contents = lines
         .map((existing) =>
           existing.startsWith(`${name}=`)

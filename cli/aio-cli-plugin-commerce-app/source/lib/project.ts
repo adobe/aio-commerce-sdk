@@ -30,10 +30,12 @@ import type {
 } from "@adobe/aio-commerce-lib-app/project";
 import type { PackageJson } from "#lib/files";
 
+/** The package name of lib-app. */
 export const LIB_APP = "@adobe/aio-commerce-lib-app";
 
 /** The package name of the SDK, which `init` installs next to lib-app. */
 export const SDK = "@adobe/aio-commerce-sdk";
+/** The package name of lib-config. */
 const LIB_CONFIG = "@adobe/aio-commerce-lib-config";
 
 /** The first lib-app release with the `./project` entry point. */
@@ -58,7 +60,6 @@ type LibConfigModule = {
 /** The lib-app the project installed. */
 type LibApp = {
   config: typeof LibAppConfig;
-  // lib-app's `./project` types entry declares only its types, not describeProject, so its signature is written here.
   project: {
     describeProject: (
       config: ReturnType<typeof LibAppConfig.validateCommerceAppConfig>,
@@ -67,6 +68,7 @@ type LibApp = {
   };
 };
 
+/** The hint of a project without a lib-app the plugin can read. */
 const INSTALL_HINT = `Run \`aio commerce app init\`, or add ${LIB_APP}@${LIB_APP_INSTALL_RANGE} to the project with its package manager.`;
 
 /**
@@ -104,6 +106,7 @@ function requireLibApp(root: string) {
   return libApp;
 }
 
+/** Loads `./config` with a `require` from lib-app's folder. */
 function loadConfigEntry(
   requireFromLibApp: NodeJS.Require,
 ): typeof LibAppConfig {
@@ -139,7 +142,6 @@ export function hasUsableLibApp(root: string) {
     libApp.requireFromLibApp.resolve(`${LIB_APP}/project`);
     return true;
   } catch {
-    // A lib-app without `./project`, too old or broken, is installed again.
     return false;
   }
 }

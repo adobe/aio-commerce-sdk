@@ -30,6 +30,7 @@ export type Check = {
 };
 
 const SYNC_COMMAND = "aio commerce app sync";
+/** The message of a check that didn't run because an earlier one failed. */
 export const SKIPPED = "Skipped because an earlier check failed.";
 
 /**
@@ -53,6 +54,7 @@ export function failedCheck(
   } satisfies Check;
 }
 
+/** The checks `names` in `scope`, skipped because an earlier check failed. */
 export function skippedChecks(scope: Check["scope"], names: string[]) {
   return names.map(
     (name) =>

@@ -56,8 +56,10 @@ import type { Command } from "@oclif/core";
 import type { Association } from "#lib/cams";
 import type { Operation, RunCalls } from "#lib/lifecycle/run";
 
+/** A duration such as `90s`, `20m` or `1h`. */
 const DURATION = /^(?<amount>\d+)(?<unit>[smh])$/u;
 
+/** The milliseconds of each unit of a duration. */
 const UNIT_MS = new Map([
   ["h", 3_600_000],
   ["m", 60_000],
@@ -83,6 +85,7 @@ function parseDuration(input: string) {
   return amount * unitMs;
 }
 
+/** `--follow` and `--timeout` of a command that can follow a run. */
 export const followFlags = {
   follow: Flags.boolean({
     description: "Follow the run until it succeeds or fails.",
@@ -97,6 +100,7 @@ export const followFlags = {
   })(),
 };
 
+/** The punctuation that ends a sentence. */
 const SENTENCE_END = /[.!?]$/u;
 
 /** `--follow` and `--timeout`, as a command parsed them. */
@@ -114,8 +118,7 @@ const INSTALLED_STATUSES = new Set<ExtensionStatus>([
 export abstract class LifecycleCommand<
   T extends typeof Command,
 > extends BaseCommand<T> {
-  // oclif's help collects inherited static properties, such as `baseFlags`, only up to the first
-  // class in the chain that has no static property of its own.
+  // oclif's help stops inheriting `baseFlags` at the first class without static properties.
   public static override enableJsonFlag = true;
 
   /**

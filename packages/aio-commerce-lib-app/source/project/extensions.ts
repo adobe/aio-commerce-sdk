@@ -47,12 +47,15 @@ const LEGACY_IMS_CREDENTIAL_INPUTS = [
   "AIO_COMMERCE_AUTH_IMS_SCOPES",
 ];
 
+/** The input that gives an action its log level. */
 const LOG_LEVEL_INPUT = "LOG_LEVEL";
+/** The value of {@link LOG_LEVEL_INPUT}, read from the environment. */
 const LOG_LEVEL_VALUE = "$LOG_LEVEL";
 
 /** The input that gives an action the business config encryption key. */
 const ENCRYPTION_KEY_INPUT = "AIO_COMMERCE_CONFIG_ENCRYPTION_KEY";
 
+/** Whether a generated action gets the encryption key and the IMS credentials, and its timeout. */
 type ActionOptions = {
   encryptionKey?: boolean;
   imsCredentials?: boolean;

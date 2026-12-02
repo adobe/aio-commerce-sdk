@@ -43,6 +43,7 @@ import type { Check } from "#lib/checks/common";
 import type { LiveDiagnosis } from "#lib/checks/live";
 import type { PackageJson } from "#lib/files";
 
+/** The name prefix of the SDK libraries whose versions `info` reports. */
 const LIBRARY_PREFIX = "@adobe/aio-commerce-";
 
 /** The `aio commerce` plugins whose versions `info` reports. */
@@ -56,7 +57,6 @@ const AIO_PLUGIN_TYPES = ["core", "user", "link"];
 
 /** The OS, the aio version and its plugins, as `aio info` lists them. */
 function readAioInfo(config: Config) {
-  // `aio info` lists the top-level plugins by name, grouped by type.
   const sorted = [...config.plugins.values()]
     .filter((plugin) => !plugin.parent)
     .toSorted((left, right) => (left.name < right.name ? -1 : 1));
@@ -166,6 +166,7 @@ async function readExtensionPoints() {
 
 /** A fact that could not be read. Its `--json` is the error in the shape of the CLI conventions. */
 export class Unreadable {
+  /** The error that kept the fact from being read, as `code` and `message`. */
   public readonly error: { code: string; message: string };
 
   public constructor(reason: unknown) {
@@ -296,4 +297,5 @@ export async function readFacts(root: string, config: Config) {
   };
 }
 
+/** Everything `info` reports, as {@link readFacts} collects it. */
 export type Facts = Awaited<ReturnType<typeof readFacts>>;

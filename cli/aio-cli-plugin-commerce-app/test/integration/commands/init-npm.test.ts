@@ -52,8 +52,7 @@ function installed(projectDir: string, names: string[]) {
 const github = setupServer();
 let registry: Registry;
 
-// npm installs from a local registry that serves the packed packages of this repository, and
-// fetches the rest from registry.npmjs.org, which takes tens of seconds.
+// npm fetches the packages the local registry doesn't serve from registry.npmjs.org.
 describe("aio commerce app init with npm", { timeout: 180_000 }, () => {
   beforeAll(async () => {
     github.listen({ onUnhandledFrame: "error" });
@@ -75,8 +74,7 @@ describe("aio commerce app init with npm", { timeout: 180_000 }, () => {
     await registry.close();
   });
 
-  // TODO: Remove the skip once @adobe/aio-commerce-lib-app 2.3.0 is released: init installs
-  // ^2.3.0, and the registry serves the packed lib-app at its current version.
+  // TODO: Unskip once @adobe/aio-commerce-lib-app 2.3.0 is released, as init installs ^2.3.0.
   test.skip("adds lib-app and the SDK to an empty folder, then the packages sync declares for TypeScript actions", async () => {
     await withTempFiles(NPM_LOCK, async (projectDir) => {
       const { exitCode } = await withChdir(projectDir, () =>

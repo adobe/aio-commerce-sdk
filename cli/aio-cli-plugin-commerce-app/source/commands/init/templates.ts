@@ -37,7 +37,7 @@ import type { PackageManager } from "@aio-commerce-sdk/scripting-utils/project";
 import type { ParsedTarEntryWithData } from "modern-tar";
 import type { ILogObj, Logger } from "tslog";
 
-// The catalog is read from the default branch, so a new template needs no plugin release.
+/** The template catalog on the SDK repository's default branch. */
 const CATALOG_URL =
   "https://raw.githubusercontent.com/adobe/aio-commerce-sdk/HEAD/cli/aio-cli-plugin-commerce-app/templates.json";
 
@@ -53,8 +53,10 @@ export const TEMPLATE_GROUPS = [
 
 /** The prefix of a `--template` value that names a folder of a GitHub repository instead of a catalog entry. */
 const GITHUB_PREFIX = "github:";
+/** An `<owner>/<repo>` GitHub repository name. */
 const REPOSITORY = /^[\w.-]+\/[\w.-]+$/u;
 
+/** A template of the catalog. */
 const TemplateSchema = v.object({
   description: v.string(),
   group: v.picklist(TEMPLATE_GROUPS.map(({ value }) => value)),
@@ -63,6 +65,7 @@ const TemplateSchema = v.object({
   repository: v.pipe(v.string(), v.regex(REPOSITORY)),
 });
 
+/** The template catalog. */
 const CatalogSchema = v.object({ templates: v.array(TemplateSchema) });
 
 /** An App Management app of the catalog, in a GitHub repository. */
@@ -169,6 +172,11 @@ function templateUrl({ path, ref, repository }: TemplateSource) {
   return `${url}/tree/${ref ?? "HEAD"}/${path}`;
 }
 
+/**
+ * Downloads the repository of the template at its ref and unpacks it.
+ *
+ * @throws A {@link CommandError} If the repository or the ref doesn't exist, or the download fails.
+ */
 async function downloadRepository(template: TemplateSource) {
   const url = `https://codeload.github.com/${template.repository}/tar.gz/${template.ref ?? "HEAD"}`;
 
@@ -307,7 +315,7 @@ async function lockedLibAppVersion(
       .flatMap((type) => root[type])
       .find((dependency) => dependency.name === LIB_APP)?.version;
   } catch {
-    // A lock that lockparse can't read pins nothing, and the check after the install decides.
+    // A lock that lockparse can't read pins nothing.
   }
 }
 

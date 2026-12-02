@@ -35,12 +35,14 @@ export const UninstallationResultSchema = v.object({
   extension: ExtensionSchema,
 });
 
+/** The refusals of an uninstallation preview, by `kind`. */
 export const UninstallationPreviewRefusalSchema = v.variant("kind", [
   InProgressRefusalSchema,
   NotAssociatedRefusalSchema,
   PlanBlockedRefusalSchema,
 ]);
 
+/** The refusals of an uninstallation start, by `kind`. */
 export const UninstallationStartRefusalSchema = v.variant("kind", [
   ...UninstallationPreviewRefusalSchema.options,
   NotInstalledRefusalSchema,
@@ -49,7 +51,8 @@ export const UninstallationStartRefusalSchema = v.variant("kind", [
 ]);
 
 /**
- * How a preview of an uninstallation ended: the plan with its validation (`planned`), `no-plan` when
+ * How a preview of an uninstallation ended: the plan with its validation (`planned`), `no-plan`
+ * when
  * the uninstallation needs none, or a refusal whose `kind` tells why there is no plan.
  *
  * An uninstallation needs no plan when the app is not installed, has only business configuration,

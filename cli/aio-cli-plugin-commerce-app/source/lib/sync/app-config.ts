@@ -48,7 +48,7 @@ function sortExtensions(extensions: YAMLMap, ids: string[]) {
 
   const [first, second] = pairs;
 
-  // The yaml library keeps the comment above the first entry on the map, so it would stay at the top instead of moving with its entry.
+  // The yaml library keeps the comment above the first entry on the map instead of on the entry.
   if (extensions.commentBefore && isNode(first.key)) {
     first.key.commentBefore = extensions.commentBefore;
     extensions.commentBefore = undefined;
@@ -56,7 +56,6 @@ function sortExtensions(extensions: YAMLMap, ids: string[]) {
 
   pairs.sort((left, right) => rank(left) - rank(right));
 
-  // The first entry has no blank line above it. An entry that moves down from the top takes the spacing its neighbours use.
   if (isNode(first.key) && pairs[0] !== first) {
     first.key.spaceBefore =
       isNode(second?.key) && Boolean(second.key.spaceBefore);
@@ -89,6 +88,12 @@ function extensionIncludes(doc: Document) {
   }));
 }
 
+/**
+ * Checks that an extension point's entry in `app.config.yaml` is only the `$include` of its
+ * `ext.config.yaml`.
+ *
+ * @throws A {@link CommandError} If the entry declares anything else.
+ */
 function assertIncludeEntry(
   entry: unknown,
   extensionPointId: string,

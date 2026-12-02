@@ -12,11 +12,12 @@
 
 import * as v from "valibot";
 
+/** The content type of an answer about a problem of CAMS itself. */
 const PROBLEM_CONTENT_TYPE = "application/problem+json";
 
 /**
- * The HTTP statuses that can succeed when the same request is sent again. They are the statuses
- * that CAMS itself treats as retryable when it calls an app (`ApiException.RETRYABLE_APP_STATUSES`).
+ * The HTTP statuses that can succeed when the same request is sent again, as CAMS counts them when
+ * it calls an app.
  */
 export const RETRYABLE_STATUSES = [408, 425, 429, 500, 502, 503, 504];
 

@@ -63,7 +63,9 @@ export type RunCalls = {
   getRun: (params: RunParams) => Promise<RunStatus>;
 };
 
+/** The abort reason of a follow that reached its timeout. */
 const TIMED_OUT = Symbol("timed-out");
+/** The abort reason of a follow that the user interrupted with Ctrl-C. */
 const INTERRUPTED = Symbol("interrupted");
 
 /**
@@ -188,14 +190,19 @@ export async function readRun(
   return run;
 }
 
+/** The options of {@link followRun}. */
 type FollowRunOptions = {
   association: Association;
   follow: RunCalls["followRun"];
+  /** How many polls in a row may fail before following stops. */
   maxConsecutiveFailures?: number;
   operation: Operation;
   output: Output;
+  /** Prints the run after each poll, and each poll that is tried again. */
   progress?: RunProgress;
+  /** The run to follow. */
   run: RunStatus;
+  /** How long to follow the run, without a limit when unset. */
   timeoutMs?: number;
 };
 
@@ -266,7 +273,6 @@ async function syncUntilEnd(options: FollowRunOptions) {
     const failure = toCommandError(error, association.instance.env);
     const checkLater = `Check it later with \`${command} status ${latest.id}\`.`;
 
-    // A retryable failure gets here only once polling gave up, while the run keeps going.
     const gaveUp = error instanceof CamsClientError && error.retryable;
 
     throw new CommandError(

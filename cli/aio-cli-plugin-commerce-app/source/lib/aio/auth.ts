@@ -16,6 +16,7 @@ import { TimeoutError, withTimeout } from "es-toolkit";
 
 import { CommandError } from "#lib/errors";
 
+/** The name of aio's CLI IMS context. */
 const CLI_CONTEXT = "cli";
 
 /** The code of the error `@adobe/aio-lib-ims-oauth` throws when a login would open a browser in CI. */
@@ -25,8 +26,8 @@ const CI_LOGIN_ERROR = "IMSOAUTHCLI_LOGIN_CI_ERROR";
 export const LOGIN_HINT = "Run `aio login`, then try again.";
 
 /**
- * Picks the IMS context as `aio app deploy` does: the current context, else `cli`, which needs
- * `cli.bare-output` for its login to work.
+ * Picks the IMS context as `aio app deploy` does: the current context, else `cli` with
+ * `cli.bare-output` set.
  */
 async function resolveContextName() {
   const { context } = aioIms;
@@ -51,8 +52,7 @@ async function resolveContextName() {
  * @param timeoutMs - How long a token read may take, for a process that can't answer a login.
  */
 export function createTokenReader(timeoutMs?: number) {
-  // Resolving the context writes aio's config (`setCli`), so a reader does it once, not on every
-  // request of a followed run.
+  // Resolving the context writes aio's config, so a reader does it once.
   let contextName: Promise<string> | undefined;
   return async () => {
     contextName ??= resolveContextName();

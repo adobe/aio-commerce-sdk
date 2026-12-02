@@ -8,6 +8,7 @@ A client of the Commerce App Management Service (CAMS) API, and nothing more. It
 - The answers CAMS documents for a route come back as typed outcomes whose `kind` names them. Every other failure (network, timeout, 5xx, auth, a body that doesn't match its schema) throws `CamsClientError`.
 - Endpoint functions are standalone and tree-shakeable, take the HTTP client first, and are bound into the API clients one line per endpoint. Don't wrap them in a client class or group them per resource.
 - The client runs in browsers too: the source imports no Node.js modules. Tests may.
+- JSDoc follows the SDK convention in the repository's root `AGENTS.md`. Other comments only for a quirk of CAMS or another external system, a lint suppression of a faulty rule, or a link to the issue behind a constraint, each in one short sentence.
 
 ## Tests
 

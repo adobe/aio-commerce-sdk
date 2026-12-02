@@ -129,8 +129,6 @@ describe("the lifecycle calls", () => {
     },
   );
 
-  // Each code is in the call's own refusal list and missing from every other list that its outcome
-  // type accepts, so passing the wrong list fails.
   test.each([
     {
       answer: () =>

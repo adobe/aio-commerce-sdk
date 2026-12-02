@@ -22,7 +22,7 @@ import type { KyInstance, KyRequest, Options } from "ky";
 
 /** Defines the authentication of a CAMS request: the user token and the organization. */
 export type CamsAuth = {
-  /** Called before every request, so a long-lived caller always sends a fresh IMS user token. */
+  /** Returns the IMS user token. It is called before every request. */
   getToken: () => Promise<string>;
 
   /** The IMS organization ID sent with every request. */
@@ -122,9 +122,13 @@ async function shouldRetry({
  * @see https://github.com/sindresorhus/ky
  */
 export class CamsHttpClient {
+  /** Sends a GET request to CAMS. */
   public readonly get: KyInstance["get"];
+  /** Sends a POST request to CAMS. */
   public readonly post: KyInstance["post"];
+  /** Sends a DELETE request to CAMS. */
   public readonly delete: KyInstance["delete"];
+  /** Sends a PATCH request to CAMS. */
   public readonly patch: KyInstance["patch"];
 
   /**

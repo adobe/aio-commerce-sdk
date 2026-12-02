@@ -31,6 +31,7 @@ import { readAppConfig } from "#lib/project";
 import type { Plan } from "@aio-commerce-sdk/cams-client";
 import type { Association } from "#lib/cams";
 
+/** The variable that skips the hook on stage. */
 const SKIP_VARIABLE = "AIO_COMMERCE_APP_SKIP_POST_DEPLOY_HOOK";
 
 export default class PostAppDeploy extends LifecycleCommand<
@@ -141,6 +142,11 @@ export default class PostAppDeploy extends LifecycleCommand<
     }
   }
 
+  /**
+   * Starts the planned upgrade and follows it until it ends.
+   *
+   * @throws A {@link CommandError} If CAMS refuses the start or the run fails.
+   */
   private async upgrade(association: Association, plan: Plan) {
     const { client, extensionId } = association;
     const { log } = this.output;

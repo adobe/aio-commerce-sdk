@@ -46,8 +46,7 @@ export function startWatcher(
   const logPath = getTempLogPath(`aio-commerce-app-${operation}-${run.id}`);
   const watcher = spawnDetached({
     args: ["commerce", "app", "watch", operation, run.id],
-    // Without FORCE_COLOR, so the log file gets no ANSI codes. With CI, aio's login refuses at once
-    // instead of opening a browser from a background process.
+    // No FORCE_COLOR keeps ANSI codes out of the log, and with CI aio's login fails at once.
     env: { ...omit(childEnv(), ["FORCE_COLOR"]), CI: "true" },
     logPath,
     script,

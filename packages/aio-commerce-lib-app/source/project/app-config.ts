@@ -39,9 +39,7 @@ function passthroughModule(configPath: string) {
     configPath,
   );
 
-  // `checkJs` widens `type: "json"` imports to plain `string` fields, which then fail to satisfy
-  // the literal-typed CommerceAppConfig the generated actions pass it to. A JSDoc type assertion
-  // casts it back; a `@type` tag would still check the widened initializer.
+  // `checkJs` widens JSON imports; a JSDoc type assertion narrows them, a `@type` tag does not.
   const lines = configPath.endsWith(".json")
     ? [
         `import appConfig from "${specifier}" with { type: "json" };`,
@@ -76,7 +74,6 @@ export function appConfigFiles(
   config: CommerceAppConfigOutputModel,
   source: ConfigSource,
 ) {
-  // A config with values that JSON can't hold must be imported as the config module itself.
   const isDynamic =
     hasBusinessConfigSchema(config) &&
     hasDynamicSchema(config.businessConfig.schema);

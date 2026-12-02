@@ -22,6 +22,7 @@ import type { ActionReference } from "@adobe/aio-commerce-lib-app/project";
 import type { DeclaredRuntimeAction } from "@aio-commerce-sdk/scripting-utils/aio/app-config";
 import type { Check } from "#lib/checks/common";
 
+/** Why a referenced runtime action doesn't work, or `undefined` when it does. */
 function referenceProblem(
   root: string,
   reference: ActionReference,
@@ -46,6 +47,13 @@ function referenceProblem(
     : undefined;
 }
 
+/**
+ * The `action-references` check: every runtime action the app config references is declared,
+ * exists, and is a web action where it must be.
+ *
+ * @param root - The project root.
+ * @param references - The runtime actions the app config references.
+ */
 export async function actionReferencesCheck(
   root: string,
   references: ActionReference[],

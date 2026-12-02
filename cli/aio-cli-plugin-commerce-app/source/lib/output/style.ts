@@ -17,6 +17,7 @@ import { wrapAnsi } from "fast-wrap-ansi";
 
 import type { RunStatus } from "@aio-commerce-sdk/cams-client";
 
+/** A style of `styleText`. */
 type Style = Parameters<typeof styleText>[0];
 
 /** A value people may copy, such as an id, a version, an environment variable or a config key. */
@@ -24,6 +25,7 @@ export function value(text: string) {
   return styleText("cyan", text);
 }
 
+/** The color and the symbol of each status of a run or step. */
 const RUN_STATUS_STYLES: Record<
   RunStatus["status"],
   { style: Style; symbol: string }
@@ -44,11 +46,12 @@ export function runStatusSymbol(status: RunStatus["status"]) {
   return runStatus(status, RUN_STATUS_STYLES[status].symbol);
 }
 
+/** A `code` span of a message. */
 const CODE_SPAN = /`(?<code>[^`]+)`/gu;
 
 /**
- * Shows each `code` span of a message, such as a command, in cyan without its backticks, as consola
- * did for the deprecated binaries. Without colors the backticks stay, so the span still stands out.
+ * Shows each `code` span of a message, such as a command, in cyan without its backticks. Without
+ * colors the backticks stay.
  */
 export function formatMessage(message: string) {
   return message.replace(CODE_SPAN, (span, code: string) => {
@@ -67,6 +70,7 @@ export function formatTree(items: string[]) {
     .join("\n");
 }
 
+/** The branches that {@link formatTree} draws. */
 const BRANCHES = ["├── ", "└── "];
 
 /**

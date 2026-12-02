@@ -26,6 +26,7 @@ import type { AdminUi } from "#config/schema/admin-ui";
 import type { CommerceAppConfigOutputModel } from "#config/schema/app";
 import type { ActionReference } from "./types";
 
+/** A runtime action reference and where the config holds it. */
 type Reference = { action: string; configPath: string };
 
 /**

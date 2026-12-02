@@ -17,19 +17,23 @@ import { WEB_SRC_BABEL_CONFIG, WEB_SRC_TEMPLATES } from "./templates";
 
 import type { PackageNeeds, Scaffold } from "./types";
 
+/** The web-src folder of the Admin UI extension point, relative to the project root. */
 const WEB_SRC_DIR = posix.join(
   extensionFolder(BACKEND_UI_V2_EXTENSION_POINT_ID),
   "web-src",
 );
 
+/** The placeholder of the app title in the web-src templates. */
 const APP_TITLE_PLACEHOLDER = "APP_TITLE";
 const JSX_FILE = /\.jsx$/u;
 
+/** The Babel packages that the web-src `.babelrc` needs. */
 const BABEL_DEV_DEPENDENCIES = {
   "@babel/core": __BABEL_CORE_VERSION__,
   "@babel/preset-react": __BABEL_PRESET_REACT_VERSION__,
 };
 
+/** The content of the web-src `tsconfig.json`. */
 const WEB_SRC_TYPESCRIPT_CONFIG = {
   compilerOptions: {
     allowImportingTsExtensions: true,

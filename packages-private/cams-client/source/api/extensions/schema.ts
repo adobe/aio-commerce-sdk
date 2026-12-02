@@ -65,10 +65,12 @@ export const AppMetadataSchema = v.looseObject({
   version: v.optional(v.string()),
 });
 
+/** The schema of {@link AppConfig}. */
 export const AppConfigSchema = v.looseObject({
   metadata: v.optional(AppMetadataSchema),
 });
 
+/** The schema of {@link Extension}. */
 export const ExtensionSchema = v.object({
   configuration: v.object({
     appConfig: v.nullable(AppConfigSchema),
@@ -108,16 +110,19 @@ export const SCOPE_SYNC_OUTCOMES = [
   "UNKNOWN",
 ] as const;
 
+/** The schema of {@link ScopeSync}. */
 export const ScopeSyncSchema = v.object({
   outcome: v.picklist(SCOPE_SYNC_ROUTE_OUTCOMES),
   scopes: v.array(v.unknown()),
 });
 
+/** The schema of {@link Unassociation}. */
 export const UnassociationSchema = v.object({
   appCleanup: v.picklist(["DONE", "NOOP"]),
   extension: ExtensionSchema,
 });
 
+/** The schema of {@link UpdateExtensionParams}. */
 export const UpdateExtensionParamsSchema = v.object({
   ...ExtensionParamsSchema.entries,
   appConfig: v.optional(v.record(v.string(), v.unknown())),
@@ -153,6 +158,7 @@ export type ScopeSync = v.InferOutput<typeof ScopeSyncSchema>;
 /** The unassociated extension and the result of the cleanup in the app. */
 export type Unassociation = v.InferOutput<typeof UnassociationSchema>;
 
+/** The refusals of an update of an extension, by `kind`. */
 export const UpdateRefusalSchema = v.variant("kind", [
   v.object({ kind: v.literal("stale-config"), message: v.string() }),
 ]);
@@ -165,6 +171,7 @@ export type ExtensionUpdateOutcome =
   | { kind: "updated"; extension: Extension }
   | v.InferOutput<typeof UpdateRefusalSchema>;
 
+/** The refusals of an unassociation, by `kind`. */
 export const UnassociationRefusalSchema = v.variant("kind", [
   InProgressRefusalSchema,
   v.object({ kind: v.literal("uninstall-required"), message: v.string() }),

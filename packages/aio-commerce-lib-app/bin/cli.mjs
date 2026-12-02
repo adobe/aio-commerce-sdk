@@ -20,7 +20,6 @@ const REPLACEMENTS = {
 
 const [command, target] = process.argv.slice(2);
 
-// App Builder hooks and the upgrade watcher they spawn have no replacement command yet.
 const isHookRun =
   command === "hooks" || (command === "upgrade" && target === "watch");
 

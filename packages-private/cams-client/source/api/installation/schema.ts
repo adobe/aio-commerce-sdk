@@ -36,6 +36,7 @@ export const InstallationPreviewSchema = v.object({
   plan: v.optional(PlanSchema),
 });
 
+/** The schema of {@link NotInstallableRefusal}. */
 const NotInstallableRefusalSchema = v.object({
   kind: v.literal("not-installable"),
   message: v.string(),
@@ -46,6 +47,7 @@ export type NotInstallableRefusal = v.InferOutput<
   typeof NotInstallableRefusalSchema
 >;
 
+/** The refusals of an installation preview, by `kind`. */
 export const InstallationPreviewRefusalSchema = v.variant("kind", [
   AlreadyCurrentRefusalSchema,
   InProgressRefusalSchema,
@@ -54,6 +56,7 @@ export const InstallationPreviewRefusalSchema = v.variant("kind", [
   PlanBlockedRefusalSchema,
 ]);
 
+/** The refusals of an installation start, by `kind`. */
 export const InstallationStartRefusalSchema = v.variant("kind", [
   ...InstallationPreviewRefusalSchema.options,
   MissingRequiredConfigurationRefusalSchema,
@@ -62,8 +65,10 @@ export const InstallationStartRefusalSchema = v.variant("kind", [
 
 /**
  * How a preview of an installation ended: the plan with its validation (`planned`), or why there is
- * no plan. An app without lifecycle plans answers with its validation (`validated`), or with nothing
- * (`no-plan`) when it has no validation either. A refusal's `kind` tells why CAMS or the app refused.
+ * no plan. An app without lifecycle plans answers with its validation (`validated`), or with
+ * nothing
+ * (`no-plan`) when it has no validation either. A refusal's `kind` tells why CAMS or the app
+ * refused.
  */
 export type InstallationPreviewOutcome =
   | { kind: "planned"; preview: PlanPreview }

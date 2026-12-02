@@ -15,6 +15,7 @@ import * as v from "valibot";
 
 import { ExtensionSchema } from "#api/extensions/schema";
 
+/** The schema of {@link WorkspaceParams}. */
 export const WorkspaceParamsSchema = v.object({
   workspaceId: nonEmptyStringValueSchema("workspaceId"),
 });

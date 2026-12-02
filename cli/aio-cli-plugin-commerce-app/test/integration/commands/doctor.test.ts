@@ -31,7 +31,6 @@ useFakePackageManager();
 setupCamsTest();
 
 describe("aio commerce app doctor", () => {
-  // The local checks pass in a project that sync just wrote.
   beforeEach(async () => {
     await runCommand(Sync);
   });

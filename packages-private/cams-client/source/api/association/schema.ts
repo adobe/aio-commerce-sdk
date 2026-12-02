@@ -19,6 +19,7 @@ import {
   SCOPE_SYNC_OUTCOMES,
 } from "#api/extensions/schema";
 
+/** The schema of {@link AssociationParams}. */
 export const AssociationParamsSchema = v.object({
   projectId: nonEmptyStringValueSchema("projectId"),
   workspaceId: nonEmptyStringValueSchema("workspaceId"),
@@ -45,6 +46,7 @@ const RefusedPreviewSchema = v.object({
   message: v.string(),
 });
 
+/** The schema of {@link AssociationPreview}. */
 export const AssociationPreviewSchema = v.variant("canAssociate", [
   v.object({
     app: PreviewAppSchema,
@@ -73,6 +75,7 @@ export const AssociationPreviewSchema = v.variant("canAssociate", [
 /** What associating a workspace with a Commerce instance would produce. */
 export type AssociationPreview = v.InferOutput<typeof AssociationPreviewSchema>;
 
+/** The schema of {@link Association}. */
 export const AssociationSchema = v.object({
   ...ExtensionSchema.entries,
   scopeSync: v.optional(v.picklist(SCOPE_SYNC_OUTCOMES)),
@@ -81,6 +84,7 @@ export const AssociationSchema = v.object({
 /** The created extension and how the refresh of its scope tree ended. */
 export type Association = v.InferOutput<typeof AssociationSchema>;
 
+/** The refusals of an association, by `kind`. */
 export const AssociationRefusalSchema = v.variant("kind", [
   v.object({
     divergent: v.boolean(),

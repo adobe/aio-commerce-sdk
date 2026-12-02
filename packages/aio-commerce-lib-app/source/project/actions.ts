@@ -27,8 +27,11 @@ import {
 
 import type { CommerceAppConfigOutputModel } from "#config/schema/app";
 
+/** The placeholder of the custom script imports in the installation template. */
 const CUSTOM_SCRIPTS_IMPORTS = "// {{CUSTOM_SCRIPTS_IMPORTS}}";
+/** The placeholder of the custom script map in the installation template. */
 const CUSTOM_SCRIPTS_MAP = "// {{CUSTOM_SCRIPTS_MAP}}";
+/** The placeholder of the custom script loader in the installation template. */
 const CUSTOM_SCRIPTS_LOADER = "// {{CUSTOM_SCRIPTS_LOADER}}";
 
 /**

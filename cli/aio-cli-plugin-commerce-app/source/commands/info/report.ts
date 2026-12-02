@@ -19,6 +19,7 @@ import { readFacts, Unreadable } from "./facts";
 import type { Config } from "@oclif/core";
 import type { Facts } from "./facts";
 
+/** The line of a fact that could not be read. */
 function unknownLine({ error }: Unreadable) {
   return `Unknown: ${error.message}`;
 }
@@ -30,6 +31,7 @@ function labeledTree(label: string, items: string[]) {
     : [`${label}: none`];
 }
 
+/** The lines of the plugins, Node, the package manager, aio and the project's libraries. */
 function versionLines({ versions }: Facts) {
   const { aio, libraries, node, packageManager, plugins } = versions;
   return [
@@ -56,6 +58,7 @@ function versionLines({ versions }: Facts) {
   ];
 }
 
+/** The lines of the project's root and its app config. */
 function projectLines({ appConfig, project }: Facts) {
   const format =
     project.format instanceof Unreadable ? "" : ` (${project.format})`;
@@ -74,6 +77,7 @@ function projectLines({ appConfig, project }: Facts) {
   ];
 }
 
+/** The lines of the App Builder workspace and its extension points' actions. */
 function appBuilderLines({ appBuilder }: Facts) {
   const { extensionPoints, workspace } = appBuilder;
   return [
@@ -96,6 +100,7 @@ function appBuilderLines({ appBuilder }: Facts) {
   ];
 }
 
+/** The lines of the association, the app's status and its latest runs. */
 function camsLines({ cams }: Facts) {
   if (cams instanceof Unreadable) {
     return [unknownLine(cams)];
@@ -129,6 +134,7 @@ function camsLines({ cams }: Facts) {
   ];
 }
 
+/** The lines of the doctor summary and the checks that didn't pass. */
 function doctorLines({ doctor: { counts, problems } }: Facts) {
   return [
     `${counts.pass} passed, ${counts.warn} warned, ${counts.fail} failed, ${counts.skip} skipped. Run \`aio commerce app doctor\` for details.`,
@@ -178,7 +184,6 @@ export function formatReport(
     .map(({ lines, title }) => [styleText("bold", title), ...lines].join("\n"))
     .join("\n\n");
 
-  // The 9 columns of clack's box that are not text: the guide line and a space, a border and two
-  // spaces on each side, and one column clack may drop to keep the width even.
+  // clack's box takes 9 columns besides the text: guide, borders, padding, and one it may drop.
   return wrapText(formatMessage(report), columns - 9);
 }

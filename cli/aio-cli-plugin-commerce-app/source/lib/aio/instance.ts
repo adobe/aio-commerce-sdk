@@ -25,12 +25,14 @@ import { CommandError, ExitCode } from "#lib/errors";
 import type { CommerceEnv } from "@adobe/aio-commerce-lib-core/commerce";
 import type { CommerceInstance } from "@aio-commerce-sdk/cams-client";
 
+/** `--instance` of a command that acts on the associated instance, which the flag only checks. */
 export const associatedInstanceFlag = Flags.url({
   description:
     "Base URL of the Commerce instance. It must be the instance the workspace is associated with.",
   helpValue: "<base-url>",
 });
 
+/** `--instance` and `--instance-env` of a command that picks the instance to associate. */
 export const instanceFlags = {
   instance: Flags.url({
     dependsOn: ["instance-env"],
@@ -44,6 +46,7 @@ export const instanceFlags = {
   })(),
 };
 
+/** The global default instance in aio's config. */
 const DefaultInstanceSchema = v.object({
   env: CommerceEnvSchema,
   url: v.pipe(v.string(), v.url()),
@@ -51,7 +54,7 @@ const DefaultInstanceSchema = v.object({
 
 const TRAILING_SLASHES = /\/+$/u;
 
-/** A base URL as the URL standard writes it, without a trailing slash, so one instance has one string. */
+/** A base URL as the URL standard writes it, without a trailing slash. */
 function normalizeBaseUrl(url: string) {
   return new URL(url).href.replace(TRAILING_SLASHES, "");
 }

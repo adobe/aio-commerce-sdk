@@ -68,7 +68,6 @@ export async function followUntilSettled(
       : { error, kind: "failed" };
   }
 
-  // followUpgradeRun ends only after it yields a settled run.
   throw new Error(`The upgrade run ${run.runId} ended without a final status.`);
 }
 

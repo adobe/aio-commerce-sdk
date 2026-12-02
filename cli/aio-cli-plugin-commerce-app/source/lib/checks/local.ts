@@ -26,6 +26,11 @@ import type { ProjectDescription } from "@adobe/aio-commerce-lib-app/project";
 import type { Check } from "#lib/checks/common";
 import type { WebpackTypeScript } from "#lib/sync/webpack";
 
+/**
+ * The `encryption-key` check: the key is valid when a config field is a password.
+ *
+ * @param needed - Whether a config field is a password.
+ */
 async function encryptionKeyCheck(root: string, needed: boolean) {
   if (!needed) {
     return {
@@ -60,6 +65,10 @@ async function encryptionKeyCheck(root: string, needed: boolean) {
   } satisfies Check;
 }
 
+/**
+ * The `webpack` check: App Builder's webpack build compiles TypeScript actions, when the actions
+ * are TypeScript.
+ */
 function webpackCheck(webpack: WebpackTypeScript) {
   if (webpack.status === "not-needed") {
     return {

@@ -21,6 +21,7 @@ import { CommandError } from "#lib/errors";
 /** Overrides the CAMS host, for example to reach a QA deployment. */
 const CAMS_URL_ENV_VAR = "AIO_COMMERCE_APP_MANAGEMENT_SERVICE_URL";
 
+/** A string that is not empty. */
 const NonEmptyStringSchema = v.pipe(v.string(), v.nonEmpty());
 
 /** The part of aio's `project` config that names the App Builder workspace. */

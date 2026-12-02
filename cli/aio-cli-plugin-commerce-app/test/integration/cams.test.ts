@@ -46,7 +46,6 @@ async function settle<T>(promise: Promise<T>) {
     settled = true;
   });
 
-  // Small steps, so the clock doesn't reach --timeout while the command waits for msw.
   while (!settled) {
     // biome-ignore lint/performance/noAwaitInLoops: Each step lets the command reach its next wait.
     await vi.advanceTimersByTimeAsync(100);

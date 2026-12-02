@@ -221,7 +221,6 @@ describe("aio commerce app info", () => {
     ]) {
       expect(stdout).toContain(fact);
     }
-    // Once in the project section, once in the note to attach it.
     expect(stdout.match(/app\.commerce\.config\.ts/gu)).toHaveLength(2);
   });
 });
