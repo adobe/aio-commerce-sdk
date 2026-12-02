@@ -20,7 +20,6 @@ import {
   describeRun,
   refusalError,
   removeAssociation,
-  runFailedError,
   startWatcher,
 } from "#cams/lifecycle";
 import { followFlags, LifecycleCommand } from "#cams/lifecycle-commands";
@@ -190,10 +189,6 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
         `${describeRun("uninstall", run)} The timeout passed before it ended, so the association is still there.`,
         AGAIN_HINT,
       );
-    }
-
-    if (run.status === "failed") {
-      throw runFailedError("uninstall", run);
     }
 
     return run;

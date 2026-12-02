@@ -26,10 +26,10 @@ import { BaseCommand } from "#base/command";
 import { findAssociation } from "#cams/association";
 import {
   describeRun,
+  describeRunEnd,
   followRun,
   readRun,
   removeAssociation,
-  runFailedError,
 } from "#cams/lifecycle";
 import { createLineProgress } from "#cams/progress";
 
@@ -93,11 +93,7 @@ export default class Watch extends BaseCommand<typeof Watch> {
       run: await readRun(association, operation, runId),
     });
 
-    if (run.status === "failed") {
-      throw runFailedError(operation, run);
-    }
-
-    log(describeRun(operation, run));
+    log(describeRunEnd(operation, run));
 
     if (operation !== "uninstall") {
       return;

@@ -23,6 +23,7 @@ import {
 import { Errors } from "@oclif/core";
 import { omit } from "es-toolkit";
 
+import { toCommandError } from "#base/command";
 import { CommandError, ExitCode } from "#base/error";
 import { ASSOCIATE_HINT, NOT_ASSOCIATED_MESSAGE } from "#cams/association";
 import { createLineProgress, createLiveProgress } from "#cams/progress";
@@ -129,6 +130,17 @@ export function describeRun(operation: Operation | undefined, run: RunStatus) {
 }
 
 /**
+ * How a run ended for people: {@link describeRun}, and the app's version when the run set one,
+ * such as "The upgrade run run-1 succeeded. The app is now at version 2.0.0."
+ */
+export function describeRunEnd(operation: Operation, run: RunStatus) {
+  const version = run.result?.appVersion;
+  return version === undefined
+    ? describeRun(operation, run)
+    : `${describeRun(operation, run)} The app is now at version ${value(version)}.`;
+}
+
+/**
  * One sentence about the run that an `in-progress` refusal names, or about another run when it
  * names none that is still running.
  */
@@ -139,12 +151,27 @@ export function describeRunInProgress(refusal: InProgressRefusal) {
     : "Another run is in progress.";
 }
 
-/** The error of a run that ended `failed`: its error key as the code and its error message as the hint. */
+/**
+ * The error of a run that ended `failed`: its error key as the code, its error message as the hint,
+ * and its execution activation in the message, with the error key too when the error has no
+ * message.
+ */
 export function runFailedError(operation: Operation, run: RunStatus) {
+  const { error } = run;
+  const hint = error?.message ?? undefined;
+  const reason =
+    error && hint === undefined ? ` Its error is ${value(error.key)}.` : "";
+
+  const execution = run.activations?.execution;
+  const activation =
+    execution === undefined
+      ? ""
+      : ` Its execution activation is ${value(execution)}.`;
+
   return new CommandError({
-    code: run.error ? run.error.key : "run-failed",
-    hint: run.error?.message ?? undefined,
-    message: describeRun(operation, run),
+    code: error ? error.key : "run-failed",
+    hint,
+    message: `${describeRun(operation, run)}${reason}${activation}`,
   });
 }
 
@@ -378,13 +405,7 @@ export async function adoptRunInProgress(
   return run;
 }
 
-/**
- * Syncs the run until it ends, the timeout passes or the user presses Ctrl-C, which exits with 130
- * and prints the run id on stderr. A run that already ended is returned as it is.
- *
- * @returns The ended run, or the latest state with `timedOut` when the timeout passed first.
- */
-export async function followRun(options: {
+type FollowRunOptions = {
   association: Association;
   maxConsecutiveFailures?: number;
   operation: Operation;
@@ -392,7 +413,10 @@ export async function followRun(options: {
   progress?: RunProgress;
   run: RunStatus;
   timeoutMs?: number;
-}) {
+};
+
+/** The loop of {@link followRun}: a failed run is returned, not thrown. */
+async function syncUntilEnd(options: FollowRunOptions) {
   const {
     association,
     maxConsecutiveFailures = DEFAULT_MAX_CONSECUTIVE_FAILURES,
@@ -456,11 +480,57 @@ export async function followRun(options: {
       Errors.exit(ExitCode.Interrupted);
     }
 
-    throw error;
+    const { command, noun } = OPERATIONS[operation];
+    const failure = toCommandError(error, association.instance.env);
+    const checkLater = `Check it later with \`${command} status ${latest.id}\`.`;
+
+    // A retryable failure gets here only once polling gave up, while the run keeps going.
+    if (error instanceof CamsClientError && error.retryable) {
+      throw new CommandError(
+        {
+          code: failure.code,
+          exitCode: failure.exitCode,
+          hint: checkLater,
+          message: `Stopped following the ${noun} run ${value(latest.id)}: CAMS did not answer ${maxConsecutiveFailures} times in a row.`,
+        },
+        { cause: error },
+      );
+    }
+
+    throw new CommandError(
+      {
+        code: failure.code,
+        exitCode: failure.exitCode,
+        hint:
+          failure.hint === undefined
+            ? checkLater
+            : `${failure.hint}\n${checkLater}`,
+        message: failure.message,
+      },
+      { cause: error },
+    );
   } finally {
     clearTimeout(timer);
     process.removeListener("SIGINT", onInterrupt);
   }
+}
+
+/**
+ * Follows the run until it ends, the timeout passes or the user presses Ctrl-C, which exits with
+ * 130 and prints the run id on stderr.
+ *
+ * @returns The run that succeeded, or the latest state with `timedOut` when the timeout passed
+ * first.
+ * @throws A {@link CommandError} If the run failed, or reading it failed.
+ */
+export async function followRun(options: FollowRunOptions) {
+  const followed = await syncUntilEnd(options);
+
+  if (followed.run.status === "failed") {
+    throw runFailedError(options.operation, followed.run);
+  }
+
+  return followed;
 }
 
 /**

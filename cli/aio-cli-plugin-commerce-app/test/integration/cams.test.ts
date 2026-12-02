@@ -11,7 +11,7 @@
  */
 
 import { HttpResponse, http } from "msw";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 
 import InstallStatus from "#commands/commerce/app/install/status";
 import {
@@ -40,6 +40,10 @@ const STEP_CHANGES =
 
 /** The HTTP status of a failed sync and the count of retries so far. */
 const RETRY = /503.*1\/10/u;
+
+/** A hint of one line that names the status command of run-1. */
+const ONE_LINE_STATUS_HINT =
+  /^[^\n]*aio commerce app install status run-1[^\n]*$/u;
 
 /** Runs `aio commerce app install status run-1` with `argv` and parses its `--json` output. */
 async function installStatus(argv: string[] = []) {
@@ -278,34 +282,115 @@ describe("--follow", () => {
     expect(stdout).toMatch(RETRY);
   });
 
-  test("exits with 1 and the run's error when the run fails", async () => {
+  test("prints the app's version when the run succeeds", async () => {
     serveAssociation();
     serve("get", "/installation/run-1", () =>
       HttpResponse.json(run("run-1", "pending")),
     );
     serve("post", "/installation/run-1/sync", () =>
       HttpResponse.json(
-        run("run-1", "failed", {
-          error: {
-            key: "events-failed",
-            message: "A provider is missing.",
-            path: ["installation", "events"],
-          },
+        run("run-1", "succeeded", {
+          result: { appVersion: "2.0.0", snapshotId: "snapshot-1" },
         }),
       ),
     );
 
-    const { exitCode, json } = await installStatus(["--follow"]);
+    const { exitCode, stdout } = await runCommand(InstallStatus, [
+      "run-1",
+      "--follow",
+    ]);
 
-    expect(exitCode).toBe(1);
-    expect(json).toEqual({
-      error: {
-        code: "events-failed",
+    expect(exitCode).toBe(0);
+    expect(stdout).toContain("2.0.0");
+  });
+
+  test.each([
+    {
+      expected: {
         hint: "A provider is missing.",
         message: expect.stringContaining("run-1"),
       },
-    });
-  });
+      message: "A provider is missing.",
+    },
+    {
+      expected: { message: expect.stringContaining("events-failed") },
+      message: null,
+    },
+  ])(
+    "exits with 1 and the run's error when the run fails (message $message)",
+    async ({ expected, message }) => {
+      serveAssociation();
+      serve("get", "/installation/run-1", () =>
+        HttpResponse.json(run("run-1", "pending")),
+      );
+      serve("post", "/installation/run-1/sync", () =>
+        HttpResponse.json(
+          run("run-1", "failed", {
+            error: {
+              key: "events-failed",
+              message,
+              path: ["installation", "events"],
+            },
+          }),
+        ),
+      );
+
+      const { exitCode, json } = await installStatus(["--follow"]);
+
+      expect(exitCode).toBe(1);
+      expect(json).toEqual({ error: { code: "events-failed", ...expected } });
+    },
+  );
+
+  test.each([
+    {
+      answer: () =>
+        problem("commerce-access-denied", { detail: "No access." }, 403),
+      error: {
+        code: "commerce-access-denied",
+        hint: expect.stringContaining("aio commerce app install status run-1"),
+        message: "No access.",
+      },
+    },
+    {
+      answer: () => problem("upstream-app", {}, 503),
+      error: {
+        code: "upstream-app",
+        hint: expect.stringMatching(ONE_LINE_STATUS_HINT),
+        message: expect.stringContaining("run-1"),
+      },
+    },
+  ])(
+    "passes the code of a CAMS failure while following through and names the status command ($error.code)",
+    async ({ answer, error }) => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      try {
+        serveAssociation();
+        serve("get", "/installation/run-1", () =>
+          HttpResponse.json(run("run-1", "pending")),
+        );
+        serve("post", "/installation/run-1/sync", answer);
+
+        let settled = false;
+        const result = installStatus(["--follow"]).finally(() => {
+          settled = true;
+        });
+
+        // Small steps, so the clock doesn't reach --timeout while the command waits for msw.
+        while (!settled) {
+          // biome-ignore lint/performance/noAwaitInLoops: Each step lets the command reach its next wait.
+          await vi.advanceTimersByTimeAsync(100);
+        }
+
+        const { exitCode, json } = await result;
+
+        expect(exitCode).toBe(1);
+        expect(json).toEqual({ error });
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
 
   test("exits with 4 and the latest state when the timeout passes", async () => {
     serveAssociation();

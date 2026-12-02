@@ -27,6 +27,7 @@ import {
   createProgress,
   DOCTOR_HINT,
   describeRun,
+  describeRunEnd,
   describeRunInProgress,
   followRun,
   OPERATIONS,
@@ -177,7 +178,9 @@ export abstract class LifecycleCommand<
    * @param operation - The operation of the run.
    * @param run - The run to follow.
    * @param timeoutMs - How long to follow it.
-   * @returns The ended run, or the latest state with `timedOut` when the timeout passed first.
+   * @returns The run that succeeded, or the latest state with `timedOut` when the timeout passed
+   * first.
+   * @throws A {@link CommandError} If the run failed, or reading it failed.
    */
   protected async followWithProgress(
     association: Association,
@@ -237,7 +240,7 @@ export abstract class LifecycleCommand<
     }
 
     if (settled.status === "succeeded") {
-      this.report(describeRun(operation, settled), this.output.log.success);
+      this.report(describeRunEnd(operation, settled), this.output.log.success);
     } else {
       this.report(
         `${describeRun(operation, settled)}\nFollow it with \`${command} status ${settled.id} --follow\`.`,
@@ -374,7 +377,7 @@ export abstract class RunStatusCommand extends LifecycleCommand<
     const association = await this.readAssociation(operation, this.flags);
 
     if (!association) {
-      return { kind: "unassociated" as const };
+      return { kind: "already-unassociated" as const };
     }
 
     const run = await this.settleRun(

@@ -10,23 +10,15 @@
  * governing permissions and limitations under the License.
  */
 
-import { styleText } from "node:util";
-
-import { stringifyError } from "@adobe/aio-commerce-lib-core/error";
-import {
-  CamsClientError,
-  DEFAULT_MAX_CONSECUTIVE_FAILURES,
-} from "@aio-commerce-sdk/cams-client";
 import { getAioCliEnv } from "@aio-commerce-sdk/scripting-utils/aio/context";
-import { Errors } from "@oclif/core";
 
 import { readWorkspace } from "#aio/config";
 import { BaseCommand } from "#base/command";
-import { CommandError } from "#base/error";
 import { hookExtensionFlag } from "#base/flags";
 import { findAssociation, NOT_ASSOCIATED_MESSAGE } from "#cams/association";
 import {
   describeRun,
+  describeRunEnd,
   describeRunInProgress,
   followRun,
   NOT_INSTALLED,
@@ -36,46 +28,13 @@ import {
   UPGRADE_CONFLICT,
 } from "#cams/lifecycle";
 import { createLineProgress } from "#cams/progress";
-import { runStatus, value } from "#output/style";
+import { value } from "#output/style";
 import { readAppConfig } from "#project/lib-app";
 
-import type { Plan, RunStatus } from "@aio-commerce-sdk/cams-client";
+import type { Plan } from "@aio-commerce-sdk/cams-client";
 import type { Association } from "#cams/association";
 
 const SKIP_VARIABLE = "AIO_COMMERCE_APP_SKIP_POST_DEPLOY_HOOK";
-
-/** The error of a run that ended `failed`, with its activation and reason. */
-function upgradeFailedError(run: RunStatus) {
-  const execution = run.activations?.execution;
-  const activation = execution
-    ? `, execution activation ${value(execution)}`
-    : "";
-
-  const reason = run.error?.message ?? run.error?.key ?? "No reason was given";
-  return new CommandError({
-    code: run.error ? run.error.key : "run-failed",
-    hint: `Check it later with \`aio commerce app upgrade status ${run.id}\`.`,
-    message: `App upgrade ${runStatus("failed")} (run ${value(run.id)}${activation}): ${reason}`,
-  });
-}
-
-/** The error of a run the hook stopped following because the service failed to answer it. */
-function followFailedError(runId: string, error: unknown) {
-  const run = `run ${value(runId)}`;
-  const message =
-    error instanceof CamsClientError && error.retryable
-      ? `Stopped following the app upgrade (${run}): the service did not answer ${styleText("yellow", String(DEFAULT_MAX_CONSECUTIVE_FAILURES))} times in a row.`
-      : `Could not read the status of the app upgrade (${run}): ${stringifyError(error)}.`;
-
-  return new CommandError(
-    {
-      code: "upgrade-not-followed",
-      hint: `Check it later with \`aio commerce app upgrade status ${runId}\`.`,
-      message,
-    },
-    { cause: error },
-  );
-}
 
 export default class PostAppDeploy extends BaseCommand<typeof PostAppDeploy> {
   public static override hidden = true;
@@ -200,35 +159,19 @@ export default class PostAppDeploy extends BaseCommand<typeof PostAppDeploy> {
       this.logger.debug(`The watcher logs to ${watcherLog}`);
     }
 
-    let run: RunStatus;
-    try {
-      ({ run } = await followRun({
-        association,
-        operation: "upgrade",
-        output: this.output,
-        progress: createLineProgress(
-          (current) => describeRun("upgrade", current),
-          (line) => {
-            log.step.tight(line);
-          },
-        ),
-        run: started.run,
-      }));
-    } catch (error) {
-      if (error instanceof Errors.ExitError) {
-        throw error;
-      }
+    const { run } = await followRun({
+      association,
+      operation: "upgrade",
+      output: this.output,
+      progress: createLineProgress(
+        (current) => describeRun("upgrade", current),
+        (line) => {
+          log.step.tight(line);
+        },
+      ),
+      run: started.run,
+    });
 
-      throw followFailedError(started.run.id, error);
-    }
-
-    if (run.status !== "succeeded") {
-      throw upgradeFailedError(run);
-    }
-
-    const version = run.result?.appVersion;
-    log.success(
-      `App upgrade ${runStatus("succeeded", "completed")}.${version ? ` The app is now at version ${value(version)}.` : ""}`,
-    );
+    log.success(describeRunEnd("upgrade", run));
   }
 }

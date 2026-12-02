@@ -280,6 +280,7 @@ describe("aio commerce app hooks post-app-deploy", () => {
   test("exits with 1 when the upgrade fails", async () => {
     serveUpgrade(
       run("run-1", "failed", {
+        activations: { execution: "activation-2", start: "activation-1" },
         error: {
           key: "step-failed",
           message: "A step failed.",
@@ -292,7 +293,7 @@ describe("aio commerce app hooks post-app-deploy", () => {
 
     expect(exitCode).toBe(1);
     expect(stderr).toContain("A step failed.");
-    expect(stderr).toContain("aio commerce app upgrade status run-1");
+    expect(stderr).toContain("activation-2");
   });
 
   test("leaves the plan for the user when metadata.upgradeMode is manual", async () => {

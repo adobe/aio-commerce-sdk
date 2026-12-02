@@ -55,7 +55,6 @@ export type ErrorCode =
   | "template-incompatible"
   | "template-not-found"
   | "unexpected-error"
-  | "upgrade-not-followed"
   | "workspace-not-selected"
   | "would-overwrite";
 
