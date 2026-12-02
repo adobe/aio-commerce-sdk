@@ -12,83 +12,15 @@
 
 import { createTokenReader } from "#aio/auth";
 import { readWorkspace } from "#aio/config";
-import {
-  ASSOCIATE_REMEDIATION,
-  findAssociation,
-  isSameInstance,
-} from "#cams/association";
-import { INSTALL_REMEDIATION } from "#cams/lifecycle";
+import { instanceMismatch } from "#aio/instance";
+import { findAssociation, NOT_ASSOCIATED } from "#cams/association";
+import { EXTENSION_STATES } from "#cams/lifecycle";
 import { failedCheck, skippedCheck } from "#diagnostics/checks";
 
 import type { Extension } from "@aio-commerce-sdk/cams-client";
 import type { Workspace } from "#aio/config";
 import type { Association } from "#cams/association";
 import type { Check } from "#diagnostics/checks";
-
-type ExtensionStatus = NonNullable<Extension["currentStatus"]>;
-
-const LIFECYCLE_CHECKS: Record<
-  ExtensionStatus,
-  Pick<Check, "message" | "remediation" | "status">
-> = {
-  ASSOCIATED: {
-    message: "The app is not installed.",
-    remediation: INSTALL_REMEDIATION,
-    status: "warn",
-  },
-  INSTALLED: { message: "The app is installed.", status: "pass" },
-  INSTALLING: {
-    message: "An installation is in progress.",
-    remediation: "Run `aio commerce app install status --follow`.",
-    status: "warn",
-  },
-  PARTIALLY_INSTALLED: {
-    message: "The last installation or uninstallation failed.",
-    remediation:
-      "Run `aio commerce app install` or `aio commerce app unassociate` to try again.",
-    status: "fail",
-  },
-  UNASSOCIATED: {
-    message: "The association was removed.",
-    remediation: ASSOCIATE_REMEDIATION,
-    status: "fail",
-  },
-  UNINSTALLED: {
-    message: "The app is not installed.",
-    remediation: INSTALL_REMEDIATION,
-    status: "warn",
-  },
-  UNINSTALLING: {
-    message: "An uninstallation is in progress.",
-    remediation: "Run `aio commerce app unassociate status --follow`.",
-    status: "warn",
-  },
-  UPGRADE_AVAILABLE: {
-    message: "The app is installed, and an upgrade is available.",
-    remediation:
-      "Run `aio commerce app upgrade preview`, then `aio commerce app upgrade`.",
-    status: "warn",
-  },
-  UPGRADE_FAILED: {
-    message: "The last upgrade failed.",
-    remediation: "Run `aio commerce app upgrade` to try again.",
-    status: "fail",
-  },
-  UPGRADE_SUCCEEDED: { message: "The app is installed.", status: "pass" },
-  UPGRADING: {
-    message: "An upgrade is in progress.",
-    remediation: "Run `aio commerce app upgrade status --follow`.",
-    status: "warn",
-  },
-};
-
-function failed(name: string, error: unknown) {
-  return failedCheck(name, "live", error);
-}
-
-function skipped(name: string) {
-  return skippedCheck(name, "live");
-}
 
 function lifecycleCheck(extension: Extension) {
   const status = extension.currentStatus;
@@ -102,7 +34,7 @@ function lifecycleCheck(extension: Extension) {
     } satisfies Check;
   }
 
-  const check = LIFECYCLE_CHECKS[status];
+  const { check } = EXTENSION_STATES[status];
 
   return {
     ...check,
@@ -128,20 +60,21 @@ export type LiveDiagnosis = {
 
 function associationCheck(
   association: Association,
-  instance: string | undefined,
+  instanceFlag: URL | undefined,
 ) {
-  const { baseUrl, env } = association.instance;
+  const mismatch = instanceMismatch(association.instance, instanceFlag);
 
-  if (instance && !isSameInstance(instance, baseUrl)) {
+  if (mismatch) {
     return {
-      message: `The workspace is associated with ${baseUrl}, not ${instance}.`,
+      message: mismatch.message,
       name: "association",
-      remediation:
-        "Run `aio commerce app unassociate`, then `aio commerce app associate --instance <base-url>`, to move the app to the other instance.",
+      remediation: mismatch.hint,
       scope: "live",
       status: "fail",
     } satisfies Check;
   }
+
+  const { baseUrl, env } = association.instance;
 
   return {
     message: `Associated with ${baseUrl} (${env}).`,
@@ -155,7 +88,7 @@ function associationCheck(
  * The live checks of `aio commerce app doctor`: a workspace is selected, aio is logged in, the
  * workspace is associated, with `instanceFlag` when given, and the app is installed.
  */
-export async function diagnoseLive(instanceFlag: string | undefined) {
+export async function diagnoseLive(instanceFlag: URL | undefined) {
   let workspace: Workspace;
 
   try {
@@ -163,10 +96,10 @@ export async function diagnoseLive(instanceFlag: string | undefined) {
   } catch (error) {
     return {
       checks: [
-        failed("workspace", error),
-        skipped("login"),
-        skipped("association"),
-        skipped("lifecycle"),
+        failedCheck("workspace", "live", error),
+        skippedCheck("login", "live"),
+        skippedCheck("association", "live"),
+        skippedCheck("lifecycle", "live"),
       ],
       error,
     } satisfies LiveDiagnosis;
@@ -181,8 +114,10 @@ export async function diagnoseLive(instanceFlag: string | undefined) {
     },
   ];
 
+  const getToken = createTokenReader();
+
   try {
-    await createTokenReader()();
+    await getToken();
 
     checks.push({
       message: "aio is logged in.",
@@ -194,9 +129,9 @@ export async function diagnoseLive(instanceFlag: string | undefined) {
     return {
       checks: [
         ...checks,
-        failed("login", error),
-        skipped("association"),
-        skipped("lifecycle"),
+        failedCheck("login", "live", error),
+        skippedCheck("association", "live"),
+        skippedCheck("lifecycle", "live"),
       ],
       error,
     } satisfies LiveDiagnosis;
@@ -205,10 +140,14 @@ export async function diagnoseLive(instanceFlag: string | undefined) {
   let association: Association | null;
 
   try {
-    association = await findAssociation(workspace);
+    association = await findAssociation(workspace, getToken);
   } catch (error) {
     return {
-      checks: [...checks, failed("association", error), skipped("lifecycle")],
+      checks: [
+        ...checks,
+        failedCheck("association", "live", error),
+        skippedCheck("lifecycle", "live"),
+      ],
       error,
     } satisfies LiveDiagnosis;
   }
@@ -219,13 +158,13 @@ export async function diagnoseLive(instanceFlag: string | undefined) {
       checks: [
         ...checks,
         {
-          message: "The workspace is not associated with a Commerce instance.",
+          message: NOT_ASSOCIATED.message,
           name: "association",
-          remediation: ASSOCIATE_REMEDIATION,
+          remediation: NOT_ASSOCIATED.hint,
           scope: "live",
           status: "fail",
         },
-        skipped("lifecycle"),
+        skippedCheck("lifecycle", "live"),
       ],
     } satisfies LiveDiagnosis;
   }
@@ -245,7 +184,7 @@ export async function diagnoseLive(instanceFlag: string | undefined) {
   } catch (error) {
     return {
       association,
-      checks: [...checks, failed("lifecycle", error)],
+      checks: [...checks, failedCheck("lifecycle", "live", error)],
       error,
     } satisfies LiveDiagnosis;
   }

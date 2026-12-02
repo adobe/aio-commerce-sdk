@@ -10,70 +10,181 @@
  * governing permissions and limitations under the License.
  */
 
-import { HTTP_NOT_FOUND } from "@adobe/aio-commerce-lib-core/responses";
-import { CamsClientError } from "@aio-commerce-sdk/cams-client";
+import {
+  DEFAULT_MAX_CONSECUTIVE_FAILURES,
+  isRunFinished,
+} from "@aio-commerce-sdk/cams-client";
 import {
   getTempLogPath,
   spawnDetached,
 } from "@aio-commerce-sdk/scripting-utils/process";
 import { Errors } from "@oclif/core";
 
-import { BaseCommand } from "#base/command";
 import { CommandError, ExitCode } from "#base/error";
-import { ASSOCIATE_FIRST_HINT } from "#cams/association";
+import { ASSOCIATE_HINT, NOT_ASSOCIATED } from "#cams/association";
 import { createLineProgress, createLiveProgress } from "#cams/progress";
 import { log } from "#output/log";
 import { isLiveTerminal } from "#output/prompts";
 import { formatList, runStatus, value } from "#output/style";
 
 import type {
+  CamsInstanceApiClient,
+  EXTENSION_STATUSES,
   Extension,
-  FollowRunOptions,
-  PlanPreview,
+  ExtensionDeletionOutcome,
+  InstallationStartOutcome,
+  LIFECYCLE_OPERATIONS,
   Refusal,
   RunStatus,
+  UninstallationStartOutcome,
+  UpgradeStartOutcome,
 } from "@aio-commerce-sdk/cams-client";
-import type { Command } from "@oclif/core";
 import type { Association } from "#cams/association";
 import type { RunProgress } from "#cams/progress";
+import type { Check } from "#diagnostics/checks";
 
 /** A lifecycle operation of an app, as CAMS names it. */
-export type Operation = "install" | "uninstall" | "upgrade";
+export type Operation = (typeof LIFECYCLE_OPERATIONS)[number];
 
-const OPERATIONS = {
+type ExtensionStatus = (typeof EXTENSION_STATUSES)[number];
+
+/** Each operation's command, its noun, its status while it runs, and the CAMS calls for it. */
+export const OPERATIONS = {
   install: {
     command: "aio commerce app install",
+    followRun: "followInstallationRun",
+    getRun: "getInstallationRun",
     noun: "installation",
+    preview: "previewInstallation",
     runningStatus: "INSTALLING",
+    start: "startInstallation",
   },
   uninstall: {
     command: "aio commerce app unassociate",
+    followRun: "followUninstallationRun",
+    getRun: "getUninstallationRun",
     noun: "uninstallation",
+    preview: "previewUninstallation",
     runningStatus: "UNINSTALLING",
+    start: "startUninstallation",
   },
   upgrade: {
     command: "aio commerce app upgrade",
+    followRun: "followUpgradeRun",
+    getRun: "getUpgradeRun",
     noun: "upgrade",
+    preview: "previewUpgrade",
     runningStatus: "UPGRADING",
+    start: "startUpgrade",
   },
-} as const;
+} as const satisfies Record<
+  Operation,
+  Record<
+    "followRun" | "getRun" | "preview" | "start",
+    keyof CamsInstanceApiClient
+  > & { command: string; noun: string; runningStatus: ExtensionStatus }
+>;
+
+/** What to do when the app needs to be installed. */
+export const INSTALL_HINT = "Run `aio commerce app install`.";
+
+/** What each status of an extension means: whether its app is installed, and how `doctor` reports it. */
+export const EXTENSION_STATES: Record<
+  ExtensionStatus,
+  {
+    check: Pick<Check, "message" | "remediation" | "status">;
+    installed: boolean;
+  }
+> = {
+  ASSOCIATED: {
+    check: {
+      message: "The app is not installed.",
+      remediation: INSTALL_HINT,
+      status: "warn",
+    },
+    installed: false,
+  },
+  INSTALLED: {
+    check: { message: "The app is installed.", status: "pass" },
+    installed: true,
+  },
+  INSTALLING: {
+    check: {
+      message: "An installation is in progress.",
+      remediation: "Run `aio commerce app install status --follow`.",
+      status: "warn",
+    },
+    installed: false,
+  },
+  PARTIALLY_INSTALLED: {
+    check: {
+      message: "The last installation or uninstallation failed.",
+      remediation:
+        "Run `aio commerce app install` or `aio commerce app unassociate` to try again.",
+      status: "fail",
+    },
+    installed: false,
+  },
+  UNASSOCIATED: {
+    check: {
+      message: "The association was removed.",
+      remediation: ASSOCIATE_HINT,
+      status: "fail",
+    },
+    installed: false,
+  },
+  UNINSTALLED: {
+    check: {
+      message: "The app is not installed.",
+      remediation: INSTALL_HINT,
+      status: "warn",
+    },
+    installed: false,
+  },
+  UNINSTALLING: {
+    check: {
+      message: "An uninstallation is in progress.",
+      remediation: "Run `aio commerce app unassociate status --follow`.",
+      status: "warn",
+    },
+    installed: false,
+  },
+  UPGRADE_AVAILABLE: {
+    check: {
+      message: "The app is installed, and an upgrade is available.",
+      remediation:
+        "Run `aio commerce app upgrade preview`, then `aio commerce app upgrade`.",
+      status: "warn",
+    },
+    installed: true,
+  },
+  UPGRADE_FAILED: {
+    check: {
+      message: "The last upgrade failed.",
+      remediation: "Run `aio commerce app upgrade` to try again.",
+      status: "fail",
+    },
+    installed: false,
+  },
+  UPGRADE_SUCCEEDED: {
+    check: { message: "The app is installed.", status: "pass" },
+    installed: true,
+  },
+  UPGRADING: {
+    check: {
+      message: "An upgrade is in progress.",
+      remediation: "Run `aio commerce app upgrade status --follow`.",
+      status: "warn",
+    },
+    installed: true,
+  },
+};
 
 const TIMED_OUT = Symbol("timed-out");
 
-/** How many syncs in a row may fail before a command stops following a run. */
-const MAX_CONSECUTIVE_FAILURES = 10;
-
 const INTERRUPTED = Symbol("interrupted");
 
-/** The command of the operation, such as `aio commerce app install`. */
-function operationCommand(operation: Operation) {
-  return OPERATIONS[operation].command;
-}
-
-/** Whether the run will not change anymore. */
-export function isRunFinished(run: RunStatus) {
-  return run.status === "succeeded" || run.status === "failed";
-}
+const SENTENCE_END = /[.!?]$/u;
 
 /** One sentence about the state of a run, such as "The installation run run-1 is in-progress." */
 export function describeRun(operation: Operation, run: RunStatus) {
@@ -91,99 +202,108 @@ export function runFailedError(operation: Operation, run: RunStatus) {
   });
 }
 
-/** The hint of a refusal that installing the app fixes. */
-const INSTALL_FIRST_HINT = "Run `aio commerce app install` first.";
+/** A refusal that CAMS or the app answers to a lifecycle call. */
+type LifecycleRefusal = Extract<
+  | ExtensionDeletionOutcome
+  | InstallationStartOutcome
+  | UninstallationStartOutcome
+  | UpgradeStartOutcome,
+  { message: string }
+>;
 
-/** The remediation of a check that installing the app fixes. */
-export const INSTALL_REMEDIATION = "Run `aio commerce app install`.";
-
-const REFUSAL_HINTS = new Map<string, (operation: Operation) => string>([
-  [
-    "in-progress",
-    (operation) =>
-      `Another run is in progress. Wait for it to end, then run \`${operationCommand(operation)}\` again.`,
-  ],
-  ["not-associated", () => ASSOCIATE_FIRST_HINT],
-  ["not-installed", () => INSTALL_FIRST_HINT],
-  [
-    "stale-plan",
-    (operation) =>
-      `Run \`${operationCommand(operation)} preview\` again and start the new plan.`,
-  ],
-  [
-    "upgrade-conflict",
-    () =>
-      "Another upgrade is running. Follow it with `aio commerce app upgrade status --follow`.",
-  ],
-]);
+/**
+ * What each refusal of a lifecycle call tells the user, when CAMS gives no message or a command
+ * reports the refusal as the app's state, and what to do next.
+ */
+export const REFUSALS = {
+  "already-current": (operation: Operation) => ({
+    message:
+      operation === "install"
+        ? "The app is already installed."
+        : "The app is already up to date.",
+  }),
+  "in-progress": (operation: Operation) => ({
+    hint: `Wait for it to end, then run \`${OPERATIONS[operation].command}\` again.`,
+    message: "Another run is in progress.",
+  }),
+  "missing-required-configuration": () => ({}),
+  "not-associated": () => NOT_ASSOCIATED,
+  "not-installable": () => ({
+    hint: "Run `aio commerce app doctor` to see what the app needs.",
+    message: "The app can't be installed.",
+  }),
+  "not-installed": () => ({
+    hint: INSTALL_HINT,
+    message: "The app is not installed on the Commerce instance.",
+  }),
+  "nothing-to-uninstall": () => ({}),
+  "plan-blocked": () => ({}),
+  "stale-plan": (operation: Operation) => ({
+    hint: `Run \`${OPERATIONS[operation].command} preview\` again and start the new plan.`,
+  }),
+  "uninstall-required": () => ({}),
+  "upgrade-conflict": () => ({
+    hint: "Follow it with `aio commerce app upgrade status --follow`.",
+    message:
+      "Another upgrade of this app is in progress or an automatic upgrade is pending.",
+  }),
+} satisfies Record<
+  LifecycleRefusal["kind"],
+  (operation: Operation) => { hint?: string; message?: string }
+>;
 
 /** The error of a CAMS refusal: its code passes through, with a hint about what to do next. */
-export function refusalError(operation: Operation, refusal: Refusal<string>) {
-  // SAFETY: cams-client parsed the issues of a plan-blocked refusal with its PlanningIssueSchema.
-  const blocking =
-    "issues" in refusal && Array.isArray(refusal.issues)
-      ? (refusal.issues as { blocking: boolean; message: string }[])
-          .filter((issue) => issue.blocking)
-          .map((issue) => issue.message)
-      : [];
+export function refusalError(operation: Operation, refusal: LifecycleRefusal) {
+  const text: { hint?: string; message?: string } =
+    REFUSALS[refusal.kind](operation);
 
-  const details = blocking.length > 0 ? [formatList(blocking)] : [];
+  let details: string | undefined;
 
-  const fields =
-    "fields" in refusal &&
-    Array.isArray(refusal.fields) &&
-    refusal.fields.length > 0
-      ? [`Set these configuration fields first: ${refusal.fields.join(", ")}.`]
-      : [];
+  switch (refusal.kind) {
+    case "plan-blocked": {
+      const blocking = refusal.issues
+        .filter((issue) => issue.blocking)
+        .map((issue) => issue.message);
 
-  const hint = [
-    ...details,
-    ...fields,
-    REFUSAL_HINTS.get(refusal.kind)?.(operation),
-  ].filter(Boolean);
+      details = blocking.length > 0 ? formatList(blocking) : undefined;
+      break;
+    }
+
+    case "missing-required-configuration": {
+      details =
+        refusal.fields.length > 0
+          ? `Set these configuration fields first: ${refusal.fields.join(", ")}.`
+          : undefined;
+      break;
+    }
+
+    default: {
+      break;
+    }
+  }
+
+  const hint = [details, text.hint].filter(Boolean).join("\n");
 
   return new CommandError({
     code: { passthrough: refusal.kind },
-    hint: hint.length > 0 ? hint.join("\n") : undefined,
+    hint: hint || undefined,
     message:
       refusal.message ||
+      text.message ||
       `The ${OPERATIONS[operation].noun} was refused with ${refusal.kind}.`,
   });
 }
 
+/** Reads a run of the operation. */
 async function getRun(
   association: Association,
   operation: Operation,
   runId: string,
 ) {
-  const params = { extensionId: association.extensionId, runId };
-  const { client } = association;
-
-  if (operation === "install") {
-    return await client.getInstallationRun(params);
-  }
-
-  return operation === "upgrade"
-    ? await client.getUpgradeRun(params)
-    : await client.getUninstallationRun(params);
-}
-
-function syncUntilFinished(
-  association: Association,
-  operation: Operation,
-  runId: string,
-  options: FollowRunOptions,
-) {
-  const params = { extensionId: association.extensionId, runId };
-  const { client } = association;
-
-  if (operation === "install") {
-    return client.followInstallationRun(params, options);
-  }
-
-  return operation === "upgrade"
-    ? client.followUpgradeRun(params, options)
-    : client.followUninstallationRun(params, options);
+  return await association.client[OPERATIONS[operation].getRun]({
+    extensionId: association.extensionId,
+    runId,
+  });
 }
 
 /** The extension's status history, oldest entry first. */
@@ -198,11 +318,23 @@ export function newestStatusEntry(extension: Extension) {
   return statusHistory(extension).at(-1);
 }
 
-/** The id of the newest run of the operation in the extension's status history. */
-export function newestRunIdInHistory(
-  extension: Extension,
+/**
+ * The id of the newest run of the operation: CAMS's latest upgrade run, or for installations and
+ * uninstallations the newest run in the extension's status history.
+ */
+export async function latestRunId(
+  association: Association,
   operation: Operation,
+  extension: Extension,
 ) {
+  if (operation === "upgrade") {
+    const run = await association.client.getLatestUpgradeRun({
+      extensionId: association.extensionId,
+    });
+
+    return run?.id;
+  }
+
   const { runningStatus } = OPERATIONS[operation];
 
   return statusHistory(extension).findLast(
@@ -211,8 +343,7 @@ export function newestRunIdInHistory(
 }
 
 /**
- * Reads the newest run of the operation without changing anything: CAMS's latest upgrade run, or
- * for installations and uninstallations the newest run in the extension's status history.
+ * Reads the newest run of the operation without changing anything.
  * @returns The run, or `null` when there is none.
  */
 async function findLatestRun(association: Association, operation: Operation) {
@@ -222,9 +353,11 @@ async function findLatestRun(association: Association, operation: Operation) {
     return await client.getLatestUpgradeRun({ extensionId });
   }
 
-  const extension = await client.getExtensionById({ extensionId });
-
-  const runId = newestRunIdInHistory(extension, operation);
+  const runId = await latestRunId(
+    association,
+    operation,
+    await client.getExtensionById({ extensionId }),
+  );
 
   return runId ? await getRun(association, operation, runId) : null;
 }
@@ -246,28 +379,13 @@ export async function readRun(
     throw new CommandError({
       code: "run-not-found",
       exitCode: ExitCode.NotFound,
-      hint: `Start one with \`${operationCommand(operation)}\`.`,
+      hint: `Start one with \`${OPERATIONS[operation].command}\`.`,
       message: `The app has no ${OPERATIONS[operation].noun} run.`,
     });
   }
 
   return run;
 }
-
-const SENTENCE_END = /[.!?]$/u;
-
-/** The text with a period at its end, unless it already ends a sentence. */
-function asSentence(text: string) {
-  return SENTENCE_END.test(text) ? text : `${text}.`;
-}
-
-/** The statuses of an extension whose app is installed and in a working state. */
-const INSTALLED_STATUSES = new Set<string>([
-  "INSTALLED",
-  "UPGRADE_AVAILABLE",
-  "UPGRADE_SUCCEEDED",
-  "UPGRADING",
-]);
 
 /**
  * Reads the extension after CAMS refused an installation with `not-installable`, which it answers
@@ -285,14 +403,18 @@ export async function confirmInstalled(
     extensionId: association.extensionId,
   });
 
-  if (currentStatus && INSTALLED_STATUSES.has(currentStatus)) {
+  if (currentStatus && EXTENSION_STATES[currentStatus].installed) {
     return { kind: "already-installed" as const, status: currentStatus };
   }
 
+  const text = REFUSALS[refusal.kind]();
+  const message = refusal.message || text.message;
+  const sentence = SENTENCE_END.test(message) ? message : `${message}.`;
+
   throw new CommandError({
     code: refusal.kind,
-    hint: "Run `aio commerce app doctor` to see what the app needs.",
-    message: `${asSentence(refusal.message || "The app can't be installed")} Its status is ${currentStatus ?? "unknown"}.`,
+    hint: text.hint,
+    message: `${sentence} Its status is ${currentStatus ?? "unknown"}.`,
   });
 }
 
@@ -305,14 +427,15 @@ export async function adoptRunInProgress(
   operation: Operation,
   refusal: Refusal<"in-progress" | "upgrade-conflict">,
 ) {
-  const named = "run" in refusal ? refusal.run : null;
   let run: RunStatus | null;
 
   try {
-    run = named ?? (await findLatestRun(association, operation));
+    run =
+      (refusal.kind === "in-progress" ? refusal.run : null) ??
+      (await findLatestRun(association, operation));
   } catch (error) {
     // An older app no longer reports a run that the status history names.
-    if (error instanceof CamsClientError && error.status === HTTP_NOT_FOUND) {
+    if (error instanceof CommandError && error.exitCode === ExitCode.NotFound) {
       throw refusalError(operation, refusal);
     }
 
@@ -342,7 +465,7 @@ export async function followRun(options: {
 }) {
   const {
     association,
-    maxConsecutiveFailures = MAX_CONSECUTIVE_FAILURES,
+    maxConsecutiveFailures = DEFAULT_MAX_CONSECUTIVE_FAILURES,
     operation,
     progress,
     timeoutMs,
@@ -369,15 +492,18 @@ export async function followRun(options: {
   progress?.update(latest);
 
   try {
-    const runs = syncUntilFinished(association, operation, latest.id, {
-      maxConsecutiveFailures,
-      onRetry: (error) => {
-        failures += 1;
+    const runs = association.client[OPERATIONS[operation].followRun](
+      { extensionId: association.extensionId, runId: latest.id },
+      {
+        maxConsecutiveFailures,
+        onRetry: (error) => {
+          failures += 1;
 
-        progress?.retry(error, failures, maxConsecutiveFailures);
+          progress?.retry(error, failures, maxConsecutiveFailures);
+        },
+        signal: controller.signal,
       },
-      signal: controller.signal,
-    });
+    );
 
     for await (const run of runs) {
       failures = 0;
@@ -410,19 +536,16 @@ export async function followRun(options: {
   }
 }
 
-/** Prints the title of a run in the progress of a command. */
-function runTitle(operation: Operation) {
-  return (run: RunStatus) => describeRun(operation, run);
-}
-
 /**
  * The progress of a followed run for people: redrawn in place on a terminal, line by line in CI or
  * when the output is not a terminal.
  */
 export function createProgress(operation: Operation) {
+  const title = (run: RunStatus) => describeRun(operation, run);
+
   return isLiveTerminal()
-    ? createLiveProgress(runTitle(operation))
-    : createLineProgress(runTitle(operation), (line) => {
+    ? createLiveProgress(title)
+    : createLineProgress(title, (line) => {
         log.message(line, { spacing: 0 });
       });
 }
@@ -484,143 +607,6 @@ export async function removeAssociation(association: Association) {
 
     default: {
       throw refusalError("uninstall", deletion);
-    }
-  }
-}
-
-/** Base of the commands that start or read lifecycle runs. */
-export abstract class LifecycleCommand<
-  T extends typeof Command,
-> extends BaseCommand<T> {
-  /**
-   * Prints a run and returns it as the command's result. With `follow`, it first follows the run
-   * until it ends, and exits with 4 when the timeout passes.
-   *
-   * @param kind - How the command got the run, such as `started`, used as the result's `kind`
-   * unless the command followed the run to its end.
-   * @throws A {@link CommandError} If the run failed.
-   */
-  protected async settleRun(options: {
-    association: Association;
-    follow: boolean;
-    kind: string;
-    operation: Operation;
-    run: RunStatus;
-    timeoutMs: number;
-  }) {
-    const { association, follow, operation, timeoutMs } = options;
-    let { kind, run } = options;
-
-    const afterProgressLines =
-      follow && !isRunFinished(run) && !this.jsonEnabled() && !isLiveTerminal();
-
-    if (follow && !isRunFinished(run)) {
-      const followed = await followRun({
-        association,
-        operation,
-        progress: this.jsonEnabled() ? undefined : createProgress(operation),
-        run,
-        timeoutMs,
-      });
-
-      ({ run } = followed);
-
-      kind = run.status;
-
-      if (followed.timedOut) {
-        this.exitNotReady(
-          { kind, run },
-          `${describeRun(operation, run)} The timeout passed before it ended.`,
-          `Run \`${operationCommand(operation)} status ${run.id} --follow\` to keep following it.`,
-        );
-      }
-    }
-
-    if (run.status === "failed") {
-      throw runFailedError(operation, run);
-    }
-
-    if (run.status === "succeeded") {
-      this.report(
-        describeRun(operation, run),
-        "success",
-        afterProgressLines ? { spacing: 0 } : undefined,
-      );
-    } else {
-      this.report(
-        `${describeRun(operation, run)}\nFollow it with \`${operationCommand(operation)} status ${run.id} --follow\`.`,
-      );
-    }
-
-    return { kind, run };
-  }
-
-  /**
-   * Prints a run that a start began or adopted, and returns it as the command's result. It leaves
-   * the watcher behind to follow the run after the command ends, and with `follow` it waits for
-   * the end first.
-   *
-   * @param afterPlan - Whether the command just printed the plan, which the line about the
-   * watcher continues.
-   * @throws A {@link CommandError} If the run failed.
-   */
-  protected async settleStartedRun(options: {
-    afterPlan: boolean;
-    association: Association;
-    follow: boolean;
-    kind: string;
-    operation: Operation;
-    run: RunStatus;
-    timeoutMs: number;
-  }) {
-    const { follow, operation, run } = options;
-
-    const watcherLog = isRunFinished(run)
-      ? undefined
-      : startWatcher(operation, run.id);
-
-    if (watcherLog) {
-      this.logger.debug(`The watcher logs to ${watcherLog}`);
-    }
-
-    if (!(follow || isRunFinished(run))) {
-      this.report(
-        watcherLog
-          ? `A background process follows the run. Its log is ${watcherLog}.`
-          : "Nothing follows the run in the background. Add --follow to wait for it.",
-        "info",
-        { spacing: options.afterPlan ? 0 : undefined },
-      );
-    }
-
-    const result = await this.settleRun(options);
-
-    return watcherLog ? { ...result, watcherLog } : result;
-  }
-
-  /** Prints a plan for review, unless `--json` is on. */
-  protected reportPlan(preview: PlanPreview) {
-    if (this.jsonEnabled()) {
-      return;
-    }
-
-    const { plan } = preview;
-    const versions = [plan.sourceVersion, plan.targetVersion]
-      .filter(Boolean)
-      .map((version) => value(String(version)));
-
-    log.info(
-      `Plan ${value(plan.id)}: ${[plan.operation, ...versions].join(", ")}.`,
-    );
-
-    for (const issue of plan.issues) {
-      const line = `${issue.blocking ? "Blocking: " : ""}${issue.message}`;
-
-      if (issue.blocking) {
-        log.error(line, { spacing: 0 });
-      } else {
-        log.warn(line, { spacing: 0 });
-      }
     }
   }
 }

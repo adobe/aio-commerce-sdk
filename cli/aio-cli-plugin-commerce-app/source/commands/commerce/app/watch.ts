@@ -11,10 +11,16 @@
  */
 
 import {
+  isRunFinished,
+  LIFECYCLE_OPERATIONS,
+} from "@aio-commerce-sdk/cams-client";
+import { parseOrThrow } from "@aio-commerce-sdk/common-utils/valibot";
+import {
   OWNER_PID_ENV,
   waitForOwnerExit,
 } from "@aio-commerce-sdk/scripting-utils/process";
 import { Args } from "@oclif/core";
+import * as v from "valibot";
 
 import { createTokenReader } from "#aio/auth";
 import { readWorkspace } from "#aio/config";
@@ -23,7 +29,6 @@ import { findAssociation } from "#cams/association";
 import {
   describeRun,
   followRun,
-  isRunFinished,
   newestStatusEntry,
   readRun,
   removeAssociation,
@@ -31,8 +36,6 @@ import {
 } from "#cams/lifecycle";
 import { createLineProgress } from "#cams/progress";
 import { log as outputLog } from "#output/log";
-
-import type { Operation } from "#cams/lifecycle";
 
 /** How long the watcher waits for a token. It has no terminal to answer a login. */
 const TOKEN_TIMEOUT_MS = 30_000;
@@ -55,16 +58,16 @@ export default class Watch extends BaseCommand<typeof Watch> {
     "The lifecycle commands start it. It waits until the command that started it ends, then syncs the run until it ends, and for an uninstallation removes the association.";
 
   public static override args = {
-    operation: Args.string({
-      options: ["install", "uninstall", "upgrade"],
-      required: true,
-    }),
+    operation: Args.custom({
+      options: [...LIFECYCLE_OPERATIONS],
+      parse: async (input) =>
+        parseOrThrow(v.picklist(LIFECYCLE_OPERATIONS), input),
+    })({ required: true }),
     "run-id": Args.string({ required: true }),
   };
 
   public async run() {
-    // SAFETY: the options of the operation argument are the operations.
-    const operation = this.args.operation as Operation;
+    const { operation } = this.args;
     const runId = this.args["run-id"];
 
     if (process.env[OWNER_PID_ENV]) {

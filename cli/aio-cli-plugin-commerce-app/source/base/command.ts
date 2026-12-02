@@ -13,12 +13,9 @@
 import { stripVTControlCharacters } from "node:util";
 
 import { stringifyError } from "@adobe/aio-commerce-lib-core/error";
-import { HTTP_NOT_FOUND } from "@adobe/aio-commerce-lib-core/responses";
-import { CamsClientError } from "@aio-commerce-sdk/cams-client";
 import { Command, Errors, Flags } from "@oclif/core";
 import { Logger } from "tslog";
 
-import { LOGIN_HINT } from "#aio/auth";
 import { CommandError, ExitCode } from "#base/error";
 import { log } from "#output/log";
 import { ENCRYPTION_KEY_ENV_VAR } from "#project/encryption-key";
@@ -33,56 +30,6 @@ type CommandFlags<T extends typeof Command> = Interfaces.InferredFlags<
 >;
 
 type CommandArgs<T extends typeof Command> = Interfaces.InferredArgs<T["args"]>;
-
-const COMMERCE_ACCESS_HINTS = new Map([
-  [
-    "paas",
-    "Create the credential's technical account as an admin user in the Commerce instance, with the permissions the app needs.",
-  ],
-  [
-    "saas",
-    "Add the Adobe Commerce as a Cloud Service API to the credential and assign it a profile for the Commerce instance.",
-  ],
-]);
-
-const CAMS_HINTS = new Map([
-  [
-    "commerce-access-denied",
-    "On SaaS, add the Adobe Commerce as a Cloud Service API to the credential and assign it a profile for the instance. On PaaS, create its technical account as an admin user in the instance.",
-  ],
-  ["invalid-token", LOGIN_HINT],
-  [
-    "project-access-denied",
-    "Add the I/O Management API to the workspace credential.",
-  ],
-]);
-
-/** The error of a failed call to CAMS. CAMS codes pass through, and a missing resource exits with 3. */
-function fromCamsError(error: CamsClientError) {
-  const accessHint =
-    error.code === "commerce-access-denied" && error.commerceEnv !== undefined
-      ? COMMERCE_ACCESS_HINTS.get(error.commerceEnv)
-      : undefined;
-
-  const hint =
-    accessHint ??
-    (error.code === undefined ? undefined : CAMS_HINTS.get(error.code)) ??
-    (error.retryable ? "Try again in a moment." : undefined);
-
-  return new CommandError(
-    {
-      code:
-        error.code === undefined
-          ? "cams-request-failed"
-          : { passthrough: error.code },
-      exitCode:
-        error.status === HTTP_NOT_FOUND ? ExitCode.NotFound : ExitCode.Failed,
-      hint,
-      message: error.message,
-    },
-    { cause: error },
-  );
-}
 
 const SECRET_KEYS = [
   "accessToken",
@@ -114,31 +61,12 @@ function createLogger(enabled: boolean) {
   return logger;
 }
 
-/** Finds a {@link CommandError} in the error and its causes, else turns the first {@link CamsClientError} into one. */
-function findKnownError(error: unknown) {
-  const chain: Error[] = [];
-
-  for (let current = error; current instanceof Error; current = current.cause) {
-    chain.push(current);
-  }
-
-  const commandError = chain.find((item) => item instanceof CommandError);
-
-  if (commandError) {
-    return commandError;
-  }
-
-  const camsError = chain.find((item) => item instanceof CamsClientError);
-
-  return camsError && fromCamsError(camsError);
-}
-
-/** Turns any error into the {@link CommandError} that the command reports. */
+/** Turns any error into the {@link CommandError} that the command reports: the first one in the error and its causes, else `unexpected-error`. */
 export function toCommandError(error: unknown) {
-  const known = findKnownError(error);
-
-  if (known) {
-    return known;
+  for (let current = error; current instanceof Error; current = current.cause) {
+    if (current instanceof CommandError) {
+      return current;
+    }
   }
 
   return new CommandError({
@@ -237,20 +165,6 @@ export abstract class BaseCommand<T extends typeof Command> extends Command {
     if (!this.jsonEnabled()) {
       log[level](message, options);
     }
-  }
-
-  /**
-   * Ends the command with exit code 4 because the operation did not finish in time. It prints the
-   * latest state, which is the `result` under `--json`, and what to run to continue.
-   */
-  protected exitNotReady(result: object, message: string, hint: string): never {
-    if (this.jsonEnabled()) {
-      this.logJson(result);
-    } else {
-      log.warn(`${message}\n${hint}`, { output: process.stderr });
-    }
-
-    return this.exit(ExitCode.NotReady);
   }
 
   // biome-ignore lint/style/useThisInClassMethods: overrides oclif's instance method.

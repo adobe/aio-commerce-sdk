@@ -21,7 +21,7 @@ import { readWorkspace } from "#aio/config";
 import { runAioProcess } from "#aio/process";
 import { toCommandError } from "#base/command";
 import { CommandError, errorCode } from "#base/error";
-import { newestRunIdInHistory } from "#cams/lifecycle";
+import { latestRunId } from "#cams/lifecycle";
 import { localChecks } from "#diagnostics/checks";
 import { diagnoseLive } from "#diagnostics/live-checks";
 import { readAppConfigWithAnyLibApp } from "#project/lib-app";
@@ -310,20 +310,18 @@ async function readCams({ association, error, extension }: LiveDiagnosis) {
     return unknown(error);
   }
 
-  const { client, extensionId, instance } = association;
-
-  const upgrade = await readFact(
-    async () => await client.getLatestUpgradeRun({ extensionId }),
-  );
+  const { extensionId, instance } = association;
 
   return {
     associated: true as const,
     extensionId,
     instance,
     latestRuns: {
-      install: newestRunIdInHistory(extension, "install"),
-      uninstall: newestRunIdInHistory(extension, "uninstall"),
-      upgrade: isUnknown(upgrade) ? upgrade : upgrade?.id,
+      install: await latestRunId(association, "install", extension),
+      uninstall: await latestRunId(association, "uninstall", extension),
+      upgrade: await readFact(
+        async () => await latestRunId(association, "upgrade", extension),
+      ),
     },
     status: extension.currentStatus,
     version: extension.currentVersion,

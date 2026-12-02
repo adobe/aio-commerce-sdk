@@ -10,53 +10,14 @@
  * governing permissions and limitations under the License.
  */
 
-import { Args } from "@oclif/core";
+import { RunStatusCommand } from "#cams/lifecycle-commands";
 
-import { readWorkspace } from "#aio/config";
-import { associatedInstanceFlag, followFlags } from "#base/flags";
-import { assertAssociatedInstance, findAssociation } from "#cams/association";
-import { LifecycleCommand, readRun } from "#cams/lifecycle";
-
-export default class UnassociateStatus extends LifecycleCommand<
-  typeof UnassociateStatus
-> {
+export default class UnassociateStatus extends RunStatusCommand {
   public static override summary =
     "Show the uninstallation run of an unassociation.";
 
   public static override description =
     "Reads RUN-ID, else the newest uninstallation run, without changing anything. With --follow, it syncs the run until it ends. Once the association is removed there is no run to read, and the command reports the workspace as unassociated with exit code 0.";
 
-  public static override enableJsonFlag = true;
-
-  public static override args = {
-    "run-id": Args.string({ description: "The run to show." }),
-  };
-
-  public static override flags = {
-    ...followFlags,
-    instance: associatedInstanceFlag,
-  };
-
-  public async run() {
-    const association = await findAssociation(readWorkspace());
-
-    if (!association) {
-      this.report("The workspace is not associated with a Commerce instance.");
-
-      return { kind: "unassociated" as const };
-    }
-
-    assertAssociatedInstance(association, this.flags.instance);
-
-    const run = await readRun(association, "uninstall", this.args["run-id"]);
-
-    return await this.settleRun({
-      association,
-      follow: this.flags.follow,
-      kind: run.status,
-      operation: "uninstall",
-      run,
-      timeoutMs: this.flags.timeout,
-    });
-  }
+  protected readonly operation = "uninstall";
 }

@@ -13,9 +13,7 @@
 import { clearScreenDown, moveCursor } from "node:readline";
 import { stripVTControlCharacters } from "node:util";
 
-import { unicodeOr } from "@clack/prompts";
-
-import { runStatus } from "#output/style";
+import { RUN_STATUS_STYLES, runStatus } from "#output/style";
 
 import type { CamsClientError, RunStatus } from "@aio-commerce-sdk/cams-client";
 
@@ -31,13 +29,6 @@ export type RunProgress = {
 };
 
 const HEARTBEAT_MS = 30_000;
-
-const STATUS_SYMBOLS: Record<RunStep["status"], string> = {
-  failed: unicodeOr("✖", "x"),
-  "in-progress": unicodeOr("◐", "~"),
-  pending: unicodeOr("○", "-"),
-  succeeded: unicodeOr("✔", "+"),
-};
 
 function stepLabel(step: RunStep) {
   return step.meta.label || step.name;
@@ -56,7 +47,7 @@ function flattenSteps(step: RunStep, depth = 0) {
 function renderStepTree(run: RunStatus) {
   return flattenSteps(run.step).map(
     ({ depth, step }) =>
-      `${"  ".repeat(depth)}${runStatus(step.status, STATUS_SYMBOLS[step.status])} ${stepLabel(step)}`,
+      `${"  ".repeat(depth)}${runStatus(step.status, RUN_STATUS_STYLES[step.status].symbol)} ${stepLabel(step)}`,
   );
 }
 

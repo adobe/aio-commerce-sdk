@@ -10,23 +10,15 @@
  * governing permissions and limitations under the License.
  */
 
-import { COMMERCE_ENVS } from "@adobe/aio-commerce-lib-core/commerce";
-import { Flags } from "@oclif/core";
-
-import { readDefaultInstance, readWorkspace } from "#aio/config";
+import { readWorkspace } from "#aio/config";
+import { instanceFlags, selectInstance } from "#aio/instance";
 import { BaseCommand } from "#base/command";
-import { CommandError, ExitCode } from "#base/error";
+import { CommandError } from "#base/error";
 import { dryRunFlag } from "#base/flags";
-import { createCamsClients, normalizeBaseUrl } from "#cams/association";
+import { createCamsClients } from "#cams/client";
 import { value } from "#output/style";
 
-import type {
-  AssociationPreview,
-  CommerceInstance,
-} from "@aio-commerce-sdk/cams-client";
-
-const UNASSOCIATE_HINT =
-  "Run `aio commerce app unassociate` first, then associate the app again.";
+import type { CommerceInstance } from "@aio-commerce-sdk/cams-client";
 
 export default class Associate extends BaseCommand<typeof Associate> {
   public static override summary =
@@ -39,21 +31,12 @@ export default class Associate extends BaseCommand<typeof Associate> {
 
   public static override flags = {
     "dry-run": dryRunFlag,
-    instance: Flags.url({
-      dependsOn: ["instance-env"],
-      description: "Base URL of the Commerce instance.",
-      helpValue: "<base-url>",
-    }),
-    "instance-env": Flags.option({
-      dependsOn: ["instance"],
-      description: "Deployment type of the instance that --instance names.",
-      options: COMMERCE_ENVS,
-    })(),
+    ...instanceFlags,
   };
 
   public async run() {
     const workspace = readWorkspace();
-    const instance = this.selectInstance();
+    const instance = selectInstance(this.flags);
     const client = createCamsClients(workspace).forInstance(instance);
 
     const params = {
@@ -64,23 +47,21 @@ export default class Associate extends BaseCommand<typeof Associate> {
     if (this.flags["dry-run"]) {
       const preview = await client.previewAssociation(params);
 
-      if (!preview.canAssociate) {
-        return this.alreadyAssociatedOrFail(preview);
+      if (preview.canAssociate) {
+        return this.reportDryRun(workspace.orgId, instance);
       }
 
-      return this.reportDryRun(workspace.orgId, instance);
+      if (preview.reasonCode === "duplicate-association") {
+        return this.reportAlreadyAssociated(preview.existingAssociationId);
+      }
+
+      throw refusedError(preview.reasonCode, preview.message);
     }
 
     const outcome = await client.createAssociation(params);
 
     if (outcome.kind === "workspace-already-associated") {
-      throw new CommandError({
-        code: { passthrough: outcome.kind },
-        hint: UNASSOCIATE_HINT,
-        message:
-          outcome.message ||
-          "The workspace is already associated with another Commerce instance.",
-      });
+      throw refusedError(outcome.kind, outcome.message);
     }
 
     if (outcome.kind === "duplicate-association") {
@@ -93,53 +74,6 @@ export default class Associate extends BaseCommand<typeof Associate> {
     );
 
     return outcome;
-  }
-
-  /**
-   * The instance to associate with: `--instance`, else the global default.
-   * @throws A {@link CommandError} If there is neither.
-   */
-  private selectInstance() {
-    const { instance, "instance-env": env } = this.flags;
-
-    if (instance && env) {
-      return {
-        baseUrl: normalizeBaseUrl(instance.href),
-        env,
-      } satisfies CommerceInstance;
-    }
-
-    const defaultInstance = readDefaultInstance();
-
-    if (!defaultInstance) {
-      throw new CommandError({
-        code: "missing-input",
-        exitCode: ExitCode.Usage,
-        hint: "Pass --instance and --instance-env, or select a default with `aio commerce instance use`.",
-        message: "No Commerce instance to associate with.",
-      });
-    }
-
-    return defaultInstance;
-  }
-
-  private alreadyAssociatedOrFail(
-    preview: Exclude<AssociationPreview, { canAssociate: true }>,
-  ) {
-    if (preview.reasonCode === "duplicate-association") {
-      return this.reportAlreadyAssociated(preview.existingAssociationId);
-    }
-
-    throw new CommandError({
-      code: { passthrough: preview.reasonCode },
-      hint:
-        preview.reasonCode === "workspace-already-associated"
-          ? UNASSOCIATE_HINT
-          : "Run `aio commerce app doctor` to check the app.",
-      message: preview.message
-        ? preview.message
-        : `The app can't be associated: ${preview.reasonCode}.`,
-    });
   }
 
   /** Prints what the association would change and returns the `--json` document of a dry-run. */
@@ -163,4 +97,21 @@ export default class Associate extends BaseCommand<typeof Associate> {
 
     return { associationId, kind: "already-associated" as const };
   }
+}
+
+/** The error of an association that CAMS refused, which the preview and the creation both report. */
+function refusedError(code: string, message: string | undefined) {
+  const isAssociated = code === "workspace-already-associated";
+
+  return new CommandError({
+    code: { passthrough: code },
+    hint: isAssociated
+      ? "Run `aio commerce app unassociate` first, then associate the app again."
+      : "Run `aio commerce app doctor` to check the app.",
+    message:
+      message ||
+      (isAssociated
+        ? "The workspace is already associated with another Commerce instance."
+        : `The app can't be associated: ${code}.`),
+  });
 }

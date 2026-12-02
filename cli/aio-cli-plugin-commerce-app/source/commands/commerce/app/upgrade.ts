@@ -12,25 +12,16 @@
 
 import { Args } from "@oclif/core";
 
-import { readWorkspace } from "#aio/config";
-import { associatedInstanceFlag, followFlags } from "#base/flags";
+import { associatedInstanceFlag } from "#aio/instance";
 import { requireAssociation } from "#cams/association";
-import {
-  adoptRunInProgress,
-  LifecycleCommand,
-  refusalError,
-} from "#cams/lifecycle";
-
-import type { UpgradeStartOutcome } from "@aio-commerce-sdk/cams-client";
-import type { Association } from "#cams/association";
+import { adoptRunInProgress, REFUSALS, refusalError } from "#cams/lifecycle";
+import { followFlags, LifecycleCommand } from "#cams/lifecycle-commands";
 
 export default class Upgrade extends LifecycleCommand<typeof Upgrade> {
   public static override summary = "Upgrade the app to the deployed version.";
 
   public static override description =
     "Starts the upgrade with PLAN-ID, else with the plan that a new preview returns. A start that finds an upgrade in progress, such as one the deploy hook started, follows that run instead. A background process follows the run after the command ends. Exits with 0 when the app is already up to date.";
-
-  public static override enableJsonFlag = true;
 
   public static override args = {
     "plan-id": Args.string({
@@ -45,13 +36,11 @@ export default class Upgrade extends LifecycleCommand<typeof Upgrade> {
   };
 
   public async run() {
-    const association = await requireAssociation(
-      readWorkspace(),
-      this.flags.instance,
-    );
+    const association = await requireAssociation(this.flags);
 
-    const { outcome, reportedPlan } = await this.start(
+    const { afterPlan, outcome } = await this.startWithPlan(
       association,
+      "upgrade",
       this.args["plan-id"],
     );
 
@@ -65,8 +54,8 @@ export default class Upgrade extends LifecycleCommand<typeof Upgrade> {
             : await adoptRunInProgress(association, "upgrade", outcome);
 
         return await this.settleStartedRun({
+          afterPlan,
           association,
-          afterPlan: reportedPlan,
           follow: this.flags.follow,
           kind: outcome.kind === "started" ? "started" : "in-progress",
           operation: "upgrade",
@@ -76,7 +65,7 @@ export default class Upgrade extends LifecycleCommand<typeof Upgrade> {
       }
 
       case "already-current": {
-        this.report("The app is already up to date.");
+        this.report(REFUSALS[outcome.kind]("upgrade").message);
 
         return outcome;
       }
@@ -85,39 +74,5 @@ export default class Upgrade extends LifecycleCommand<typeof Upgrade> {
         throw refusalError("upgrade", outcome);
       }
     }
-  }
-
-  /**
-   * Starts the upgrade with the plan, else with the plan of a new preview.
-   * @returns The outcome, and whether it printed the plan of a new preview.
-   */
-  private async start(association: Association, planId: string | undefined) {
-    const { client, extensionId } = association;
-
-    if (planId) {
-      return {
-        outcome: await client.startUpgrade({ extensionId, planId }),
-        reportedPlan: false,
-      };
-    }
-
-    const preview = await client.previewUpgrade({ extensionId });
-
-    if (preview.kind !== "planned") {
-      return {
-        outcome: preview satisfies UpgradeStartOutcome,
-        reportedPlan: false,
-      };
-    }
-
-    this.reportPlan(preview.preview);
-
-    return {
-      outcome: await client.startUpgrade({
-        extensionId,
-        planId: preview.preview.plan.id,
-      }),
-      reportedPlan: true,
-    };
   }
 }

@@ -13,73 +13,40 @@
 import { styleText } from "node:util";
 
 import { stringifyError } from "@adobe/aio-commerce-lib-core/error";
-import { CamsClientError } from "@aio-commerce-sdk/cams-client";
+import {
+  CamsClientError,
+  DEFAULT_MAX_CONSECUTIVE_FAILURES,
+} from "@aio-commerce-sdk/cams-client";
+import { getAioCliEnv } from "@aio-commerce-sdk/scripting-utils/aio/context";
 import { Errors } from "@oclif/core";
 
 import { readWorkspace } from "#aio/config";
+import { BaseCommand } from "#base/command";
 import { CommandError } from "#base/error";
 import { hookExtensionFlag } from "#base/flags";
-import { findAssociation } from "#cams/association";
+import { findAssociation, NOT_ASSOCIATED } from "#cams/association";
 import {
+  describeRun,
   followRun,
-  LifecycleCommand,
+  REFUSALS,
   refusalError,
   startWatcher,
 } from "#cams/lifecycle";
+import { createLineProgress } from "#cams/progress";
 import { log } from "#output/log";
 import { runStatus, value } from "#output/style";
 import { loadLibApp, readAppConfig } from "#project/lib-app";
 
 import type { Plan, RunStatus } from "@aio-commerce-sdk/cams-client";
 import type { Association } from "#cams/association";
-import type { RunProgress } from "#cams/progress";
-
-/** Why the hook doesn't upgrade, when the service refuses to plan an upgrade for a reason that isn't a failure. */
-const NOT_ASSOCIATED_MESSAGE =
-  "The app is not associated with a Commerce instance. Nothing to upgrade.";
-
-const SKIP_MESSAGES = new Map([
-  ["already-current", "The app is already up to date."],
-  ["in-progress", "An upgrade is already in progress."],
-  ["not-associated", NOT_ASSOCIATED_MESSAGE],
-  [
-    "not-installed",
-    "The app is not installed on the Commerce instance. Nothing to upgrade.",
-  ],
-  [
-    "upgrade-conflict",
-    "Another upgrade of this app is in progress or an automatic upgrade is pending. Try again in a few minutes.",
-  ],
-]);
 
 const SKIP_VARIABLE = "AIO_COMMERCE_APP_SKIP_POST_DEPLOY_HOOK";
-const MAX_CONSECUTIVE_FAILURES = 10;
 
 const UPGRADE_MODE = value("metadata.upgradeMode");
 
 /** The command that shows the run, as a `code` span. */
 function statusCommand(runId: string) {
   return `\`aio commerce app upgrade status ${runId}\``;
-}
-
-/** Prints the status of the run each time it changes, and each poll that is tried again. */
-function upgradeProgress() {
-  let previous: RunStatus["status"] | undefined;
-
-  return {
-    retry: (error) => {
-      log.warn(`${error.message}. Trying again.`, { spacing: 0 });
-    },
-    update: (run) => {
-      const settled = run.status === "succeeded" || run.status === "failed";
-
-      if (!settled && run.status !== previous) {
-        previous = run.status;
-
-        log.step(`App upgrade is ${runStatus(run.status)}.`, { spacing: 0 });
-      }
-    },
-  } satisfies RunProgress;
 }
 
 /** The error of a run that ended `failed`, with its activation and reason. */
@@ -104,8 +71,10 @@ function followFailedError(runId: string, error: unknown) {
   const run = `run ${value(runId)}`;
 
   const message =
-    error instanceof CamsClientError && error.retryable
-      ? `Stopped following the app upgrade (${run}): the service did not answer ${styleText("yellow", String(MAX_CONSECUTIVE_FAILURES))} times in a row.`
+    error instanceof CommandError &&
+    error.cause instanceof CamsClientError &&
+    error.cause.retryable
+      ? `Stopped following the app upgrade (${run}): the service did not answer ${styleText("yellow", String(DEFAULT_MAX_CONSECUTIVE_FAILURES))} times in a row.`
       : `Could not read the status of the app upgrade (${run}): ${stringifyError(error)}.`;
 
   return new CommandError(
@@ -118,9 +87,7 @@ function followFailedError(runId: string, error: unknown) {
   );
 }
 
-export default class PostAppDeploy extends LifecycleCommand<
-  typeof PostAppDeploy
-> {
+export default class PostAppDeploy extends BaseCommand<typeof PostAppDeploy> {
   public static override hidden = true;
 
   public static override summary =
@@ -132,7 +99,7 @@ export default class PostAppDeploy extends LifecycleCommand<
   public static override flags = { extension: hookExtensionFlag };
 
   public async run() {
-    if (process.env.AIO_CLI_ENV === "stage" && process.env[SKIP_VARIABLE]) {
+    if (getAioCliEnv() === "stage" && process.env[SKIP_VARIABLE]) {
       log.warn(
         `The post-app-deploy hook was skipped because ${value(SKIP_VARIABLE)} is set.\n`,
       );
@@ -152,7 +119,7 @@ export default class PostAppDeploy extends LifecycleCommand<
     const association = await findAssociation(readWorkspace());
 
     if (!association) {
-      log.info(`${NOT_ASSOCIATED_MESSAGE}\n`);
+      log.info(`${NOT_ASSOCIATED.message}\n`);
 
       return;
     }
@@ -190,19 +157,27 @@ export default class PostAppDeploy extends LifecycleCommand<
   private async planUpgrade({ client, extensionId }: Association) {
     const preview = await client.previewUpgrade({ extensionId });
 
-    if (preview.kind === "planned") {
-      this.logger.debug("Upgrade plan", preview.preview.plan);
+    switch (preview.kind) {
+      case "planned": {
+        this.logger.debug("Upgrade plan", preview.preview.plan);
 
-      return preview.preview.plan;
+        return preview.preview.plan;
+      }
+
+      case "already-current":
+      case "in-progress":
+      case "not-associated":
+      case "not-installed":
+      case "upgrade-conflict": {
+        log.info(`${REFUSALS[preview.kind]("upgrade").message}\n`);
+
+        return;
+      }
+
+      default: {
+        throw refusalError("upgrade", preview);
+      }
     }
-
-    const skip = SKIP_MESSAGES.get(preview.kind);
-
-    if (skip === undefined) {
-      throw refusalError("upgrade", preview);
-    }
-
-    log.info(`${skip}\n`);
   }
 
   private async upgrade(association: Association, plan: Plan) {
@@ -227,9 +202,13 @@ export default class PostAppDeploy extends LifecycleCommand<
     try {
       ({ run } = await followRun({
         association,
-        maxConsecutiveFailures: MAX_CONSECUTIVE_FAILURES,
         operation: "upgrade",
-        progress: upgradeProgress(),
+        progress: createLineProgress(
+          (current) => describeRun("upgrade", current),
+          (line) => {
+            log.step(line, { spacing: 0 });
+          },
+        ),
         run: started.run,
       }));
     } catch (error) {

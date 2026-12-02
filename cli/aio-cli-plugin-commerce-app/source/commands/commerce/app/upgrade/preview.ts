@@ -10,59 +10,13 @@
  * governing permissions and limitations under the License.
  */
 
-import { readWorkspace } from "#aio/config";
-import { associatedInstanceFlag } from "#base/flags";
-import { requireAssociation } from "#cams/association";
-import { describeRun, LifecycleCommand, refusalError } from "#cams/lifecycle";
+import { PreviewCommand } from "#cams/lifecycle-commands";
 
-export default class UpgradePreview extends LifecycleCommand<
-  typeof UpgradePreview
-> {
+export default class UpgradePreview extends PreviewCommand {
   public static override summary = "Preview the upgrade of the app.";
 
   public static override description =
     "Asks the app for an upgrade plan to the deployed version without starting it. The app keeps the plan as its pending plan, which `aio commerce app upgrade` starts, and the Commerce App Management Service records that an upgrade is available.";
 
-  public static override enableJsonFlag = true;
-
-  public static override flags = { instance: associatedInstanceFlag };
-
-  public async run() {
-    const association = await requireAssociation(
-      readWorkspace(),
-      this.flags.instance,
-    );
-
-    const outcome = await association.client.previewUpgrade({
-      extensionId: association.extensionId,
-    });
-
-    switch (outcome.kind) {
-      case "planned": {
-        this.reportPlan(outcome.preview);
-
-        return outcome;
-      }
-
-      case "already-current": {
-        this.report("The app is already up to date.");
-
-        return outcome;
-      }
-
-      case "in-progress": {
-        this.report(
-          outcome.run
-            ? describeRun("upgrade", outcome.run)
-            : "Another run is in progress.",
-        );
-
-        return outcome;
-      }
-
-      default: {
-        throw refusalError("upgrade", outcome);
-      }
-    }
-  }
+  protected readonly operation = "upgrade";
 }

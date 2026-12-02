@@ -10,26 +10,27 @@
  * governing permissions and limitations under the License.
  */
 
-import {
-  createCamsInstanceApiClient,
-  createCamsWorkspaceApiClient,
-} from "@aio-commerce-sdk/cams-client";
-
-import { createTokenReader } from "#aio/auth";
-import { readCamsBaseUrl } from "#aio/config";
+import { readWorkspace } from "#aio/config";
+import { instanceMismatch } from "#aio/instance";
 import { CommandError } from "#base/error";
+import { createCamsClients } from "#cams/client";
 
 import type {
   CamsInstanceApiClient,
   CommerceInstance,
 } from "@aio-commerce-sdk/cams-client";
+import type { createTokenReader } from "#aio/auth";
 import type { Workspace } from "#aio/config";
 
-/** The hint of an error that associating the workspace fixes. */
-export const ASSOCIATE_FIRST_HINT = "Run `aio commerce app associate` first.";
+/** What to do when the workspace needs an association. */
+export const ASSOCIATE_HINT = "Run `aio commerce app associate`.";
 
-/** The remediation of a check that associating the workspace fixes. */
-export const ASSOCIATE_REMEDIATION = "Run `aio commerce app associate`.";
+/** The error of a command that needs an association the workspace doesn't have. */
+export const NOT_ASSOCIATED = {
+  code: "not-associated",
+  hint: ASSOCIATE_HINT,
+  message: "The workspace is not associated with a Commerce instance.",
+} as const;
 
 /** The association of the workspace with a Commerce instance, and a CAMS client for that instance. */
 export type Association = {
@@ -38,41 +39,6 @@ export type Association = {
   instance: CommerceInstance;
 };
 
-/** Creates the CAMS clients for the workspace. They share one token reader. */
-export function createCamsClients(
-  workspace: Workspace,
-  getToken = createTokenReader(),
-) {
-  const params = {
-    auth: { getToken, orgId: workspace.orgId },
-    config: { baseUrl: readCamsBaseUrl() },
-  };
-
-  return {
-    forInstance: (commerceInstance: CommerceInstance) =>
-      createCamsInstanceApiClient({
-        ...params,
-        config: { ...params.config, commerceInstance },
-      }),
-    workspace: createCamsWorkspaceApiClient(params),
-  };
-}
-
-const TRAILING_SLASHES = /\/+$/u;
-
-/** Normalizes a base URL as the URL standard does, without a trailing slash. */
-export function normalizeBaseUrl(url: string) {
-  return (URL.canParse(url) ? new URL(url).href : url).replace(
-    TRAILING_SLASHES,
-    "",
-  );
-}
-
-/** Whether two base URLs name the same instance, ignoring a trailing slash and the case of the host. */
-export function isSameInstance(left: string, right: string) {
-  return normalizeBaseUrl(left) === normalizeBaseUrl(right);
-}
-
 /**
  * Reads the association of the workspace from CAMS.
  * @returns The association, or `null` when the workspace is not associated.
@@ -80,7 +46,7 @@ export function isSameInstance(left: string, right: string) {
  */
 export async function findAssociation(
   workspace: Workspace,
-  getToken?: () => Promise<string>,
+  getToken?: ReturnType<typeof createTokenReader>,
 ) {
   const clients = createCamsClients(workspace, getToken);
 
@@ -112,44 +78,35 @@ export async function findAssociation(
 }
 
 /**
- * Checks that `--instance`, when given, is the instance of the association.
- * @throws A {@link CommandError} If it names another instance.
+ * Reads the association of the selected workspace, which a command acts on, and checks that
+ * `--instance`, when given, names its instance.
+ *
+ * @returns The association, or `null` when the workspace is not associated.
+ * @throws A {@link CommandError} If `--instance` names another instance.
  */
-export function assertAssociatedInstance(
-  association: Association,
-  instanceFlag: string | undefined,
-) {
-  if (
-    instanceFlag &&
-    !isSameInstance(instanceFlag, association.instance.baseUrl)
-  ) {
-    throw new CommandError({
-      code: "instance-mismatch",
-      hint: "Leave out --instance to use the associated instance, or unassociate the app and associate it with the other one.",
-      message: `The workspace is associated with ${association.instance.baseUrl}, not ${instanceFlag}.`,
-    });
+export async function resolveAssociation(flags: { instance?: URL }) {
+  const association = await findAssociation(readWorkspace());
+  const mismatch =
+    association && instanceMismatch(association.instance, flags.instance);
+
+  if (mismatch) {
+    throw mismatch;
   }
+
+  return association;
 }
 
 /**
- * Reads the association of the workspace, which lifecycle commands act on.
- * @throws A {@link CommandError} If the workspace is not associated, or `--instance` names another instance.
+ * Reads the association of the selected workspace, as {@link resolveAssociation} does, for a
+ * command that needs one.
+ * @throws A {@link CommandError} If the workspace is not associated.
  */
-export async function requireAssociation(
-  workspace: Workspace,
-  instanceFlag: string | undefined,
-) {
-  const association = await findAssociation(workspace);
+export async function requireAssociation(flags: { instance?: URL }) {
+  const association = await resolveAssociation(flags);
 
   if (!association) {
-    throw new CommandError({
-      code: "not-associated",
-      hint: ASSOCIATE_FIRST_HINT,
-      message: "The workspace is not associated with a Commerce instance.",
-    });
+    throw new CommandError(NOT_ASSOCIATED);
   }
-
-  assertAssociatedInstance(association, instanceFlag);
 
   return association;
 }

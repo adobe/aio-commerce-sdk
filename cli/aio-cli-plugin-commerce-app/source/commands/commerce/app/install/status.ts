@@ -10,47 +10,13 @@
  * governing permissions and limitations under the License.
  */
 
-import { Args } from "@oclif/core";
+import { RunStatusCommand } from "#cams/lifecycle-commands";
 
-import { readWorkspace } from "#aio/config";
-import { associatedInstanceFlag, followFlags } from "#base/flags";
-import { requireAssociation } from "#cams/association";
-import { LifecycleCommand, readRun } from "#cams/lifecycle";
-
-export default class InstallStatus extends LifecycleCommand<
-  typeof InstallStatus
-> {
+export default class InstallStatus extends RunStatusCommand {
   public static override summary = "Show an installation run of the app.";
 
   public static override description =
     "Reads RUN-ID, else the newest installation run, without changing anything. With --follow, it syncs the run until it ends, which records its outcome in the Commerce App Management Service. Exits with 1 when the run failed.";
 
-  public static override enableJsonFlag = true;
-
-  public static override args = {
-    "run-id": Args.string({ description: "The run to show." }),
-  };
-
-  public static override flags = {
-    ...followFlags,
-    instance: associatedInstanceFlag,
-  };
-
-  public async run() {
-    const association = await requireAssociation(
-      readWorkspace(),
-      this.flags.instance,
-    );
-
-    const run = await readRun(association, "install", this.args["run-id"]);
-
-    return await this.settleRun({
-      association,
-      follow: this.flags.follow,
-      kind: run.status,
-      operation: "install",
-      run,
-      timeoutMs: this.flags.timeout,
-    });
-  }
+  protected readonly operation = "install";
 }

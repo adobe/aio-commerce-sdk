@@ -12,9 +12,10 @@
 
 import { styleText } from "node:util";
 
+import { unicodeOr } from "@clack/prompts";
 import { wrapAnsi } from "fast-wrap-ansi";
 
-import type { RunStatus } from "@aio-commerce-sdk/cams-client";
+import type { RUN_STATUSES } from "@aio-commerce-sdk/cams-client";
 
 type Style = Parameters<typeof styleText>[0];
 
@@ -23,16 +24,22 @@ export function value(text: string) {
   return styleText("cyan", text);
 }
 
-const STATUS_STYLES: Record<RunStatus["status"], Style> = {
-  failed: "redBright",
-  "in-progress": "yellow",
-  pending: "yellow",
-  succeeded: "greenBright",
+type RunStatusValue = (typeof RUN_STATUSES)[number];
+
+/** The color and the symbol of each status of a run or step. */
+export const RUN_STATUS_STYLES: Record<
+  RunStatusValue,
+  { style: Style; symbol: string }
+> = {
+  failed: { style: "redBright", symbol: unicodeOr("✖", "x") },
+  "in-progress": { style: "yellow", symbol: unicodeOr("◐", "~") },
+  pending: { style: "yellow", symbol: unicodeOr("○", "-") },
+  succeeded: { style: "greenBright", symbol: unicodeOr("✔", "+") },
 };
 
 /** The status of a run or step: yellow while it runs, green when it succeeded and red when it failed. */
-export function runStatus(status: RunStatus["status"], text: string = status) {
-  return styleText(STATUS_STYLES[status], text);
+export function runStatus(status: RunStatusValue, text: string = status) {
+  return styleText(RUN_STATUS_STYLES[status].style, text);
 }
 
 const CODE_SPAN = /`(?<code>[^`]+)`/gu;

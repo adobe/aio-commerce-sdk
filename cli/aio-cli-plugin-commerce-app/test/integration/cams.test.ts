@@ -163,6 +163,11 @@ describe("the commands that call CAMS", () => {
       exitCode: 1,
       instance: "https://other.example.com",
     },
+    {
+      error: expect.objectContaining({ code: "invalid-usage" }),
+      exitCode: 2,
+      instance: "commerce.example.com",
+    },
   ])(
     "accept --instance only for the associated instance ($instance)",
     async ({ error, exitCode, instance }) => {

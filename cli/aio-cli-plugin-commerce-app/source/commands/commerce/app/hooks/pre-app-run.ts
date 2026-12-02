@@ -10,22 +10,9 @@
  * governing permissions and limitations under the License.
  */
 
-import { BaseCommand } from "#base/command";
-import { hookExtensionFlag } from "#base/flags";
-import { setNodeEnv } from "#project/hooks";
+import PreAppDev from "#commands/commerce/app/hooks/pre-app-dev";
 
-export default class PreAppRun extends BaseCommand<typeof PreAppRun> {
-  public static override hidden = true;
-
+export default class PreAppRun extends PreAppDev {
   public static override summary =
     "Prepare the project for `aio app run`. The pre-app-run hook runs it.";
-
-  public static override description =
-    "Sets NODE_ENV=development in .env, so the web build bundles React for development after a build set it to production.";
-
-  public static override flags = { extension: hookExtensionFlag };
-
-  public async run() {
-    await setNodeEnv(this.projectRoot, "development");
-  }
 }

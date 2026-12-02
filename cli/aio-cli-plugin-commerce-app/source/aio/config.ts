@@ -10,23 +10,13 @@
  * governing permissions and limitations under the License.
  */
 
-import { CommerceEnvSchema } from "@adobe/aio-commerce-lib-core/commerce";
-import { stringifyError } from "@adobe/aio-commerce-lib-core/error";
 // @ts-expect-error - The library doesn't export types.
 import aioConfig from "@adobe/aio-lib-core-config";
 import { PROD_CAMS_URL, STAGE_CAMS_URL } from "@aio-commerce-sdk/cams-client";
-import { parseOrThrow } from "@aio-commerce-sdk/common-utils/valibot";
+import { getAioCliEnv } from "@aio-commerce-sdk/scripting-utils/aio/context";
 import * as v from "valibot";
 
 import { CommandError } from "#base/error";
-
-import type { CommerceInstance } from "@aio-commerce-sdk/cams-client";
-
-/** The aio config keys of the global default instance, which the facade's `aio commerce instance use` writes. */
-const INSTANCE_CONFIG_KEYS = {
-  env: "commerce.instance.env",
-  url: "commerce.instance.url",
-} as const;
 
 /** Overrides the CAMS host, for example to reach a QA deployment. */
 const CAMS_URL_ENV_VAR = "AIO_COMMERCE_APP_MANAGEMENT_SERVICE_URL";
@@ -41,11 +31,6 @@ const AioProjectSchema = v.object({
     id: NonEmptyStringSchema,
     name: v.optional(v.string()),
   }),
-});
-
-const DefaultInstanceSchema = v.object({
-  env: CommerceEnvSchema,
-  url: NonEmptyStringSchema,
 });
 
 /** The App Builder workspace of the current folder, as `aio app use` selected it. */
@@ -82,43 +67,10 @@ export function readWorkspace(): Workspace {
   };
 }
 
-/**
- * Reads the global default instance from aio's config.
- * @returns The instance, or `undefined` when no default is set.
- * @throws A {@link CommandError} If the default has a URL but no valid deployment type.
- */
-export function readDefaultInstance(): CommerceInstance | undefined {
-  const url: unknown = aioConfig.get(INSTANCE_CONFIG_KEYS.url);
-
-  // An unset CI variable reaches aio's config as an empty AIO_COMMERCE_INSTANCE_URL.
-  if (url === undefined || url === "") {
-    return;
-  }
-
-  try {
-    const instance = parseOrThrow(
-      DefaultInstanceSchema,
-      { env: aioConfig.get(INSTANCE_CONFIG_KEYS.env), url },
-      `The default instance in aio's config (${INSTANCE_CONFIG_KEYS.url} and ${INSTANCE_CONFIG_KEYS.env}) is invalid.`,
-    );
-
-    return { baseUrl: instance.url, env: instance.env };
-  } catch (error) {
-    throw new CommandError(
-      {
-        code: "invalid-instance-default",
-        hint: "Run `aio commerce instance use` to select the instance again.",
-        message: stringifyError(error),
-      },
-      { cause: error },
-    );
-  }
-}
-
 /** The CAMS host: the override variable, else stage or prod as aio's `cli.env` says. */
 export function readCamsBaseUrl() {
   return (
     process.env[CAMS_URL_ENV_VAR] ||
-    (aioConfig.get("cli.env") === "stage" ? STAGE_CAMS_URL : PROD_CAMS_URL)
+    (getAioCliEnv() === "stage" ? STAGE_CAMS_URL : PROD_CAMS_URL)
   );
 }

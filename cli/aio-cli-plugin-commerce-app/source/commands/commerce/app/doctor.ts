@@ -12,9 +12,9 @@
 
 import { Flags } from "@oclif/core";
 
+import { associatedInstanceFlag } from "#aio/instance";
 import { BaseCommand } from "#base/command";
 import { ExitCode } from "#base/error";
-import { associatedInstanceFlag } from "#base/flags";
 import { localChecks, reportChecks } from "#diagnostics/checks";
 import { diagnoseLive } from "#diagnostics/live-checks";
 
