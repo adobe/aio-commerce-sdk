@@ -13,7 +13,7 @@
 import { appendCommand } from "#sync/command-chain";
 
 import type { PackageNeeds } from "@adobe/aio-commerce-lib-app/project";
-import type { PackageManager } from "#package-manager";
+import type { PackageManager } from "#project/package-manager";
 
 export const PACKAGE_JSON_PATH = "package.json";
 

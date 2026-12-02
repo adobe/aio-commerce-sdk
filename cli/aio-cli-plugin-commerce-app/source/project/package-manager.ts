@@ -21,9 +21,9 @@ import { LOCKS } from "package-manager-detector/constants";
 import { detect, getUserAgent } from "package-manager-detector/detect";
 import { satisfies, validRange } from "semver";
 
-import { CommandError } from "#command-error";
-import { runPackageManagerProcess } from "#package-manager-process";
-import { formatList } from "#style";
+import { CommandError } from "#base/error";
+import { formatList } from "#output/style";
+import { runPackageManagerProcess } from "#project/package-manager-process";
 
 import type { ParsedDependency } from "lockparse";
 import type { Agent } from "package-manager-detector";

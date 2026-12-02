@@ -15,15 +15,15 @@ import {
   createCamsWorkspaceApiClient,
 } from "@aio-commerce-sdk/cams-client";
 
-import { isCommerceEnv, readCamsBaseUrl } from "#aio-config";
-import { createTokenReader } from "#auth";
-import { CommandError } from "#command-error";
+import { createTokenReader } from "#aio/auth";
+import { isCommerceEnv, readCamsBaseUrl } from "#aio/config";
+import { CommandError } from "#base/error";
 
 import type {
   CamsInstanceApiClient,
   CommerceInstance,
 } from "@aio-commerce-sdk/cams-client";
-import type { Workspace } from "#aio-config";
+import type { Workspace } from "#aio/config";
 
 /** The association of the workspace with a Commerce instance, and a CAMS client for that instance. */
 export type Association = {

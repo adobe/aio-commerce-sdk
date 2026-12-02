@@ -16,7 +16,7 @@ import { dirname, join } from "node:path";
 // @ts-expect-error - The library doesn't export types.
 import aioConfig from "@adobe/aio-lib-core-config";
 
-import { CommandError } from "#command-error";
+import { CommandError } from "#base/error";
 
 /** The names lib-app loads the app's config from. */
 const APP_CONFIG_FILES = [

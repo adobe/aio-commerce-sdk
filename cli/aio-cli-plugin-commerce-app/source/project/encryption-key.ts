@@ -10,10 +10,10 @@
  * governing permissions and limitations under the License.
  */
 
-import { CommandError } from "#command-error";
-import { envFilePath, readEnvValue, writeEnvValue } from "#env-file";
+import { CommandError } from "#base/error";
+import { envFilePath, readEnvValue, writeEnvValue } from "#project/env-file";
 
-import type { LibConfigModule } from "#lib-app";
+import type { LibConfigModule } from "#project/lib-app";
 
 export const ENCRYPTION_KEY_ENV_VAR = "AIO_COMMERCE_CONFIG_ENCRYPTION_KEY";
 

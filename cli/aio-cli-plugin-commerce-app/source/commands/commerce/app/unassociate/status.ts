@@ -12,10 +12,10 @@
 
 import { Args } from "@oclif/core";
 
-import { readWorkspace } from "#aio-config";
-import { assertAssociatedInstance, findAssociation } from "#cams";
-import { associatedInstanceFlag, followFlags } from "#flags";
-import { LifecycleCommand, readRun } from "#lifecycle";
+import { readWorkspace } from "#aio/config";
+import { associatedInstanceFlag, followFlags } from "#base/flags";
+import { assertAssociatedInstance, findAssociation } from "#cams/association";
+import { LifecycleCommand, readRun } from "#cams/lifecycle";
 
 export default class UnassociateStatus extends LifecycleCommand<
   typeof UnassociateStatus

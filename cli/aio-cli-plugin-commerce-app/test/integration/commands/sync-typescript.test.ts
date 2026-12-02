@@ -17,7 +17,7 @@ import { readProjectFile, withProject } from "#test/fixtures/project";
 import { runCommand } from "#test/fixtures/run-command";
 
 // Running the package manager spawns a process, which the tests replace.
-vi.mock("#package-manager-process", () => ({
+vi.mock("#project/package-manager-process", () => ({
   runPackageManagerProcess: vi.fn(() => true),
 }));
 

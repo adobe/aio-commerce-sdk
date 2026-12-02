@@ -16,8 +16,8 @@ import { join, relative } from "node:path";
 
 import { satisfies } from "semver";
 
-import { CommandError } from "#command-error";
-import { findPackageDir } from "#package-manager";
+import { CommandError } from "#base/error";
+import { findPackageDir } from "#project/package-manager";
 
 import type * as LibAppConfig from "@adobe/aio-commerce-lib-app/config";
 import type {

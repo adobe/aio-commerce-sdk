@@ -12,11 +12,11 @@
 
 import { Flags } from "@oclif/core";
 
-import { BaseCommand } from "#base-command";
-import { localChecks, reportChecks } from "#checks";
-import { ExitCode } from "#command-error";
-import { associatedInstanceFlag } from "#flags";
-import { diagnoseLive } from "#live-checks";
+import { BaseCommand } from "#base/command";
+import { ExitCode } from "#base/error";
+import { associatedInstanceFlag } from "#base/flags";
+import { localChecks, reportChecks } from "#diagnostics/checks";
+import { diagnoseLive } from "#diagnostics/live-checks";
 
 export default class Doctor extends BaseCommand<typeof Doctor> {
   public static override summary =

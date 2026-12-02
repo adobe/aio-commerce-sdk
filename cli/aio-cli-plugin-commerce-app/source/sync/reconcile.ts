@@ -29,8 +29,8 @@ import type {
   ProjectDescription,
   Scaffold,
 } from "@adobe/aio-commerce-lib-app/project";
-import type { ProjectPackageManager } from "#package-manager";
-import type { ProjectFiles } from "#project-files";
+import type { ProjectFiles } from "#project/files";
+import type { ProjectPackageManager } from "#project/package-manager";
 
 /** What the reconciliation leaves for the caller. */
 export type Reconciliation = Awaited<ReturnType<typeof reconcileProject>>;

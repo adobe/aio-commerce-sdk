@@ -10,9 +10,9 @@
  * governing permissions and limitations under the License.
  */
 
-import { BaseCommand } from "#base-command";
-import { hookExtensionFlag } from "#flags";
-import { setNodeEnv } from "#hooks";
+import { BaseCommand } from "#base/command";
+import { hookExtensionFlag } from "#base/flags";
+import { setNodeEnv } from "#project/hooks";
 
 export default class PreAppRun extends BaseCommand<typeof PreAppRun> {
   public static override hidden = true;

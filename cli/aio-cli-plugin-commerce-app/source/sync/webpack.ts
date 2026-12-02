@@ -13,7 +13,7 @@
 import { generateCode, parseExpression, parseModule } from "magicast";
 
 import type { PackageNeeds } from "@adobe/aio-commerce-lib-app/project";
-import type { ProjectFiles } from "#project-files";
+import type { ProjectFiles } from "#project/files";
 
 /** The webpack config files App Builder reads at the project root, in the order it looks for them. */
 const WEBPACK_CONFIG_PATHS = ["webpack-config.js", "webpack-config.cjs"];

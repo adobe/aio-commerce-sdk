@@ -12,10 +12,10 @@
 
 import { Args } from "@oclif/core";
 
-import { readWorkspace } from "#aio-config";
-import { requireAssociation } from "#cams";
-import { associatedInstanceFlag, followFlags } from "#flags";
-import { LifecycleCommand, readRun } from "#lifecycle";
+import { readWorkspace } from "#aio/config";
+import { associatedInstanceFlag, followFlags } from "#base/flags";
+import { requireAssociation } from "#cams/association";
+import { LifecycleCommand, readRun } from "#cams/lifecycle";
 
 export default class InstallStatus extends LifecycleCommand<
   typeof InstallStatus

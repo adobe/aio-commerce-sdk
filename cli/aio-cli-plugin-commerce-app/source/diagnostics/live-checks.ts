@@ -10,15 +10,15 @@
  * governing permissions and limitations under the License.
  */
 
-import { readWorkspace } from "#aio-config";
-import { createTokenReader } from "#auth";
-import { findAssociation, isSameInstance } from "#cams";
-import { failedCheck, skippedCheck } from "#checks";
+import { createTokenReader } from "#aio/auth";
+import { readWorkspace } from "#aio/config";
+import { findAssociation, isSameInstance } from "#cams/association";
+import { failedCheck, skippedCheck } from "#diagnostics/checks";
 
 import type { Extension } from "@aio-commerce-sdk/cams-client";
-import type { Workspace } from "#aio-config";
-import type { Association } from "#cams";
-import type { Check } from "#checks";
+import type { Workspace } from "#aio/config";
+import type { Association } from "#cams/association";
+import type { Check } from "#diagnostics/checks";
 
 type ExtensionStatus = NonNullable<Extension["currentStatus"]>;
 

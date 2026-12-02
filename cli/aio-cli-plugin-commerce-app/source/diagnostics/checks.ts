@@ -16,14 +16,14 @@ import { relative } from "node:path";
 import { listExtensionRuntimeActions } from "@aio-commerce-sdk/scripting-utils/aio/app-config";
 import { log } from "@clack/prompts";
 
-import { toCommandError } from "#base-command";
+import { toCommandError } from "#base/command";
 import {
   ENCRYPTION_KEY_ENV_VAR,
   requireValidEncryptionKey,
-} from "#encryption-key";
-import { describeProject, loadLibConfig } from "#lib-app";
-import { detectPackageManager } from "#package-manager";
-import { changesMeaning, ProjectFiles } from "#project-files";
+} from "#project/encryption-key";
+import { changesMeaning, ProjectFiles } from "#project/files";
+import { describeProject, loadLibConfig } from "#project/lib-app";
+import { detectPackageManager } from "#project/package-manager";
 import { reconcileProject } from "#sync/reconcile";
 import { TYPESCRIPT_WEBPACK_CONFIG } from "#sync/webpack";
 
@@ -32,7 +32,7 @@ import type {
   ProjectDescription,
 } from "@adobe/aio-commerce-lib-app/project";
 import type { DeclaredRuntimeAction } from "@aio-commerce-sdk/scripting-utils/aio/app-config";
-import type { FileChange } from "#project-files";
+import type { FileChange } from "#project/files";
 import type { WebpackTypeScript } from "#sync/webpack";
 
 export type CheckStatus = "fail" | "pass" | "skip" | "warn";

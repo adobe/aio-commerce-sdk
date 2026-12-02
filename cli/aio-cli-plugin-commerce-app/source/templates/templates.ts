@@ -21,12 +21,19 @@ import { getDefaultExportOptions } from "magicast/helpers";
 import { unpackTar } from "modern-tar";
 import * as v from "valibot";
 
-import { CommandError, ExitCode } from "#command-error";
-import { isLibAppTooOld, LIB_APP, MINIMUM_LIB_APP_VERSION } from "#lib-app";
-import { detectPackageManagerOfFiles, lockedVersion } from "#package-manager";
-import { findAppConfigFile } from "#project";
+import { CommandError, ExitCode } from "#base/error";
+import {
+  isLibAppTooOld,
+  LIB_APP,
+  MINIMUM_LIB_APP_VERSION,
+} from "#project/lib-app";
+import {
+  detectPackageManagerOfFiles,
+  lockedVersion,
+} from "#project/package-manager";
+import { findAppConfigFile } from "#project/root";
 
-import shippedCatalog from "../templates.json" with { type: "json" };
+import shippedCatalog from "../../templates.json" with { type: "json" };
 
 import type { ILogObj, Logger } from "tslog";
 

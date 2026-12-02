@@ -12,15 +12,15 @@
 
 import { log } from "@clack/prompts";
 
-import { BaseCommand } from "#base-command";
-import { projectChecks, reportChecks } from "#checks";
-import { ExitCode } from "#command-error";
-import { hookExtensionFlag } from "#flags";
+import { BaseCommand } from "#base/command";
+import { ExitCode } from "#base/error";
+import { hookExtensionFlag } from "#base/flags";
+import { projectChecks, reportChecks } from "#diagnostics/checks";
 import {
   EXTENSIBILITY_EXTENSION_POINT_ID,
   setNodeEnv,
   syncImsCredentials,
-} from "#hooks";
+} from "#project/hooks";
 import { syncProject } from "#sync/run";
 
 export default class PreAppBuild extends BaseCommand<typeof PreAppBuild> {

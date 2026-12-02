@@ -12,10 +12,10 @@
 
 import { parseDocument, YAMLMap } from "yaml";
 
-import { CommandError } from "#command-error";
+import { CommandError } from "#base/error";
 
 import type { Document, ToStringOptions } from "yaml";
-import type { ProjectFiles } from "#project-files";
+import type { ProjectFiles } from "#project/files";
 
 const INDENT = /^(?<indent>[ \t]+)"/mu;
 const DEFAULT_INDENT = 2;

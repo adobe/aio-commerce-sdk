@@ -12,7 +12,7 @@
 
 import { Flags } from "@oclif/core";
 
-import { parseDuration } from "#duration";
+import { parseDuration } from "#base/duration";
 
 const DEFAULT_TIMEOUT_MS = 5 * 60 * 1000;
 

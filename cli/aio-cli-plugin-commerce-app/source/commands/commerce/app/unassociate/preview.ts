@@ -10,10 +10,10 @@
  * governing permissions and limitations under the License.
  */
 
-import { readWorkspace } from "#aio-config";
-import { assertAssociatedInstance, findAssociation } from "#cams";
-import { associatedInstanceFlag } from "#flags";
-import { describeRun, LifecycleCommand, refusalError } from "#lifecycle";
+import { readWorkspace } from "#aio/config";
+import { associatedInstanceFlag } from "#base/flags";
+import { assertAssociatedInstance, findAssociation } from "#cams/association";
+import { describeRun, LifecycleCommand, refusalError } from "#cams/lifecycle";
 
 export default class UnassociatePreview extends LifecycleCommand<
   typeof UnassociatePreview

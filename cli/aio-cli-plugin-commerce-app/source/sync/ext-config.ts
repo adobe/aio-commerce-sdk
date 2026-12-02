@@ -18,7 +18,7 @@ import {
 } from "@aio-commerce-sdk/scripting-utils/yaml/helpers";
 import { isMap, isScalar, YAMLMap } from "yaml";
 
-import { CommandError } from "#command-error";
+import { CommandError } from "#base/error";
 import {
   appendCommand,
   COMMAND_SEPARATOR,

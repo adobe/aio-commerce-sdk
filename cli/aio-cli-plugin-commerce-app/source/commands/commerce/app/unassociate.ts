@@ -12,9 +12,9 @@
 
 import { Args, Flags } from "@oclif/core";
 
-import { readWorkspace } from "#aio-config";
-import { assertAssociatedInstance, findAssociation } from "#cams";
-import { associatedInstanceFlag, followFlags } from "#flags";
+import { readWorkspace } from "#aio/config";
+import { associatedInstanceFlag, followFlags } from "#base/flags";
+import { assertAssociatedInstance, findAssociation } from "#cams/association";
 import {
   adoptRunInProgress,
   createProgress,
@@ -26,14 +26,14 @@ import {
   removeAssociation,
   runFailedError,
   startWatcher,
-} from "#lifecycle";
-import { confirmStep } from "#prompts";
+} from "#cams/lifecycle";
+import { confirmStep } from "#output/prompts";
 
 import type {
   RunStatus,
   UninstallationStartOutcome,
 } from "@aio-commerce-sdk/cams-client";
-import type { Association } from "#cams";
+import type { Association } from "#cams/association";
 
 const AGAIN_HINT =
   "Run `aio commerce app unassociate` again to keep following the run and remove the association.";

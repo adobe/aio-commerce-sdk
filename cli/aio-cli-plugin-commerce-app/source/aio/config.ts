@@ -14,7 +14,7 @@
 import aioConfig from "@adobe/aio-lib-core-config";
 import { PROD_CAMS_URL, STAGE_CAMS_URL } from "@aio-commerce-sdk/cams-client";
 
-import { CommandError } from "#command-error";
+import { CommandError } from "#base/error";
 
 import type { CommerceInstance } from "@aio-commerce-sdk/cams-client";
 

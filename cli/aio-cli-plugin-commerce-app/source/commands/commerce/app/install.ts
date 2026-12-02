@@ -12,18 +12,18 @@
 
 import { Args } from "@oclif/core";
 
-import { readWorkspace } from "#aio-config";
-import { requireAssociation } from "#cams";
-import { associatedInstanceFlag, followFlags } from "#flags";
+import { readWorkspace } from "#aio/config";
+import { associatedInstanceFlag, followFlags } from "#base/flags";
+import { requireAssociation } from "#cams/association";
 import {
   adoptRunInProgress,
   confirmInstalled,
   LifecycleCommand,
   refusalError,
-} from "#lifecycle";
+} from "#cams/lifecycle";
 
 import type { InstallationStartOutcome } from "@aio-commerce-sdk/cams-client";
-import type { Association } from "#cams";
+import type { Association } from "#cams/association";
 
 export default class Install extends LifecycleCommand<typeof Install> {
   public static override summary =

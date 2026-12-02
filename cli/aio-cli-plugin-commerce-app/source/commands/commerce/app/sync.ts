@@ -12,8 +12,8 @@
 
 import { log } from "@clack/prompts";
 
-import { BaseCommand } from "#base-command";
-import { extensionFlag } from "#flags";
+import { BaseCommand } from "#base/command";
+import { extensionFlag } from "#base/flags";
 import { syncProject } from "#sync/run";
 
 export default class Sync extends BaseCommand<typeof Sync> {

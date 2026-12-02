@@ -17,10 +17,10 @@ import {
 import { log as clackLog } from "@clack/prompts";
 import { Args } from "@oclif/core";
 
-import { readWorkspace } from "#aio-config";
-import { createTokenReader } from "#auth";
-import { BaseCommand } from "#base-command";
-import { findAssociation } from "#cams";
+import { createTokenReader } from "#aio/auth";
+import { readWorkspace } from "#aio/config";
+import { BaseCommand } from "#base/command";
+import { findAssociation } from "#cams/association";
 import {
   describeRun,
   followRun,
@@ -29,10 +29,10 @@ import {
   readRun,
   removeAssociation,
   runFailedError,
-} from "#lifecycle";
-import { createLineProgress } from "#progress";
+} from "#cams/lifecycle";
+import { createLineProgress } from "#cams/progress";
 
-import type { Operation } from "#lifecycle";
+import type { Operation } from "#cams/lifecycle";
 
 /** How long the watcher waits for a token. It has no terminal to answer a login. */
 const TOKEN_TIMEOUT_MS = 30_000;

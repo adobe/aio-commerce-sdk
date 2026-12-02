@@ -18,7 +18,7 @@ import {
 } from "@aio-commerce-sdk/scripting-utils/yaml/helpers";
 import { isMap, isNode, isScalar } from "yaml";
 
-import { CommandError } from "#command-error";
+import { CommandError } from "#base/error";
 import { removeObsoleteHookCommands } from "#sync/ext-config";
 
 import type { ExtensionNeeds } from "@adobe/aio-commerce-lib-app/project";

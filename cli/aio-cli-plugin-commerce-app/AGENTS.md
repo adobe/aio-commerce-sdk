@@ -13,7 +13,7 @@ The `aio commerce` plugins follow one written contract for flags, exit codes, er
 - A command gets `--json` (`static enableJsonFlag = true`) only when a script uses its result. `run()` returns that result.
 - Human output goes through `@clack/prompts`. Diagnostics go through the command's tslog logger, which writes to stderr only with `--verbose` or `DEBUG`. No `consola` and no `console.log`.
 - Command logic lives here. The SDK libraries expose programmatic functions only. When a command needs something a library doesn't export, the library gains a public function for it.
-- Each command is one file under `source/commands/`, because oclif finds commands by file path. Shared code goes outside `source/commands/`.
+- Each command is one file under `source/commands/`, because oclif finds commands by file path. Shared code lives next to it, in one folder per concern. Import a module by its own path, such as `#cams/lifecycle`, as lib-app does; the folders have no index files.
 
 ## Tests
 

@@ -12,11 +12,11 @@
 
 import { log, spinner } from "@clack/prompts";
 
-import { BaseCommand } from "#base-command";
-import { collectInfo, isUnknown } from "#info";
-import { formatList } from "#style";
+import { BaseCommand } from "#base/command";
+import { collectInfo, isUnknown } from "#diagnostics/info";
+import { formatList } from "#output/style";
 
-import type { AppInfo, Fact } from "#info";
+import type { AppInfo, Fact } from "#diagnostics/info";
 
 /** The plugins whose versions `info` reports. */
 const PLUGINS = [

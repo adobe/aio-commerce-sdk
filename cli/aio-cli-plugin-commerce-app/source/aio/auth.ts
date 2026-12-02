@@ -12,7 +12,7 @@
 
 import aioIms from "@adobe/aio-lib-ims";
 
-import { CommandError } from "#command-error";
+import { CommandError } from "#base/error";
 
 const CLI_CONTEXT = "cli";
 

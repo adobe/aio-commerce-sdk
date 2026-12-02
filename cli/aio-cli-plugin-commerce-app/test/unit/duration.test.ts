@@ -12,7 +12,7 @@
 
 import { describe, expect, test } from "vitest";
 
-import { parseDuration } from "#duration";
+import { parseDuration } from "#base/duration";
 
 describe("parseDuration", () => {
   test.each([

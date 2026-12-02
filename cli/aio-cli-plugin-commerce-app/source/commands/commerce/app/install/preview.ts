@@ -10,15 +10,15 @@
  * governing permissions and limitations under the License.
  */
 
-import { readWorkspace } from "#aio-config";
-import { requireAssociation } from "#cams";
-import { associatedInstanceFlag } from "#flags";
+import { readWorkspace } from "#aio/config";
+import { associatedInstanceFlag } from "#base/flags";
+import { requireAssociation } from "#cams/association";
 import {
   confirmInstalled,
   describeRun,
   LifecycleCommand,
   refusalError,
-} from "#lifecycle";
+} from "#cams/lifecycle";
 
 export default class InstallPreview extends LifecycleCommand<
   typeof InstallPreview

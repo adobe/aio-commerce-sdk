@@ -12,8 +12,8 @@
 
 import { Flags } from "@oclif/core";
 
-import { BaseCommand } from "#base-command";
-import { CommandError } from "#command-error";
+import { BaseCommand } from "#base/command";
+import { CommandError } from "#base/error";
 
 /** A command with `--json` that fails the way `--fail` says, to check the error document of the base command. */
 export class FailingJsonCommand extends BaseCommand<typeof FailingJsonCommand> {

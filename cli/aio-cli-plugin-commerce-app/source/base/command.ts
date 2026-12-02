@@ -14,9 +14,9 @@ import { CamsClientError } from "@aio-commerce-sdk/cams-client";
 import { log } from "@clack/prompts";
 import { Command, Errors, Flags } from "@oclif/core";
 
-import { CommandError, ExitCode } from "#command-error";
-import { createLogger } from "#logger";
-import { enterProject } from "#project";
+import { CommandError, ExitCode } from "#base/error";
+import { createLogger } from "#base/logger";
+import { enterProject } from "#project/root";
 
 import type { Interfaces } from "@oclif/core";
 import type { ILogObj, Logger } from "tslog";

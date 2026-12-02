@@ -32,7 +32,7 @@ import {
 } from "vitest";
 
 import Init from "#commands/commerce/app/init";
-import { runPackageManagerProcess } from "#package-manager-process";
+import { runPackageManagerProcess } from "#project/package-manager-process";
 import {
   CATALOG_URL,
   ESCAPED_FILE,
@@ -44,7 +44,7 @@ import { readProjectFile } from "#test/fixtures/project";
 import { runCommand } from "#test/fixtures/run-command";
 
 // Running the package manager spawns a process, which the tests replace: installing puts the fake lib-app and the SDK in place.
-vi.mock("#package-manager-process", () => ({
+vi.mock("#project/package-manager-process", () => ({
   runPackageManagerProcess: vi.fn(),
 }));
 

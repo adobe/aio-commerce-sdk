@@ -14,7 +14,11 @@
 import aioConfig from "@adobe/aio-lib-core-config";
 import aioIms from "@adobe/aio-lib-ims";
 
-import { envFilePath, readEnvVariables, writeEnvValue } from "#env-file";
+import {
+  envFilePath,
+  readEnvVariables,
+  writeEnvValue,
+} from "#project/env-file";
 
 /** The extension point whose actions read the IMS credentials from legacy inputs. */
 export const EXTENSIBILITY_EXTENSION_POINT_ID = "commerce/extensibility/1";

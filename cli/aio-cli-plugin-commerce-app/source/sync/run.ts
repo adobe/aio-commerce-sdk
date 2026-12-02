@@ -15,18 +15,21 @@ import { join } from "node:path";
 
 import { build } from "esbuild";
 
-import { CommandError } from "#command-error";
-import { ENCRYPTION_KEY_ENV_VAR, ensureEncryptionKey } from "#encryption-key";
-import { describeProject, loadLibConfig } from "#lib-app";
+import { CommandError } from "#base/error";
+import { formatTree, style } from "#output/style";
+import {
+  ENCRYPTION_KEY_ENV_VAR,
+  ensureEncryptionKey,
+} from "#project/encryption-key";
+import { ProjectFiles } from "#project/files";
+import { describeProject, loadLibConfig } from "#project/lib-app";
 import {
   detectPackageManager,
   INSTALLED_MESSAGE,
   installDeclared,
   installingMessage,
   isInstalled,
-} from "#package-manager";
-import { ProjectFiles } from "#project-files";
-import { formatTree, style } from "#style";
+} from "#project/package-manager";
 import { APP_CONFIG_PATH } from "#sync/app-config";
 import { neededPackageNames, PACKAGE_JSON_PATH } from "#sync/package-json";
 import { reconcileProject } from "#sync/reconcile";
@@ -36,8 +39,8 @@ import type {
   AfterSync,
   PackageNeeds,
 } from "@adobe/aio-commerce-lib-app/project";
-import type { ProjectPackageManager } from "#package-manager";
-import type { FileChange } from "#project-files";
+import type { FileChange } from "#project/files";
+import type { ProjectPackageManager } from "#project/package-manager";
 import type { Reconciliation } from "#sync/reconcile";
 
 /** Prints a step of a sync for people. */

@@ -17,7 +17,7 @@ import { join } from "node:path";
 import { HttpResponse } from "msw";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
-import { runAioProcess } from "#aio-process";
+import { runAioProcess } from "#aio/process";
 import Info from "#commands/commerce/app/info";
 import {
   camsRequests,
@@ -34,7 +34,7 @@ import { APP_CONFIG, installLibApp } from "#test/fixtures/lib-app";
 import { runCommand } from "#test/fixtures/run-command";
 
 // `info` runs `aio info` and `aio app info` in a process, which the tests replace with their saved output.
-vi.mock("#aio-process", () => ({ runAioProcess: vi.fn() }));
+vi.mock("#aio/process", () => ({ runAioProcess: vi.fn() }));
 
 const FIXTURES = new URL("../../fixtures/info/", import.meta.url).pathname;
 

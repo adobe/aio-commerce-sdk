@@ -21,7 +21,7 @@ import {
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import Sync from "#commands/commerce/app/sync";
-import { runPackageManagerProcess } from "#package-manager-process";
+import { runPackageManagerProcess } from "#project/package-manager-process";
 import { readProjectFile, withProject } from "#test/fixtures/project";
 import { runCommand } from "#test/fixtures/run-command";
 
@@ -31,7 +31,7 @@ import type {
 } from "@adobe/aio-commerce-lib-app/project";
 
 // Running the package manager spawns a process, which the tests replace.
-vi.mock("#package-manager-process", () => ({
+vi.mock("#project/package-manager-process", () => ({
   runPackageManagerProcess: vi.fn(() => true),
 }));
 

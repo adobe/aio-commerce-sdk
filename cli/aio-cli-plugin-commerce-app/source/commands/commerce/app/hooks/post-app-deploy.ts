@@ -14,22 +14,22 @@ import { CamsClientError } from "@aio-commerce-sdk/cams-client";
 import { log } from "@clack/prompts";
 import { Errors } from "@oclif/core";
 
-import { readWorkspace } from "#aio-config";
-import { findAssociation } from "#cams";
-import { CommandError } from "#command-error";
-import { hookExtensionFlag } from "#flags";
-import { loadLibApp, readAppConfig } from "#lib-app";
+import { readWorkspace } from "#aio/config";
+import { CommandError } from "#base/error";
+import { hookExtensionFlag } from "#base/flags";
+import { findAssociation } from "#cams/association";
 import {
   followRun,
   LifecycleCommand,
   refusalError,
   startWatcher,
-} from "#lifecycle";
-import { style } from "#style";
+} from "#cams/lifecycle";
+import { style } from "#output/style";
+import { loadLibApp, readAppConfig } from "#project/lib-app";
 
 import type { Plan, RunStatus } from "@aio-commerce-sdk/cams-client";
-import type { Association } from "#cams";
-import type { RunProgress } from "#progress";
+import type { Association } from "#cams/association";
+import type { RunProgress } from "#cams/progress";
 
 /** Why the hook doesn't upgrade, when the service refuses to plan an upgrade for a reason that isn't a failure. */
 const SKIP_MESSAGES: Record<string, string> = {

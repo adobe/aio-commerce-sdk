@@ -12,7 +12,7 @@
 
 import { describe, expect, test } from "vitest";
 
-import { describeStepChanges, renderStepTree } from "#progress";
+import { describeStepChanges, renderStepTree } from "#cams/progress";
 
 import type { RunStatus } from "@aio-commerce-sdk/cams-client";
 

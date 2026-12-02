@@ -13,14 +13,14 @@
 import { log } from "@clack/prompts";
 import { Flags } from "@oclif/core";
 
-import { BaseCommand } from "#base-command";
+import { BaseCommand } from "#base/command";
 import {
   ENCRYPTION_KEY_ENV_VAR,
   readEncryptionKey,
   writeNewEncryptionKey,
-} from "#encryption-key";
-import { envFilePath } from "#env-file";
-import { loadLibConfig } from "#lib-app";
+} from "#project/encryption-key";
+import { envFilePath } from "#project/env-file";
+import { loadLibConfig } from "#project/lib-app";
 
 export default class EncryptionSetup extends BaseCommand<
   typeof EncryptionSetup

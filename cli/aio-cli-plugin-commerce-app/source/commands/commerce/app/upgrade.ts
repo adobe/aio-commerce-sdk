@@ -12,13 +12,17 @@
 
 import { Args } from "@oclif/core";
 
-import { readWorkspace } from "#aio-config";
-import { requireAssociation } from "#cams";
-import { associatedInstanceFlag, followFlags } from "#flags";
-import { adoptRunInProgress, LifecycleCommand, refusalError } from "#lifecycle";
+import { readWorkspace } from "#aio/config";
+import { associatedInstanceFlag, followFlags } from "#base/flags";
+import { requireAssociation } from "#cams/association";
+import {
+  adoptRunInProgress,
+  LifecycleCommand,
+  refusalError,
+} from "#cams/lifecycle";
 
 import type { UpgradeStartOutcome } from "@aio-commerce-sdk/cams-client";
-import type { Association } from "#cams";
+import type { Association } from "#cams/association";
 
 export default class Upgrade extends LifecycleCommand<typeof Upgrade> {
   public static override summary = "Upgrade the app to the deployed version.";

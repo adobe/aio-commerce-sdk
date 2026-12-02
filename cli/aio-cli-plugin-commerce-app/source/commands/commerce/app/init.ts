@@ -16,16 +16,23 @@ import { join } from "node:path";
 import { log, multiselect, note, select, text } from "@clack/prompts";
 import { Flags } from "@oclif/core";
 
-import { BaseCommand } from "#base-command";
-import { CommandError, ExitCode } from "#command-error";
-import { envFilePath, readEnvVariables, writeEnvValue } from "#env-file";
+import { BaseCommand } from "#base/command";
+import { CommandError, ExitCode } from "#base/error";
+import { answered, canPrompt } from "#output/prompts";
+import { formatList, style } from "#output/style";
+import {
+  envFilePath,
+  readEnvVariables,
+  writeEnvValue,
+} from "#project/env-file";
+import { formatNewFile, ProjectFiles } from "#project/files";
 import {
   appConfigError,
   LIB_APP_INSTALL_RANGE,
   loadLibApp,
   readAppConfig,
   requireUsableLibApp,
-} from "#lib-app";
+} from "#project/lib-app";
 import {
   addPackages,
   detectPackageManager,
@@ -33,11 +40,8 @@ import {
   INSTALLED_MESSAGE,
   installDeclared,
   installingMessage,
-} from "#package-manager";
-import { findInitRoot, findProjectRoot, hasAppConfigFile } from "#project";
-import { formatNewFile, ProjectFiles } from "#project-files";
-import { answered, canPrompt } from "#prompts";
-import { formatList, style } from "#style";
+} from "#project/package-manager";
+import { findInitRoot, findProjectRoot, hasAppConfigFile } from "#project/root";
 import { editJson } from "#sync/documents";
 import { PACKAGE_JSON_PATH } from "#sync/package-json";
 import { syncProject } from "#sync/run";
@@ -49,11 +53,11 @@ import {
   resolveTemplate,
   TEMPLATE_GROUPS,
   templateUrl,
-} from "#templates";
+} from "#templates/templates";
 
-import type { AppConfig, LibApp } from "#lib-app";
-import type { ProjectPackageManager } from "#package-manager";
-import type { Template, TemplateSource } from "#templates";
+import type { AppConfig, LibApp } from "#project/lib-app";
+import type { ProjectPackageManager } from "#project/package-manager";
+import type { Template, TemplateSource } from "#templates/templates";
 
 const LIB_APP = "@adobe/aio-commerce-lib-app";
 const SDK = "@adobe/aio-commerce-sdk";

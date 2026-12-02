@@ -13,7 +13,7 @@
 import { confirm, isCancel } from "@clack/prompts";
 import { Errors } from "@oclif/core";
 
-import { CommandError, ExitCode } from "#command-error";
+import { CommandError, ExitCode } from "#base/error";
 
 /** The exit code of a command the user interrupted with Ctrl-C. */
 export const INTERRUPTED_EXIT_CODE = 130;

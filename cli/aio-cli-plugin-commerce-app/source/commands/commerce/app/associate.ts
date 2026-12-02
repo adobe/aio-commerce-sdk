@@ -12,11 +12,11 @@
 
 import { Flags } from "@oclif/core";
 
-import { readDefaultInstance, readWorkspace } from "#aio-config";
-import { BaseCommand } from "#base-command";
-import { createCamsClients, normalizeBaseUrl } from "#cams";
-import { CommandError, ExitCode } from "#command-error";
-import { dryRunFlag } from "#flags";
+import { readDefaultInstance, readWorkspace } from "#aio/config";
+import { BaseCommand } from "#base/command";
+import { CommandError, ExitCode } from "#base/error";
+import { dryRunFlag } from "#base/flags";
+import { createCamsClients, normalizeBaseUrl } from "#cams/association";
 
 import type {
   AssociationPreview,

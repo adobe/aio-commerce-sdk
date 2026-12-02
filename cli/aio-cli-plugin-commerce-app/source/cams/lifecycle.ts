@@ -18,10 +18,10 @@ import {
 import { log } from "@clack/prompts";
 import { Errors } from "@oclif/core";
 
-import { BaseCommand } from "#base-command";
-import { CommandError, ExitCode } from "#command-error";
-import { createLineProgress, createLiveProgress } from "#progress";
-import { INTERRUPTED_EXIT_CODE } from "#prompts";
+import { BaseCommand } from "#base/command";
+import { CommandError, ExitCode } from "#base/error";
+import { createLineProgress, createLiveProgress } from "#cams/progress";
+import { INTERRUPTED_EXIT_CODE } from "#output/prompts";
 
 import type {
   Extension,
@@ -31,8 +31,8 @@ import type {
   RunStatus,
 } from "@aio-commerce-sdk/cams-client";
 import type { Command } from "@oclif/core";
-import type { Association } from "#cams";
-import type { RunProgress } from "#progress";
+import type { Association } from "#cams/association";
+import type { RunProgress } from "#cams/progress";
 
 /** A lifecycle operation of an app, as CAMS names it. */
 export type Operation = "install" | "uninstall" | "upgrade";

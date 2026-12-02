@@ -24,7 +24,7 @@ import { runCommand } from "#test/fixtures/run-command";
 import type { ProjectDescription } from "@adobe/aio-commerce-lib-app/project";
 
 // Running the package manager spawns a process, which the tests replace.
-vi.mock("#package-manager-process", () => ({
+vi.mock("#project/package-manager-process", () => ({
   runPackageManagerProcess: vi.fn(() => true),
 }));
 

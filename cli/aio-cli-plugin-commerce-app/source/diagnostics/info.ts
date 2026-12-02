@@ -15,19 +15,22 @@ import { extname, join } from "node:path";
 
 import * as v from "valibot";
 
-import { readWorkspace } from "#aio-config";
-import { runAioProcess } from "#aio-process";
-import { toCommandError } from "#base-command";
-import { localChecks } from "#checks";
-import { CommandError } from "#command-error";
-import { readAppConfigWithAnyLibApp } from "#lib-app";
-import { newestRunIdInHistory } from "#lifecycle";
-import { diagnoseLive } from "#live-checks";
-import { detectPackageManager, findInstalledVersion } from "#package-manager";
-import { findAppConfigFile } from "#project";
+import { readWorkspace } from "#aio/config";
+import { runAioProcess } from "#aio/process";
+import { toCommandError } from "#base/command";
+import { CommandError } from "#base/error";
+import { newestRunIdInHistory } from "#cams/lifecycle";
+import { localChecks } from "#diagnostics/checks";
+import { diagnoseLive } from "#diagnostics/live-checks";
+import { readAppConfigWithAnyLibApp } from "#project/lib-app";
+import {
+  detectPackageManager,
+  findInstalledVersion,
+} from "#project/package-manager";
+import { findAppConfigFile } from "#project/root";
 
-import type { Check, CheckStatus } from "#checks";
-import type { LiveDiagnosis } from "#live-checks";
+import type { Check, CheckStatus } from "#diagnostics/checks";
+import type { LiveDiagnosis } from "#diagnostics/live-checks";
 
 /** A fact that could not be read, and why, in the error shape of the CLI conventions. */
 export type Unknown = { error: { code: string; message: string } };

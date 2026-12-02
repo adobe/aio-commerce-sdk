@@ -10,10 +10,10 @@
  * governing permissions and limitations under the License.
  */
 
-import { readWorkspace } from "#aio-config";
-import { requireAssociation } from "#cams";
-import { associatedInstanceFlag } from "#flags";
-import { describeRun, LifecycleCommand, refusalError } from "#lifecycle";
+import { readWorkspace } from "#aio/config";
+import { associatedInstanceFlag } from "#base/flags";
+import { requireAssociation } from "#cams/association";
+import { describeRun, LifecycleCommand, refusalError } from "#cams/lifecycle";
 
 export default class UpgradePreview extends LifecycleCommand<
   typeof UpgradePreview

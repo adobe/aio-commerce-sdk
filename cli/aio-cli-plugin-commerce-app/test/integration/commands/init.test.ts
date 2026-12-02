@@ -20,13 +20,13 @@ import {
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import Init from "#commands/commerce/app/init";
-import { runPackageManagerProcess } from "#package-manager-process";
+import { runPackageManagerProcess } from "#project/package-manager-process";
 import { installLibApp } from "#test/fixtures/lib-app";
 import { readProjectFile } from "#test/fixtures/project";
 import { runCommand } from "#test/fixtures/run-command";
 
 // Running the package manager spawns a process, which the tests replace: adding packages installs the fake lib-app.
-vi.mock("#package-manager-process", () => ({
+vi.mock("#project/package-manager-process", () => ({
   runPackageManagerProcess: vi.fn(),
 }));
 
