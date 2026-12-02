@@ -28,8 +28,10 @@ const SETUP_COMMAND = "aio commerce app config encryption setup";
 
 /** Reads the encryption key from the environment, else from the project's `.env` file, or `undefined` when neither sets it. */
 export async function readEncryptionKey(root: string) {
-  if (process.env[ENCRYPTION_KEY_ENV_VAR]) {
-    return process.env[ENCRYPTION_KEY_ENV_VAR];
+  const fromEnv = process.env[ENCRYPTION_KEY_ENV_VAR];
+
+  if (fromEnv) {
+    return fromEnv;
   }
 
   const variables = await readEnvFile(join(root, ".env"));

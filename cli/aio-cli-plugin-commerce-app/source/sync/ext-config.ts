@@ -24,7 +24,6 @@ import {
 import { isMap, isScalar, YAMLMap } from "yaml";
 
 import { CommandError } from "#base/error";
-import { pairKey } from "#sync/files";
 
 import type {
   ActionNeeds,
@@ -43,8 +42,13 @@ export const EXT_CONFIG_OPTIONS: ToStringOptions = {
 
 const SCRIPT_HOOK = /^\S+\.[cm]?[jt]s$/u;
 
-function spaced(pair: Pair<Node, Node>) {
+function addBlankLineBefore(pair: Pair<Node, Node>) {
   pair.key.spaceBefore = true;
+}
+
+/** The key of a YAML map entry, as a string. */
+export function pairKey(pair: Pair) {
+  return String(isScalar(pair.key) ? pair.key.value : pair.key);
 }
 
 /**
@@ -111,13 +115,13 @@ function setHooks(doc: Document, path: string, hooks: Record<string, string>) {
 
   const map = getOrCreateMap(doc, ["hooks"], {
     onBeforeCreate: (pair) => {
-      spaced(pair);
+      addBlankLineBefore(pair);
       pair.key.commentBefore = ` The [${names.join(", ")}] hooks run the aio commerce app plugin. Do not remove them.`;
     },
   });
 
   for (const [name, command] of Object.entries(hooks)) {
-    const current = String(map.get(name) ?? "").trim();
+    const current = (getExistingString(name, map) ?? "").trim();
 
     if (SCRIPT_HOOK.test(current)) {
       throw new CommandError({
@@ -138,9 +142,15 @@ function setOperations(
 ) {
   const operationsPath = ["operations"];
   const workerPath = ["operations", "workerProcess"];
+  const viewPath = ["operations", "view"];
+
+  if (workerProcess.length > 0 || view.length > 0) {
+    getOrCreateMap(doc, operationsPath, {
+      onBeforeCreate: addBlankLineBefore,
+    });
+  }
 
   if (workerProcess.length > 0) {
-    getOrCreateMap(doc, operationsPath, { onBeforeCreate: spaced });
     const workers = getOrCreateSeq(doc, workerPath, {
       onBeforeCreate: (pair) => {
         pair.key.commentBefore =
@@ -156,8 +166,7 @@ function setOperations(
   }
 
   if (view.length > 0) {
-    getOrCreateMap(doc, operationsPath, { onBeforeCreate: spaced });
-    const views = getOrCreateSeq(doc, ["operations", "view"]);
+    const views = getOrCreateSeq(doc, viewPath);
 
     if (views.items.length === 0) {
       views.items = view.map((impl) => doc.createNode({ type: "web", impl }));
@@ -208,7 +217,9 @@ function setPackages(
     return;
   }
 
-  getOrCreateMap(doc, ["runtimeManifest"], { onBeforeCreate: spaced });
+  getOrCreateMap(doc, ["runtimeManifest"], {
+    onBeforeCreate: addBlankLineBefore,
+  });
   getOrCreateMap(doc, ["runtimeManifest", "packages"]);
 
   for (const [name, needs] of Object.entries(packages)) {

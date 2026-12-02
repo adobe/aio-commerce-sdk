@@ -25,11 +25,8 @@ export function childEnv() {
  * Runs a command in `cwd` with the {@link childEnv}, with all of its output on this process's
  * stderr, so stdout keeps only what the plugin prints.
  *
- * @param command - The program to run.
- * @param args - Its arguments.
- * @param cwd - The folder it runs in.
- * @throws An error whose `code` is the exit code or the signal if the command fails, or Node's
- * error if it can't start.
+ * @throws An error naming the exit code or the signal if the command fails, or Node's error if it
+ * can't start.
  */
 export async function run(command: string, args: string[], cwd: string) {
   const child = spawn(command, args, {
@@ -47,12 +44,7 @@ export async function run(command: string, args: string[], cwd: string) {
         return;
       }
 
-      reject(
-        Object.assign(
-          new Error(`\`${command}\` exited with ${code ?? signal}.`),
-          { code: code ?? signal },
-        ),
-      );
+      reject(new Error(`\`${command}\` exited with ${code ?? signal}.`));
     });
   });
 }

@@ -10,19 +10,18 @@
  * governing permissions and limitations under the License.
  */
 
-import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 
 import * as v from "valibot";
 
-import type { ProjectFiles } from "#sync/files";
+import type { PackageNeeds } from "@adobe/aio-commerce-lib-app/project";
+import type { ProjectFiles } from "#project/files";
 
-/** The webpack config files App Builder reads at the project root, in the order it looks for them. */
-const WEBPACK_CONFIG_PATHS = ["webpack-config.js", "webpack-config.cjs"];
+// App Builder reads only a CommonJS webpack config.
 const NEW_WEBPACK_CONFIG_PATH = "webpack-config.cjs";
 
-/** What App Builder's webpack build needs to compile TypeScript actions, as a webpack config. App Builder reads only a CommonJS one. */
+/** What App Builder's webpack build needs to compile TypeScript actions, as a webpack config. */
 export const TYPESCRIPT_WEBPACK_CONFIG = `"use strict";
 
 module.exports = {
@@ -49,14 +48,31 @@ module.exports = {
 };
 `;
 
+/** What the project needs for the rule of {@link TYPESCRIPT_WEBPACK_CONFIG}: its loader. */
+export const TYPESCRIPT_LOADER_PACKAGE: PackageNeeds = {
+  devDependencies: { "ts-loader": "^9.6.2" },
+};
+
 /** How the webpack build compiles TypeScript actions after a sync. */
 export type WebpackTypeScript =
   | { status: "not-needed" }
   | {
-      /** `present` when the project's config has the rule, `created` when the sync wrote the config, `missing` when the project's config has no rule the plugin can find. */
+      /**
+       * - `present`: the project's config has the rule.
+       * - `created`: the sync wrote the config.
+       * - `missing`: the project's config has no rule the plugin can find.
+       */
       status: "created" | "missing" | "present";
       path: string;
     };
+
+/** What doctor and sync report about a webpack config without the TypeScript rule. */
+export function missingTypeScriptRule(path: string) {
+  return {
+    message: `${path} has no rule that compiles TypeScript actions that the plugin can find.`,
+    remediation: `Make sure it compiles .ts files, as this config does:\n${TYPESCRIPT_WEBPACK_CONFIG.trimEnd()}`,
+  };
+}
 
 /** A webpack rule whose `test` matches TypeScript files. */
 const TypeScriptRuleSchema = v.object({
@@ -77,14 +93,10 @@ const TypeScriptConfigSchema = v.object({
 });
 
 /**
- * Makes App Builder's webpack build compile TypeScript actions: creates a webpack config with the
- * TypeScript rule when the project has none. It never edits the project's config: it requires it
- * to tell whether it exports a config object, or an array of them, with the rule. App Builder also
- * calls a config that exports a function; the plugin doesn't, and reports such a config, or one
- * that throws while it loads, as missing the rule.
- *
- * @param files - The project's files.
- * @param typeScriptActions - Whether the project has TypeScript actions.
+ * Makes App Builder's webpack build compile TypeScript actions. Without a webpack config, it
+ * creates one with the TypeScript rule. It never edits the project's config: a config that exports
+ * an object, or an array of them, with the rule is `present`, and any other config, such as one
+ * that exports a function or throws while it loads, is `missing`.
  */
 export async function reconcileWebpack(
   files: ProjectFiles,
@@ -94,14 +106,19 @@ export async function reconcileWebpack(
     return { status: "not-needed" } satisfies WebpackTypeScript;
   }
 
-  const path = WEBPACK_CONFIG_PATHS.find((name) =>
-    existsSync(join(files.root, name)),
-  );
+  let path: string | undefined;
+
+  if (await files.exists("webpack-config.js")) {
+    path = "webpack-config.js";
+  } else if (await files.exists("webpack-config.cjs")) {
+    path = "webpack-config.cjs";
+  }
 
   if (path === undefined) {
-    await files.write(NEW_WEBPACK_CONFIG_PATH, TYPESCRIPT_WEBPACK_CONFIG, {
-      format: true,
-    });
+    await files.writeFormatted(
+      NEW_WEBPACK_CONFIG_PATH,
+      TYPESCRIPT_WEBPACK_CONFIG,
+    );
 
     return {
       path: NEW_WEBPACK_CONFIG_PATH,
@@ -116,9 +133,9 @@ export async function reconcileWebpack(
     return { path, status: "missing" } satisfies WebpackTypeScript;
   }
 
-  const hasRule = [config]
-    .flat()
-    .some((entry) => v.is(TypeScriptConfigSchema, entry));
+  const hasRule = (Array.isArray(config) ? config : [config]).some((entry) =>
+    v.is(TypeScriptConfigSchema, entry),
+  );
 
   return {
     path,

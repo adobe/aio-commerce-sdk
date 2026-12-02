@@ -29,7 +29,7 @@ import {
 } from "#cams/lifecycle";
 import { createLineProgress } from "#cams/progress";
 import { value } from "#output/style";
-import { readAppConfig } from "#project/lib-app";
+import { readAppConfig } from "#project/app-config-file";
 
 import type { Plan } from "@aio-commerce-sdk/cams-client";
 import type { Association } from "#cams/association";

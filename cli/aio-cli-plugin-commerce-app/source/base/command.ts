@@ -22,13 +22,14 @@ import { LOGIN_HINT } from "#aio/auth";
 import { CommandError, ExitCode } from "#base/error";
 import { createLog } from "#output/log";
 import { ENCRYPTION_KEY_ENV_VAR } from "#project/encryption-key";
-import { enterProject } from "#project/lib-app";
+import { enterProject } from "#project/root";
 
 import type { CommerceEnv } from "@adobe/aio-commerce-lib-core/commerce";
 import type { CommerceInstance } from "@aio-commerce-sdk/cams-client";
 import type { Config, Interfaces } from "@oclif/core";
 import type { ILogObj } from "tslog";
-import type { Output, OutputStream, OutputStreams } from "#output/streams";
+import type { OutputStream } from "#output/log";
+import type { Output, OutputStreams } from "#output/streams";
 
 type CommandFlags<T extends typeof Command> = Interfaces.InferredFlags<
   (typeof BaseCommand)["baseFlags"] & T["flags"]

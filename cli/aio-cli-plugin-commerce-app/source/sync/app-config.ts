@@ -19,8 +19,7 @@ import {
 import { isMap, isNode } from "yaml";
 
 import { CommandError } from "#base/error";
-import { removeObsoleteHookCommands } from "#sync/ext-config";
-import { pairKey } from "#sync/files";
+import { pairKey, removeObsoleteHookCommands } from "#sync/ext-config";
 
 import type { ExtensionNeeds } from "@adobe/aio-commerce-lib-app/project";
 import type { Document, Pair, YAMLMap } from "yaml";
@@ -72,6 +71,12 @@ function sortExtensions(extensions: YAMLMap, ids: string[]) {
   return true;
 }
 
+/** The `$include` path of an extension point's entry in `app.config.yaml`, when it has one. */
+function includePath(entry: YAMLMap) {
+  const include = entry.get("$include");
+  return typeof include === "string" ? posix.normalize(include) : undefined;
+}
+
 /** The `$include` path of each extension point in `app.config.yaml`. */
 function extensionIncludes(doc: Document) {
   const extensions = doc.get("extensions");
@@ -80,15 +85,10 @@ function extensionIncludes(doc: Document) {
     return [];
   }
 
-  return extensions.items.map((pair) => {
-    const include = isMap(pair.value) ? pair.value.get("$include") : undefined;
-
-    return {
-      id: pairKey(pair),
-      include:
-        typeof include === "string" ? posix.normalize(include) : undefined,
-    };
-  });
+  return extensions.items.map((pair) => ({
+    id: pairKey(pair),
+    include: isMap(pair.value) ? includePath(pair.value) : undefined,
+  }));
 }
 
 function assertIncludeEntry(
@@ -96,12 +96,10 @@ function assertIncludeEntry(
   extensionPointId: string,
   extConfigPath: string,
 ) {
-  const include = isMap(entry) ? entry.get("$include") : undefined;
   const isInclude =
     isMap(entry) &&
     entry.items.length === 1 &&
-    typeof include === "string" &&
-    posix.normalize(include) === extConfigPath;
+    includePath(entry) === extConfigPath;
 
   if (!isInclude) {
     throw new CommandError({

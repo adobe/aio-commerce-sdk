@@ -10,12 +10,16 @@
  * governing permissions and limitations under the License.
  */
 
+import { join } from "node:path";
+
+import { parseOrThrow } from "@aio-commerce-sdk/common-utils/valibot";
+import { readOptionalFile } from "@aio-commerce-sdk/scripting-utils/filesystem/helpers";
 import {
   appendCommand,
   getRunScriptCommand,
 } from "@aio-commerce-sdk/scripting-utils/project";
-import { isPlainObject } from "es-toolkit";
 import { set } from "es-toolkit/compat";
+import * as v from "valibot";
 
 import type { PackageNeeds } from "@adobe/aio-commerce-lib-app/project";
 import type { PackageManager } from "@aio-commerce-sdk/scripting-utils/project";
@@ -23,20 +27,43 @@ import type { PackageManager } from "@aio-commerce-sdk/scripting-utils/project";
 /** The path of the project's `package.json`, relative to the project root. */
 export const PACKAGE_JSON_PATH = "package.json";
 
-type JsonObject = Record<string, unknown>;
+const PackagesSchema = v.optional(v.record(v.string(), v.string()));
 
-/** The object at `key`, created when it is missing or not an object. */
-function objectAt(parent: JsonObject, key: string) {
-  const current = parent[key];
+/** The fields of a `package.json` that the plugin reads or changes, with the others as they are. */
+export const PackageJsonSchema = v.looseObject({
+  dependencies: PackagesSchema,
+  devDependencies: PackagesSchema,
+  imports: v.optional(v.record(v.string(), v.unknown())),
+  scripts: v.optional(v.record(v.string(), v.string())),
+  type: v.optional(v.string()),
+});
 
-  if (isPlainObject(current)) {
-    return current;
-  }
+/** A `package.json` whose fields the plugin reads or changes have the right types. */
+export type PackageJson = v.InferOutput<typeof PackageJsonSchema>;
 
-  const created: JsonObject = {};
-  parent[key] = created;
+/** The fields of a `package.json` that the commands read without changing it. */
+const ReadPackageJsonSchema = v.pick(PackageJsonSchema, [
+  "dependencies",
+  "devDependencies",
+  "type",
+]);
 
-  return created;
+/**
+ * Reads the `package.json` of the project at `root`.
+ *
+ * @returns Its content, or `undefined` when the project has no `package.json`.
+ * @throws If the file isn't JSON, or a field the plugin reads has the wrong type.
+ */
+export async function readProjectPackageJson(root: string) {
+  const path = join(root, PACKAGE_JSON_PATH);
+  const content = await readOptionalFile(path);
+  return content === undefined
+    ? undefined
+    : parseOrThrow(
+        ReadPackageJsonSchema,
+        JSON.parse(content),
+        `${path} is invalid.`,
+      );
 }
 
 /** The names of the packages `needs` declares. */
@@ -52,18 +79,17 @@ export function neededPackageNames(needs: PackageNeeds[]) {
 }
 
 function addScripts(
-  pkg: JsonObject,
+  pkg: PackageJson,
   packageManager: PackageManager,
   scripts: PackageNeeds["scripts"] = [],
 ) {
   for (const script of scripts) {
-    const map = objectAt(pkg, "scripts");
-    map[script.name] = script.command;
+    pkg.scripts ??= {};
+    pkg.scripts[script.name] = script.command;
 
     if (script.partOf) {
-      const chain = map[script.partOf];
-      map[script.partOf] = appendCommand(
-        typeof chain === "string" ? chain : undefined,
+      pkg.scripts[script.partOf] = appendCommand(
+        pkg.scripts[script.partOf],
         getRunScriptCommand(packageManager, script.name),
       );
     }
@@ -72,20 +98,19 @@ function addScripts(
 
 /** Adds to `key` each package that neither `dependencies` nor `devDependencies` lists, keeping `key` sorted. */
 function declareMissingPackages(
-  pkg: JsonObject,
+  pkg: PackageJson,
   key: "dependencies" | "devDependencies",
   packages: Record<string, string> = {},
 ) {
   for (const [name, range] of Object.entries(packages)) {
-    const declared = [pkg.dependencies, pkg.devDependencies].some(
-      (map) => isPlainObject(map) && name in map,
-    );
+    const declared =
+      Object.hasOwn(pkg.dependencies ?? {}, name) ||
+      Object.hasOwn(pkg.devDependencies ?? {}, name);
 
     if (!declared) {
-      const map = { ...objectAt(pkg, key), [name]: range };
       pkg[key] = Object.fromEntries(
-        Object.entries(map).toSorted(([left], [right]) =>
-          left.localeCompare(right),
+        Object.entries({ ...pkg[key], [name]: range }).toSorted(
+          ([left], [right]) => left.localeCompare(right),
         ),
       );
     }
@@ -94,16 +119,17 @@ function declareMissingPackages(
 
 /**
  * Adds to `package.json` what the project needs: the import aliases, the scripts and their place
- * in the `typecheck` chain, the fields, and the packages it doesn't declare yet.
+ * in the chain each one joins, the fields, and the packages it doesn't declare yet.
  */
 export function reconcilePackageJson(
-  pkg: JsonObject,
+  pkg: PackageJson,
   needs: PackageNeeds[],
   packageManager: PackageManager,
 ) {
   for (const need of needs) {
     if (need.imports) {
-      Object.assign(objectAt(pkg, "imports"), need.imports);
+      pkg.imports ??= {};
+      Object.assign(pkg.imports, need.imports);
     }
 
     addScripts(pkg, packageManager, need.scripts);

@@ -16,7 +16,7 @@ import { stripVTControlCharacters } from "node:util";
 import { runStatus, runStatusSymbol } from "#output/style";
 
 import type { CamsClientError, RunStatus } from "@aio-commerce-sdk/cams-client";
-import type { OutputStream } from "#output/streams";
+import type { OutputStream } from "#output/log";
 
 type RunStep = NonNullable<RunStatus["step"]>;
 

@@ -14,18 +14,22 @@ import { stringifyError } from "@adobe/aio-commerce-lib-core/error";
 import {
   detectPackageManager,
   getPackageDependencyInstallPlan,
-  getProjectInstallCommand,
 } from "@aio-commerce-sdk/scripting-utils/project";
 import { build } from "esbuild";
 
 import { CommandError } from "#base/error";
 import { formatTree, value } from "#output/style";
+import { describeProject } from "#project/app-config-file";
 import {
   ENCRYPTION_KEY_ENV_VAR,
   ensureEncryptionKey,
 } from "#project/encryption-key";
-import { readPackageJson } from "#project/files";
-import { describeProject } from "#project/lib-app";
+import { ProjectFiles, writeChanges } from "#project/files";
+import {
+  neededPackageNames,
+  readProjectPackageJson,
+  reconcilePackageJson,
+} from "#project/package-json";
 import { installPackages } from "#project/package-manager";
 import {
   APP_CONFIG_PATH,
@@ -34,13 +38,11 @@ import {
   reconcileInstallYaml,
 } from "#sync/app-config";
 import { EXT_CONFIG_OPTIONS, reconcileExtConfig } from "#sync/ext-config";
-import { ProjectFiles, writeChanges } from "#sync/files";
 import {
-  neededPackageNames,
-  PACKAGE_JSON_PATH,
-  reconcilePackageJson,
-} from "#sync/package-json";
-import { reconcileWebpack, TYPESCRIPT_WEBPACK_CONFIG } from "#sync/webpack";
+  missingTypeScriptRule,
+  reconcileWebpack,
+  TYPESCRIPT_LOADER_PACKAGE,
+} from "#sync/webpack";
 
 import type {
   AfterSync,
@@ -49,12 +51,7 @@ import type {
   Scaffold,
 } from "@adobe/aio-commerce-lib-app/project";
 import type { Log } from "#output/log";
-import type { FileChange } from "#sync/files";
-
-/** What the project needs for the TypeScript rule of {@link TYPESCRIPT_WEBPACK_CONFIG}: its loader. */
-const TYPESCRIPT_LOADER_PACKAGE: PackageNeeds = {
-  devDependencies: { "ts-loader": "^9.6.2" },
-};
+import type { FileChange } from "#project/files";
 
 /** What {@link reconcileProject} works out for a project. */
 export type Reconciliation = Awaited<ReturnType<typeof reconcileProject>>;
@@ -75,7 +72,7 @@ async function applyScaffold(files: ProjectFiles, scaffold: Scaffold) {
 
   for (const [path, content] of Object.entries(scaffold.files)) {
     if (!(await files.exists(path))) {
-      await files.write(path, content, { format: true });
+      await files.writeFormatted(path, content);
       created = true;
     }
   }
@@ -91,8 +88,6 @@ async function applyScaffold(files: ProjectFiles, scaffold: Scaffold) {
  * @param description - What the project needs, from its lib-app.
  * @param options.scope - The extension point to reconcile, as a hook runs it. The shared files, and the
  * extension points that `app.config.yaml` didn't list yet, are reconciled whatever the scope.
- * @returns The changed files, the project's package manager, the packages the project needs,
- * whether the extension points were reordered, and how the webpack build compiles TypeScript actions.
  * @throws A {@link CommandError} If a project file can't be read or can't take what the project needs.
  */
 export async function reconcileProject(
@@ -131,17 +126,15 @@ export async function reconcileProject(
     reconcileInstallYaml(doc, extensions);
   });
 
-  const inScope = (id: string) =>
-    options.scope === undefined || id === options.scope || added.includes(id);
-
   for (const { id, include } of includes) {
     if (include === undefined) {
       continue;
     }
 
-    const needs = extensions.find(
-      (extension) => extension.extensionPointId === id && inScope(id),
-    );
+    const needs =
+      options.scope === undefined || id === options.scope || added.includes(id)
+        ? extensions.find((extension) => extension.extensionPointId === id)
+        : undefined;
 
     await files.editYaml(
       include,
@@ -158,13 +151,12 @@ export async function reconcileProject(
     packageNeeds.push(TYPESCRIPT_LOADER_PACKAGE);
   }
 
-  await files.editJson(PACKAGE_JSON_PATH, (pkg) => {
+  await files.editPackageJson((pkg) => {
     reconcilePackageJson(pkg, packageNeeds, packageManager);
   });
 
   return {
     changes: files.changes(),
-    packageManager,
     packageNeeds,
     reorderedExtensions: reordered,
     webpack,
@@ -173,7 +165,7 @@ export async function reconcileProject(
 
 /** The packages that `needs` names and the project doesn't resolve at the range `package.json` declares. */
 async function findMissingPackages(root: string, needs: PackageNeeds[]) {
-  const pkg = await readPackageJson(root);
+  const pkg = await readProjectPackageJson(root);
   const declared = { ...pkg?.devDependencies, ...pkg?.dependencies };
 
   const { incompatible, missing } = await getPackageDependencyInstallPlan(
@@ -231,10 +223,13 @@ function changeKind(
   return after === undefined ? "deleted" : "updated";
 }
 
-/** Prints the changes for people, with the headlines the deprecated lib-app binary printed. */
+/**
+ * Prints for people whether the extension points were reordered, the changed files by kind, and
+ * a webpack config without the TypeScript rule.
+ */
 function reportChanges(
   { changes, reorderedExtensions, webpack }: Reconciliation,
-  generated: Record<string, string>,
+  generatedFiles: Record<string, string>,
   log: Log,
 ) {
   if (reorderedExtensions) {
@@ -243,28 +238,38 @@ function reportChanges(
     );
   }
 
-  const groups = Object.groupBy(changes, (change) =>
-    changeKind(change, generated),
+  const { created, deleted, generated, updated } = Object.groupBy(
+    changes,
+    (change) => changeKind(change, generatedFiles),
   );
 
-  const reports = [
-    ["Generated", "file(s)", groups.generated],
-    ["Created", "file(s)", groups.created],
-    ["Updated", "file(s)", groups.updated],
-    ["Removed", "stale file(s)", groups.deleted],
-  ] as const;
+  if (generated) {
+    log.success(
+      `Generated ${generated.length} file(s)\n${formatTree(generated.map(({ path }) => path))}`,
+    );
+  }
 
-  for (const [verb, noun, group = []] of reports) {
-    if (group.length > 0) {
-      const paths = group.map(({ path }) => path);
-      log.success(`${verb} ${paths.length} ${noun}\n${formatTree(paths)}`);
-    }
+  if (created) {
+    log.success(
+      `Created ${created.length} file(s)\n${formatTree(created.map(({ path }) => path))}`,
+    );
+  }
+
+  if (updated) {
+    log.success(
+      `Updated ${updated.length} file(s)\n${formatTree(updated.map(({ path }) => path))}`,
+    );
+  }
+
+  if (deleted) {
+    log.success(
+      `Removed ${deleted.length} stale file(s)\n${formatTree(deleted.map(({ path }) => path))}`,
+    );
   }
 
   if (webpack.status === "missing") {
-    log.warn(
-      `${webpack.path} has no rule that compiles TypeScript actions that sync can find, and sync never edits it. Make sure it compiles .ts files, as this config does:\n\n${TYPESCRIPT_WEBPACK_CONFIG.trimEnd()}`,
-    );
+    const { message, remediation } = missingTypeScriptRule(webpack.path);
+    log.warn(`${message} Sync never edits it.\n${remediation}`);
   }
 }
 
@@ -291,13 +296,7 @@ export async function syncProject(
   const missing = await findMissingPackages(root, reconciliation.packageNeeds);
 
   if (missing.length > 0) {
-    await installPackages(
-      root,
-      reconciliation.packageManager,
-      missing,
-      getProjectInstallCommand(reconciliation.packageManager),
-      log,
-    );
+    await installPackages(root, { add: false, packages: missing }, log);
   }
 
   const { bundleAppConfig: bundle, encryptionKey } = description.after;

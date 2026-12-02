@@ -39,11 +39,7 @@ export function runStatus(status: RunStatus["status"], text: string = status) {
   return styleText(RUN_STATUS_STYLES[status].style, text);
 }
 
-/**
- * The symbol of a run or step's status, in the status's color.
- *
- * @param status - The status.
- */
+/** The symbol of a run or step's status, in the status's color. */
 export function runStatusSymbol(status: RunStatus["status"]) {
   return runStatus(status, RUN_STATUS_STYLES[status].symbol);
 }

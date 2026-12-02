@@ -18,7 +18,7 @@ import {
 import { BaseCommand } from "#base/command";
 import { ExitCode } from "#base/error";
 import { hookExtensionFlag } from "#base/flags";
-import { problemsAfterSync, reportChecks } from "#diagnostics/checks";
+import { problemAfterSync, reportChecks } from "#diagnostics/checks";
 import { syncProject } from "#sync/sync";
 
 /** The extension point whose actions read the IMS credentials from legacy inputs. */
@@ -62,10 +62,10 @@ export default class PreAppBuild extends BaseCommand<typeof PreAppBuild> {
       await setNodeEnv("production", root);
     }
 
-    const problems = await problemsAfterSync(root, description, { scope });
-    reportChecks(problems, log);
+    const problem = await problemAfterSync(root, description, scope);
 
-    if (problems.some(({ status }) => status === "fail")) {
+    if (problem) {
+      reportChecks([problem], log);
       this.exit(ExitCode.Failed);
     }
   }

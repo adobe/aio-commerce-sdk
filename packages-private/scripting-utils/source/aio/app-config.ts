@@ -37,7 +37,7 @@ export type DeclaredRuntimeAction = {
 };
 
 /** Values of the `web` action property that expose the action over HTTP. */
-export const WEB_ACTION_VALUES = new Set<unknown>([true, "yes", "raw"]);
+const WEB_ACTION_VALUES = new Set<unknown>([true, "yes", "raw"]);
 
 function asNode(value: unknown): Node {
   return typeof value === "object" && value !== null && !Array.isArray(value)

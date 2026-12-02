@@ -33,6 +33,7 @@ import {
   LIB_APP,
   MINIMUM_LIB_APP_VERSION,
 } from "#project/lib-app";
+import { PackageJsonSchema } from "#project/package-json";
 
 import shippedCatalog from "../../templates.json" with { type: "json" };
 
@@ -237,52 +238,6 @@ function templateFiles(
   return files;
 }
 
-/**
- * Downloads the template from GitHub and writes its files to `root`. It checks before it writes
- * anything that the lock file of the template's package manager doesn't pin a lib-app older than
- * this plugin reads, and that no file of the template exists in `root`.
- *
- * @returns How many files it wrote, and where the template lives on GitHub, for people.
- * @throws A {@link CommandError} If the download fails, the repository has no such folder, the lock
- * file pins a lib-app that is too old, or a file of the template already exists in `root`.
- */
-export async function copyTemplate(template: TemplateSource, root: string) {
-  const files = templateFiles(await downloadRepository(template), template);
-
-  if (files.length === 0) {
-    throw new CommandError({
-      code: "template-not-found",
-      exitCode: ExitCode.NotFound,
-      hint: "Check the folder of the template, or pick another template.",
-      message: `${templateUrl(template)} has no files.`,
-    });
-  }
-
-  await requireUsableLockedLibApp(template, files);
-
-  const conflicts = files
-    .map(({ path }) => path)
-    .filter((path) => existsSync(join(root, path)));
-
-  if (conflicts.length > 0) {
-    throw new CommandError({
-      code: "would-overwrite",
-      hint: `Run the command in an empty folder, or move these files away:\n${formatTree(conflicts)}`,
-      message: `The ${template.name} template would overwrite files in ${root}.`,
-    });
-  }
-
-  await Promise.all(
-    files.map(async ({ data, path }) => {
-      const target = join(root, path);
-      await mkdir(dirname(target), { recursive: true });
-      await writeFile(target, data);
-    }),
-  );
-
-  return { count: files.length, url: templateUrl(template) };
-}
-
 /** The files of a folder that decide its package manager: the lock files, `rush.json` and `package.json`. */
 const DETECTION_FILES = new Set([
   ...Object.keys(LOCKS),
@@ -331,27 +286,25 @@ async function lockedLibAppVersion(
   packageManager: PackageManager,
   files: Map<string, string>,
 ) {
-  let lock: { content: string; file: string } | undefined;
-  for (const file of READABLE_LOCKS) {
-    const content =
-      LOCKS[file] === packageManager ? files.get(file) : undefined;
+  const file = READABLE_LOCKS.find(
+    (name) => LOCKS[name] === packageManager && files.has(name),
+  );
 
-    if (content !== undefined) {
-      lock = { content, file };
-      break;
-    }
-  }
+  const content = file === undefined ? undefined : files.get(file);
 
-  if (!lock) {
+  if (file === undefined || content === undefined) {
     return;
   }
 
   const packageJson = files.get("package.json");
   try {
     const { root } = await parseLock(
-      lock.content,
-      lock.file === "npm-shrinkwrap.json" ? "npm" : lock.file,
-      packageJson ? JSON.parse(packageJson) : undefined,
+      content,
+      // lockparse names npm's lock type `npm`, and knows only `package-lock.json` by file name.
+      file === "npm-shrinkwrap.json" ? "npm" : file,
+      packageJson === undefined
+        ? undefined
+        : parseOrThrow(PackageJsonSchema, JSON.parse(packageJson)),
     );
 
     return dependencyTypes
@@ -389,4 +342,50 @@ async function requireUsableLockedLibApp(
       message: `The ${template.name} template's ${packageManager} lock file pins ${LIB_APP} ${version}, and this plugin needs ${MINIMUM_LIB_APP_VERSION} or later.`,
     });
   }
+}
+
+/**
+ * Downloads the template from GitHub and writes its files to `root`. It checks before it writes
+ * anything that the lock file of the template's package manager doesn't pin a lib-app older than
+ * this plugin reads, and that no file of the template exists in `root`.
+ *
+ * @returns How many files it wrote, and where the template lives on GitHub, for people.
+ * @throws A {@link CommandError} If the download fails, the repository has no such folder, the lock
+ * file pins a lib-app that is too old, or a file of the template already exists in `root`.
+ */
+export async function copyTemplate(template: TemplateSource, root: string) {
+  const files = templateFiles(await downloadRepository(template), template);
+
+  if (files.length === 0) {
+    throw new CommandError({
+      code: "template-not-found",
+      exitCode: ExitCode.NotFound,
+      hint: "Check the folder of the template, or pick another template.",
+      message: `${templateUrl(template)} has no files.`,
+    });
+  }
+
+  await requireUsableLockedLibApp(template, files);
+
+  const conflicts = files
+    .map(({ path }) => path)
+    .filter((path) => existsSync(join(root, path)));
+
+  if (conflicts.length > 0) {
+    throw new CommandError({
+      code: "would-overwrite",
+      hint: `Run the command in an empty folder, or move these files away:\n${formatTree(conflicts)}`,
+      message: `The ${template.name} template would overwrite files in ${root}.`,
+    });
+  }
+
+  await Promise.all(
+    files.map(async ({ data, path }) => {
+      const target = join(root, path);
+      await mkdir(dirname(target), { recursive: true });
+      await writeFile(target, data);
+    }),
+  );
+
+  return { count: files.length, url: templateUrl(template) };
 }

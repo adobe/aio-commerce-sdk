@@ -14,8 +14,14 @@ import { log as clackLog } from "@clack/prompts";
 
 import { formatMessage, wrapText } from "#output/style";
 
+import type { Writable } from "node:stream";
 import type { LogMessageOptions } from "@clack/prompts";
-import type { OutputStream } from "#output/streams";
+
+/** A stream a command writes to. A terminal sets `isTTY` and `columns`. */
+export type OutputStream = Writable & {
+  columns?: number;
+  isTTY?: boolean;
+};
 
 /** The columns of the symbol or guide and the two spaces that clack draws before each line of a message. */
 const PREFIX_WIDTH = 3;

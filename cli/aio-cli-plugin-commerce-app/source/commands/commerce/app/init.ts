@@ -29,34 +29,29 @@ import { Flags } from "@oclif/core";
 
 import { BaseCommand } from "#base/command";
 import { CommandError, ExitCode } from "#base/error";
-import { answered, canPrompt } from "#output/prompts";
+import { answerOrExit, canPrompt } from "#output/prompts";
 import { formatTree } from "#output/style";
 import {
   APP_CONFIG_FORMATS,
   appConfigDomains,
   createAppConfig,
+  readAppConfig,
   renameApp,
 } from "#project/app-config-file";
-import {
-  findAppConfigFile,
-  installLibraries,
-  LIB_APP,
-  readAppConfig,
-  SDK,
-} from "#project/lib-app";
-import { INSTALLED_MESSAGE, runPackageManager } from "#project/package-manager";
+import { ProjectFiles, writeChanges } from "#project/files";
+import { LIB_APP, SDK } from "#project/lib-app";
+import { installLibraries, runPackageManager } from "#project/package-manager";
+import { findAppConfigFile } from "#project/root";
 import {
   copyTemplate,
   loadTemplateCatalog,
   resolveTemplate,
   TEMPLATE_GROUPS,
 } from "#project/templates";
-import { ProjectFiles, writeChanges } from "#sync/files";
 import { syncProject } from "#sync/sync";
 
 import type { Output } from "#output/streams";
 import type { AppConfigFormat } from "#project/app-config-file";
-import type { AppConfig } from "#project/lib-app";
 import type { Template, TemplateSource } from "#project/templates";
 
 const CONFIG_NAME = "app.commerce.config";
@@ -96,15 +91,19 @@ async function setHookVariables(root: string) {
   );
 }
 
-/** Sets the package's name, description and version from the app config, sets the hook variables and runs sync. */
-async function finishInit(root: string, config: AppConfig, output: Output) {
+/** Sets the package's name, description and version from the app's metadata, sets the hook variables and runs sync. */
+async function finishInit(
+  root: string,
+  metadata: { description: string; id: string; version: string },
+  output: Output,
+) {
   const { log } = output;
   const files = new ProjectFiles(root);
 
-  await files.editJson("package.json", (pkg) => {
-    pkg.name = config.metadata.id;
-    pkg.description = config.metadata.description;
-    pkg.version = config.metadata.version;
+  await files.editPackageJson((pkg) => {
+    pkg.name = metadata.id;
+    pkg.description = metadata.description;
+    pkg.version = metadata.version;
   });
 
   await writeChanges(root, files.changes());
@@ -186,10 +185,10 @@ export default class Init extends BaseCommand<typeof Init> {
     await installLibraries(root, log);
     const configFile = await findAppConfigFile(root);
 
-    if (configFile === undefined) {
+    if (configFile === null) {
       const domains = appConfigDomains(root);
 
-      if (!canPrompt(this.output, false)) {
+      if (!canPrompt(this.output)) {
         this.requireAnswerFlags();
       }
 
@@ -198,11 +197,11 @@ export default class Init extends BaseCommand<typeof Init> {
 
     const config = await readAppConfig(root);
 
-    if (configFile !== undefined) {
+    if (configFile !== null) {
       log.success.tight(`${CONFIG_NAME} found and is valid. Continuing...`);
     }
 
-    await finishInit(root, config, this.output);
+    await finishInit(root, config.metadata, this.output);
   }
 
   /**
@@ -219,13 +218,13 @@ export default class Init extends BaseCommand<typeof Init> {
     if (
       domain !== undefined ||
       format ||
-      (await findAppConfigFile(process.cwd())) !== undefined ||
-      !canPrompt(this.output, false)
+      (await findAppConfigFile(process.cwd())) !== null ||
+      !canPrompt(this.output)
     ) {
       return;
     }
 
-    const start = answered(
+    const start = answerOrExit(
       await select({
         message: "How do you want to start?",
         output: this.output.stdout,
@@ -245,7 +244,7 @@ export default class Init extends BaseCommand<typeof Init> {
     }
 
     const catalog = await loadTemplateCatalog(this.logger);
-    return answered(
+    return answerOrExit(
       await select<Template>({
         message: "Which one do you want to start from?",
         output: this.output.stdout,
@@ -265,7 +264,7 @@ export default class Init extends BaseCommand<typeof Init> {
     const root = process.cwd();
     const existingConfig = await findAppConfigFile(root);
 
-    if (existingConfig !== undefined) {
+    if (existingConfig !== null) {
       throw new CommandError({
         code: "project-exists",
         hint: "Run `aio commerce app init` without --template to finish setting up that project, or run the command in a folder outside it.",
@@ -273,7 +272,7 @@ export default class Init extends BaseCommand<typeof Init> {
       });
     }
 
-    if (this.flags.name === undefined && !canPrompt(this.output, false)) {
+    if (this.flags.name === undefined && !canPrompt(this.output)) {
       throw missingInput("--name", "the app's name");
     }
 
@@ -289,7 +288,7 @@ export default class Init extends BaseCommand<typeof Init> {
       `Installing the template's dependencies with ${packageManager}...`,
     );
     await runPackageManager(getProjectInstallCommand(packageManager), root);
-    log.success.tight(INSTALLED_MESSAGE);
+    log.success.tight("Dependencies installed successfully");
 
     if (!(await renameApp(root, name))) {
       log.warn.tight(
@@ -298,7 +297,7 @@ export default class Init extends BaseCommand<typeof Init> {
     }
 
     const config = await readAppConfig(root);
-    await finishInit(root, config, this.output);
+    await finishInit(root, config.metadata, this.output);
   }
 
   /**
@@ -342,7 +341,7 @@ export default class Init extends BaseCommand<typeof Init> {
 
     const format =
       this.flags.format ??
-      answered(
+      answerOrExit(
         await select<AppConfigFormat>({
           message: "What format do you want to use for the config file?",
           output: this.output.stdout,
@@ -357,7 +356,7 @@ export default class Init extends BaseCommand<typeof Init> {
     const name = await this.askName();
     const domains =
       this.flags.domain ??
-      answered(
+      answerOrExit(
         await multiselect({
           message: `What features do you want to add to your app? ${styleText("gray", "Space to select/deselect, Enter to submit")}`,
           options: domainOptions,
@@ -373,7 +372,7 @@ export default class Init extends BaseCommand<typeof Init> {
   private async askName() {
     const name =
       this.flags.name ??
-      answered(
+      answerOrExit(
         await text({
           defaultValue: "My Application",
           message: "What is the name of your app?",

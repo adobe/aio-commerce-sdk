@@ -19,13 +19,13 @@ import { isLiveTerminal } from "#output/streams";
 import type { CANCEL_SYMBOL } from "@clack/prompts";
 import type { Output } from "#output/streams";
 
-/** Whether the command may prompt: stdin is a terminal too, on a {@link isLiveTerminal live terminal}, and `--json` is off. */
-export function canPrompt(output: Output, jsonEnabled: boolean) {
-  return process.stdin.isTTY === true && isLiveTerminal(output) && !jsonEnabled;
+/** Whether the command may prompt: stdin is a terminal too, on a {@link isLiveTerminal live terminal}. */
+export function canPrompt(output: Output) {
+  return process.stdin.isTTY === true && isLiveTerminal(output);
 }
 
 /** Ends the command with exit code 130 when the user cancelled a prompt with Ctrl-C, else returns the answer. */
-export function answered<T>(answer: T | typeof CANCEL_SYMBOL) {
+export function answerOrExit<T>(answer: T | typeof CANCEL_SYMBOL) {
   if (isCancel(answer)) {
     return Errors.exit(ExitCode.Interrupted);
   }
@@ -50,7 +50,7 @@ export async function confirmStep(options: {
     return;
   }
 
-  if (!canPrompt(options.output, options.jsonEnabled)) {
+  if (options.jsonEnabled || !canPrompt(options.output)) {
     throw new CommandError({
       code: "confirmation-required",
       exitCode: ExitCode.Usage,
@@ -60,7 +60,7 @@ export async function confirmStep(options: {
     });
   }
 
-  const answer = answered(
+  const answer = answerOrExit(
     await confirm({ message: options.message, output: options.output.stdout }),
   );
 

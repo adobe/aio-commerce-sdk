@@ -10,18 +10,29 @@
  * governing permissions and limitations under the License.
  */
 
+import {
+  detectPackageManager,
+  getInstallCommand,
+  getInstalledPackageVersion,
+  getProjectInstallCommand,
+} from "@aio-commerce-sdk/scripting-utils/project";
+
 import { CommandError } from "#base/error";
 import { formatTree } from "#output/style";
 import { run } from "#process";
+import {
+  hasUsableLibApp,
+  LIB_APP,
+  LIB_APP_INSTALL_RANGE,
+  SDK,
+} from "#project/lib-app";
 
-import type { PackageManager } from "@aio-commerce-sdk/scripting-utils/project";
 import type { Log } from "#output/log";
 
 /**
  * Runs a package manager command line in the project at `root`, with its output on stderr.
  *
  * @param commandLine - The command line, from scripting-utils, such as `getProjectInstallCommand`.
- * @param root - The project's folder.
  * @throws A {@link CommandError} If it fails.
  */
 export async function runPackageManager(
@@ -43,31 +54,48 @@ export async function runPackageManager(
   }
 }
 
-/** What a command prints after the package manager succeeded. */
-export const INSTALLED_MESSAGE = "Dependencies installed successfully";
-
 /**
- * Installs packages with {@link runPackageManager}, and prints the packages before and the success after.
+ * Installs packages with the project's package manager, and prints them before and the success after.
  *
- * @param root - The project's folder.
- * @param packageManager - The project's package manager.
- * @param packages - The packages that the command line installs, for the message.
- * @param commandLine - The command line, from scripting-utils: `getProjectInstallCommand` for
- * the packages `package.json` declares, or `getInstallCommand` to add packages.
- * @param log - Where it prints for people.
+ * @param install - `add: true` adds `packages` to `package.json`. `add: false` installs what
+ * `package.json` declares, and `packages` names the missing ones for the message.
  * @throws A {@link CommandError} If the package manager fails.
  */
 export async function installPackages(
   root: string,
-  packageManager: PackageManager,
-  packages: string[],
-  commandLine: { args: string[]; command: string },
+  install: { add: boolean; packages: string[] },
   log: Log,
 ) {
+  const packageManager = await detectPackageManager(root);
   log.step(
-    `Installing the following dependencies with ${packageManager}:\n${formatTree(packages)}\n\nThis may take a few seconds...`,
+    `Installing the following dependencies with ${packageManager}:\n${formatTree(install.packages)}\n\nThis may take a few seconds...`,
   );
 
-  await runPackageManager(commandLine, root);
-  log.success(INSTALLED_MESSAGE);
+  await runPackageManager(
+    install.add
+      ? getInstallCommand(packageManager, install.packages)
+      : getProjectInstallCommand(packageManager),
+    root,
+  );
+
+  log.success("Dependencies installed successfully");
+}
+
+/**
+ * Adds the SDK and lib-app, at the versions `init` installs, to the project at `root` with its
+ * package manager, unless the project has the SDK and a lib-app the plugin can read.
+ *
+ * @throws A {@link CommandError} If the package manager fails.
+ */
+export async function installLibraries(root: string, log: Log) {
+  const missing =
+    (await getInstalledPackageVersion(SDK, root)) === null ? [SDK] : [];
+
+  if (!hasUsableLibApp(root)) {
+    missing.push(`${LIB_APP}@${LIB_APP_INSTALL_RANGE}`);
+  }
+
+  if (missing.length > 0) {
+    await installPackages(root, { add: true, packages: missing }, log);
+  }
 }

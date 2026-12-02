@@ -14,30 +14,28 @@ import { readdir } from "node:fs/promises";
 import { release as osRelease, type as osType } from "node:os";
 import { join, relative } from "node:path";
 
-import { load } from "@adobe/aio-cli-lib-app-config";
 import { stringifyError } from "@adobe/aio-commerce-lib-core/error";
-import { parseOrThrow } from "@aio-commerce-sdk/common-utils/valibot";
-import { WEB_ACTION_VALUES } from "@aio-commerce-sdk/scripting-utils/aio/app-config";
+import { loadAppActions } from "@aio-commerce-sdk/scripting-utils/aio/app-config";
 import {
   detectPackageManager,
   getInstalledPackageVersion,
 } from "@aio-commerce-sdk/scripting-utils/project";
 import { isPlainObject } from "es-toolkit";
-import * as v from "valibot";
 
 import { readWorkspace } from "#aio/config";
 import { toCommandError } from "#base/command";
 import { latestRunId } from "#cams/lifecycle";
 import { liveChecks, localChecks } from "#diagnostics/checks";
 import { formatTree, value } from "#output/style";
-import { appConfigFormat } from "#project/app-config-file";
-import { readPackageJson } from "#project/files";
-import { findAppConfigFile, parseAppConfig } from "#project/lib-app";
+import { appConfigFormat, parseAppConfig } from "#project/app-config-file";
+import { invalidFile } from "#project/files";
+import { readProjectPackageJson } from "#project/package-json";
+import { requireAppConfigFile } from "#project/root";
 import { APP_CONFIG_PATH } from "#sync/app-config";
-import { invalidFile } from "#sync/files";
 
 import type { Config } from "@oclif/core";
 import type { Check, LiveDiagnosis } from "#diagnostics/checks";
+import type { PackageJson } from "#project/package-json";
 
 const LIBRARY_PREFIX = "@adobe/aio-commerce-";
 
@@ -68,8 +66,7 @@ function readAioInfo(config: Config) {
 }
 
 /** Every `@adobe/aio-commerce-*` package that the project declares or has in `node_modules`, with the version it resolves. */
-async function readLibraries(root: string) {
-  const pkg = await readPackageJson(root);
+async function readLibraries(root: string, pkg: PackageJson | undefined) {
   const declared = Object.keys({
     ...pkg?.dependencies,
     ...pkg?.devDependencies,
@@ -146,31 +143,6 @@ function summarizeAppConfig(config: Record<string, unknown>) {
   return { counts, domains };
 }
 
-const ActionSchema = v.looseObject({ web: v.optional(v.unknown()) });
-const AppBuilderConfigSchema = v.looseObject({
-  all: v.record(
-    v.string(),
-    v.looseObject({
-      manifest: v.optional(
-        v.looseObject({
-          full: v.optional(
-            v.looseObject({
-              packages: v.optional(
-                v.record(
-                  v.string(),
-                  v.looseObject({
-                    actions: v.optional(v.record(v.string(), ActionSchema)),
-                  }),
-                ),
-              ),
-            }),
-          ),
-        }),
-      ),
-    }),
-  ),
-});
-
 /**
  * The extension points, packages and action names of the App Builder app, and whether each action
  * is a web action, as `aio app info` reads them.
@@ -178,50 +150,35 @@ const AppBuilderConfigSchema = v.looseObject({
  * @throws A {@link CommandError} If the App Builder config is invalid.
  */
 async function readExtensionPoints() {
-  let config: unknown;
   try {
     // aio's loader reads the app of the working directory, which is the project root.
-    config = await load({ allowNoImpl: true, validateAppConfig: true });
+    return await loadAppActions();
   } catch (error) {
     throw invalidFile(APP_CONFIG_PATH, stringifyError(error), error);
   }
-
-  const { all } = parseOrThrow(
-    AppBuilderConfigSchema,
-    config,
-    "The App Builder config is invalid.",
-  );
-
-  return Object.entries(all).map(([id, extension]) => ({
-    id,
-    packages: Object.entries(extension.manifest?.full?.packages ?? {}).map(
-      ([name, pkg]) => ({
-        actions: Object.entries(pkg.actions ?? {}).map(
-          ([action, settings]) => ({
-            name: action,
-            web: WEB_ACTION_VALUES.has(settings.web),
-          }),
-        ),
-        name,
-      }),
-    ),
-  }));
 }
 
-/** A fact that could not be read, in the error shape of the CLI conventions. */
-function errorJson(reason: unknown) {
-  const { code, message } = toCommandError(reason);
-  return { error: { code, message } };
+/** A fact that could not be read. Its `--json` is the error in the shape of the CLI conventions. */
+class Unreadable {
+  public readonly error: { code: string; message: string };
+
+  public constructor(reason: unknown) {
+    const { code, message } = toCommandError(reason);
+    this.error = { code, message };
+  }
 }
 
-function settledJson<T>(result: PromiseSettledResult<T>) {
-  return result.status === "fulfilled"
-    ? result.value
-    : errorJson(result.reason);
+/** A fact, or what kept it from being read. */
+async function readFact<T>(read: () => Promise<T> | T) {
+  try {
+    return await read();
+  } catch (error) {
+    return new Unreadable(error);
+  }
 }
 
-function unknownLine(reason: unknown) {
-  return `Unknown: ${toCommandError(reason).message}`;
+function unknownLine({ error }: Unreadable) {
+  return `Unknown: ${error.message}`;
 }
 
 /** A list under its label, or `<label>: none` without items, as the report shows other empty facts. */
@@ -234,7 +191,7 @@ function labeledTree(label: string, items: string[]) {
 /**
  * What `info` shows of CAMS, from what the live checks read: the association of the workspace,
  * the app's status and the ids of its latest runs. The upgrade run, which takes a request of its
- * own, is its error when it can't be read.
+ * own, is {@link Unreadable} when it can't be read.
  *
  * @throws The error that kept the live checks from reading the association or its extension.
  */
@@ -255,8 +212,8 @@ async function readCams({ cams }: LiveDiagnosis) {
     latestRuns: {
       install: await latestRunId(association, "install", extension),
       uninstall: await latestRunId(association, "uninstall", extension),
-      upgrade: await latestRunId(association, "upgrade", extension).catch(
-        errorJson,
+      upgrade: await readFact(() =>
+        latestRunId(association, "upgrade", extension),
       ),
     },
     status: extension.currentStatus,
@@ -286,46 +243,23 @@ function summarizeChecks(checks: Check[]) {
 }
 
 /**
- * The ids of the org, the project and the workspace that aio's config selects.
- *
- * @returns A settled result, rejected when aio's config selects no workspace.
- */
-function readWorkspaceIds() {
-  try {
-    const { orgId, projectId, workspaceId } = readWorkspace();
-    return {
-      status: "fulfilled",
-      value: { orgId, projectId, workspaceId },
-    } satisfies PromiseSettledResult<unknown>;
-  } catch (error) {
-    return {
-      reason: error,
-      status: "rejected",
-    } satisfies PromiseSettledResult<unknown>;
-  }
-}
-
-/**
- * What `info` collects about the plugins, the system, the project and its app.
- * Each fact that can fail to be read is a settled result.
+ * What `info` collects about the plugins, the system, the project and its app. A fact that can't
+ * be read is {@link Unreadable}.
  */
 async function readFacts(root: string, config: Config) {
-  const appConfigPath = await findAppConfigFile(root);
-  const appConfigFile =
-    appConfigPath === undefined ? undefined : relative(root, appConfigPath);
-
-  const workspace = readWorkspaceIds();
+  const appConfigFile = relative(root, await requireAppConfigFile(root));
+  const pkg = readProjectPackageJson(root);
   const live = liveChecks();
-  const facts = Promise.allSettled([
-    readExtensionPoints(),
-    readLibraries(root),
-    parseAppConfig(root).then(summarizeAppConfig),
-    appConfigFile === undefined
-      ? undefined
-      : readPackageJson(root).then((pkg) =>
-          appConfigFormat(appConfigFile, pkg?.type === "module"),
-        ),
-    live.then(readCams),
+  const facts = Promise.all([
+    readFact(readExtensionPoints),
+    readFact(async () => await readLibraries(root, await pkg)),
+    readFact(async () => summarizeAppConfig(await parseAppConfig(root))),
+    readFact(async () => appConfigFormat(appConfigFile, await pkg)),
+    readFact(async () => await readCams(await live)),
+    readFact(() => {
+      const { orgId, projectId, workspaceId } = readWorkspace();
+      return { orgId, projectId, workspaceId };
+    }),
   ]);
 
   const [local, { checks }, packageManager] = await Promise.all([
@@ -334,7 +268,9 @@ async function readFacts(root: string, config: Config) {
     detectPackageManager(root),
   ]);
 
-  const [extensionPoints, libraries, appConfig, format, cams] = await facts;
+  const [extensionPoints, libraries, appConfig, format, cams, workspace] =
+    await facts;
+
   const plugins: Record<string, string> = {};
 
   for (const name of COMMERCE_PLUGINS) {
@@ -378,46 +314,44 @@ function versionLines({ versions }: Facts) {
         ({ name, type, version }) => `${name} ${value(version)} (${type})`,
       ),
     ),
-    ...(libraries.status === "fulfilled"
-      ? labeledTree(
+    ...(libraries instanceof Unreadable
+      ? ["Libraries:", unknownLine(libraries)]
+      : labeledTree(
           "Libraries",
-          Object.entries(libraries.value).map(
+          Object.entries(libraries).map(
             ([name, version]) => `${name} ${value(version)}`,
           ),
-        )
-      : ["Libraries:", unknownLine(libraries.reason)]),
+        )),
   ];
 }
 
 function projectLines({ appConfig, project }: Facts) {
   const format =
-    project.format.status === "fulfilled" && project.format.value
-      ? ` (${project.format.value})`
-      : "";
+    project.format instanceof Unreadable ? "" : ` (${project.format})`;
 
   return [
     `Root: ${project.root}`,
-    `Config: ${project.appConfigFile ?? "none"}${format}`,
-    ...(appConfig.status === "fulfilled"
-      ? [
-          `Domains: ${appConfig.value.domains.join(", ") || "none"}`,
-          ...Object.entries(appConfig.value.counts).map(
+    `Config: ${project.appConfigFile}${format}`,
+    ...(appConfig instanceof Unreadable
+      ? [unknownLine(appConfig)]
+      : [
+          `Domains: ${appConfig.domains.join(", ") || "none"}`,
+          ...Object.entries(appConfig.counts).map(
             ([path, count]) => `${path}: ${count}`,
           ),
-        ]
-      : [unknownLine(appConfig.reason)]),
+        ]),
   ];
 }
 
 function appBuilderLines({ appBuilder }: Facts) {
   const { extensionPoints, workspace } = appBuilder;
   return [
-    workspace.status === "fulfilled"
-      ? `Org ${value(workspace.value.orgId)}, project ${value(workspace.value.projectId)}, workspace ${value(workspace.value.workspaceId)}`
-      : unknownLine(workspace.reason),
-    ...(extensionPoints.status === "rejected"
-      ? [unknownLine(extensionPoints.reason)]
-      : extensionPoints.value.flatMap(({ id, packages }) =>
+    workspace instanceof Unreadable
+      ? unknownLine(workspace)
+      : `Org ${value(workspace.orgId)}, project ${value(workspace.projectId)}, workspace ${value(workspace.workspaceId)}`,
+    ...(extensionPoints instanceof Unreadable
+      ? [unknownLine(extensionPoints)]
+      : extensionPoints.flatMap(({ id, packages }) =>
           labeledTree(
             id,
             packages.flatMap(({ actions, name }) =>
@@ -432,15 +366,15 @@ function appBuilderLines({ appBuilder }: Facts) {
 }
 
 function camsLines({ cams }: Facts) {
-  if (cams.status === "rejected") {
-    return [unknownLine(cams.reason)];
+  if (cams instanceof Unreadable) {
+    return [unknownLine(cams)];
   }
 
-  if (!cams.value.associated) {
+  if (!cams.associated) {
     return ["The workspace is not associated with a Commerce instance."];
   }
 
-  const { extensionId, instance, latestRuns, status, version } = cams.value;
+  const { extensionId, instance, latestRuns, status, version } = cams;
   const runs: string[] = [];
 
   if (latestRuns.install) {
@@ -451,7 +385,7 @@ function camsLines({ cams }: Facts) {
     runs.push(`uninstall ${value(latestRuns.uninstall)}`);
   }
 
-  if (typeof latestRuns.upgrade === "object") {
+  if (latestRuns.upgrade instanceof Unreadable) {
     runs.push(`upgrade unknown (${latestRuns.upgrade.error.message})`);
   } else if (latestRuns.upgrade) {
     runs.push(`upgrade ${value(latestRuns.upgrade)}`);
@@ -492,19 +426,8 @@ function doctorLines({ doctor: { counts, problems } }: Facts) {
  */
 export async function collectInfo(root: string, config: Config) {
   const facts = await readFacts(root, config);
-  const { appBuilder, appConfig, cams, doctor, project, versions } = facts;
   return {
-    json: {
-      appBuilder: {
-        extensionPoints: settledJson(appBuilder.extensionPoints),
-        workspace: settledJson(appBuilder.workspace),
-      },
-      appConfig: settledJson(appConfig),
-      cams: settledJson(cams),
-      doctor,
-      project: { ...project, format: settledJson(project.format) },
-      versions: { ...versions, libraries: settledJson(versions.libraries) },
-    },
+    json: facts,
     sections: [
       { lines: versionLines(facts), title: "Versions" },
       { lines: projectLines(facts), title: "Project" },

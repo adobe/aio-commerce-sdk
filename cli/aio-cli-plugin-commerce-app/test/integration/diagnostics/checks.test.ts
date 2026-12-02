@@ -13,10 +13,10 @@
 import { withTempFiles } from "@aio-commerce-sdk/scripting-utils/filesystem";
 import { describe, expect, test } from "vitest";
 
-import { problemsAfterSync } from "#diagnostics/checks";
+import { problemAfterSync } from "#diagnostics/checks";
 import { EMPTY_DESCRIPTION } from "#test/fixtures/lib-app";
 
-describe(problemsAfterSync, () => {
+describe(problemAfterSync, () => {
   test("fails when a referenced runtime action doesn't work", async () => {
     await withTempFiles(
       {
@@ -48,7 +48,7 @@ describe(problemsAfterSync, () => {
         ].join("\n"),
       },
       async (projectDir) => {
-        const [references] = await problemsAfterSync(projectDir, {
+        const references = await problemAfterSync(projectDir, {
           ...EMPTY_DESCRIPTION,
           actionReferences: [
             {

@@ -60,11 +60,9 @@ export default class Info extends BaseCommand<typeof Info> {
         }
       }
 
-      if (json.project.appConfigFile) {
-        log.info(
-          `When you contact support, attach ${json.project.appConfigFile} along with this output.`,
-        );
-      }
+      log.info(
+        `When you contact support, attach ${json.project.appConfigFile} along with this output.`,
+      );
     }
 
     return json;
