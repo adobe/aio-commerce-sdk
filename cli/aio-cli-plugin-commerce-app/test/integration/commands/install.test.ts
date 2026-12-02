@@ -13,9 +13,9 @@
 import { HttpResponse } from "msw";
 import { describe, expect, test } from "vitest";
 
-import Install from "#commands/commerce/app/install";
-import InstallPreview from "#commands/commerce/app/install/preview";
-import InstallStatus from "#commands/commerce/app/install/status";
+import Install from "#commands/install";
+import InstallPreview from "#commands/install/preview";
+import InstallStatus from "#commands/install/status";
 import {
   camsRequests,
   extension,

@@ -14,7 +14,7 @@ import { withTempFiles } from "@aio-commerce-sdk/scripting-utils/filesystem";
 import { describe, expect, test } from "vitest";
 
 import { writeChanges } from "#project/files";
-import { reconcileProject } from "#sync/sync";
+import { reconcileProject } from "#project/reconcile";
 import { EMPTY_DESCRIPTION } from "#test/fixtures/lib-app";
 import {
   APP_PROJECT,
@@ -28,8 +28,7 @@ import type {
   ExtensionNeeds,
   ProjectDescription,
 } from "@adobe/aio-commerce-lib-app/project";
-import type { Reconciliation } from "#sync/sync";
-import type { WebpackTypeScript } from "#sync/webpack";
+import type { Reconciliation, WebpackTypeScript } from "#project/reconcile";
 
 const EXT_CONFIG = "src/commerce-extensibility-1/ext.config.yaml";
 const HOOK =

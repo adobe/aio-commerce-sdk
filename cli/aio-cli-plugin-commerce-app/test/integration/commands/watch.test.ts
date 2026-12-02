@@ -13,7 +13,7 @@
 import { HttpResponse } from "msw";
 import { describe, expect, test } from "vitest";
 
-import Watch from "#commands/commerce/app/watch";
+import Watch from "#commands/watch";
 import {
   camsRequests,
   extension,

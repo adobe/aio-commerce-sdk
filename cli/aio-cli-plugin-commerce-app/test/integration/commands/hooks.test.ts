@@ -13,10 +13,10 @@
 import { HttpResponse } from "msw";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
-import PostAppDeploy from "#commands/commerce/app/hooks/post-app-deploy";
-import PreAppBuild from "#commands/commerce/app/hooks/pre-app-build";
-import PreAppDev from "#commands/commerce/app/hooks/pre-app-dev";
-import PreAppRun from "#commands/commerce/app/hooks/pre-app-run";
+import PostAppDeploy from "#commands/hooks/post-app-deploy";
+import PreAppBuild from "#commands/hooks/pre-app-build";
+import PreAppDev from "#commands/hooks/pre-app-dev";
+import PreAppRun from "#commands/hooks/pre-app-run";
 import {
   camsRequests,
   planPreview,

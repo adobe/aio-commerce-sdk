@@ -140,7 +140,7 @@ A failed command prints its message and a hint to stderr. A command with `--json
 
 ## Development
 
-oclif finds commands by file path, so each command is a file in `source/commands/commerce/app/` and the build emits one file per command in `dist/commands/`.
+oclif finds commands by file path, so the build emits one file per command in `dist/commands/`, from the command's folder in `source/commands/`, as the `entry` map in `tsdown.config.ts` lists.
 
 ```sh
 pnpm --filter @adobe/aio-cli-plugin-commerce-app build

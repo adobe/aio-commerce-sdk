@@ -30,7 +30,7 @@ import {
   vi,
 } from "vitest";
 
-import Init from "#commands/commerce/app/init";
+import Init from "#commands/init";
 import { serveCatalog, serveRepository } from "#test/fixtures/github";
 import {
   expectProjectFiles,

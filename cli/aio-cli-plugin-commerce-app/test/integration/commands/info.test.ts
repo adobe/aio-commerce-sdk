@@ -15,8 +15,8 @@ import { realpathSync } from "node:fs";
 import { HttpResponse } from "msw";
 import { beforeEach, describe, expect, inject, test, vi } from "vitest";
 
-import Info from "#commands/commerce/app/info";
-import Sync from "#commands/commerce/app/sync";
+import Info from "#commands/info";
+import Sync from "#commands/sync";
 import {
   camsRequests,
   extension,

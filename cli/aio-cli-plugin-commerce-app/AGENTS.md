@@ -9,15 +9,22 @@ The `aio commerce` plugins follow one written contract for flags, exit codes, er
 ## Commands
 
 - Every command extends the plugin's base command, which parses flags and arguments, adds `--verbose`, runs the command from the app project's root and turns a thrown error into the error output and exit code.
-- A command reports a failure by throwing the plugin's command error with a kebab-case `code`, a `message`, an optional `hint` and an exit code. Any other error becomes `unexpected-error` with exit code 1. Add every new code to the `ErrorCode` union in `base/error.ts` and to the table in `README.md`. A code that CAMS sent, such as a refusal's, passes through as it is.
+- A command reports a failure by throwing the plugin's command error with a kebab-case `code`, a `message`, an optional `hint` and an exit code. Any other error becomes `unexpected-error` with exit code 1. Add every new code to the `ErrorCode` union in `source/base/error/index.ts` and to the table in `README.md`. A code that CAMS sent, such as a refusal's, passes through as it is.
 - A command gets `--json` (`static enableJsonFlag = true`) only when a script uses its result. `run()` returns that result.
 - A command writes only through `this.output` (`#output/streams`), which holds the streams the base command was given: the process's, or a test's own. Human output goes through `@clack/prompts` with `output: this.output.stdout`, and log messages through `this.output.log` (`this.output.stderrLog` for how the command ended), which styles code spans and wraps lines. A message gets clack's empty guide line above it (`log.info(message)`); a call site that continues the message before it uses the level's `tight` variant (`log.info.tight(message)`). Each call site picks one variant, the one that reads best in its common case; it never picks it from a condition. Every list or nesting is a tree drawn with `formatTree` (`├──`, `└──`, as lib-core draws validation issues), never `- ` bullets. Diagnostics go through the command's tslog logger, which writes to stderr only with `--verbose` or `DEBUG`. No `consola` and no `console.log`.
 - Command logic lives here. The SDK libraries expose programmatic functions only. When a command needs something a library doesn't export, the library gains a public function for it.
-- Each command is one file under `source/commands/`, because oclif finds commands by file path. Shared code lives next to it, in one folder per concern. Import a module by its own path, such as `#cams/lifecycle`, as lib-app does; the folders have no index files.
+
+## Layout
+
+- Every command is a folder under `source/commands/`, named for its id without `commerce app`: `source/commands/doctor/` is `aio commerce app doctor`, and `source/commands/install/preview/` is `aio commerce app install preview`. Its `index.ts` holds the command class and nothing else, apart from constants that only the class uses.
+- Helpers that only one command uses go in a `lib/` folder in that command's folder, such as `source/commands/init/lib/templates.ts`, and only that folder imports them, by a relative path. When a second command needs one, it moves out into a module folder.
+- Code that several commands use is a module folder outside `source/commands/`, named for what it does, such as `source/checks/` or `source/project/lib-app/`. Its `index.ts` is its interface, and the other files in the folder are private parts that only the folder imports. Folders such as `base/`, `output/`, `aio/`, `project/` and `lifecycle/` only group modules and have no `index.ts`.
+- Import a module by its folder through the package's `#*` import, such as `#checks` or `#project/lib-app`, never a file inside another folder.
+- oclif takes a command's id from its file path under `dist/commands/`, so `tsdown.config.ts` maps each command's output path to its source in `entry`. To add a command, create its folder with an `index.ts` and add its line to `entry`, such as `"commands/commerce/app/doctor": "./source/commands/doctor/index.ts"`.
 
 ## Code
 
-- No trivial helpers and no files with a single helper. Write the expression, or use es-toolkit for a real generic helper.
+- No trivial helpers. A command's own helpers live in its `lib/` folder, one file per concern, even when that is a single function. Write the expression, or use es-toolkit for a real generic helper.
 - No type guards or shape checks over our own values. Validate external input (the network, the CLI, aio's config, environment variables, files, a child process's output) once where it enters, with valibot, then trust the types. Parse with `parseOrThrow` from `@aio-commerce-sdk/common-utils/valibot`, not `v.parse`, so the error lists the issues.
 - Search the SDK before you write anything, and reuse what it has: lib-core's `stringifyError`, `HTTP_NOT_FOUND`, `COMMERCE_ENVS` and `CommerceEnvSchema`; common-utils' `parseOrThrow`; scripting-utils' env, project and process helpers.
 - Name a module for what it does, not for who calls it. `base/` holds only what every command needs.

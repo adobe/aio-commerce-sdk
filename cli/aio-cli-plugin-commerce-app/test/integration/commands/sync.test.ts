@@ -18,7 +18,7 @@ import {
 } from "@aio-commerce-sdk/scripting-utils/filesystem";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
-import Sync from "#commands/commerce/app/sync";
+import Sync from "#commands/sync";
 import { installLibAppWithoutProject } from "#test/fixtures/lib-app";
 import { useFakePackageManager } from "#test/fixtures/package-manager";
 import {

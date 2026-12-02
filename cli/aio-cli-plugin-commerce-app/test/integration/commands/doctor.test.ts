@@ -13,8 +13,8 @@
 import { HttpResponse } from "msw";
 import { beforeEach, describe, expect, test } from "vitest";
 
-import Doctor from "#commands/commerce/app/doctor";
-import Sync from "#commands/commerce/app/sync";
+import Doctor from "#commands/doctor";
+import Sync from "#commands/sync";
 import {
   extension,
   serve,

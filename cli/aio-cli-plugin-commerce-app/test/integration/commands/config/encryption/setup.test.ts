@@ -16,7 +16,7 @@ import { join } from "node:path";
 import { withChdir } from "@aio-commerce-sdk/scripting-utils/filesystem";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
-import EncryptionSetup from "#commands/commerce/app/config/encryption/setup";
+import EncryptionSetup from "#commands/config/encryption/setup";
 import { APP_PROJECT, readFileTree, withProject } from "#test/fixtures/project";
 import { runCommand } from "#test/fixtures/run-command";
 

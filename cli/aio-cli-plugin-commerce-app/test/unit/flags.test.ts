@@ -13,7 +13,7 @@
 import { Parser } from "@oclif/core";
 import { describe, expect, test } from "vitest";
 
-import { followFlags } from "#cams/lifecycle-commands";
+import { followFlags } from "#lifecycle/command";
 
 describe("--timeout", () => {
   test.each([

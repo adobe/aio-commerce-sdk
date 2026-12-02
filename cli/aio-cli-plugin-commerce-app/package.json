@@ -13,7 +13,7 @@
   "sideEffects": false,
   "type": "module",
   "imports": {
-    "#*": "./source/*.ts",
+    "#*": "./source/*/index.ts",
     "#test/*": "./test/*.ts"
   },
   "bin": {

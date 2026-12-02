@@ -18,7 +18,7 @@ import {
 } from "@aio-commerce-sdk/scripting-utils/filesystem";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
-import EncryptionDoctor from "#commands/commerce/app/config/encryption/doctor";
+import EncryptionDoctor from "#commands/config/encryption/doctor";
 import { FailingJsonCommand } from "#test/fixtures/failing-json-command";
 import { APP_PROJECT, withProject } from "#test/fixtures/project";
 import { runCommand, runJson } from "#test/fixtures/run-command";

@@ -13,7 +13,7 @@
 import { HttpResponse } from "msw";
 import { describe, expect, test } from "vitest";
 
-import Upgrade from "#commands/commerce/app/upgrade";
+import Upgrade from "#commands/upgrade";
 import {
   problem,
   run,

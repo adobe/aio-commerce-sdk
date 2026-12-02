@@ -1,0 +1,170 @@
+/*
+ * Copyright 2026 Adobe. All rights reserved.
+ * This file is licensed to you under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License. You may obtain a copy
+ * of the License at http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software distributed under
+ * the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR REPRESENTATIONS
+ * OF ANY KIND, either express or implied. See the License for the specific language
+ * governing permissions and limitations under the License.
+ */
+
+import { getAioCliEnv } from "@aio-commerce-sdk/scripting-utils/aio/context";
+
+import { hookExtensionFlag } from "#base/flags";
+import { NOT_ASSOCIATED_MESSAGE } from "#cams";
+import { LifecycleCommand } from "#lifecycle/command";
+import { createLineProgress } from "#lifecycle/progress";
+import {
+  describeRunEnd,
+  describeRunInProgress,
+  followRun,
+  NOT_INSTALLED,
+  refusalError,
+  startWatcher,
+  UP_TO_DATE,
+  UPGRADE_CONFLICT,
+} from "#lifecycle/run";
+import { value } from "#output/style";
+import { readAppConfig } from "#project/app-config-file";
+
+import type { Plan } from "@aio-commerce-sdk/cams-client";
+import type { Association } from "#cams";
+
+const SKIP_VARIABLE = "AIO_COMMERCE_APP_SKIP_POST_DEPLOY_HOOK";
+
+export default class PostAppDeploy extends LifecycleCommand<
+  typeof PostAppDeploy
+> {
+  public static override enableJsonFlag = false;
+  public static override hidden = true;
+  public static override summary =
+    "Upgrade the app after App Builder deploys it. The post-app-deploy hook runs it.";
+
+  public static override description =
+    `Plans an upgrade of the installed app to the deployed version. When metadata.upgradeMode is auto, it starts the upgrade and follows it until it ends; when it is manual, the plan waits for \`aio commerce app upgrade\`. It does nothing when the app is not associated or installed, or already up to date. On stage, ${SKIP_VARIABLE} skips it.`;
+
+  public static override flags = { extension: hookExtensionFlag };
+
+  public async run() {
+    const { log } = this.output;
+
+    if (getAioCliEnv() === "stage" && process.env[SKIP_VARIABLE]) {
+      log.warn(
+        `The post-app-deploy hook was skipped because ${value(SKIP_VARIABLE)} is set.`,
+      );
+
+      return;
+    }
+
+    const config = await readAppConfig(this.projectRoot);
+
+    log.step("Checking the status of the app...");
+    const association = await this.findAssociation({});
+
+    if (!association) {
+      log.info(NOT_ASSOCIATED_MESSAGE);
+      return;
+    }
+
+    log.step.tight("Checking if the app needs an upgrade...");
+    const plan = await this.planUpgrade(association);
+
+    if (!plan) {
+      return;
+    }
+
+    if (config.metadata.upgradeMode === "manual") {
+      log.success(
+        `Upgrade detected. A plan has been created but will not be executed since ${value("metadata.upgradeMode")} is set to ${value("manual")}.`,
+      );
+
+      return;
+    }
+
+    log.success(
+      `Upgrade detected. A plan has been created and execution will begin shortly since ${value("metadata.upgradeMode")} is set to ${value("auto")}.`,
+    );
+
+    if (plan.issues.some((issue) => !issue.blocking)) {
+      log.warn(
+        `In ${value("auto")} mode, all the non-blocking issues of the plan are acknowledged automatically.`,
+      );
+    }
+
+    await this.upgrade(association, plan);
+  }
+
+  /**
+   * Asks the app for an upgrade plan, and prints why there is none.
+   *
+   * @returns The plan, or `undefined` when the upgrade doesn't apply.
+   */
+  private async planUpgrade({ client, extensionId }: Association) {
+    const { log } = this.output;
+    const preview = await client.previewUpgrade({ extensionId });
+
+    switch (preview.kind) {
+      case "planned": {
+        this.logger.debug("Upgrade plan", preview.preview.plan);
+        return preview.preview.plan;
+      }
+
+      case "in-progress": {
+        log.info(describeRunInProgress(preview));
+        return;
+      }
+
+      case "already-current": {
+        log.info(UP_TO_DATE);
+        return;
+      }
+
+      case "not-associated": {
+        log.info(NOT_ASSOCIATED_MESSAGE);
+        return;
+      }
+
+      case "not-installed": {
+        log.info(NOT_INSTALLED);
+        return;
+      }
+
+      case "upgrade-conflict": {
+        log.info(UPGRADE_CONFLICT);
+        return;
+      }
+
+      default: {
+        throw refusalError("upgrade", preview);
+      }
+    }
+  }
+
+  private async upgrade(association: Association, plan: Plan) {
+    const { client, extensionId } = association;
+    const { log } = this.output;
+    const started = await client.startUpgrade({ extensionId, planId: plan.id });
+
+    if (started.kind !== "started") {
+      throw refusalError("upgrade", started);
+    }
+
+    log.info(`App upgrade started (run ${value(started.run.id)}).`);
+    startWatcher("upgrade", started.run, this.logger);
+
+    const { run } = await followRun({
+      association,
+      follow: client.followUpgradeRun,
+      operation: "upgrade",
+      output: this.output,
+      progress: createLineProgress("upgrade", (line) => {
+        log.step.tight(line);
+      }),
+      run: started.run,
+    });
+
+    log.success(describeRunEnd("upgrade", run));
+  }
+}

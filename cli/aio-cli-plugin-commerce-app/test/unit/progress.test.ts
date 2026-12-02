@@ -15,7 +15,7 @@ import { stripVTControlCharacters } from "node:util";
 import { CamsClientError } from "@aio-commerce-sdk/cams-client";
 import { describe, expect, test } from "vitest";
 
-import { createLineProgress, createLiveProgress } from "#cams/progress";
+import { createLineProgress, createLiveProgress } from "#lifecycle/progress";
 import { collect } from "#test/fixtures/run-command";
 
 import type { RunStatus } from "@aio-commerce-sdk/cams-client";

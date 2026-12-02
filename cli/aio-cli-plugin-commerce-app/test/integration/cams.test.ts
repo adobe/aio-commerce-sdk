@@ -13,7 +13,7 @@
 import { HttpResponse, http } from "msw";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
-import InstallStatus from "#commands/commerce/app/install/status";
+import InstallStatus from "#commands/install/status";
 import {
   camsRequests,
   camsServer,

@@ -16,8 +16,8 @@ import { join } from "node:path";
 import { HttpResponse } from "msw";
 import { describe, expect, test, vi } from "vitest";
 
-import Unassociate from "#commands/commerce/app/unassociate";
-import UnassociateStatus from "#commands/commerce/app/unassociate/status";
+import Unassociate from "#commands/unassociate";
+import UnassociateStatus from "#commands/unassociate/status";
 import {
   camsRequests,
   extension,

@@ -13,7 +13,7 @@
 import { HttpResponse } from "msw";
 import { describe, expect, test } from "vitest";
 
-import Associate from "#commands/commerce/app/associate";
+import Associate from "#commands/associate";
 import {
   camsRequests,
   extension,

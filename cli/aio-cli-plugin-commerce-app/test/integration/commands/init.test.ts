@@ -16,7 +16,7 @@ import {
 } from "@aio-commerce-sdk/scripting-utils/filesystem";
 import { describe, expect, test } from "vitest";
 
-import Init from "#commands/commerce/app/init";
+import Init from "#commands/init";
 import { useFakePackageManager } from "#test/fixtures/package-manager";
 import {
   expectProjectFiles,

@@ -13,7 +13,7 @@
 import { withTempFiles } from "@aio-commerce-sdk/scripting-utils/filesystem";
 import { describe, expect, test } from "vitest";
 
-import { problemAfterSync } from "#diagnostics/checks";
+import { problemAfterSync } from "#checks";
 import { EMPTY_DESCRIPTION } from "#test/fixtures/lib-app";
 
 describe(problemAfterSync, () => {
