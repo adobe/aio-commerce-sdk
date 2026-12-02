@@ -48,7 +48,30 @@ export async function writeNewEncryptionKey(
 }
 
 /**
+ * Checks an encryption key with lib-config.
+ *
+ * @param key - The key.
+ * @param libConfig - The project's lib-config.
+ * @throws A {@link CommandError} If the key is invalid.
+ */
+function validateEncryptionKey(key: string, libConfig: LibConfigModule) {
+  try {
+    libConfig.validateEncryptionKey(key);
+  } catch (error) {
+    throw new CommandError(
+      {
+        code: "encryption-key-invalid",
+        hint: `Fix the value, or remove it and run \`${SETUP_COMMAND}\` to generate a new one.`,
+        message: `${ENCRYPTION_KEY_ENV_VAR} is invalid. ${stringifyError(error)}`,
+      },
+      { cause: error },
+    );
+  }
+}
+
+/**
  * Checks the project's encryption key with lib-config.
+ *
  * @throws A {@link CommandError} If the key is missing or invalid.
  */
 export async function requireValidEncryptionKey(
@@ -65,22 +88,12 @@ export async function requireValidEncryptionKey(
     });
   }
 
-  try {
-    libConfig.validateEncryptionKey(key);
-  } catch (error) {
-    throw new CommandError(
-      {
-        code: "encryption-key-invalid",
-        hint: `Fix the value, or remove it and run \`${SETUP_COMMAND}\` to generate a new one.`,
-        message: `${ENCRYPTION_KEY_ENV_VAR} is invalid. ${stringifyError(error)}`,
-      },
-      { cause: error },
-    );
-  }
+  validateEncryptionKey(key, libConfig);
 }
 
 /**
  * Creates the project's encryption key when it is missing, else checks it.
+ *
  * @returns Whether it created the key.
  * @throws A {@link CommandError} If the existing key is invalid.
  */
@@ -88,8 +101,10 @@ export async function ensureEncryptionKey(
   root: string,
   libConfig: LibConfigModule,
 ) {
-  if (await readEncryptionKey(root)) {
-    await requireValidEncryptionKey(root, libConfig);
+  const key = await readEncryptionKey(root);
+
+  if (key) {
+    validateEncryptionKey(key, libConfig);
     return false;
   }
 

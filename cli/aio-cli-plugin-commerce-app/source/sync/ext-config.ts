@@ -99,6 +99,7 @@ export function removeObsoleteHookCommands(
 
 /**
  * Adds each hook command to the chain the hook already runs.
+ *
  * @throws A {@link CommandError} If a hook runs a script file, which a command can't join.
  */
 function setHooks(doc: Document, path: string, hooks: Record<string, string>) {
@@ -111,7 +112,6 @@ function setHooks(doc: Document, path: string, hooks: Record<string, string>) {
   const map = getOrCreateMap(doc, ["hooks"], {
     onBeforeCreate: (pair) => {
       spaced(pair);
-
       pair.key.commentBefore = ` The [${names.join(", ")}] hooks run the aio commerce app plugin. Do not remove them.`;
     },
   });
@@ -195,7 +195,11 @@ function actionNode(doc: Document, action: ActionNeeds, existing?: YAMLMap) {
   return node;
 }
 
-/** Writes the packages lib-app owns. Each package's `actions` map is replaced, keeping the user's inputs and pinned runtime of each action. */
+/**
+ * Writes the packages lib-app owns.
+ *
+ * Each package's `actions` map is replaced, keeping the user's inputs and pinned runtime of each action.
+ */
 function setPackages(
   doc: Document,
   packages: Record<string, RuntimePackageNeeds>,
@@ -264,8 +268,14 @@ function removeObsoleteInputs(doc: Document, inputs: ObsoleteInput[]) {
 }
 
 /**
- * Moves an extension point's `ext.config.yaml` to what it needs, keeping what the user added, and
- * removes the obsolete hook commands.
+ * Updates an extension point's `ext.config.yaml` with what the extension point needs, keeping
+ * what the user added, and removes the obsolete hook commands.
+ *
+ * @param doc - The `ext.config.yaml` document.
+ * @param path - The path of the file, for errors.
+ * @param needs - What the extension point needs, or `undefined` when the sync doesn't update it.
+ * @param obsoleteHookCommands - The commands to remove from its hooks.
+ * @throws A {@link CommandError} If a hook runs a script file.
  */
 export function reconcileExtConfig(
   doc: Document,

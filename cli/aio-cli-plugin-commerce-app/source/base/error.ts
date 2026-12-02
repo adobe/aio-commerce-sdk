@@ -26,7 +26,6 @@ type ExitCodeValue = (typeof ExitCode)[keyof typeof ExitCode];
  * one of them, or a code that another service sent, such as a CAMS refusal's.
  */
 export type ErrorCode =
-  | "aio-command-failed"
   | "association-incomplete"
   | "bundle-failed"
   | "cams-request-failed"

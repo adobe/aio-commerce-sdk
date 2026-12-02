@@ -17,21 +17,17 @@ import aioConfig from "@adobe/aio-lib-core-config";
 import { findUp } from "@aio-commerce-sdk/scripting-utils/project";
 
 import { CommandError } from "#base/error";
-import { findAppConfigFile } from "#project/lib-app";
+import { findAppConfigFile, NOT_IN_PROJECT } from "#project/lib-app";
 
-/**
- * The folder `init` sets up: the nearest one with a `package.json`, from `start` up, else `start`.
- * The project's lib-app looks for the app config up to that folder too.
- */
+/** The folder `init` sets up: the nearest one with a `package.json`, from `start` up, else `start`. */
 export async function findInitRoot(start: string) {
   const packageJson = await findUp("package.json", { cwd: start });
   return packageJson === undefined ? start : dirname(packageJson);
 }
 
 /**
- * Changes to the project root, so aio's config reads the project's `.aio` and `.env` files as it
- * does when a command runs from the root. The project root is the folder of the app config file
- * that the project's lib-app finds from the working directory.
+ * Changes the working directory to the project root, the folder of the app config file, and
+ * reloads aio's config.
  *
  * @returns The project root.
  * @throws A {@link CommandError} If no folder from the working directory up has a `package.json`,
@@ -44,15 +40,12 @@ export async function enterProject() {
     packageJson === undefined ? undefined : await findAppConfigFile(cwd);
 
   if (file === undefined) {
-    throw new CommandError({
-      code: "not-in-project",
-      hint: "Run the command inside an app project, which has an app.commerce.config file at its root.",
-      message: "This folder is not inside an Adobe Commerce app project.",
-    });
+    throw new CommandError(NOT_IN_PROJECT);
   }
 
   const root = dirname(file);
   process.chdir(root);
+  // aio's config reads the `.aio` and `.env` files of the working directory.
   aioConfig.reload();
   return root;
 }

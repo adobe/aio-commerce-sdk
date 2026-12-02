@@ -50,8 +50,8 @@ module.exports = {
 };
 `;
 
-/** The loader the TypeScript rule uses. */
-const TYPESCRIPT_LOADER_PACKAGE: PackageNeeds = {
+/** What the project needs for the TypeScript rule of {@link TYPESCRIPT_WEBPACK_CONFIG}: its loader. */
+export const TYPESCRIPT_LOADER_PACKAGE: PackageNeeds = {
   devDependencies: { "ts-loader": "^9.6.2" },
 };
 
@@ -64,22 +64,20 @@ export type WebpackTypeScript =
       path: string;
     };
 
-/** A webpack config object with a rule whose `test` matches TypeScript files. */
+/** A webpack rule whose `test` matches TypeScript files. */
+const TypeScriptRuleSchema = v.object({
+  test: v.pipe(
+    v.instance(RegExp),
+    v.check((test) => test.test("action.ts")),
+  ),
+});
+
+/** A webpack config object with a {@link TypeScriptRuleSchema rule for TypeScript}. */
 const TypeScriptConfigSchema = v.object({
   module: v.object({
     rules: v.pipe(
       v.array(v.unknown()),
-      v.someItem((rule) =>
-        v.is(
-          v.object({
-            test: v.pipe(
-              v.instance(RegExp),
-              v.check((test) => test.test("action.ts")),
-            ),
-          }),
-          rule,
-        ),
-      ),
+      v.someItem((rule) => v.is(TypeScriptRuleSchema, rule)),
     ),
   }),
 });
@@ -91,51 +89,45 @@ const TypeScriptConfigSchema = v.object({
  * calls a config that exports a function; the plugin doesn't, and reports such a config, or one
  * that throws while it loads, as missing the rule.
  *
- * @returns How the build compiles TypeScript, and what the package needs for it.
+ * @param files - The project's files.
+ * @param typeScriptActions - Whether the project has TypeScript actions.
  */
 export async function reconcileWebpack(
   files: ProjectFiles,
   typeScriptActions: boolean,
 ) {
   if (!typeScriptActions) {
-    return { webpack: { status: "not-needed" } satisfies WebpackTypeScript };
+    return { status: "not-needed" } satisfies WebpackTypeScript;
   }
 
   const path = WEBPACK_CONFIG_PATHS.find((name) =>
     existsSync(join(files.root, name)),
   );
 
-  if (path !== undefined) {
-    let config: unknown;
-    try {
-      config = createRequire(import.meta.url)(join(files.root, path));
-    } catch {
-      return {
-        webpack: { path, status: "missing" } satisfies WebpackTypeScript,
-      };
-    }
-
-    const hasRule = [config]
-      .flat()
-      .some((entry) => v.is(TypeScriptConfigSchema, entry));
+  if (path === undefined) {
+    await files.write(NEW_WEBPACK_CONFIG_PATH, TYPESCRIPT_WEBPACK_CONFIG, {
+      format: true,
+    });
 
     return {
-      webpack: {
-        path,
-        status: hasRule ? "present" : "missing",
-      } satisfies WebpackTypeScript,
-    };
-  }
-
-  await files.write(NEW_WEBPACK_CONFIG_PATH, TYPESCRIPT_WEBPACK_CONFIG, {
-    format: true,
-  });
-
-  return {
-    package: TYPESCRIPT_LOADER_PACKAGE,
-    webpack: {
       path: NEW_WEBPACK_CONFIG_PATH,
       status: "created",
-    } satisfies WebpackTypeScript,
-  };
+    } satisfies WebpackTypeScript;
+  }
+
+  let config: unknown;
+  try {
+    config = createRequire(import.meta.url)(join(files.root, path));
+  } catch {
+    return { path, status: "missing" } satisfies WebpackTypeScript;
+  }
+
+  const hasRule = [config]
+    .flat()
+    .some((entry) => v.is(TypeScriptConfigSchema, entry));
+
+  return {
+    path,
+    status: hasRule ? "present" : "missing",
+  } satisfies WebpackTypeScript;
 }

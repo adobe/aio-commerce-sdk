@@ -19,7 +19,12 @@ import {
   NOT_ASSOCIATED_MESSAGE,
 } from "#cams/association";
 import { INSTALL_HINT } from "#cams/lifecycle";
-import { failedCheck, skippedCheck } from "#diagnostics/checks";
+import {
+  failedCheck,
+  passedCheck,
+  problemCheck,
+  skippedCheck,
+} from "#diagnostics/checks";
 
 import type { Extension, ExtensionStatus } from "@aio-commerce-sdk/cams-client";
 import type { Workspace } from "#aio/config";
@@ -86,13 +91,12 @@ function lifecycleCheck(extension: Extension) {
   const status = extension.currentStatus;
 
   if (!status) {
-    return {
-      fixable: false,
-      message: "The Commerce App Management Service reports no status.",
-      name: "lifecycle",
-      scope: "live",
-      status: "warn",
-    } satisfies Check;
+    return problemCheck(
+      "lifecycle",
+      "live",
+      "warn",
+      "The Commerce App Management Service reports no status.",
+    );
   }
 
   const check = LIFECYCLE_CHECKS[status];
@@ -105,128 +109,111 @@ function lifecycleCheck(extension: Extension) {
   } satisfies Check;
 }
 
+/** The live checks of `aio commerce app doctor`, in the order it runs them. */
+const LIVE_CHECKS = ["workspace", "login", "association", "lifecycle"];
+
 /** The live checks, with what they read from CAMS. */
 export type LiveDiagnosis = {
   checks: Check[];
 
-  /** The association: `null` when the workspace has none, `undefined` when it couldn't be read. */
-  association?: Association | null;
-
-  /** The association's extension, unless it couldn't be read. */
-  extension?: Extension;
-
-  /** The error that kept a check from reading the association or its extension. */
-  error?: unknown;
+  /** The association and its extension, or the error that kept a check from reading them. */
+  cams:
+    | { kind: "associated"; association: Association; extension: Extension }
+    | { kind: "not-associated" }
+    | { kind: "unreadable"; error: unknown };
 };
 
-function associationCheck(
-  association: Association,
-  instanceFlag: URL | undefined,
-) {
+/**
+ * The checks that ran, followed by the live checks after them, skipped.
+ *
+ * @param checks - The checks that ran, in the order of {@link LIVE_CHECKS}.
+ */
+function withSkippedRest(checks: Check[]) {
+  return [
+    ...checks,
+    ...LIVE_CHECKS.slice(checks.length).map((name) =>
+      skippedCheck(name, "live"),
+    ),
+  ];
+}
+
+function associationCheck(association: Association, instanceFlag?: URL) {
   const mismatch = instanceMismatch(association.instance, instanceFlag);
 
   if (mismatch) {
-    return {
-      fixable: false,
-      message: mismatch.message,
-      name: "association",
+    return problemCheck("association", "live", "fail", mismatch.message, {
       remediation: mismatch.hint,
-      scope: "live",
-      status: "fail",
-    } satisfies Check;
+    });
   }
 
   const { baseUrl, env } = association.instance;
-  return {
-    fixable: false,
-    message: `Associated with ${baseUrl} (${env}).`,
-    name: "association",
-    scope: "live",
-    status: "pass",
-  } satisfies Check;
+  return passedCheck(
+    "association",
+    "live",
+    `Associated with ${baseUrl} (${env}).`,
+  );
 }
 
 /**
  * The live checks of `aio commerce app doctor`: a workspace is selected, aio is logged in, the
- * workspace is associated, with `instanceFlag` when given, and the app is installed.
+ * workspace is associated, with `instanceFlag` when given, and the app is installed. A check
+ * that fails skips the ones after it.
+ *
+ * @param instanceFlag - The instance that `--instance` names, which the association must match.
  */
-export async function diagnoseLive(instanceFlag: URL | undefined) {
+export async function diagnoseLive(instanceFlag?: URL) {
   let workspace: Workspace;
   try {
     workspace = readWorkspace();
   } catch (error) {
     return {
-      checks: [
-        failedCheck("workspace", "live", error),
-        skippedCheck("login", "live"),
-        skippedCheck("association", "live"),
-        skippedCheck("lifecycle", "live"),
-      ],
-      error,
+      cams: { error, kind: "unreadable" },
+      checks: withSkippedRest([failedCheck("workspace", "live", error)]),
     } satisfies LiveDiagnosis;
   }
 
   const checks: Check[] = [
-    {
-      fixable: false,
-      message: `Workspace ${workspace.workspaceName ?? workspace.workspaceId} of project ${workspace.projectId}.`,
-      name: "workspace",
-      scope: "live",
-      status: "pass",
-    },
+    passedCheck(
+      "workspace",
+      "live",
+      `Workspace ${workspace.workspaceName ?? workspace.workspaceId} of project ${workspace.projectId}.`,
+    ),
   ];
 
   const getToken = createTokenReader();
   try {
     await getToken();
-    checks.push({
-      fixable: false,
-      message: "aio is logged in.",
-      name: "login",
-      scope: "live",
-      status: "pass",
-    });
   } catch (error) {
     return {
-      checks: [
-        ...checks,
-        failedCheck("login", "live", error),
-        skippedCheck("association", "live"),
-        skippedCheck("lifecycle", "live"),
-      ],
-      error,
+      cams: { error, kind: "unreadable" },
+      checks: withSkippedRest([...checks, failedCheck("login", "live", error)]),
     } satisfies LiveDiagnosis;
   }
+
+  checks.push(passedCheck("login", "live", "aio is logged in."));
 
   let association: Association | null;
   try {
     association = await findAssociation(workspace, getToken);
   } catch (error) {
     return {
-      checks: [
+      cams: { error, kind: "unreadable" },
+      checks: withSkippedRest([
         ...checks,
         failedCheck("association", "live", error),
-        skippedCheck("lifecycle", "live"),
-      ],
-      error,
+      ]),
     } satisfies LiveDiagnosis;
   }
 
   if (!association) {
     return {
-      association,
-      checks: [
+      cams: { kind: "not-associated" },
+      checks: withSkippedRest([
         ...checks,
-        {
-          fixable: false,
-          message: NOT_ASSOCIATED_MESSAGE,
-          name: "association",
+        problemCheck("association", "live", "fail", NOT_ASSOCIATED_MESSAGE, {
           remediation: ASSOCIATE_HINT,
-          scope: "live",
-          status: "fail",
-        },
-        skippedCheck("lifecycle", "live"),
-      ],
+        }),
+      ]),
     } satisfies LiveDiagnosis;
   }
 
@@ -238,15 +225,16 @@ export async function diagnoseLive(instanceFlag: URL | undefined) {
     });
 
     return {
-      association,
+      cams: { association, extension, kind: "associated" },
       checks: [...checks, lifecycleCheck(extension)],
-      extension,
     } satisfies LiveDiagnosis;
   } catch (error) {
     return {
-      association,
-      checks: [...checks, failedCheck("lifecycle", "live", error)],
-      error,
+      cams: { error, kind: "unreadable" },
+      checks: [
+        ...checks,
+        failedCheck("lifecycle", "live", error, association.instance.env),
+      ],
     } satisfies LiveDiagnosis;
   }
 }

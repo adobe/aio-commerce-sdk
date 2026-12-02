@@ -13,7 +13,7 @@
 import { clearScreenDown, moveCursor } from "node:readline";
 import { stripVTControlCharacters } from "node:util";
 
-import { RUN_STATUS_STYLES, runStatus } from "#output/style";
+import { runStatus, runStatusSymbol } from "#output/style";
 
 import type { CamsClientError, RunStatus } from "@aio-commerce-sdk/cams-client";
 import type { OutputStream } from "#output/streams";
@@ -48,7 +48,7 @@ function flattenSteps(step: RunStep, depth = 0) {
 function renderStepTree(run: RunStatus) {
   return flattenSteps(run.step).map(
     ({ depth, step }) =>
-      `${"  ".repeat(depth)}${runStatus(step.status, RUN_STATUS_STYLES[step.status].symbol)} ${stepLabel(step)}`,
+      `${"  ".repeat(depth)}${runStatusSymbol(step.status)} ${stepLabel(step)}`,
   );
 }
 

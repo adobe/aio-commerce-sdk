@@ -16,6 +16,7 @@ import { relative } from "node:path";
 import { stringifyError } from "@adobe/aio-commerce-lib-core/error";
 import { getPackageInfoSync } from "local-pkg";
 import { satisfies } from "semver";
+import * as v from "valibot";
 
 import { CommandError, errorCode } from "#base/error";
 
@@ -35,7 +36,7 @@ export const MINIMUM_LIB_APP_VERSION = "2.3.0";
 /** The lib-app versions `init` installs. */
 export const LIB_APP_INSTALL_RANGE = `^${MINIMUM_LIB_APP_VERSION}`;
 
-/** Whether a lib-app version is older than the first one with the `./project` entry point, whose prereleases count. */
+/** Whether a lib-app version, prereleases included, is older than {@link MINIMUM_LIB_APP_VERSION}. */
 export function isLibAppTooOld(version: string) {
   return !satisfies(version, `>=${MINIMUM_LIB_APP_VERSION}-0`, {
     includePrerelease: true,
@@ -69,14 +70,24 @@ export type LibApp = {
   };
 };
 
+/** The app config, as lib-app validates it. */
 export type AppConfig = ReturnType<
   LibAppConfigModule["validateCommerceAppConfig"]
 >;
 
 const INSTALL_HINT = `Run \`aio commerce app init\`, or add ${LIB_APP}@${LIB_APP_INSTALL_RANGE} to the project with its package manager.`;
 
+/** The error of a command that needs an app project and runs outside one. */
+export const NOT_IN_PROJECT = {
+  code: "not-in-project",
+  hint: "Run the command inside an app project, which has an app.commerce.config file at its root.",
+  message: "This folder is not inside an Adobe Commerce app project.",
+} as const;
+
 /**
  * Finds the lib-app that the project at `root` resolves.
+ *
+ * @returns Its version, and a `require` from its folder, which resolves its entry points.
  * @throws A {@link CommandError} If the project has none.
  */
 function findLibApp(root: string) {
@@ -90,36 +101,50 @@ function findLibApp(root: string) {
     });
   }
 
-  // A require from the package's own folder resolves its entry points through its `exports`.
   return {
-    packageJsonPath: info.packageJsonPath,
     requireFromLibApp: createRequire(info.packageJsonPath),
     version: info.version,
   };
 }
 
 /**
+ * Loads the functions of `./config` that every lib-app version has, from the lib-app that `dir`
+ * resolves.
+ *
+ * @param dir - The folder to resolve lib-app from.
+ * @throws A {@link CommandError} If `dir` resolves no lib-app.
+ */
+function loadLibAppConfig(
+  dir: string,
+): Pick<
+  LibAppConfigModule,
+  "parseCommerceAppConfig" | "resolveCommerceAppConfig"
+> {
+  return findLibApp(dir).requireFromLibApp(`${LIB_APP}/config`);
+}
+
+/**
  * Finds the app config file with the lib-app that `dir` resolves, which looks in `dir` and its
- * parents up to the nearest `package.json`. Every lib-app version has `resolveCommerceAppConfig`.
+ * parents up to the nearest `package.json`.
  *
  * @param dir - The folder to look from.
  * @returns The path of the file, or `undefined` when there is none.
  * @throws A {@link CommandError} If `dir` resolves no lib-app.
  */
 export async function findAppConfigFile(dir: string) {
-  const config: Pick<LibAppConfigModule, "resolveCommerceAppConfig"> =
-    findLibApp(dir).requireFromLibApp(`${LIB_APP}/config`);
-
-  return (await config.resolveCommerceAppConfig(dir)) ?? undefined;
+  return (
+    (await loadLibAppConfig(dir).resolveCommerceAppConfig(dir)) ?? undefined
+  );
 }
 
 /**
  * Checks that the project at `root` has a lib-app the plugin can read, without loading it.
+ *
+ * @returns A `require` that resolves the lib-app's entry points.
  * @throws A {@link CommandError} If lib-app is missing or older than `./project`.
  */
 export function requireUsableLibApp(root: string) {
-  const found = findLibApp(root);
-  const { requireFromLibApp, version } = found;
+  const { requireFromLibApp, version } = findLibApp(root);
 
   try {
     requireFromLibApp.resolve(`${LIB_APP}/project`);
@@ -138,15 +163,16 @@ export function requireUsableLibApp(root: string) {
     );
   }
 
-  return found;
+  return requireFromLibApp;
 }
 
 /**
  * Loads `./project` and `./config` from the lib-app that the project at `root` installed.
+ *
  * @throws A {@link CommandError} If the project has no lib-app the plugin can read. See {@link requireUsableLibApp}.
  */
 export function loadLibApp(root: string): LibApp {
-  const { requireFromLibApp } = requireUsableLibApp(root);
+  const requireFromLibApp = requireUsableLibApp(root);
   return {
     config: requireFromLibApp(`${LIB_APP}/config`),
     project: requireFromLibApp(`${LIB_APP}/project`),
@@ -155,45 +181,50 @@ export function loadLibApp(root: string): LibApp {
 
 /**
  * Loads lib-config from the install of the project's lib-app, whatever its version.
+ *
  * @throws A {@link CommandError} If the project has no lib-app.
  */
 export function loadLibConfig(root: string): LibConfigModule {
-  const { packageJsonPath } = findLibApp(root);
-  return createRequire(packageJsonPath)(LIB_CONFIG);
+  return findLibApp(root).requireFromLibApp(LIB_CONFIG);
 }
+
+/** lib-core's validation error, which shows its issues with `display`. */
+// The project's lib-app has its own copy of lib-core, so the error is matched by its name, not its class.
+const ValidationErrorSchema = v.object({
+  display: v.function(),
+  name: v.literal("CommerceSdkValidationError"),
+});
 
 /**
  * Turns an error that lib-app threw while reading the app config into a {@link CommandError}.
- * The project's lib-app has its own copy of lib-core, so the error is matched by name.
+ *
+ * @param error - The error lib-app threw.
  */
 export function appConfigError(error: unknown) {
-  const isValidationError =
-    error instanceof Error && error.name === "CommerceSdkValidationError";
-
-  // SAFETY: lib-core's CommerceSdkValidationError, matched by name, has `display`.
-  const display = isValidationError
-    ? (error as Error & { display?: (withColor?: boolean) => string }).display
+  const hint = v.is(ValidationErrorSchema, error)
+    ? String(error.display(false))
     : undefined;
 
   return new CommandError(
-    {
-      code: "invalid-app-config",
-      hint: display?.call(error, false),
-      message: stringifyError(error),
-    },
+    { code: "invalid-app-config", hint, message: stringifyError(error) },
     { cause: error },
   );
 }
 
-/** The app config of the project at `root`, read and validated by its lib-app, with where it comes from. */
+/**
+ * Reads and validates the app config of the project at `root` with its lib-app.
+ *
+ * @returns The config, and where it comes from.
+ * @throws A {@link CommandError} If the project has no app config, or lib-app can't read it.
+ */
 export async function readAppConfig(libApp: LibApp, root: string) {
+  const path = await libApp.config.resolveCommerceAppConfig(root);
+
+  if (!path) {
+    throw new CommandError(NOT_IN_PROJECT);
+  }
+
   try {
-    const path = await libApp.config.resolveCommerceAppConfig(root);
-
-    if (!path) {
-      throw new Error("The project has no app.commerce.config file.");
-    }
-
     return {
       config: await libApp.config.parseCommerceAppConfig(root),
       source: {
@@ -209,28 +240,25 @@ export async function readAppConfig(libApp: LibApp, root: string) {
 
 /**
  * Reads and validates the app config of the project at `root` with its lib-app, whatever its version.
+ *
+ * @param root - The project root.
  * @throws A {@link CommandError} If the project has no lib-app, or lib-app can't read the config.
  */
-export async function readAppConfigWithAnyLibApp(root: string) {
-  const { requireFromLibApp } = findLibApp(root);
-  const config: Pick<LibAppConfigModule, "parseCommerceAppConfig"> =
-    requireFromLibApp(`${LIB_APP}/config`);
-
+export async function parseAppConfig(root: string) {
   try {
-    return await config.parseCommerceAppConfig(root);
+    return await loadLibAppConfig(root).parseCommerceAppConfig(root);
   } catch (error) {
     throw appConfigError(error);
   }
 }
 
-/** Describes what the project at `root` needs, with its own lib-app. */
+/**
+ * Describes what the project at `root` needs, with its own lib-app.
+ *
+ * @throws A {@link CommandError} If the project has no lib-app the plugin can read, or lib-app can't read the app config.
+ */
 export async function describeProject(root: string) {
   const libApp = loadLibApp(root);
   const { config, source } = await readAppConfig(libApp, root);
-
-  return {
-    config,
-    description: libApp.project.describeProject(config, source),
-    libApp,
-  };
+  return libApp.project.describeProject(config, source);
 }

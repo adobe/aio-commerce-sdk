@@ -20,6 +20,7 @@ import { set } from "es-toolkit/compat";
 import type { PackageNeeds } from "@adobe/aio-commerce-lib-app/project";
 import type { PackageManager } from "@aio-commerce-sdk/scripting-utils/project";
 
+/** The path of the project's `package.json`, relative to the project root. */
 export const PACKAGE_JSON_PATH = "package.json";
 
 type JsonObject = Record<string, unknown>;
@@ -36,18 +37,6 @@ function objectAt(parent: JsonObject, key: string) {
   parent[key] = created;
 
   return created;
-}
-
-function sortKeys(value: JsonObject) {
-  const entries = Object.entries(value).toSorted(([left], [right]) =>
-    left.localeCompare(right),
-  );
-
-  for (const key of Object.keys(value)) {
-    delete value[key];
-  }
-
-  Object.assign(value, Object.fromEntries(entries));
 }
 
 /** The names of the packages `needs` declares. */
@@ -81,8 +70,8 @@ function addScripts(
   }
 }
 
-/** Declares the packages `package.json` declares in neither `dependencies` nor `devDependencies`. */
-function addPackages(
+/** Adds to `key` each package that neither `dependencies` nor `devDependencies` lists, keeping `key` sorted. */
+function declareMissingPackages(
   pkg: JsonObject,
   key: "dependencies" | "devDependencies",
   packages: Record<string, string> = {},
@@ -93,16 +82,18 @@ function addPackages(
     );
 
     if (!declared) {
-      const map = objectAt(pkg, key);
-      map[name] = range;
-
-      sortKeys(map);
+      const map = { ...objectAt(pkg, key), [name]: range };
+      pkg[key] = Object.fromEntries(
+        Object.entries(map).toSorted(([left], [right]) =>
+          left.localeCompare(right),
+        ),
+      );
     }
   }
 }
 
 /**
- * Moves `package.json` to what the project needs: the import aliases, the scripts and their place
+ * Adds to `package.json` what the project needs: the import aliases, the scripts and their place
  * in the `typecheck` chain, the fields, and the packages it doesn't declare yet.
  */
 export function reconcilePackageJson(
@@ -116,8 +107,8 @@ export function reconcilePackageJson(
     }
 
     addScripts(pkg, packageManager, need.scripts);
-    addPackages(pkg, "dependencies", need.dependencies);
-    addPackages(pkg, "devDependencies", need.devDependencies);
+    declareMissingPackages(pkg, "dependencies", need.dependencies);
+    declareMissingPackages(pkg, "devDependencies", need.devDependencies);
 
     for (const { path, value } of need.fields ?? []) {
       set(pkg, path, value);

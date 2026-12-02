@@ -25,11 +25,15 @@ import { removeObsoleteHookCommands } from "#sync/ext-config";
 import type { ExtensionNeeds } from "@adobe/aio-commerce-lib-app/project";
 import type { Document, Pair, YAMLMap } from "yaml";
 
+/** The path of App Builder's app config, relative to the project root. */
 export const APP_CONFIG_PATH = "app.config.yaml";
+
+/** The path of the file that lists the extension points to install, relative to the project root. */
 export const INSTALL_YAML_PATH = "install.yaml";
 
 /**
  * Sorts the extension points in the order of `ids`, after which come the others in their own order.
+ *
  * @returns Whether it changed the order.
  */
 function sortExtensions(extensions: YAMLMap, ids: string[]) {
@@ -69,7 +73,7 @@ function sortExtensions(extensions: YAMLMap, ids: string[]) {
 }
 
 /** The `$include` path of each extension point in `app.config.yaml`. */
-export function extensionIncludes(doc: Document) {
+function extensionIncludes(doc: Document) {
   const extensions = doc.get("extensions");
 
   if (!isMap(extensions)) {
@@ -112,7 +116,8 @@ function assertIncludeEntry(
  * Includes each extension point's `ext.config.yaml` in `app.config.yaml`, in the required order,
  * and removes obsolete commands from the hooks declared inline.
  *
- * @returns The ids of the extension points it added, and whether it changed their order.
+ * @returns The ids of the extension points it added, whether it changed their order, and the
+ * `$include` path of each extension point.
  * @throws A {@link CommandError} If a needed extension point has an entry other than `$include` of its `ext.config.yaml`.
  */
 export function reconcileAppConfig(
@@ -121,7 +126,7 @@ export function reconcileAppConfig(
   obsoleteHookCommands: string[],
 ) {
   if (extensions.length === 0 && !doc.has("extensions")) {
-    return { added: [], reordered: false };
+    return { added: [], includes: [], reordered: false };
   }
 
   const map = getOrCreateMap(doc, ["extensions"]);
@@ -156,7 +161,7 @@ export function reconcileAppConfig(
     }
   }
 
-  return { added, reordered };
+  return { added, includes: extensionIncludes(doc), reordered };
 }
 
 /** Lists each extension point in `install.yaml`. */
@@ -179,7 +184,6 @@ export function reconcileInstallYaml(
     if (!listed) {
       const node = doc.createNode({ extensionPointId });
       node.spaceBefore = list.items.length > 0;
-
       list.items.push(node);
     }
   }

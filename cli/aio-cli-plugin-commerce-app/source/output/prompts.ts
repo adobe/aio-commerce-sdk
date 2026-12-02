@@ -16,6 +16,7 @@ import { Errors } from "@oclif/core";
 import { CommandError, ExitCode } from "#base/error";
 import { isLiveTerminal } from "#output/streams";
 
+import type { CANCEL_SYMBOL } from "@clack/prompts";
 import type { Output } from "#output/streams";
 
 /** Whether the command may prompt: stdin is a terminal too, on a {@link isLiveTerminal live terminal}, and `--json` is off. */
@@ -24,17 +25,17 @@ export function canPrompt(output: Output, jsonEnabled: boolean) {
 }
 
 /** Ends the command with exit code 130 when the user cancelled a prompt with Ctrl-C, else returns the answer. */
-export function answered<T>(answer: T) {
+export function answered<T>(answer: T | typeof CANCEL_SYMBOL) {
   if (isCancel(answer)) {
     return Errors.exit(ExitCode.Interrupted);
   }
 
-  // SAFETY: a clack prompt returns its answer or the cancel symbol, which isCancel caught above.
-  return answer as Exclude<T, symbol>;
+  return answer;
 }
 
 /**
  * Asks the user to confirm a destructive step, unless `-y` already did.
+ *
  * @throws A {@link CommandError} If the command can't prompt and `-y` is missing, or the user declines.
  */
 export async function confirmStep(options: {

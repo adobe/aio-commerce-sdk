@@ -36,9 +36,10 @@ import {
 
 import shippedCatalog from "../../templates.json" with { type: "json" };
 
+import type { ParsedTarEntryWithData } from "modern-tar";
 import type { ILogObj, Logger } from "tslog";
 
-/** The catalog on the default branch of the SDK repository, so a new template needs no plugin release. */
+// The catalog is read from the default branch, so a new template needs no plugin release.
 const CATALOG_URL =
   "https://raw.githubusercontent.com/adobe/aio-commerce-sdk/HEAD/cli/aio-cli-plugin-commerce-app/templates.json";
 
@@ -52,7 +53,7 @@ export const TEMPLATE_GROUPS = [
   { label: "Reference apps", value: "reference-app" },
 ] as const;
 
-/** The prefix of a `--template` value that names a folder of a GitHub repository instead of a catalog entry, as giget writes it. */
+/** The prefix of a `--template` value that names a folder of a GitHub repository instead of a catalog entry. */
 const GITHUB_PREFIX = "github:";
 const REPOSITORY = /^[\w.-]+\/[\w.-]+$/u;
 
@@ -99,6 +100,7 @@ export async function loadTemplateCatalog(logger: Logger<ILogObj>) {
 
 /**
  * Finds a template of the catalog by name.
+ *
  * @throws A {@link CommandError} If the catalog has no template of that name.
  */
 function findTemplate(catalog: Template[], name: string) {
@@ -119,6 +121,7 @@ function findTemplate(catalog: Template[], name: string) {
 /**
  * The template that a `--template` value names: `<name>` of the catalog, or `github:<owner>/<repo>/<path>`
  * for a folder of any GitHub repository, either one with `#<ref>` for a branch, tag or commit.
+ *
  * @throws A {@link CommandError} If the catalog has no template of that name, or the repository isn't `<owner>/<repo>`.
  */
 export async function resolveTemplate(
@@ -127,7 +130,6 @@ export async function resolveTemplate(
 ): Promise<TemplateSource> {
   const separator = value.indexOf("#");
   const spec = separator === -1 ? value : value.slice(0, separator);
-
   const ref =
     separator === -1 ? undefined : value.slice(separator + 1) || undefined;
 
@@ -160,7 +162,13 @@ export async function resolveTemplate(
 
 /** Where the template lives on GitHub, for people. */
 export function templateUrl({ path, ref, repository }: TemplateSource) {
-  return `https://github.com/${repository}${path || ref ? `/tree/${ref ?? "HEAD"}/${path}` : ""}`;
+  const url = `https://github.com/${repository}`;
+
+  if (!(path || ref)) {
+    return url;
+  }
+
+  return `${url}/tree/${ref ?? "HEAD"}/${path}`;
 }
 
 async function downloadRepository(template: TemplateSource) {
@@ -199,35 +207,42 @@ async function downloadRepository(template: TemplateSource) {
   }
 }
 
-/** The template's files from the repository archive, with paths relative to the template folder. */
+/** A file of a template, with its path relative to the template folder. */
+type TemplateFile = { data: Uint8Array; path: string };
+
+/** The template's files from the repository archive. */
 function templateFiles(
-  entries: Awaited<ReturnType<typeof unpackTar>>,
+  entries: ParsedTarEntryWithData[],
   template: TemplateSource,
 ) {
   const prefix = template.path ? `${template.path}/` : "";
-  return entries.flatMap(({ data, header }) => {
+  const files: TemplateFile[] = [];
+
+  for (const { data, header } of entries) {
     // GitHub puts every file of the archive under a folder named after the repository and ref.
     const path = header.name.slice(header.name.indexOf("/") + 1);
     const relativePath = path.slice(prefix.length);
-
     const isInside =
       header.type === "file" &&
       path.startsWith(prefix) &&
       !isAbsolute(relativePath) &&
       !normalize(relativePath).startsWith("..");
 
-    return isInside
-      ? [{ data: data ?? new Uint8Array(), path: relativePath }]
-      : [];
-  });
+    if (isInside) {
+      files.push({ data: data ?? new Uint8Array(), path: relativePath });
+    }
+  }
+
+  return files;
 }
 
 /**
  * Downloads the template from GitHub and checks that it can be written to `root`, without writing anything.
  *
- * @returns A function that writes the template's files to `root` and returns how many it wrote.
- * @throws A {@link CommandError} If the download fails, the repository has no such folder, the
- * lock file of the template's package manager pins a lib-app older than this plugin reads, or a file of the template already exists in `root`.
+ * @returns The template's files.
+ * @throws A {@link CommandError} If the download fails, the repository has no such folder, the lock
+ * file of the template's package manager pins a lib-app older than this plugin reads, or a file of
+ * the template already exists in `root`.
  */
 export async function prepareTemplate(template: TemplateSource, root: string) {
   const files = templateFiles(await downloadRepository(template), template);
@@ -242,6 +257,7 @@ export async function prepareTemplate(template: TemplateSource, root: string) {
   }
 
   await requireUsableLockedLibApp(template, files);
+
   const conflicts = files
     .map(({ path }) => path)
     .filter((path) => existsSync(join(root, path)));
@@ -254,27 +270,34 @@ export async function prepareTemplate(template: TemplateSource, root: string) {
     });
   }
 
-  return async () => {
-    for (const { data, path } of files) {
-      const target = join(root, path);
+  return files;
+}
 
-      // biome-ignore lint/performance/noAwaitInLoops: a file's folder must exist before the file.
+/**
+ * Writes the template's files to `root`.
+ *
+ * @param files - The files that {@link prepareTemplate} returned.
+ * @param root - The folder to write them to.
+ */
+export async function writeTemplateFiles(files: TemplateFile[], root: string) {
+  await Promise.all(
+    files.map(async ({ data, path }) => {
+      const target = join(root, path);
       await mkdir(dirname(target), { recursive: true });
       await writeFile(target, data);
-    }
-
-    return files.length;
-  };
+    }),
+  );
 }
 
 /**
  * Checks that the lib-app that the lock file of the template's package manager pins is one this
  * plugin reads. A template without that pin is checked after the install instead.
+ *
  * @throws A {@link CommandError} If the pinned version is older than the plugin's minimum.
  */
 async function requireUsableLockedLibApp(
   template: TemplateSource,
-  files: ReturnType<typeof templateFiles>,
+  files: TemplateFile[],
 ) {
   const decoder = new TextDecoder();
   const readFileOf = (path: string) => {

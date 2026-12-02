@@ -92,7 +92,6 @@
     "yaml": "2.9.1"
   },
   "devDependencies": {
-    "@adobe/aio-cli": "^11.2.0",
     "@adobe/aio-commerce-lib-app": "workspace:*",
     "@adobe/aio-commerce-lib-core": "workspace:*",
     "@aio-commerce-sdk/cams-client": "workspace:*",

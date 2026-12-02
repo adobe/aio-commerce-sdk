@@ -14,47 +14,36 @@ import { spawn } from "node:child_process";
 
 const STDERR = 2;
 
-/** The environment of a child process: this one's, without `AIO_LOG_LEVEL` and `DEBUG`, which make aio's libraries log tokens. */
+/** This process's environment without `AIO_LOG_LEVEL` and `DEBUG`, for a child process. */
 export function childEnv() {
+  // aio's libraries log tokens at those levels.
   const { AIO_LOG_LEVEL: _logLevel, DEBUG: _debug, ...env } = process.env;
   return env;
 }
 
 /**
- * Runs a command in `cwd` with the {@link childEnv}, and resolves when it exits with 0.
+ * Runs a command in `cwd` with the {@link childEnv}, with all of its output on this process's
+ * stderr, so stdout keeps only what the plugin prints.
  *
- * @param options.output - `capture` resolves with what the command printed to stdout and drops its
- * stderr; `stderr` sends all of its output to this process's stderr, so stdout keeps only what the
- * plugin prints.
- * @param options.timeoutMs - How long the command may run before it is killed.
- * @throws An error whose `code` is the exit code or the signal, if the command fails or can't start.
+ * @param command - The program to run.
+ * @param args - Its arguments.
+ * @param cwd - The folder it runs in.
+ * @throws An error whose `code` is the exit code or the signal if the command fails, or Node's
+ * error if it can't start.
  */
-export async function run(
-  command: string,
-  args: string[],
-  options: { cwd: string; output: "capture" | "stderr"; timeoutMs?: number },
-) {
+export async function run(command: string, args: string[], cwd: string) {
   const child = spawn(command, args, {
-    cwd: options.cwd,
+    cwd,
     env: childEnv(),
     shell: process.platform === "win32",
-    stdio:
-      options.output === "capture"
-        ? ["ignore", "pipe", "ignore"]
-        : ["ignore", STDERR, STDERR],
-    timeout: options.timeoutMs,
+    stdio: ["ignore", STDERR, STDERR],
   });
 
-  let stdout = "";
-  child.stdout?.setEncoding("utf-8").on("data", (chunk: string) => {
-    stdout += chunk;
-  });
-
-  return await new Promise<string>((resolve, reject) => {
+  await new Promise<void>((resolve, reject) => {
     child.once("error", reject);
     child.once("close", (code, signal) => {
       if (code === 0) {
-        resolve(stdout);
+        resolve();
         return;
       }
 

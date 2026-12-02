@@ -27,7 +27,8 @@ export function pairKey(pair: Pair) {
   return String(isScalar(pair.key) ? pair.key.value : pair.key);
 }
 
-function invalidFile(path: string, reason: string, cause?: unknown) {
+/** The error of a project file that can't be read. */
+export function invalidFile(path: string, reason: string, cause?: unknown) {
   return new CommandError(
     {
       code: "invalid-project-file",
@@ -42,13 +43,17 @@ function invalidFile(path: string, reason: string, cause?: unknown) {
  * Edits a YAML file with the `yaml` Document API, which keeps its comments and order. The file is
  * written only when its value changed, and created when it doesn't exist.
  *
- * @returns Whether the value changed.
+ * @param files - The project's files.
+ * @param path - The path of the file, relative to the project root.
+ * @param edit - Edits the document in place.
+ * @param options - How to write the document.
+ * @returns What `edit` returns.
  * @throws A {@link CommandError} If the file isn't valid YAML.
  */
-export async function editYaml(
+export async function editYaml<T>(
   files: ProjectFiles,
   path: string,
-  edit: (doc: Document) => void,
+  edit: (doc: Document) => T,
   options?: ToStringOptions,
 ) {
   const content = await files.read(path);
@@ -62,21 +67,22 @@ export async function editYaml(
 
   doc.contents ??= new YAMLMap();
   const before = JSON.stringify(doc.toJS());
+  const result = edit(doc);
 
-  edit(doc);
-
-  if (JSON.stringify(doc.toJS()) === before) {
-    return false;
+  if (JSON.stringify(doc.toJS()) !== before) {
+    await files.write(path, doc.toString(options));
   }
 
-  await files.write(path, doc.toString(options));
-  return true;
+  return result;
 }
 
 /**
  * Edits a JSON object file and keeps its indentation. The file is written only when its value
  * changed, and created when it doesn't exist.
  *
+ * @param files - The project's files.
+ * @param path - The path of the file, relative to the project root.
+ * @param edit - Edits the object in place.
  * @throws A {@link CommandError} If the file isn't a JSON object.
  */
 export async function editJson(

@@ -11,7 +11,7 @@
  */
 
 import type { Writable } from "node:stream";
-import type { createLog } from "#output/log";
+import type { Log } from "#output/log";
 
 /** A stream a command writes to. A terminal sets `isTTY` and `columns`. */
 export type OutputStream = Writable & {
@@ -28,10 +28,10 @@ export type OutputStreams = { stderr: OutputStream; stdout: OutputStream };
  */
 export type Output = OutputStreams & {
   /** Messages for people, on stdout. */
-  log: ReturnType<typeof createLog>;
+  log: Log;
 
   /** Messages about how the command ended, such as its error, on stderr. */
-  stderrLog: ReturnType<typeof createLog>;
+  stderrLog: Log;
 };
 
 /** Whether someone watches the output: stdout is a terminal and `CI` is unset. */

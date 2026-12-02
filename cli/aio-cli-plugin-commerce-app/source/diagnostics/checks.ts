@@ -31,11 +31,14 @@ import type {
   ActionReference,
   ProjectDescription,
 } from "@adobe/aio-commerce-lib-app/project";
+import type { CommerceEnv } from "@adobe/aio-commerce-lib-core/commerce";
 import type { DeclaredRuntimeAction } from "@aio-commerce-sdk/scripting-utils/aio/app-config";
-import type { Output } from "#output/streams";
+import type { Log } from "#output/log";
 import type { FileChange } from "#project/files";
+import type { Reconciliation } from "#sync/reconcile";
 import type { WebpackTypeScript } from "#sync/webpack";
 
+/** How a check ended. */
 export type CheckStatus = "fail" | "pass" | "skip" | "warn";
 
 /**
@@ -52,47 +55,107 @@ export type Check = {
 };
 
 const SYNC_COMMAND = "aio commerce app sync";
-const REPORTERS = {
-  fail: "error",
-  pass: "success",
-  skip: "info",
-  warn: "warn",
-} as const satisfies Record<CheckStatus, keyof Output["log"]>;
 
-/** Prints each check for people on `log`. */
-export function reportChecks(checks: Check[], log: Output["log"]) {
+/** The local checks of `aio commerce app doctor`, in the order it runs them. */
+const LOCAL_CHECKS = [
+  "drift",
+  "action-references",
+  "encryption-key",
+  "webpack",
+];
+
+/** Prints each check for people on `log`, then the checks that sync fixes. */
+export function reportChecks(checks: Check[], log: Log) {
+  const print: Record<CheckStatus, (message: string) => void> = {
+    fail: log.error.tight,
+    pass: log.success.tight,
+    skip: log.info.tight,
+    warn: log.warn.tight,
+  };
+
   for (const { message, name, remediation, status } of checks) {
-    log[REPORTERS[status]].tight(
-      [`${name}: ${message}`, remediation].filter(Boolean).join("\n"),
-    );
+    const text = [`${name}: ${message}`, remediation]
+      .filter(Boolean)
+      .join("\n");
+    print[status](text);
   }
 
-  const fixableNames = checks.flatMap(({ fixable, name }) =>
-    fixable ? [name] : [],
-  );
+  const fixable = checks
+    .filter((check) => check.fixable)
+    .map((check) => check.name);
 
-  if (fixableNames.length > 0) {
+  if (fixable.length > 0) {
     log.info(
-      `Run \`${SYNC_COMMAND}\` to fix these checks:\n${formatTree(fixableNames)}`,
+      `Run \`${SYNC_COMMAND}\` to fix these checks:\n${formatTree(fixable)}`,
     );
   }
 }
 
-/** A failed check, with the error's message and hint. */
-export function failedCheck(
+/**
+ * A check that passed.
+ *
+ * @param name - The name of the check.
+ * @param scope - Whether it checks the project's files or the app's state in CAMS.
+ * @param message - What it found.
+ */
+export function passedCheck(
   name: string,
   scope: Check["scope"],
-  error: unknown,
+  message: string,
 ) {
-  const { hint, message } = toCommandError(error);
   return {
     fixable: false,
     message,
     name,
-    remediation: hint,
     scope,
-    status: "fail",
+    status: "pass",
   } satisfies Check;
+}
+
+/**
+ * A check that found a problem.
+ *
+ * @param name - The name of the check.
+ * @param scope - Whether it checks the project's files or the app's state in CAMS.
+ * @param status - `fail`, or `warn` for a problem that may not break the app.
+ * @param message - What it found.
+ * @param options.fixable - Whether `aio commerce app sync` fixes it.
+ * @param options.remediation - What to do about it.
+ */
+export function problemCheck(
+  name: string,
+  scope: Check["scope"],
+  status: "fail" | "warn",
+  message: string,
+  options: { fixable?: boolean; remediation?: string } = {},
+) {
+  return {
+    fixable: options.fixable ?? false,
+    message,
+    name,
+    remediation: options.remediation,
+    scope,
+    status,
+  } satisfies Check;
+}
+
+/**
+ * A failed check, with the error's message and hint.
+ *
+ * @param name - The name of the check.
+ * @param scope - Whether it checks the project's files or the app's state in CAMS.
+ * @param error - The error that failed it.
+ * @param commerceEnv - The deployment type of the Commerce instance the check reads, which picks
+ * the hint of a CAMS error about access to it.
+ */
+export function failedCheck(
+  name: string,
+  scope: Check["scope"],
+  error: unknown,
+  commerceEnv?: CommerceEnv,
+) {
+  const { hint, message } = toCommandError(error, commerceEnv);
+  return problemCheck(name, scope, "fail", message, { remediation: hint });
 }
 
 /** A check that didn't run because an earlier one failed. */
@@ -107,38 +170,32 @@ export function skippedCheck(name: string, scope: Check["scope"]) {
 }
 
 function driftCheck(changes: FileChange[]) {
-  const paths = changes.flatMap((change) =>
-    changesMeaning(change) ? [change.path] : [],
-  );
+  const paths = changes
+    .filter((change) => changesMeaning(change))
+    .map((change) => change.path);
 
   if (paths.length === 0) {
-    return {
-      fixable: false,
-      message: "The project's files match what app.commerce.config needs.",
-      name: "drift",
-      scope: "local",
-      status: "pass",
-    } satisfies Check;
+    return passedCheck(
+      "drift",
+      "local",
+      "The project's files match what app.commerce.config needs.",
+    );
   }
 
-  return {
-    fixable: true,
-    message: `Sync would change ${paths.length} file(s):\n${formatTree(paths)}`,
-    name: "drift",
-    scope: "local",
-    status: "fail",
-  } satisfies Check;
+  return problemCheck(
+    "drift",
+    "local",
+    "fail",
+    `Sync would change ${paths.length} file(s):\n${formatTree(paths)}`,
+    { fixable: true },
+  );
 }
-
-const WEB_ACTION_SECTION = "webhooks";
 
 function referenceProblem(
   root: string,
   reference: ActionReference,
-  declared: Map<string, DeclaredRuntimeAction>,
+  action: DeclaredRuntimeAction | undefined,
 ) {
-  const action = declared.get(reference.action);
-
   if (!action) {
     return `Runtime action "${reference.action}" is not declared under "runtimeManifest.packages" of ${reference.extensionPointId}`;
   }
@@ -165,70 +222,75 @@ async function actionReferencesCheck(
   const name = "action-references";
 
   if (references.length === 0) {
-    return {
-      fixable: false,
-      message: "app.commerce.config references no runtime actions.",
+    return passedCheck(
       name,
-      scope: "local",
-      status: "pass",
-    } satisfies Check;
+      "local",
+      "app.commerce.config references no runtime actions.",
+    );
   }
 
-  const ids = [...new Set(references.map((ref) => ref.extensionPointId))];
-  let declared: Map<string, Map<string, DeclaredRuntimeAction>>;
-
+  const ids = new Set(references.map((ref) => ref.extensionPointId));
+  let declared: Record<string, Map<string, DeclaredRuntimeAction>>;
   try {
-    const lists = await Promise.all(
-      ids.map(async (id) => await listExtensionRuntimeActions(root, id)),
+    declared = Object.fromEntries(
+      await Promise.all(
+        [...ids].map(
+          async (id) =>
+            [id, await listExtensionRuntimeActions(root, id)] as const,
+        ),
+      ),
     );
-
-    declared = new Map(ids.map((id, index) => [id, lists[index]]));
   } catch (error) {
     return failedCheck(name, "local", error);
   }
 
-  const problems = references.flatMap((reference) => {
-    const problem = referenceProblem(
-      root,
-      reference,
-      declared.get(reference.extensionPointId) ??
-        new Map<string, DeclaredRuntimeAction>(),
-    );
+  const problems: string[] = [];
 
-    return problem ? [`${reference.configPath}: ${problem}`] : [];
-  });
+  for (const reference of references) {
+    const action = declared[reference.extensionPointId].get(reference.action);
+    const problem = referenceProblem(root, reference, action);
 
-  if (problems.length === 0) {
-    return {
-      fixable: false,
-      message: `The ${references.length} runtime action(s) app.commerce.config references exist.`,
-      name,
-      scope: "local",
-      status: "pass",
-    } satisfies Check;
+    if (problem) {
+      problems.push(`${reference.configPath}: ${problem}`);
+    }
   }
 
-  return {
-    fixable: false,
-    message: `app.commerce.config references runtime actions that don't work:\n${formatTree(problems)}`,
+  if (problems.length === 0) {
+    return passedCheck(
+      name,
+      "local",
+      `The ${references.length} runtime action(s) app.commerce.config references exist.`,
+    );
+  }
+
+  const hasWebhookActions = references.some((ref) =>
+    ref.configPath.startsWith("webhooks"),
+  );
+  const remediation =
+    "Declare each action in the ext.config.yaml of its extension point, and write its file.";
+
+  return problemCheck(
     name,
-    remediation: `Declare each action in the ext.config.yaml of its extension point, and write its file.${references.some((ref) => ref.configPath.startsWith(WEB_ACTION_SECTION)) ? " Webhook actions must be web actions." : ""}`,
-    scope: "local",
-    status: "fail",
-  } satisfies Check;
+    "local",
+    "fail",
+    `app.commerce.config references runtime actions that don't work:\n${formatTree(problems)}`,
+    {
+      remediation: hasWebhookActions
+        ? `${remediation} Webhook actions must be web actions.`
+        : remediation,
+    },
+  );
 }
 
 async function encryptionKeyCheck(root: string, needed: boolean) {
   const name = "encryption-key";
 
   if (!needed) {
-    return {
-      fixable: false,
-      message: "No config field is a password, so no encryption key is needed.",
+    return passedCheck(
       name,
-      scope: "local",
-      status: "pass",
-    } satisfies Check;
+      "local",
+      "No config field is a password, so no encryption key is needed.",
+    );
   }
 
   try {
@@ -240,66 +302,61 @@ async function encryptionKeyCheck(root: string, needed: boolean) {
     } satisfies Check;
   }
 
-  return {
-    fixable: false,
-    message: `${ENCRYPTION_KEY_ENV_VAR}, which the actions with password fields read, is valid.`,
+  return passedCheck(
     name,
-    scope: "local",
-    status: "pass",
-  } satisfies Check;
+    "local",
+    `${ENCRYPTION_KEY_ENV_VAR}, which the actions with password fields read, is valid.`,
+  );
 }
 
 function webpackCheck(webpack: WebpackTypeScript, synced: boolean) {
-  const check = { fixable: false, name: "webpack", scope: "local" } as const;
-  const compiles = (path: string) =>
-    ({
-      ...check,
-      message: `${path} compiles TypeScript actions.`,
-      status: "pass",
-    }) satisfies Check;
-
-  switch (webpack.status) {
-    case "not-needed": {
-      return {
-        ...check,
-        message:
-          "The actions are JavaScript, so webpack needs no TypeScript rule.",
-        status: "pass",
-      } satisfies Check;
-    }
-
-    case "present": {
-      return compiles(webpack.path);
-    }
-
-    case "missing": {
-      return {
-        ...check,
-        message: `${webpack.path} has no rule that compiles TypeScript actions that the plugin can find.`,
-        remediation: `Make sure it compiles .ts files, as this config does:\n${TYPESCRIPT_WEBPACK_CONFIG}`,
-        status: "warn",
-      } satisfies Check;
-    }
-
-    default: {
-      return synced
-        ? compiles(webpack.path)
-        : ({
-            ...check,
-            fixable: true,
-            message: `The project has no webpack config that compiles TypeScript actions. Sync creates ${webpack.path}.`,
-            status: "fail",
-          } satisfies Check);
-    }
+  if (webpack.status === "not-needed") {
+    return passedCheck(
+      "webpack",
+      "local",
+      "The actions are JavaScript, so webpack needs no TypeScript rule.",
+    );
   }
+
+  if (webpack.status === "missing") {
+    return problemCheck(
+      "webpack",
+      "local",
+      "warn",
+      `${webpack.path} has no rule that compiles TypeScript actions that the plugin can find.`,
+      {
+        remediation: `Make sure it compiles .ts files, as this config does:\n${TYPESCRIPT_WEBPACK_CONFIG}`,
+      },
+    );
+  }
+
+  // Without a sync, `created` means the sync would create the config.
+  if (webpack.status === "created" && !synced) {
+    return problemCheck(
+      "webpack",
+      "local",
+      "fail",
+      `The project has no webpack config that compiles TypeScript actions. Sync creates ${webpack.path}.`,
+      { fixable: true },
+    );
+  }
+
+  return passedCheck(
+    "webpack",
+    "local",
+    `${webpack.path} compiles TypeScript actions.`,
+  );
 }
 
 /**
  * The checks of the project's files that a sync can't fix: the runtime actions the user writes,
  * the encryption key and the webpack rule for TypeScript actions.
  *
+ * @param root - The project root.
+ * @param options.description - What the project needs, from its lib-app.
  * @param options.scope - The extension point whose action references to check.
  * @param options.synced - Whether a sync just wrote the files, so what it wrote is in place.
+ * @param options.webpack - How the webpack build compiles TypeScript actions.
  */
 export async function projectChecks(
   root: string,
@@ -322,19 +379,11 @@ export async function projectChecks(
   ];
 }
 
-const LOCAL_CHECKS = [
-  "drift",
-  "action-references",
-  "encryption-key",
-  "webpack",
-];
-
 /** The local checks of `aio commerce app doctor`: whether sync would change a file, and the {@link projectChecks}. */
 export async function localChecks(root: string) {
   let description: ProjectDescription;
-
   try {
-    ({ description } = await describeProject(root));
+    description = await describeProject(root);
   } catch (error) {
     return [
       failedCheck("lib-app", "local", error),
@@ -343,29 +392,26 @@ export async function localChecks(root: string) {
   }
 
   const files = new ProjectFiles(root);
-  let webpack: WebpackTypeScript;
-
+  let reconciliation: Reconciliation;
   try {
-    ({ webpack } = await reconcileProject(files, description, {
+    reconciliation = await reconcileProject(files, description, {
       packageManager: await detectPackageManager(root),
-    }));
-  } catch (error) {
-    const [references, key] = await projectChecks(root, {
-      description,
-      synced: false,
-      webpack: { status: "not-needed" },
     });
-
+  } catch (error) {
     return [
       failedCheck("drift", "local", error),
-      references,
-      key,
+      await actionReferencesCheck(root, description.actionReferences),
+      await encryptionKeyCheck(root, description.after.encryptionKey),
       skippedCheck("webpack", "local"),
     ];
   }
 
   return [
     driftCheck(files.changes()),
-    ...(await projectChecks(root, { description, synced: false, webpack })),
+    ...(await projectChecks(root, {
+      description,
+      synced: false,
+      webpack: reconciliation.webpack,
+    })),
   ];
 }

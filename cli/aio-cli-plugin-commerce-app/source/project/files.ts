@@ -40,13 +40,13 @@ const PackageJsonSchema = v.object({
 
 /**
  * Reads the `package.json` of the folder.
+ *
  * @returns The fields the plugin reads, or `undefined` when the folder has no `package.json`.
  * @throws If the file isn't JSON, or a field the plugin reads has the wrong type.
  */
 export async function readPackageJson(dir: string) {
   const path = join(dir, "package.json");
   const content = await readOptionalFile(path);
-
   return content === undefined
     ? undefined
     : parseOrThrow(
@@ -64,11 +64,14 @@ export async function formatNewFile(path: string, content: string) {
     return content;
   }
 
-  const options = (await resolveConfig(path)) ?? {};
-  return await format(content, { ...options, filepath: path });
+  return await format(content, {
+    ...(await resolveConfig(path)),
+    filepath: path,
+  });
 }
 
-function parseValue(path: string, content: string) {
+/** What a file's content means: its parsed value for JSON and YAML, its text for anything else. */
+function meaning(path: string, content: string) {
   if (path.endsWith(".json")) {
     return JSON.stringify(JSON.parse(content));
   }
@@ -83,7 +86,7 @@ export function changesMeaning({ after, before, path }: FileChange) {
   }
 
   try {
-    return parseValue(path, before) !== parseValue(path, after);
+    return meaning(path, before) !== meaning(path, after);
   } catch {
     return before !== after;
   }
@@ -107,7 +110,6 @@ export class ProjectFiles {
     if (!entry) {
       const content = await readOptionalFile(join(this.root, path));
       entry = { after: content, before: content, format: false, path };
-
       this.#entries.set(path, entry);
     }
 
@@ -143,30 +145,35 @@ export class ProjectFiles {
 
   /** The files whose content differs from the disk, in the order they were first read. */
   public changes() {
-    return [...this.#entries.values()].flatMap(({ after, before, path }) =>
-      after === before ? [] : [{ after, before, path } satisfies FileChange],
-    );
+    return [...this.#entries.values()]
+      .filter(({ after, before }) => after !== before)
+      .map(({ after, before, path }) => ({ after, before, path }));
   }
 
   /** Writes the changes to disk. */
   public async commit() {
     await Promise.all(
-      this.changes().map(async ({ after, path }) => {
-        const fullPath = join(this.root, path);
+      [...this.#entries.values()].map(
+        async ({ after, before, format: shouldFormat, path }) => {
+          if (after === before) {
+            return;
+          }
 
-        if (after === undefined) {
-          await rm(fullPath, { force: true });
-          return;
-        }
+          const fullPath = join(this.root, path);
 
-        const content =
-          this.#entries.get(path)?.format === true
+          if (after === undefined) {
+            await rm(fullPath, { force: true });
+            return;
+          }
+
+          const content = shouldFormat
             ? await formatNewFile(fullPath, after)
             : after;
 
-        await mkdir(dirname(fullPath), { recursive: true });
-        await writeFile(fullPath, content);
-      }),
+          await mkdir(dirname(fullPath), { recursive: true });
+          await writeFile(fullPath, content);
+        },
+      ),
     );
   }
 }

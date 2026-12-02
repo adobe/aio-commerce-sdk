@@ -15,7 +15,7 @@ import { styleText } from "node:util";
 import { unicodeOr } from "@clack/prompts";
 import { wrapAnsi } from "fast-wrap-ansi";
 
-import type { RUN_STATUSES } from "@aio-commerce-sdk/cams-client";
+import type { RunStatus } from "@aio-commerce-sdk/cams-client";
 
 type Style = Parameters<typeof styleText>[0];
 
@@ -24,11 +24,8 @@ export function value(text: string) {
   return styleText("cyan", text);
 }
 
-type RunStatusValue = (typeof RUN_STATUSES)[number];
-
-/** The color and the symbol of each status of a run or step. */
-export const RUN_STATUS_STYLES: Record<
-  RunStatusValue,
+const RUN_STATUS_STYLES: Record<
+  RunStatus["status"],
   { style: Style; symbol: string }
 > = {
   failed: { style: "redBright", symbol: unicodeOr("✖", "x") },
@@ -38,8 +35,17 @@ export const RUN_STATUS_STYLES: Record<
 };
 
 /** The status of a run or step: yellow while it runs, green when it succeeded and red when it failed. */
-export function runStatus(status: RunStatusValue, text: string = status) {
+export function runStatus(status: RunStatus["status"], text: string = status) {
   return styleText(RUN_STATUS_STYLES[status].style, text);
+}
+
+/**
+ * The symbol of a run or step's status, in the status's color.
+ *
+ * @param status - The status.
+ */
+export function runStatusSymbol(status: RunStatus["status"]) {
+  return runStatus(status, RUN_STATUS_STYLES[status].symbol);
 }
 
 const CODE_SPAN = /`(?<code>[^`]+)`/gu;
@@ -65,8 +71,7 @@ export function formatTree(items: string[]) {
     .join("\n");
 }
 
-/** The indent of a line, and the branch of a tree item. */
-const HANGING_INDENT = /^(?<indent>\s*)(?<branch>[├└]── )?/u;
+const BRANCHES = ["├── ", "└── "];
 
 /**
  * Wraps each line of `text` to `width` columns, below the text past its indent and the branch of a
@@ -77,8 +82,9 @@ export function wrapText(text: string, width: number) {
   return text
     .split("\n")
     .flatMap((line) => {
-      const { branch = "", indent = "" } =
-        HANGING_INDENT.exec(line)?.groups ?? {};
+      const indent = line.slice(0, line.length - line.trimStart().length);
+      const branch =
+        BRANCHES.find((start) => line.startsWith(start, indent.length)) ?? "";
       const prefix = `${indent}${branch}`;
       const continuation = `${indent}${branch.startsWith("├") ? "│   " : " ".repeat(branch.length)}`;
 

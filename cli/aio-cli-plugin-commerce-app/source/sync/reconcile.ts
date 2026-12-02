@@ -10,11 +10,8 @@
  * governing permissions and limitations under the License.
  */
 
-import { parseDocument } from "yaml";
-
 import {
   APP_CONFIG_PATH,
-  extensionIncludes,
   INSTALL_YAML_PATH,
   reconcileAppConfig,
   reconcileInstallYaml,
@@ -22,7 +19,7 @@ import {
 import { editJson, editYaml } from "#sync/documents";
 import { EXT_CONFIG_OPTIONS, reconcileExtConfig } from "#sync/ext-config";
 import { PACKAGE_JSON_PATH, reconcilePackageJson } from "#sync/package-json";
-import { reconcileWebpack } from "#sync/webpack";
+import { reconcileWebpack, TYPESCRIPT_LOADER_PACKAGE } from "#sync/webpack";
 
 import type {
   PackageNeeds,
@@ -32,26 +29,24 @@ import type {
 import type { PackageManager } from "@aio-commerce-sdk/scripting-utils/project";
 import type { ProjectFiles } from "#project/files";
 
-/** What the reconciliation leaves for the caller. */
+/** What {@link reconcileProject} leaves for the caller. */
 export type Reconciliation = Awaited<ReturnType<typeof reconcileProject>>;
 
 /**
  * Creates the files of a scaffold that don't exist, unless one of its `unlessExists` paths does.
+ *
  * @returns What the package needs, when it created a file.
  */
 async function applyScaffold(files: ProjectFiles, scaffold: Scaffold) {
-  const guards = await Promise.all(
-    (scaffold.unlessExists ?? []).map(async (path) => await files.exists(path)),
-  );
-
-  if (guards.some(Boolean)) {
-    return;
+  for (const path of scaffold.unlessExists ?? []) {
+    if (await files.exists(path)) {
+      return;
+    }
   }
 
   let created = false;
 
   for (const [path, content] of Object.entries(scaffold.files)) {
-    // biome-ignore lint/performance/noAwaitInLoops: reads are cached, and the order of the created files is the order of the changes.
     if (!(await files.exists(path))) {
       await files.write(path, content, { format: true });
       created = true;
@@ -62,11 +57,16 @@ async function applyScaffold(files: ProjectFiles, scaffold: Scaffold) {
 }
 
 /**
- * Moves the project's files to what the description declares, in memory. Nothing outside the
+ * Updates the project's files in memory with what the description declares. Nothing outside the
  * description is removed, except what it names as obsolete.
  *
- * @param scope - The extension point to reconcile, as a hook runs it. The shared files, and the
+ * @param files - The project's files.
+ * @param description - What the project needs, from its lib-app.
+ * @param options.packageManager - The project's package manager, for the scripts.
+ * @param options.scope - The extension point to reconcile, as a hook runs it. The shared files, and the
  * extension points that `app.config.yaml` didn't list yet, are reconciled whatever the scope.
+ * @returns The packages the project needs, whether the extension points were reordered, and how
+ * the webpack build compiles TypeScript actions.
  */
 export async function reconcileProject(
   files: ProjectFiles,
@@ -74,19 +74,16 @@ export async function reconcileProject(
   options: { packageManager: PackageManager; scope?: string },
 ) {
   for (const [path, content] of Object.entries(description.files.generated)) {
-    // biome-ignore lint/performance/noAwaitInLoops: reads are cached, and the order of the writes is the order of the changes.
     await files.write(path, content);
   }
 
   for (const path of description.files.obsolete) {
-    // biome-ignore lint/performance/noAwaitInLoops: reads are cached.
     await files.delete(path);
   }
 
   const packageNeeds: PackageNeeds[] = [description.package];
 
   for (const scaffold of description.files.scaffolds) {
-    // biome-ignore lint/performance/noAwaitInLoops: a scaffold may create a file the next one checks.
     const needs = await applyScaffold(files, scaffold);
 
     if (needs) {
@@ -95,25 +92,20 @@ export async function reconcileProject(
   }
 
   const { extensions, obsoleteHookCommands } = description;
-  let appConfig: ReturnType<typeof reconcileAppConfig> = {
-    added: [],
-    reordered: false,
-  };
+  const { added, includes, reordered } = await editYaml(
+    files,
+    APP_CONFIG_PATH,
+    (doc) => reconcileAppConfig(doc, extensions, obsoleteHookCommands),
+  );
 
-  await editYaml(files, APP_CONFIG_PATH, (doc) => {
-    appConfig = reconcileAppConfig(doc, extensions, obsoleteHookCommands);
-  });
-
-  const { added } = appConfig;
   await editYaml(files, INSTALL_YAML_PATH, (doc) => {
     reconcileInstallYaml(doc, extensions);
   });
 
-  const appConfigDoc = parseDocument((await files.read(APP_CONFIG_PATH)) ?? "");
   const inScope = (id: string) =>
     options.scope === undefined || id === options.scope || added.includes(id);
 
-  for (const { id, include } of extensionIncludes(appConfigDoc)) {
+  for (const { id, include } of includes) {
     if (include === undefined) {
       continue;
     }
@@ -122,7 +114,6 @@ export async function reconcileProject(
       (extension) => extension.extensionPointId === id && inScope(id),
     );
 
-    // biome-ignore lint/performance/noAwaitInLoops: two extension points may include the same file.
     await editYaml(
       files,
       include,
@@ -135,17 +126,13 @@ export async function reconcileProject(
 
   const webpack = await reconcileWebpack(files, description.typeScriptActions);
 
-  if (webpack.package) {
-    packageNeeds.push(webpack.package);
+  if (webpack.status === "created") {
+    packageNeeds.push(TYPESCRIPT_LOADER_PACKAGE);
   }
 
   await editJson(files, PACKAGE_JSON_PATH, (pkg) => {
     reconcilePackageJson(pkg, packageNeeds, options.packageManager);
   });
 
-  return {
-    packageNeeds,
-    reorderedExtensions: appConfig.reordered,
-    webpack: webpack.webpack,
-  };
+  return { packageNeeds, reorderedExtensions: reordered, webpack };
 }

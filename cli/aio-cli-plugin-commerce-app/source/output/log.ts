@@ -26,32 +26,35 @@ const PREFIX_WIDTH = 3;
  * variant of each level, such as `log.info.tight`, draws it right below the previous one.
  */
 export function createLog(stream: OutputStream) {
-  const formatted = (
+  const write = (
     print: (message: string, options: LogMessageOptions) => void,
+    message: string,
+    tight: boolean,
   ) => {
-    const write = (message: string, spacing?: number) => {
-      // clack doesn't wrap messages, and the terminal wraps them at column 0, under the guide line.
-      const text = stream.isTTY
-        ? wrapText(
-            formatMessage(message),
-            (stream.columns ?? 80) - PREFIX_WIDTH,
-          )
-        : formatMessage(message);
+    // clack doesn't wrap messages, and the terminal wraps them at column 0, under the guide line.
+    const text = stream.isTTY
+      ? wrapText(formatMessage(message), (stream.columns ?? 80) - PREFIX_WIDTH)
+      : formatMessage(message);
 
-      print(text, { output: stream, spacing });
-    };
-
-    return Object.assign((message: string) => write(message), {
-      tight: (message: string) => write(message, 0),
-    });
+    print(text, { output: stream, spacing: tight ? 0 : undefined });
   };
+
+  const level = (
+    print: (message: string, options: LogMessageOptions) => void,
+  ) =>
+    Object.assign((message: string) => write(print, message, false), {
+      tight: (message: string) => write(print, message, true),
+    });
 
   return {
-    error: formatted(clackLog.error),
-    info: formatted(clackLog.info),
-    message: formatted(clackLog.message),
-    step: formatted(clackLog.step),
-    success: formatted(clackLog.success),
-    warn: formatted(clackLog.warn),
+    error: level(clackLog.error),
+    info: level(clackLog.info),
+    message: level(clackLog.message),
+    step: level(clackLog.step),
+    success: level(clackLog.success),
+    warn: level(clackLog.warn),
   };
 }
+
+/** The log of a command: one function per level, each with a `tight` variant. */
+export type Log = ReturnType<typeof createLog>;

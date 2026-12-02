@@ -12,21 +12,14 @@
 
 import { styleText } from "node:util";
 
-import { box, spinner } from "@clack/prompts";
+import { box } from "@clack/prompts";
 
 import { BaseCommand, toCommandError } from "#base/command";
 import { collectInfo } from "#diagnostics/info";
 import { isLiveTerminal } from "#output/streams";
 import { formatMessage, formatTree, value, wrapText } from "#output/style";
 
-import type { AppInfo, InfoStep } from "#diagnostics/info";
-import type { Output } from "#output/streams";
-
-/** The plugins whose versions `info` reports. */
-const PLUGINS = [
-  "@adobe/aio-cli-plugin-commerce",
-  "@adobe/aio-cli-plugin-commerce-app",
-];
+import type { AppInfo } from "#diagnostics/info";
 
 /** A fact that could not be read, in the error shape of the CLI conventions. */
 function errorJson(reason: unknown) {
@@ -40,7 +33,7 @@ function settledValue<T>(result: PromiseSettledResult<T>) {
     : errorJson(result.reason);
 }
 
-function camsJson(cams: AppInfo["cams"]) {
+function camsJson({ cams, latestUpgradeRun }: AppInfo) {
   if (cams.status === "rejected") {
     return errorJson(cams.reason);
   }
@@ -52,31 +45,24 @@ function camsJson(cams: AppInfo["cams"]) {
   const { latestRuns } = cams.value;
   return {
     ...cams.value,
-    latestRuns: { ...latestRuns, upgrade: settledValue(latestRuns.upgrade) },
+    latestRuns: { ...latestRuns, upgrade: settledValue(latestUpgradeRun) },
   };
 }
 
 /** The JSON document of `--json`: each fact, or the error that kept it from being read. */
-function infoJson({
-  appBuilder,
-  appConfig,
-  cams,
-  doctor,
-  project,
-  versions,
-}: AppInfo) {
+function infoJson(info: AppInfo) {
+  const { appBuilder, appConfig, doctor, project, versions } = info;
   return {
     appBuilder: {
       extensionPoints: settledValue(appBuilder.extensionPoints),
       workspace: settledValue(appBuilder.workspace),
     },
     appConfig: settledValue(appConfig),
-    cams: camsJson(cams),
+    cams: camsJson(info),
     doctor,
     project: { ...project, format: settledValue(project.format) },
     versions: {
       ...versions,
-      aio: settledValue(versions.aio),
       libraries: settledValue(versions.libraries),
     },
   };
@@ -101,18 +87,13 @@ function versionLines({ versions }: AppInfo) {
     ),
     `Node ${value(node)}`,
     `Package manager: ${packageManager}`,
-    ...(aio.status === "fulfilled"
-      ? [
-          `aio ${aio.value.version ? value(aio.value.version) : "(version unknown)"} on ${aio.value.os ?? "an unknown OS"}`,
-          ...labeledTree(
-            "aio plugins",
-            aio.value.plugins.map(
-              ({ name, type, version }) =>
-                `${name} ${value(version)}${type ? ` (${type})` : ""}`,
-            ),
-          ),
-        ]
-      : [unknownLine(aio.reason)]),
+    `aio ${aio.version ? value(aio.version) : "(version unknown)"} on ${aio.os}`,
+    ...labeledTree(
+      "aio plugins",
+      aio.plugins.map(
+        ({ name, type, version }) => `${name} ${value(version)} (${type})`,
+      ),
+    ),
     ...(libraries.status === "fulfilled"
       ? labeledTree(
           "Libraries",
@@ -166,7 +147,7 @@ function appBuilderLines({ appBuilder }: AppInfo) {
   ];
 }
 
-function camsLines({ cams }: AppInfo) {
+function camsLines({ cams, latestUpgradeRun }: AppInfo) {
   if (cams.status === "rejected") {
     return [unknownLine(cams.reason)];
   }
@@ -176,14 +157,22 @@ function camsLines({ cams }: AppInfo) {
   }
 
   const { extensionId, instance, latestRuns, status, version } = cams.value;
-  const { upgrade } = latestRuns;
-  const runs = Object.entries({
-    ...latestRuns,
-    upgrade: upgrade.status === "fulfilled" ? upgrade.value : undefined,
-  }).flatMap(([operation, id]) => (id ? [`${operation} ${value(id)}`] : []));
+  const runs: string[] = [];
 
-  if (upgrade.status === "rejected") {
-    runs.push(`upgrade unknown (${toCommandError(upgrade.reason).message})`);
+  if (latestRuns.install) {
+    runs.push(`install ${value(latestRuns.install)}`);
+  }
+
+  if (latestRuns.uninstall) {
+    runs.push(`uninstall ${value(latestRuns.uninstall)}`);
+  }
+
+  if (latestUpgradeRun.status === "rejected") {
+    runs.push(
+      `upgrade unknown (${toCommandError(latestUpgradeRun.reason).message})`,
+    );
+  } else if (latestUpgradeRun.value) {
+    runs.push(`upgrade ${value(latestUpgradeRun.value)}`);
   }
 
   return [
@@ -217,62 +206,6 @@ const SECTIONS = [
   ["Doctor", doctorLines],
 ] as const;
 
-/** Shows a line for each step of the collection that ended, in the order they end, and on a live terminal a spinner on the first step that still runs. */
-function showSteps(output: Output) {
-  const live = isLiveTerminal(output);
-  const running: InfoStep[] = [];
-  let progress: ReturnType<typeof spinner> | undefined;
-
-  // clack's spinner draws a guide line above itself, which only the first one keeps so the step lines have no gaps.
-  const spinFirst = () => {
-    const [first] = running;
-
-    if (live && first) {
-      progress = spinner({
-        output: output.stdout,
-        withGuide: progress === undefined,
-      });
-      progress.start(formatMessage(first.running));
-    }
-  };
-
-  return async <T>(step: InfoStep, read: () => Promise<T>) => {
-    running.push(step);
-
-    if (running.length === 1) {
-      spinFirst();
-    }
-
-    let failure: string | undefined;
-
-    try {
-      return await read();
-    } catch (error) {
-      failure = toCommandError(error).message;
-      throw error;
-    } finally {
-      running.splice(running.indexOf(step), 1);
-
-      const line = failure?.split("\n")[0];
-      const { log } = output;
-
-      if (line === undefined) {
-        if (live) {
-          progress?.stop(formatMessage(step.done));
-        } else {
-          log.step.tight(step.done);
-        }
-      } else if (live) {
-        progress?.error(formatMessage(line));
-      } else {
-        log.error.tight(line);
-      }
-
-      spinFirst();
-    }
-  };
-}
-
 /** The report for people on a live terminal: a section per kind of fact, wrapped to fit in a box `columns` wide. */
 function formatReport(info: AppInfo, columns: number) {
   const report = SECTIONS.map(([title, describe]) =>
@@ -289,24 +222,13 @@ export default class Info extends BaseCommand<typeof Info> {
     "Show facts about the app, its project and the CLI, for someone who helps with a problem.";
 
   public static override description =
-    "Shows the versions of the aio commerce plugins, aio and its plugins, Node and the project's @adobe/aio-commerce-* libraries, the package manager and the OS; the project's root and app config, with its domains and how many items each list has, but no values; the App Builder org, project and workspace ids, and the extension points, packages and action names from `aio app info`, without their settings or inputs; the association with a Commerce instance, the app's status and its latest runs; and a summary of `aio commerce app doctor`. It runs `aio info` and `aio app info`, and reports what it can't read instead of failing.";
+    "Shows the versions of the aio commerce plugins, aio and its plugins, Node and the project's @adobe/aio-commerce-* libraries, the package manager and the OS; the project's root and app config, with its domains and how many items each list has, but no values; the App Builder org, project and workspace ids, and the extension points, packages and action names of the App Builder config, without their settings or inputs; the association with a Commerce instance, the app's status and its latest runs; and a summary of `aio commerce app doctor`. It reports what it can't read instead of failing.";
 
   public static override enableJsonFlag = true;
 
   public async run() {
-    const plugins = Object.fromEntries(
-      PLUGINS.flatMap((name) => {
-        const plugin = this.config.plugins.get(name);
-        return plugin ? [[name, plugin.version] as const] : [];
-      }),
-    );
-
     const { log, stdout } = this.output;
-    const info = await collectInfo(
-      this.projectRoot,
-      plugins,
-      this.jsonEnabled() ? undefined : showSteps(this.output),
-    );
+    const info = await collectInfo(this.projectRoot, this.config);
 
     if (!this.jsonEnabled()) {
       if (isLiveTerminal(this.output)) {

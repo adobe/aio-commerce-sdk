@@ -14,6 +14,7 @@ import { stringifyError } from "@adobe/aio-commerce-lib-core/error";
 import {
   detectPackageManager,
   getPackageDependencyInstallPlan,
+  getProjectInstallCommand,
 } from "@aio-commerce-sdk/scripting-utils/project";
 import { build } from "esbuild";
 
@@ -25,11 +26,7 @@ import {
 } from "#project/encryption-key";
 import { ProjectFiles, readPackageJson } from "#project/files";
 import { describeProject, loadLibConfig } from "#project/lib-app";
-import {
-  INSTALLED_MESSAGE,
-  installDeclared,
-  installingMessage,
-} from "#project/package-manager";
+import { installPackages } from "#project/package-manager";
 import { APP_CONFIG_PATH } from "#sync/app-config";
 import { neededPackageNames } from "#sync/package-json";
 import { reconcileProject } from "#sync/reconcile";
@@ -39,8 +36,7 @@ import type {
   AfterSync,
   PackageNeeds,
 } from "@adobe/aio-commerce-lib-app/project";
-import type { PackageManager } from "@aio-commerce-sdk/scripting-utils/project";
-import type { Output } from "#output/streams";
+import type { Log } from "#output/log";
 import type { FileChange } from "#project/files";
 import type { Reconciliation } from "#sync/reconcile";
 
@@ -89,14 +85,6 @@ async function bundleAppConfig(
   }
 }
 
-/** The headline of each kind of change, as the deprecated lib-app binary worded it. */
-const CHANGE_HEADLINES = {
-  created: (count: number) => `Created ${count} file(s)`,
-  deleted: (count: number) => `Removed ${count} stale file(s)`,
-  generated: (count: number) => `Generated ${count} file(s)`,
-  updated: (count: number) => `Updated ${count} file(s)`,
-};
-
 function changeKind(
   { after, before, path }: FileChange,
   generated: Record<string, string>,
@@ -105,18 +93,19 @@ function changeKind(
     return "generated";
   }
 
-  return (
-    (before === undefined && "created") ||
-    (after === undefined && "deleted") ||
-    "updated"
-  );
+  if (before === undefined) {
+    return "created";
+  }
+
+  return after === undefined ? "deleted" : "updated";
 }
 
+/** Prints the changes for people, with the headlines the deprecated lib-app binary printed. */
 function reportChanges(
   changes: FileChange[],
   generated: Record<string, string>,
-  reconciliation: Pick<Reconciliation, "reorderedExtensions" | "webpack">,
-  log: Output["log"],
+  reconciliation: Reconciliation,
+  log: Log,
 ) {
   const { reorderedExtensions, webpack } = reconciliation;
 
@@ -126,15 +115,21 @@ function reportChanges(
     );
   }
 
-  for (const kind of ["generated", "created", "updated", "deleted"] as const) {
-    const paths = changes.flatMap((change) =>
-      changeKind(change, generated) === kind ? [change.path] : [],
-    );
+  const groups = Object.groupBy(changes, (change) =>
+    changeKind(change, generated),
+  );
 
-    if (paths.length > 0) {
-      log.success(
-        `${CHANGE_HEADLINES[kind](paths.length)}\n${formatTree(paths)}`,
-      );
+  const reports = [
+    ["Generated", "file(s)", groups.generated],
+    ["Created", "file(s)", groups.created],
+    ["Updated", "file(s)", groups.updated],
+    ["Removed", "stale file(s)", groups.deleted],
+  ] as const;
+
+  for (const [verb, noun, group = []] of reports) {
+    if (group.length > 0) {
+      const paths = group.map(({ path }) => path);
+      log.success(`${verb} ${paths.length} ${noun}\n${formatTree(paths)}`);
     }
   }
 
@@ -145,40 +140,24 @@ function reportChanges(
   }
 }
 
-async function installMissing(
-  root: string,
-  packageManager: PackageManager,
-  needs: PackageNeeds[],
-  log: Output["log"],
-) {
-  const missing = await findMissingPackages(root, needs);
-
-  if (missing.length > 0) {
-    log.step(installingMessage(packageManager, missing));
-    await installDeclared(packageManager, root);
-
-    log.success(INSTALLED_MESSAGE);
-  }
-
-  return missing;
-}
-
 /**
- * Moves the project to what its app config needs, with the project's own lib-app: writes the
+ * Updates the project with what its app config needs, with the project's own lib-app: writes the
  * files, installs the packages they declare and runs the work that follows.
  *
+ * @param root - The project root.
  * @param options.scope - The extension point a hook runs for. See {@link reconcileProject}.
  * @param options.log - Where it prints each step for people.
+ * @returns The changed files, the project's description, and how the webpack build compiles
+ * TypeScript actions.
  */
 export async function syncProject(
   root: string,
-  options: { log: Output["log"]; scope?: string },
+  options: { log: Log; scope?: string },
 ) {
   const { log, scope } = options;
-  const { description } = await describeProject(root);
+  const description = await describeProject(root);
   const packageManager = await detectPackageManager(root);
   const files = new ProjectFiles(root);
-
   const reconciliation = await reconcileProject(files, description, {
     packageManager,
     scope,
@@ -188,12 +167,18 @@ export async function syncProject(
   await files.commit();
 
   reportChanges(changes, description.files.generated, reconciliation, log);
-  const installed = await installMissing(
-    root,
-    packageManager,
-    reconciliation.packageNeeds,
-    log,
-  );
+
+  const missing = await findMissingPackages(root, reconciliation.packageNeeds);
+
+  if (missing.length > 0) {
+    await installPackages(
+      root,
+      packageManager,
+      missing,
+      getProjectInstallCommand(packageManager),
+      log,
+    );
+  }
 
   const { bundleAppConfig: bundle, encryptionKey } = description.after;
 
@@ -201,18 +186,9 @@ export async function syncProject(
     await bundleAppConfig(root, bundle);
   }
 
-  const createdKey =
-    encryptionKey && (await ensureEncryptionKey(root, loadLibConfig(root)));
-
-  if (createdKey) {
+  if (encryptionKey && (await ensureEncryptionKey(root, loadLibConfig(root)))) {
     log.success(`Added a new ${value(ENCRYPTION_KEY_ENV_VAR)} to .env`);
   }
 
-  return {
-    changes,
-    createdKey,
-    description,
-    installed,
-    webpack: reconciliation.webpack,
-  };
+  return { changes, description, webpack: reconciliation.webpack };
 }

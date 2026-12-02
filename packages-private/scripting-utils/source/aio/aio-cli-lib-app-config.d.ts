@@ -18,4 +18,9 @@ declare module "@adobe/aio-cli-lib-app-config" {
     config: Record<string, unknown>;
     includeIndex: Record<string, { file: string; key: string }>;
   }>;
+
+  export function load(options?: {
+    allowNoImpl?: boolean;
+    validateAppConfig?: boolean;
+  }): Promise<unknown>;
 }

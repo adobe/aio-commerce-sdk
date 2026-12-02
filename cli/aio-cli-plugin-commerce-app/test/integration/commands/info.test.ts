@@ -11,10 +11,6 @@
  */
 
 import { realpathSync } from "node:fs";
-import { mkdtemp } from "node:fs/promises";
-import { createRequire } from "node:module";
-import { tmpdir } from "node:os";
-import { delimiter, join } from "node:path";
 
 import { HttpResponse } from "msw";
 import { beforeEach, describe, expect, inject, test, vi } from "vitest";
@@ -43,20 +39,9 @@ import { runCommand } from "#test/fixtures/run-command";
 
 useFakePackageManager();
 
-const AIO_CLI_VERSION: string = createRequire(import.meta.url)(
-  "@adobe/aio-cli/package.json",
-).version;
-
 setupCamsTest();
 
-const AIO_INFO_STEP = /^◇ .*`aio info`$/mu;
-const AIO_APP_INFO_STEP = /^◇ .*`aio app info`$/mu;
-
-/** The plugin's own `node_modules/.bin`, with the `aio` of its devDependency. */
-const BIN_DIR = new URL("../../../node_modules/.bin", import.meta.url).pathname;
-
-// The tests run the real `aio`, which takes seconds to start, longer still when other suites run.
-describe("aio commerce app info", { timeout: 30_000 }, () => {
+describe("aio commerce app info", () => {
   beforeEach(async () => {
     linkPackage(projectDir);
     await writeProjectFiles(projectDir, {
@@ -97,13 +82,9 @@ describe("aio commerce app info", { timeout: 30_000 }, () => {
     });
     await runCommand(Sync);
 
-    // `info` runs the real `aio info` and `aio app info`. They read secrets from these variables,
-    // and the user's aio plugins from the data folder, which the test leaves empty.
-    vi.stubEnv("PATH", `${BIN_DIR}${delimiter}${process.env.PATH}`);
-    vi.stubEnv("AIO_DATA_DIR", await mkdtemp(join(tmpdir(), "aio-data-")));
+    // aio's app config loader reads these secrets with the App Builder config.
     vi.stubEnv("AIO_RUNTIME_AUTH", "s3cr3t-auth");
     vi.stubEnv("AIO_RUNTIME_NAMESPACE", "1234-myapp-stage");
-    vi.stubEnv("HTTPS_PROXY", "http://user:proxy-password@proxy.example.com");
 
     serveAssociation();
     serve("get", "", () =>
@@ -125,7 +106,6 @@ describe("aio commerce app info", { timeout: 30_000 }, () => {
 
     expect(exitCode).toBe(0);
     for (const unnamed of [
-      "proxy-password",
       "p8e-client-secret",
       "s3cr3t-auth",
       "1234-myapp-stage",
@@ -138,14 +118,13 @@ describe("aio commerce app info", { timeout: 30_000 }, () => {
     expect(info.versions).toEqual({
       aio: {
         os: expect.any(String),
-        plugins: expect.arrayContaining([
-          { name: "@adobe/aio-cli", type: "core", version: AIO_CLI_VERSION },
-          expect.objectContaining({
-            name: "@adobe/aio-cli-plugin-app",
+        plugins: [
+          {
+            name: "@adobe/aio-cli-plugin-commerce-app",
             type: "core",
-          }),
-        ]),
-        version: AIO_CLI_VERSION,
+            version: "0.0.0",
+          },
+        ],
       },
       libraries: {
         "@adobe/aio-commerce-lib-app": inject("libAppVersion"),
@@ -215,34 +194,29 @@ describe("aio commerce app info", { timeout: 30_000 }, () => {
     });
   });
 
-  test("reports what aio can't tell and still exits with 0", async () => {
-    vi.stubEnv("PATH", await mkdtemp(join(tmpdir(), "no-aio-")));
+  test("reports a fact it can't read as its error and still exits with 0", async () => {
+    await writeProjectFiles(projectDir, {
+      "app.config.yaml": [
+        "extensions:",
+        "  commerce/extensibility/1: 1",
+        "",
+      ].join("\n"),
+    });
 
     const { exitCode, stdout } = await runCommand(Info, ["--json"]);
 
     expect(exitCode).toBe(0);
     const info = JSON.parse(stdout);
-    expect(info.versions.aio).toEqual({
-      error: {
-        code: "aio-command-failed",
-        message: expect.stringContaining("ENOENT"),
-      },
-    });
     expect(info.appBuilder.extensionPoints).toEqual({
-      error: {
-        code: "aio-command-failed",
-        message: expect.stringContaining("ENOENT"),
-      },
+      error: { code: "invalid-project-file", message: expect.any(String) },
     });
   });
 
-  test("off a terminal, prints a line per step and each section without a box, and asks to attach the app config", async () => {
+  test("off a terminal, prints each section without a spinner or a box, and asks to attach the app config", async () => {
     const { exitCode, stdout } = await runCommand(Info);
 
     expect(exitCode).toBe(0);
     expect(stdout).not.toContain("◒");
-    expect(stdout).toMatch(AIO_INFO_STEP);
-    expect(stdout).toMatch(AIO_APP_INFO_STEP);
     expect(stdout).not.toContain("╭");
     for (const fact of [
       "app-management/installation",

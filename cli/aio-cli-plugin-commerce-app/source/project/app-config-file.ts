@@ -18,25 +18,34 @@ import { getDefaultExportOptions } from "magicast/helpers";
 
 import { LIB_APP } from "#project/lib-app";
 
+import type { ProxifiedModule } from "magicast";
+
 /** The formats of an app config file, as `init --format` names them: TypeScript, an ES module and a CommonJS module. */
 export const APP_CONFIG_FORMATS = ["ts", "esm", "cjs"] as const;
 
 /** A format of an app config file. */
 export type AppConfigFormat = (typeof APP_CONFIG_FORMATS)[number];
 
+/** The formats of the extensions that have one format whatever the package's module type. */
+const MODULE_FORMATS = new Map<string, AppConfigFormat>([
+  [".cjs", "cjs"],
+  [".mjs", "esm"],
+]);
+
 /**
  * The format of an app config file, from its extension. A `.js` file has the module type of its package.
+ *
  * @param path - The path of the file.
  * @param isModule - Whether its package is an ES module.
  */
 export function appConfigFormat(path: string, isModule: boolean) {
-  const formats = new Map<string, AppConfigFormat>([
-    [".cjs", "cjs"],
-    [".js", isModule ? "esm" : "cjs"],
-    [".mjs", "esm"],
-  ]);
+  const extension = extname(path);
 
-  return formats.get(extname(path)) ?? "ts";
+  if (extension === ".js") {
+    return isModule ? "esm" : "cjs";
+  }
+
+  return MODULE_FORMATS.get(extension) ?? "ts";
 }
 
 /**
@@ -56,8 +65,16 @@ export function appConfigFileName(format: AppConfigFormat, isModule: boolean) {
   return `app.commerce.config.${extensions[format]}`;
 }
 
-/** The source of an app config file. */
-export function renderAppConfig(config: object, format: AppConfigFormat) {
+/**
+ * The source of an app config file.
+ *
+ * @param config - The app config.
+ * @param format - The format of the file.
+ */
+export function renderAppConfig(
+  config: Record<string, unknown>,
+  format: AppConfigFormat,
+) {
   const value = JSON.stringify(config, null, 2);
   const lines =
     format === "cjs"
@@ -75,31 +92,32 @@ export function renderAppConfig(config: object, format: AppConfigFormat) {
   return `${lines.join("\n")}\n`;
 }
 
-const SPACES = / /gu;
-
 /** The id of an app with this display name. */
 export function appId(name: string) {
-  return name.toLowerCase().replace(SPACES, "-");
+  return name.toLowerCase().replaceAll(" ", "-");
 }
 
 /**
  * Sets the display name and the id of the app in its config file, keeping the rest of the file.
+ * The file must export by default an object literal, or `defineConfig` of one.
+ *
  * @param path - The path of the app config file.
- * @returns Whether it could edit the file, which needs a default export of an object literal, or of `defineConfig` with one.
+ * @param name - The app's display name.
+ * @returns Whether it could edit the file.
  */
 export async function renameApp(path: string, name: string) {
+  const source = await readFile(path, "utf-8");
+  let module: ProxifiedModule;
   try {
-    const module = parseModule(await readFile(path, "utf-8"));
+    module = parseModule(source);
     const { metadata } = getDefaultExportOptions(module);
-
     metadata.displayName = name;
     metadata.id = appId(name);
-
-    const { code } = generateCode(module);
-    await writeFile(path, code.endsWith("\n") ? code : `${code}\n`);
-
-    return true;
   } catch {
     return false;
   }
+
+  const { code } = generateCode(module);
+  await writeFile(path, code.endsWith("\n") ? code : `${code}\n`);
+  return true;
 }

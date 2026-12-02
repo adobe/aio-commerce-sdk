@@ -20,7 +20,9 @@ import {
 } from "@aio-commerce-sdk/scripting-utils/env";
 import {
   detectPackageManager,
+  getInstallCommand,
   getInstalledPackageVersion,
+  getProjectInstallCommand,
 } from "@aio-commerce-sdk/scripting-utils/project";
 import { multiselect, note, select, text } from "@clack/prompts";
 import { Flags } from "@oclif/core";
@@ -48,10 +50,9 @@ import {
   requireUsableLibApp,
 } from "#project/lib-app";
 import {
-  addPackages,
   INSTALLED_MESSAGE,
-  installDeclared,
-  installingMessage,
+  installPackages,
+  runPackageManager,
 } from "#project/package-manager";
 import { findInitRoot } from "#project/root";
 import {
@@ -60,6 +61,7 @@ import {
   resolveTemplate,
   TEMPLATE_GROUPS,
   templateUrl,
+  writeTemplateFiles,
 } from "#project/templates";
 import { editJson } from "#sync/documents";
 import { PACKAGE_JSON_PATH } from "#sync/package-json";
@@ -211,9 +213,13 @@ async function installLibraries(
   }
 
   if (missing.length > 0) {
-    log.step(installingMessage(packageManager, missing));
-    await addPackages(packageManager, missing, root);
-    log.success(INSTALLED_MESSAGE);
+    await installPackages(
+      root,
+      packageManager,
+      missing,
+      getInstallCommand(packageManager, missing),
+      log,
+    );
   }
 }
 
@@ -363,16 +369,18 @@ export default class Init extends BaseCommand<typeof Init> {
     const { log } = this.output;
 
     log.step(`Initializing app from the ${template.name} template...`);
-    const writeTemplate = await prepareTemplate(template, root);
-    const count = await writeTemplate();
+    const files = await prepareTemplate(template, root);
+    await writeTemplateFiles(files, root);
 
-    log.success.tight(`Copied ${count} file(s) from ${templateUrl(template)}`);
+    log.success.tight(
+      `Copied ${files.length} file(s) from ${templateUrl(template)}`,
+    );
 
     const packageManager = await detectPackageManager(root);
     log.step.tight(
       `Installing the template's dependencies with ${packageManager}...`,
     );
-    await installDeclared(packageManager, root);
+    await runPackageManager(getProjectInstallCommand(packageManager), root);
     log.success.tight(INSTALLED_MESSAGE);
 
     const configFile = await findAppConfigFile(root);

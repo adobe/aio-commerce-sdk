@@ -41,7 +41,7 @@ function collect() {
 /**
  * Runs `command` with `argv` on streams of its own, and returns its exit code and what it wrote to
  * stdout and stderr, without ANSI codes. Fails the test when the plugin itself writes to the
- * process's streams or the console instead. Child processes, such as npm and `aio`, write to the
+ * process's streams or the console instead. Child processes, such as npm, write to the
  * file descriptors directly, so the check doesn't see them.
  */
 export async function runCommand(command: typeof Command, argv: string[] = []) {
