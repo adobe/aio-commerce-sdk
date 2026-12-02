@@ -89,7 +89,7 @@ export const UPDATE_REFUSALS = ["stale-config"] as const;
 /** What the answers of the refusals with these codes carry besides the message. */
 const REFUSAL_DETAILS = {
   "duplicate-association": v.object({
-    divergent: v.optional(v.boolean(), false),
+    divergent: v.boolean(),
     existingId: v.optional(v.string()),
   }),
   "in-progress": v.pipe(
@@ -99,7 +99,7 @@ const REFUSAL_DETAILS = {
     v.transform(({ attempt }) => ({ run: attempt })),
   ),
   "missing-required-configuration": v.object({
-    fields: v.optional(v.array(v.string()), []),
+    fields: v.array(v.string()),
   }),
   "plan-blocked": v.object({ issues: v.array(PlanningIssueSchema) }),
   "workspace-already-associated": v.object({

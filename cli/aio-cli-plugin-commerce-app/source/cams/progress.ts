@@ -42,7 +42,7 @@ const STATUS_SYMBOLS: Record<RunStep["status"], string> = {
 };
 
 function stepLabel(step: RunStep) {
-  const label = step.meta?.label;
+  const { label } = step.meta;
 
   return hasText(label) ? label : step.name;
 }
@@ -50,7 +50,7 @@ function stepLabel(step: RunStep) {
 function flattenSteps(step: RunStep, depth = 0) {
   const steps: { depth: number; step: RunStep }[] = [
     { depth, step },
-    ...(step.children ?? []).flatMap((child) => flattenSteps(child, depth + 1)),
+    ...step.children.flatMap((child) => flattenSteps(child, depth + 1)),
   ];
 
   return steps;
@@ -58,12 +58,10 @@ function flattenSteps(step: RunStep, depth = 0) {
 
 /** The step tree of a run, one line per step: indented by depth, with a symbol for its status. */
 export function renderStepTree(run: RunStatus) {
-  return run.step
-    ? flattenSteps(run.step).map(
-        ({ depth, step }) =>
-          `${"  ".repeat(depth)}${runStatus(step.status, STATUS_SYMBOLS[step.status])} ${stepLabel(step)}`,
-      )
-    : [];
+  return flattenSteps(run.step).map(
+    ({ depth, step }) =>
+      `${"  ".repeat(depth)}${runStatus(step.status, STATUS_SYMBOLS[step.status])} ${stepLabel(step)}`,
+  );
 }
 
 /** One line per step whose status changed since the previous poll, or that is new. */
@@ -72,16 +70,14 @@ export function describeStepChanges(
   next: RunStatus,
 ) {
   const before = new Map(
-    previous?.step
+    previous
       ? flattenSteps(previous.step).map(({ step }) => [step.id, step.status])
       : [],
   );
 
-  return next.step
-    ? flattenSteps(next.step)
-        .filter(({ step }) => before.get(step.id) !== step.status)
-        .map(({ step }) => `${stepLabel(step)}: ${runStatus(step.status)}`)
-    : [];
+  return flattenSteps(next.step)
+    .filter(({ step }) => before.get(step.id) !== step.status)
+    .map(({ step }) => `${stepLabel(step)}: ${runStatus(step.status)}`);
 }
 
 function describeRetry(error: CamsClientError, attempt: number, limit: number) {

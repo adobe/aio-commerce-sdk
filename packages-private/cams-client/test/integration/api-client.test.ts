@@ -30,7 +30,7 @@ import {
   serve,
   serveJson,
 } from "#test/fixtures/clients";
-import { PLAN_PREVIEW } from "#test/fixtures/responses";
+import { EXTENSION, PLAN_PREVIEW } from "#test/fixtures/responses";
 import { setupApiTestLifecycle } from "#test/setup/api";
 
 setupApiTestLifecycle();
@@ -245,9 +245,7 @@ describe("custom clients", () => {
   test("call the given functions with their HTTP client", async () => {
     serve(({ request }) =>
       HttpResponse.json(
-        request.url.includes("/workspaces/")
-          ? [{ id: "ext-1" }]
-          : { id: "ext-1" },
+        request.url.includes("/workspaces/") ? [EXTENSION] : EXTENSION,
       ),
     );
     const instanceClient = createCustomCamsInstanceApiClient(
@@ -268,11 +266,15 @@ describe("custom clients", () => {
       { getWorkspaceExtension },
     );
 
-    await expect(instanceClient.getExtensionById(PARAMS)).resolves.toEqual({
-      id: "ext-1",
-    });
+    await expect(instanceClient.getExtensionById(PARAMS)).resolves.toEqual(
+      EXTENSION,
+    );
     await expect(
       workspaceClient.getWorkspaceExtension({ workspaceId: "ws-1" }),
-    ).resolves.toEqual({ id: "ext-1" });
+    ).resolves.toEqual({
+      currentStatus: "INSTALLED",
+      id: "ext-1",
+      scope: EXTENSION.scope,
+    });
   });
 });

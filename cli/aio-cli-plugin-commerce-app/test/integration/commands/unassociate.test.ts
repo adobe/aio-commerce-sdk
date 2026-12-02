@@ -47,7 +47,7 @@ const WATCHER_LOG = /aio-commerce-app-uninstall-run-1\.log$/u;
 
 const UNASSOCIATED = {
   appCleanup: "DONE",
-  extension: { currentStatus: "UNASSOCIATED", id: "ext-1" },
+  extension: extension("UNASSOCIATED"),
 };
 
 async function runJson(command: typeof Command, argv: string[] = []) {
@@ -153,7 +153,9 @@ describe("aio commerce app unassociate", () => {
     );
     serve("post", "/uninstallation/run-1/sync", () =>
       HttpResponse.json(
-        run("run-1", "failed", { error: { key: "cleanup-failed" } }),
+        run("run-1", "failed", {
+          error: { key: "cleanup-failed", path: ["installation"] },
+        }),
       ),
     );
 

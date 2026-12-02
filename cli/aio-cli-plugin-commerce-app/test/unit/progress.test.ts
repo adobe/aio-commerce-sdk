@@ -19,13 +19,16 @@ import type { RunStatus } from "@aio-commerce-sdk/cams-client";
 function runWithSteps(eventsStatus: "in-progress" | "succeeded"): RunStatus {
   return {
     id: "run-1",
+    startedAt: "2026-01-01T00:00:00Z",
     status: "in-progress",
     step: {
       children: [
         {
           children: [
             {
+              children: [],
               id: "providers",
+              meta: { label: "" },
               name: "providers",
               path: ["events", "providers"],
               status: eventsStatus,
@@ -38,7 +41,9 @@ function runWithSteps(eventsStatus: "in-progress" | "succeeded"): RunStatus {
           status: "in-progress",
         },
         {
+          children: [],
           id: "webhooks",
+          meta: { label: "" },
           name: "webhooks",
           path: ["webhooks"],
           status: "pending",

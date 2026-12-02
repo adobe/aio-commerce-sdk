@@ -14,7 +14,7 @@ import { nonEmptyStringValueSchema } from "@aio-commerce-sdk/common-utils/valibo
 import * as v from "valibot";
 
 import {
-  AppConfigSchema,
+  AppMetadataSchema,
   ExtensionSchema,
   SCOPE_SYNC_OUTCOMES,
 } from "#api/extensions/schema";
@@ -28,42 +28,42 @@ export const AssociationParamsSchema = v.object({
 /** The parameters to preview or create the association of a workspace with a Commerce instance. */
 export type AssociationParams = v.InferInput<typeof AssociationParamsSchema>;
 
-/** The app that an association would create, flattened from its configuration. */
+/** The app that an association would create, flattened from its project, workspace and metadata. */
 const PreviewAppSchema = v.object({
-  appId: v.optional(v.string()),
+  appId: v.string(),
   description: v.optional(v.string()),
   displayName: v.optional(v.string()),
-  projectId: v.optional(v.string()),
-  projectName: v.optional(v.string()),
+  projectId: v.string(),
+  projectName: v.string(),
   version: v.optional(v.string()),
-  workspaceId: v.optional(v.string()),
-  workspaceName: v.optional(v.string()),
+  workspaceId: v.string(),
+  workspaceName: v.string(),
 });
 
 /** What associating a workspace with a Commerce instance would produce. */
 export const AssociationPreviewSchema = v.variant("canAssociate", [
   v.object({
-    app: v.optional(PreviewAppSchema),
-    appConfig: v.optional(AppConfigSchema),
+    app: PreviewAppSchema,
+    appConfig: v.looseObject({ metadata: AppMetadataSchema }),
     canAssociate: v.literal(true),
   }),
   v.variant("reasonCode", [
     v.object({
       canAssociate: v.literal(false),
-      message: v.optional(v.string()),
+      message: v.string(),
       reasonCode: v.picklist(["app-not-associable", "invalid-app-config"]),
     }),
     v.object({
       canAssociate: v.literal(false),
-      existingAssociationId: v.optional(v.string()),
-      message: v.optional(v.string()),
+      existingAssociationId: v.string(),
+      message: v.string(),
       reasonCode: v.literal("duplicate-association"),
     }),
     v.object({
       canAssociate: v.literal(false),
-      existingAssociationId: v.optional(v.string()),
-      existingCommerceId: v.optional(v.string()),
-      message: v.optional(v.string()),
+      existingAssociationId: v.string(),
+      existingCommerceId: v.string(),
+      message: v.string(),
       reasonCode: v.literal("workspace-already-associated"),
     }),
   ]),

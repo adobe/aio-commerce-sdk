@@ -69,23 +69,32 @@ export type StartParams = v.InferInput<typeof StartParamsSchema>;
 /** The parameters to start a planned lifecycle operation. */
 export type PlannedStartParams = v.InferInput<typeof PlannedStartParamsSchema>;
 
+/** The severities of the issues that planning or validating a lifecycle operation finds. */
+const ISSUE_SEVERITIES = ["error", "warning", "info"] as const;
+
 /** An issue that planning a lifecycle operation found. */
 export const PlanningIssueSchema = v.looseObject({
   blocking: v.boolean(),
   code: v.string(),
-  domain: v.optional(v.string()),
+  domain: v.string(),
   message: v.string(),
   path: v.optional(v.array(v.string())),
-  severity: v.optional(v.picklist(["error", "warning", "info"])),
+  severity: v.optional(v.picklist(ISSUE_SEVERITIES)),
 });
 
 /** A plan for review, as the app returns it through CAMS. */
 export const PlanSchema = v.looseObject({
   id: v.string(),
   issues: v.array(PlanningIssueSchema),
-  operation: v.string(),
-  sourceVersion: v.optional(v.nullable(v.string())),
-  targetVersion: v.optional(v.nullable(v.string())),
+  operation: v.picklist(LIFECYCLE_OPERATIONS),
+  sourceVersion: v.nullable(v.string()),
+  targetVersion: v.nullable(v.string()),
+});
+
+/** The label of a step and its description. */
+const StepMetaSchema = v.object({
+  description: v.nullish(v.string()),
+  label: v.string(),
 });
 
 /** An issue that the validation of an app found. */
@@ -93,14 +102,14 @@ const ValidationIssueSchema = v.object({
   code: v.string(),
   details: v.optional(v.unknown()),
   message: v.string(),
-  severity: v.string(),
+  severity: v.picklist(ISSUE_SEVERITIES),
 });
 
 /** The input of {@link StepResultSchema}, which is recursive. */
 type StepResultInput = {
   children: StepResultInput[];
   issues: v.InferInput<typeof ValidationIssueSchema>[];
-  meta?: { description?: string | null; label?: string | null } | null;
+  meta: v.InferInput<typeof StepMetaSchema>;
   name: string;
   path: string[];
 };
@@ -109,7 +118,7 @@ type StepResultInput = {
 type StepResultOutput = {
   children: StepResultOutput[];
   issues: v.InferOutput<typeof ValidationIssueSchema>[];
-  meta?: { description?: string | null; label?: string | null } | null;
+  meta: v.InferOutput<typeof StepMetaSchema>;
   name: string;
   path: string[];
 };
@@ -119,12 +128,7 @@ const StepResultSchema: v.GenericSchema<StepResultInput, StepResultOutput> =
   v.object({
     children: v.array(v.lazy(() => StepResultSchema)),
     issues: v.array(ValidationIssueSchema),
-    meta: v.nullish(
-      v.object({
-        description: v.nullish(v.string()),
-        label: v.nullish(v.string()),
-      }),
-    ),
+    meta: StepMetaSchema,
     name: v.string(),
     path: v.array(v.string()),
   });
@@ -148,9 +152,9 @@ export const PlanPreviewSchema = v.object({
 
 /** The input of {@link RunStepSchema}, which is recursive. */
 type RunStepInput = {
-  children?: RunStepInput[] | null;
+  children: RunStepInput[];
   id: string;
-  meta?: { description?: string | null; label?: string | null } | null;
+  meta: v.InferInput<typeof StepMetaSchema>;
   name: string;
   path: string[];
   status: (typeof RUN_STATUSES)[number];
@@ -158,14 +162,9 @@ type RunStepInput = {
 
 /** One step of a lifecycle run and its children. */
 const RunStepSchema: v.GenericSchema<RunStepInput> = v.object({
-  children: v.nullish(v.array(v.lazy(() => RunStepSchema))),
+  children: v.array(v.lazy(() => RunStepSchema)),
   id: v.string(),
-  meta: v.nullish(
-    v.object({
-      description: v.nullish(v.string()),
-      label: v.nullish(v.string()),
-    }),
-  ),
+  meta: StepMetaSchema,
   name: v.string(),
   path: v.array(v.string()),
   status: v.picklist(RUN_STATUSES),
@@ -173,10 +172,10 @@ const RunStepSchema: v.GenericSchema<RunStepInput> = v.object({
 
 /** The status of a lifecycle run: an installation, an uninstallation or an upgrade. */
 export const RunStatusSchema = v.object({
-  activations: v.nullish(
+  activations: v.optional(
     v.object({
       execution: v.optional(v.string()),
-      start: v.optional(v.string()),
+      start: v.string(),
     }),
   ),
   completedAt: v.nullish(v.string()),
@@ -185,24 +184,24 @@ export const RunStatusSchema = v.object({
     v.object({
       key: v.string(),
       message: v.nullish(v.string()),
-      path: v.nullish(v.array(v.string())),
+      path: v.array(v.string()),
       payload: v.optional(v.unknown()),
     }),
   ),
-  executionDeadline: v.nullish(v.string()),
+  executionDeadline: v.optional(v.string()),
   id: v.string(),
-  operation: v.nullish(v.picklist(LIFECYCLE_OPERATIONS)),
-  plan: v.nullish(PlanSchema),
+  operation: v.optional(v.picklist(LIFECYCLE_OPERATIONS)),
+  plan: v.optional(PlanSchema),
   planDiff: v.optional(v.unknown()),
-  planId: v.nullish(v.string()),
+  planId: v.optional(v.string()),
   previousAttemptId: v.nullish(v.string()),
   previousPlanId: v.nullish(v.string()),
   result: v.nullish(
     v.object({ appVersion: v.string(), snapshotId: v.string() }),
   ),
-  startedAt: v.nullish(v.string()),
+  startedAt: v.string(),
   status: v.picklist(RUN_STATUSES),
-  step: v.nullish(RunStepSchema),
+  step: RunStepSchema,
   targetConfig: v.optional(v.unknown()),
 });
 

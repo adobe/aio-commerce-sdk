@@ -34,8 +34,10 @@ describe("previewAssociation", () => {
         appId: "app-1",
         displayName: "My App",
         projectId: "project-1",
+        projectName: "my-project",
         version: "1.0.0",
         workspaceId: "ws-1",
+        workspaceName: "Stage",
       },
       appConfig: { metadata: { displayName: "My App", version: "1.0.0" } },
       canAssociate: true,
@@ -61,12 +63,16 @@ describe("previewAssociation", () => {
     {
       canAssociate: false,
       existingAssociationId: "ext-1",
+      message:
+        "This workspace is already associated with this Commerce instance.",
       reasonCode: "duplicate-association",
     },
     {
       canAssociate: false,
       existingAssociationId: "ext-1",
       existingCommerceId: "commerce-2",
+      message:
+        "This workspace is already associated with another Commerce instance in this org.",
       reasonCode: "workspace-already-associated",
     },
   ])("returns the $reasonCode verdict", async (answer) => {

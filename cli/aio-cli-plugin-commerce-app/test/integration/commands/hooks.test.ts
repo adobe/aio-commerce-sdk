@@ -261,7 +261,11 @@ describe("aio commerce app hooks post-app-deploy", () => {
   test("exits with 1 when the upgrade fails", async () => {
     serveUpgrade(
       run("run-1", "failed", {
-        error: { key: "step-failed", message: "A step failed." },
+        error: {
+          key: "step-failed",
+          message: "A step failed.",
+          path: ["installation"],
+        },
       }),
     );
 

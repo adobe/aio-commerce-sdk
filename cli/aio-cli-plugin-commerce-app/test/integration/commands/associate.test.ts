@@ -16,6 +16,7 @@ import { describe, expect, test } from "vitest";
 import Associate from "#commands/commerce/app/associate";
 import {
   camsRequests,
+  extension,
   INSTANCE_URL,
   ORG_ID,
   problem,
@@ -27,6 +28,7 @@ import { runCommand } from "#test/fixtures/run-command";
 
 setupCamsTest();
 
+const ASSOCIATION = extension("ASSOCIATED");
 const DEFAULT_INSTANCE = {
   AIO_COMMERCE_INSTANCE_ENV: "paas",
   AIO_COMMERCE_INSTANCE_URL: INSTANCE_URL,
@@ -61,13 +63,13 @@ describe("aio commerce app associate", () => {
     let request: Request | undefined;
     serve("post", "/v1/extensions/association", ({ request: received }) => {
       request = received.clone();
-      return HttpResponse.json({ id: "ext-1" }, { status: 201 });
+      return HttpResponse.json(ASSOCIATION, { status: 201 });
     });
 
     const { exitCode, json } = await associate(argv);
 
     expect(exitCode).toBe(0);
-    expect(json).toEqual({ association: { id: "ext-1" }, kind: "associated" });
+    expect(json).toEqual({ association: ASSOCIATION, kind: "associated" });
     expect(request?.headers.get("x-ac-url")).toBe(url);
     expect(request?.headers.get("x-ac-env")).toBe(env);
     await expect(request?.json()).resolves.toEqual({
@@ -127,7 +129,19 @@ describe("aio commerce app associate", () => {
   test("--dry-run checks the association with the service and creates nothing", async () => {
     stubAioConfigEnv(DEFAULT_INSTANCE);
     serve("post", "/v1/extensions/association/preview", () =>
-      HttpResponse.json({ canAssociate: true }),
+      HttpResponse.json({
+        app: {
+          appId: "app-1",
+          displayName: "My App",
+          projectId: "project-1",
+          projectName: "my-app",
+          version: "1.0.0",
+          workspaceId: "ws-1",
+          workspaceName: "Stage",
+        },
+        appConfig: { metadata: { displayName: "My App", version: "1.0.0" } },
+        canAssociate: true,
+      }),
     );
 
     const { exitCode, json } = await associate(["--dry-run"]);

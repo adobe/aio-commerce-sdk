@@ -114,13 +114,6 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
       "success",
     );
 
-    if (removed.kind === "unassociated" && removed.appCleanup === "ERROR") {
-      this.report(
-        "The app reported an error while it forgot the instance.",
-        "warn",
-      );
-    }
-
     return { ...removed, extensionId, run };
   }
 

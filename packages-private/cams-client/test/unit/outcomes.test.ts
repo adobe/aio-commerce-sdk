@@ -60,14 +60,17 @@ describe(readRefusal, () => {
       { issues: [BLOCKING_ISSUE], kind: "plan-blocked" },
     ],
     [
-      "missing-required-configuration without fields",
-      refused("missing-required-configuration"),
-      { fields: [], kind: "missing-required-configuration" },
+      "duplicate-association with the association that exists",
+      refused("duplicate-association", {
+        divergent: true,
+        existingId: "ext-1",
+      }),
+      { divergent: true, existingId: "ext-1", kind: "duplicate-association" },
     ],
     [
-      "duplicate-association without the divergent flag",
-      refused("duplicate-association", { existingId: "ext-1" }),
-      { divergent: false, existingId: "ext-1", kind: "duplicate-association" },
+      "duplicate-association from a concurrent create, without the association",
+      refused("duplicate-association", { divergent: true }),
+      { divergent: true, kind: "duplicate-association" },
     ],
   ])("reads %s", (_, answer, expected) => {
     expect(readRefusal(answer, CODES)).toEqual({
@@ -80,9 +83,17 @@ describe(readRefusal, () => {
     expect(readRefusal(refused("not-installed"), CODES)).toBeUndefined();
   });
 
-  test("throws for a refusal without what its code needs", () => {
-    expect(() => readRefusal(refused("plan-blocked"), CODES)).toThrow(
-      "unexpected answer",
-    );
+  test.each([
+    ["plan-blocked without its issues", refused("plan-blocked")],
+    [
+      "missing-required-configuration without its fields",
+      refused("missing-required-configuration"),
+    ],
+    [
+      "duplicate-association without the divergent flag",
+      refused("duplicate-association", { existingId: "ext-1" }),
+    ],
+  ])("throws for %s", (_, answer) => {
+    expect(() => readRefusal(answer, CODES)).toThrow("unexpected answer");
   });
 });

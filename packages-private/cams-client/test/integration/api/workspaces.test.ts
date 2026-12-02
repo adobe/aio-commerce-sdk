@@ -13,30 +13,29 @@
 import { describe, expect, test } from "vitest";
 
 import { createWorkspaceClient, serveJson } from "#test/fixtures/clients";
+import { EXTENSION } from "#test/fixtures/responses";
 import { setupApiTestLifecycle } from "#test/setup/api";
 
 setupApiTestLifecycle();
 
 const client = createWorkspaceClient();
+const UNASSOCIATED = {
+  ...EXTENSION,
+  currentStatus: "UNASSOCIATED",
+  expiresAt: "2026-02-01T00:00:00Z",
+  id: "ext-0",
+};
 
 describe("getWorkspaceExtension", () => {
   test("gets the extension of the workspace that is not unassociated, with its id, scope and status", async () => {
-    const received = serveJson([
-      { currentStatus: "UNASSOCIATED", id: "ext-0" },
-      {
-        currentStatus: "INSTALLED",
-        id: "ext-1",
-        scope: { commerceId: "commerce-1" },
-        title: "My App",
-      },
-    ]);
+    const received = serveJson([UNASSOCIATED, EXTENSION]);
 
     await expect(
       client.getWorkspaceExtension({ workspaceId: "ws/1" }),
     ).resolves.toEqual({
       currentStatus: "INSTALLED",
       id: "ext-1",
-      scope: { commerceId: "commerce-1" },
+      scope: EXTENSION.scope,
     });
     expect(received).toMatchObject([
       { method: "GET", path: "/v1/workspaces/ws%2F1/extensions" },
@@ -46,7 +45,7 @@ describe("getWorkspaceExtension", () => {
   test.each([
     { extensions: [], name: "no extension" },
     {
-      extensions: [{ currentStatus: "UNASSOCIATED", id: "ext-0" }],
+      extensions: [UNASSOCIATED],
       name: "only unassociated extensions",
     },
   ])("returns null when the workspace has $name", async ({ extensions }) => {

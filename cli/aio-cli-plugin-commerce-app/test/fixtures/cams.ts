@@ -138,16 +138,7 @@ export function problem(
 /** Associates the workspace with `INSTANCE_URL`, a PaaS instance, as extension `ext-1`. */
 export function serveAssociation() {
   serve("get", "/v1/workspaces/ws-1/extensions", () =>
-    HttpResponse.json([
-      {
-        id: "ext-1",
-        scope: {
-          commerceBaseUrl: INSTANCE_URL,
-          commerceEnv: "paas",
-          commerceId: "commerce-1",
-        },
-      },
-    ]),
+    HttpResponse.json([extension("INSTALLED")]),
   );
 }
 
@@ -162,28 +153,88 @@ export function run(
   status: "failed" | "in-progress" | "pending" | "succeeded",
   details: Record<string, unknown> = {},
 ) {
-  return { id, status, ...details };
+  return {
+    id,
+    startedAt: "2026-01-01T00:00:00Z",
+    status,
+    step: {
+      children: [],
+      id: "root",
+      meta: { label: "Installation" },
+      name: "installation",
+      path: ["installation"],
+      status,
+    },
+    ...details,
+  };
 }
 
 /** A plan for review, without issues unless given. */
 export function planPreview(id: string, issues: unknown[] = []) {
   return {
-    plan: { id, issues, operation: "install", targetVersion: "1.0.0" },
-    result: { children: [], issues: [], name: "plan", path: [] },
+    plan: {
+      id,
+      issues,
+      operation: "install",
+      sourceVersion: null,
+      targetVersion: "1.0.0",
+    },
+    result: {
+      children: [],
+      issues: [],
+      meta: { label: "Installation" },
+      name: "installation",
+      path: ["installation"],
+    },
     summary: { errors: 0, totalIssues: 0, warnings: 0 },
     valid: true,
   };
 }
 
-/** An extension with its status history, oldest entry first. */
+/** An extension on `INSTANCE_URL` with its status history, oldest entry first. */
 export function extension(
   currentStatus: string,
   history: { attemptId?: string; seq: number; status: string }[] = [],
 ) {
   return {
-    configuration: { status: history },
+    configuration: {
+      appConfig: { metadata: { displayName: "My App", version: "1.0.0" } },
+      icon: null,
+      project: { id: "project-1" },
+      status: history.map(({ attemptId = null, seq, status }) => ({
+        attemptId,
+        error: null,
+        seq,
+        source: "USER",
+        status,
+        timestamp: "2026-01-01T00:00:00Z",
+        upgradeMode: null,
+        userDisplayName: "Jane Doe",
+        version: null,
+      })),
+      workspace: { id: "ws-1", name: "Stage" },
+    },
+    createdAt: "2026-01-01T00:00:00Z",
     currentStatus,
     currentVersion: "1.0.0",
+    description: null,
+    disabled: false,
+    expiresAt: currentStatus === "UNASSOCIATED" ? "2026-02-01T00:00:00Z" : null,
+    extId: "app-1",
+    extName: "my-app",
+    extensionPoints: [],
     id: "ext-1",
+    name: "org-1-my-app",
+    rowVersion: 1,
+    scope: {
+      commerceBaseUrl: INSTANCE_URL,
+      commerceEnv: "paas",
+      commerceId: "commerce-1",
+      workspaceId: "ws-1",
+      workspaceName: "Stage",
+    },
+    supportEmail: null,
+    title: "My App",
+    updatedAt: "2026-01-01T00:00:00Z",
   };
 }

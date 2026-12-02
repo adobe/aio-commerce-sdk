@@ -98,15 +98,11 @@ function lifecycleCheck(extension: Extension) {
     } satisfies Check;
   }
 
-  const version = hasText(extension.currentVersion)
-    ? ` Version ${extension.currentVersion}.`
-    : "";
-
   const check = LIFECYCLE_CHECKS[status];
 
   return {
     ...check,
-    message: `${check.message}${version}`,
+    message: `${check.message} Version ${extension.currentVersion}.`,
     name: "lifecycle",
     scope: "live",
   } satisfies Check;

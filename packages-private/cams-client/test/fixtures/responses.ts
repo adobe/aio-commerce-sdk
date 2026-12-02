@@ -86,6 +86,7 @@ export const RUN = {
       },
     ],
     id: "root",
+    meta: { label: "Installation" },
     name: "installation",
     path: [],
     status: "in-progress",

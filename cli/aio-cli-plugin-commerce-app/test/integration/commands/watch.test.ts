@@ -55,7 +55,7 @@ describe("aio commerce app watch", () => {
       answer: () =>
         HttpResponse.json({
           appCleanup: "DONE",
-          extension: { currentStatus: "UNASSOCIATED", id: "ext-1" },
+          extension: extension("UNASSOCIATED"),
         }),
       line: "Removed the association.",
       name: "removes",

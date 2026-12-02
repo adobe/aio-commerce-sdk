@@ -217,6 +217,7 @@ describe("--follow", () => {
 
   test("prints each change of the run and its steps without a terminal", async () => {
     const step = (status: string) => ({
+      children: [],
       id: "events",
       meta: { label: "Events" },
       name: "events",
@@ -277,7 +278,11 @@ describe("--follow", () => {
     serve("post", "/installation/run-1/sync", () =>
       HttpResponse.json(
         run("run-1", "failed", {
-          error: { key: "events-failed", message: "A provider is missing." },
+          error: {
+            key: "events-failed",
+            message: "A provider is missing.",
+            path: ["installation", "events"],
+          },
         }),
       ),
     );

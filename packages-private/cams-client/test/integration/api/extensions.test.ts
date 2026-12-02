@@ -12,6 +12,7 @@
 
 import { describe, expect, test } from "vitest";
 
+import { CamsClientError } from "#lib/errors";
 import {
   createInstanceClient,
   problem,
@@ -51,6 +52,15 @@ describe("getExtensionById", () => {
     expect(received).toMatchObject([
       { method: "GET", path: "/v1/extensions/ext-1" },
     ]);
+  });
+
+  test("throws for an extension without a field that CAMS always sends", async () => {
+    const { configuration: _, ...withoutConfiguration } = EXTENSION;
+    serveJson(withoutConfiguration);
+
+    await expect(
+      client.getExtensionById({ extensionId: "ext-1" }),
+    ).rejects.toThrow(CamsClientError);
   });
 });
 

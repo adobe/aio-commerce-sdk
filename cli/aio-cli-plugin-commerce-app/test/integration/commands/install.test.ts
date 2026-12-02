@@ -40,6 +40,7 @@ async function runJson(command: typeof Command, argv: string[] = []) {
 const BLOCKING_ISSUE = {
   blocking: true,
   code: "missing-scope",
+  domain: "eventing",
   message: "A scope is missing.",
 };
 

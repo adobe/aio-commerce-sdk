@@ -16,7 +16,7 @@ import {
 } from "@aio-commerce-sdk/cams-client";
 
 import { createTokenReader } from "#aio/auth";
-import { isCommerceEnv, readCamsBaseUrl } from "#aio/config";
+import { readCamsBaseUrl } from "#aio/config";
 import { CommandError } from "#base/error";
 import { hasText } from "#base/text";
 
@@ -87,9 +87,9 @@ export async function findAssociation(
     return null;
   }
 
-  const { commerceBaseUrl, commerceEnv } = extension.scope ?? {};
+  const { commerceBaseUrl, commerceEnv } = extension.scope;
 
-  if (!(hasText(commerceBaseUrl) && isCommerceEnv(commerceEnv))) {
+  if (!hasText(commerceBaseUrl) || commerceEnv === null) {
     throw new CommandError({
       code: "association-incomplete",
       hint: "Unassociate the app and associate it again.",

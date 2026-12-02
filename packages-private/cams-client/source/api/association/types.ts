@@ -22,9 +22,9 @@ export type Association = v.InferOutput<typeof AssociationSchema>;
 
 /**
  * How an association ended: the created extension (`associated`), or a refusal whose `kind` tells
- * why. `duplicate-association` carries the `existingId` of the association with this instance, when
- * CAMS knows it, and `workspace-already-associated` the `existingId` and the `commerceId` of the
- * association with another instance.
+ * why. `duplicate-association` carries `divergent`, whether the association with this instance
+ * differs from the request, and its `existingId` when CAMS knows it. `workspace-already-associated`
+ * carries the `existingId` and the `commerceId` of the association with another instance.
  */
 export type AssociationOutcome =
   | { kind: "associated"; association: Association }

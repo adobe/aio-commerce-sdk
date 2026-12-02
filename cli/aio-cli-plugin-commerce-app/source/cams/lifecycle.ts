@@ -180,8 +180,8 @@ function syncUntilFinished(
 
 /** The extension's status history, oldest entry first. */
 function statusHistory(extension: Extension) {
-  return (extension.configuration?.status ?? []).toSorted(
-    (left, right) => (left.seq ?? 0) - (right.seq ?? 0),
+  return extension.configuration.status.toSorted(
+    (left, right) => left.seq - right.seq,
   );
 }
 
