@@ -1,0 +1,89 @@
+{
+  "name": "@adobe/aio-commerce-lib-app",
+  "version": "2.2.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/es/index.d.mts",
+        "default": "./dist/es/index.mjs"
+      },
+      "require": {
+        "types": "./dist/cjs/index.d.cts",
+        "default": "./dist/cjs/index.cjs"
+      }
+    },
+    "./actions/*": {
+      "import": {
+        "types": "./dist/es/actions/*/index.d.mts",
+        "default": "./dist/es/actions/*/index.mjs"
+      },
+      "require": {
+        "types": "./dist/cjs/actions/*/index.d.cts",
+        "default": "./dist/cjs/actions/*/index.cjs"
+      }
+    },
+    "./config": {
+      "browser": {
+        "types": "./dist/es/config/index.browser.d.mts",
+        "default": "./dist/es/config/index.browser.mjs"
+      },
+      "import": {
+        "types": "./dist/es/config/index.node.d.mts",
+        "default": "./dist/es/config/index.node.mjs"
+      },
+      "require": {
+        "types": "./dist/cjs/config/index.node.d.cts",
+        "default": "./dist/cjs/config/index.node.cjs"
+      }
+    },
+    "./management": {
+      "import": {
+        "types": "./dist/es/management/index.d.mts",
+        "default": "./dist/es/management/index.mjs"
+      },
+      "require": {
+        "types": "./dist/cjs/management/index.d.cts",
+        "default": "./dist/cjs/management/index.cjs"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "aio-commerce-lib-app": "./bin/cli.mjs"
+  },
+  "dependencies": {
+    "@adobe/aio-commerce-lib-admin-ui": "1.3.0",
+    "@adobe/aio-commerce-lib-api": "1.5.0",
+    "@adobe/aio-commerce-lib-auth": "1.3.0",
+    "@adobe/aio-commerce-lib-config": "1.9.0",
+    "@adobe/aio-commerce-lib-core": "1.4.0",
+    "@adobe/aio-commerce-lib-events": "1.6.0",
+    "@adobe/aio-commerce-lib-webhooks": "1.3.0",
+    "@adobe/aio-lib-core-config": "^5.0.1",
+    "@adobe/aio-lib-core-logging": "^3.0.2",
+    "@adobe/aio-lib-files": "^4.1.2",
+    "@adobe/aio-lib-ims": "^8.1.1",
+    "@adobe/aio-lib-state": "^5.3.1",
+    "@npmcli/package-json": "^8.0.0",
+    "@standard-schema/spec": "^1.1.0",
+    "camelcase": "^10.0.0",
+    "consola": "^3.4.2",
+    "dotenv": "^18.0.0",
+    "jiti": "^2.6.1",
+    "ky": "^1.9.0",
+    "local-pkg": "^2.0.0",
+    "openwhisk": "^3.21.8",
+    "package-manager-detector": "^1.6.0",
+    "prettier": "^3.8.1",
+    "regexparam": "^3.0.0",
+    "safe-stable-stringify": "^3.0.0",
+    "semver": "^7.8.5",
+    "type-fest": "^5.0.0",
+    "valibot": "^1.1.0",
+    "yaml": "^2.8.1"
+  },
+  "engines": {
+    "node": ">=22 <=26"
+  }
+}

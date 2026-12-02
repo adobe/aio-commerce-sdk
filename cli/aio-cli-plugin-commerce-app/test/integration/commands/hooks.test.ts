@@ -10,6 +10,9 @@
  * governing permissions and limitations under the License.
  */
 
+import { cp } from "node:fs/promises";
+import { join } from "node:path";
+
 import { HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
@@ -29,8 +32,9 @@ import {
   setupCamsTest,
   stubAioConfigEnv,
 } from "#test/fixtures/cams";
-import { APP_CONFIG, installLibApp } from "#test/fixtures/lib-app";
+import { linkPackage } from "#test/fixtures/lib-app";
 import {
+  FIXTURES_DIR,
   filesOf,
   fixtureFiles,
   readProjectFile,
@@ -38,7 +42,6 @@ import {
 } from "#test/fixtures/project";
 import { runCommand } from "#test/fixtures/run-command";
 
-import type { ExtensionNeeds } from "@adobe/aio-commerce-lib-app/project";
 import type { runPackageManagerProcess } from "#project/package-manager-process";
 
 // Running the package manager spawns a process, which the tests replace.
@@ -48,29 +51,8 @@ vi.mock(import("#project/package-manager-process"), () => ({
 }));
 /* oxlint-enable landmines/no-test-doubles */
 
-function extension(
-  id: string,
-  options: Partial<ExtensionNeeds> = {},
-): ExtensionNeeds {
-  return {
-    extConfigPath: `src/${id.replaceAll("/", "-")}/ext.config.yaml`,
-    extensionPointId: id,
-    hooks: {
-      "pre-app-build": `aio commerce app hooks pre-app-build --extension ${id}`,
-    },
-    obsoleteInputs: [],
-    packages: {},
-    view: [],
-    workerProcess: [],
-    ...options,
-  };
-}
-
-const EXTENSIBILITY = extension("commerce/extensibility/1");
-const BACKEND_UI = extension("commerce/backend-ui/2", {
-  view: ["index.html"],
-  web: "web-src",
-});
+const EXTENSIBILITY_EXT_CONFIG = "src/commerce-extensibility-1/ext.config.yaml";
+const BACKEND_UI_EXT_CONFIG = "src/commerce-backend-ui-2/ext.config.yaml";
 
 describe("aio commerce app hooks pre-app-build", () => {
   beforeEach(() => {
@@ -84,9 +66,9 @@ describe("aio commerce app hooks pre-app-build", () => {
   });
 
   test("syncs the extension point and sets NODE_ENV=production when its Admin UI has a view", async () => {
-    const description = { extensions: [BACKEND_UI, EXTENSIBILITY] };
+    const files = await fixtureFiles("hooks/admin-ui/project");
 
-    await withProject({}, { description }, async (projectDir) => {
+    await withProject(files, async (projectDir) => {
       const { exitCode } = await runCommand(PreAppBuild, [
         "--extension",
         "commerce/backend-ui/2",
@@ -94,7 +76,7 @@ describe("aio commerce app hooks pre-app-build", () => {
 
       expect(exitCode).toBe(0);
       await expect(
-        readProjectFile(projectDir, BACKEND_UI.extConfigPath),
+        readProjectFile(projectDir, BACKEND_UI_EXT_CONFIG),
       ).resolves.toContain("web: web-src");
       const { actual, expected } = await filesOf(
         projectDir,
@@ -106,19 +88,20 @@ describe("aio commerce app hooks pre-app-build", () => {
 
   test("takes the extension point from EXTENSION", async () => {
     vi.stubEnv("EXTENSION", "commerce/extensibility/1");
-    const description = { extensions: [BACKEND_UI, EXTENSIBILITY] };
 
     await withProject(
-      await fixtureFiles("hooks/two-extensions/project"),
-      { description },
+      await fixtureFiles(
+        "hooks/admin-ui/project",
+        "hooks/two-extensions/project",
+      ),
       async (projectDir) => {
         await runCommand(PreAppBuild);
 
         await expect(
-          readProjectFile(projectDir, EXTENSIBILITY.extConfigPath),
+          readProjectFile(projectDir, EXTENSIBILITY_EXT_CONFIG),
         ).resolves.toContain("pre-app-build:");
         await expect(
-          readProjectFile(projectDir, BACKEND_UI.extConfigPath),
+          readProjectFile(projectDir, BACKEND_UI_EXT_CONFIG),
         ).resolves.toBeUndefined();
         await expect(
           readProjectFile(projectDir, ".env"),
@@ -131,8 +114,7 @@ describe("aio commerce app hooks pre-app-build", () => {
     vi.stubEnv("AIO_COMMERCE_CONFIG_ENCRYPTION_KEY", "not-a-key");
 
     await withProject(
-      {},
-      { description: { after: { encryptionKey: true } } },
+      await fixtureFiles("sync/password-field/project"),
       async () => {
         const { exitCode, stderr } = await runCommand(PreAppBuild, [
           "--extension",
@@ -150,7 +132,6 @@ describe("aio commerce app hooks pre-app-build", () => {
   test("copies the workspace's OAuth Server-to-Server credential to the legacy variables for commerce/extensibility/1", async () => {
     await withProject(
       await fixtureFiles("hooks/s2s/project"),
-      { description: { extensions: [EXTENSIBILITY] } },
       async (projectDir) => {
         vi.stubEnv("AIO_IMS_CONTEXTS_S2S_CLIENT__ID", "client-1");
         vi.stubEnv("AIO_IMS_CONTEXTS_S2S_IMS__ORG__ID", "org-1@AdobeOrg");
@@ -172,21 +153,17 @@ describe("aio commerce app hooks pre-app-build", () => {
   });
 
   test("warns when app.commerce.config no longer needs the extension point", async () => {
-    await withProject(
-      {},
-      { description: { extensions: [EXTENSIBILITY] } },
-      async () => {
-        const { exitCode, stdout } = await runCommand(PreAppBuild, [
-          "--extension",
-          "commerce/configuration/1",
-        ]);
+    await withProject({}, async () => {
+      const { exitCode, stdout } = await runCommand(PreAppBuild, [
+        "--extension",
+        "commerce/configuration/1",
+      ]);
 
-        expect(exitCode).toBe(0);
-        expect(stdout).toContain(
-          "app.commerce.config doesn't need the commerce/configuration/1 extension point anymore. Remove it from app.config.yaml.",
-        );
-      },
-    );
+      expect(exitCode).toBe(0);
+      expect(stdout).toContain(
+        "app.commerce.config doesn't need the commerce/configuration/1 extension point anymore. Remove it from app.config.yaml.",
+      );
+    });
   });
 });
 
@@ -197,7 +174,6 @@ describe.each([
   test("sets NODE_ENV=development and keeps the other variables", async () => {
     await withProject(
       await fixtureFiles("hooks/node-env/project"),
-      {},
       async (projectDir) => {
         const { exitCode } = await runCommand(command, [
           "--extension",
@@ -222,9 +198,14 @@ describe("aio commerce app hooks post-app-deploy", () => {
   const START = "POST /v1/extensions/ext-1/upgrades";
 
   async function deploy(upgradeMode?: "auto" | "manual") {
-    await installLibApp(camsProjectDir, {
-      config: { metadata: { ...APP_CONFIG.metadata, upgradeMode } },
-    });
+    linkPackage(camsProjectDir);
+    if (upgradeMode) {
+      await cp(
+        join(FIXTURES_DIR, `hooks/upgrade-${upgradeMode}/project`),
+        camsProjectDir,
+        { recursive: true },
+      );
+    }
     return await runCommand(PostAppDeploy, [
       "--extension",
       "commerce/extensibility/1",

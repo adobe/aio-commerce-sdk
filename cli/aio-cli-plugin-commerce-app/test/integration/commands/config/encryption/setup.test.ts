@@ -20,7 +20,7 @@ import {
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import EncryptionSetup from "#commands/commerce/app/config/encryption/setup";
-import { installLibApp } from "#test/fixtures/lib-app";
+import { linkPackage } from "#test/fixtures/lib-app";
 import { fixtureFiles, readFileTree } from "#test/fixtures/project";
 import { runCommand } from "#test/fixtures/run-command";
 
@@ -40,7 +40,7 @@ describe("aio commerce app config encryption setup", () => {
     await withTempFiles(
       await fixtureFiles("projects/app-with-src"),
       async (projectDir) => {
-        await installLibApp(projectDir);
+        linkPackage(projectDir);
         const result = await withChdir(join(projectDir, "src"), () =>
           runCommand(EncryptionSetup),
         );
@@ -58,7 +58,7 @@ describe("aio commerce app config encryption setup", () => {
     await withTempFiles(
       await fixtureFiles("projects/app", "encryption/empty-key"),
       async (projectDir) => {
-        await installLibApp(projectDir);
+        linkPackage(projectDir);
         await withChdir(projectDir, () => runCommand(EncryptionSetup));
 
         const lines = (await readFile(join(projectDir, ".env"), "utf8")).split(
@@ -90,7 +90,7 @@ describe("aio commerce app config encryption setup", () => {
     const files = await fixtureFiles(...folders);
 
     await withTempFiles(files, async (projectDir) => {
-      await installLibApp(projectDir);
+      linkPackage(projectDir);
       const result = await withChdir(projectDir, () =>
         runCommand(EncryptionSetup),
       );
@@ -107,7 +107,7 @@ describe("aio commerce app config encryption setup", () => {
     const files = await fixtureFiles("projects/app");
 
     await withTempFiles(files, async (projectDir) => {
-      await installLibApp(projectDir);
+      linkPackage(projectDir);
       const result = await withChdir(projectDir, () =>
         runCommand(EncryptionSetup, ["--dry-run"]),
       );

@@ -10,7 +10,6 @@
     "includes": [
       "**",
       "!test/fixtures/**/expected",
-      "!test/fixtures/doctor-local/json-format/project/manifest.json",
       "!test/fixtures/init/existing-config/project/app.commerce.config.js",
       "!test/fixtures/sync-typescript/*/project/webpack-config.*",
       "!test/fixtures/sync/invalid-yaml/project/app.config.yaml",

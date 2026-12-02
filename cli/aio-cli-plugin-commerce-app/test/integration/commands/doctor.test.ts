@@ -11,9 +11,10 @@
  */
 
 import { HttpResponse } from "msw";
-import { beforeEach, describe, expect, test } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 
 import Doctor from "#commands/commerce/app/doctor";
+import Sync from "#commands/commerce/app/sync";
 import {
   extension,
   INSTANCE_URL,
@@ -23,8 +24,17 @@ import {
   serveNoAssociation,
   setupCamsTest,
 } from "#test/fixtures/cams";
-import { installLibApp } from "#test/fixtures/lib-app";
+import { linkPackage } from "#test/fixtures/lib-app";
 import { runCommand } from "#test/fixtures/run-command";
+
+import type { runPackageManagerProcess } from "#project/package-manager-process";
+
+// Running the package manager spawns a process, which the tests replace.
+/* oxlint-disable landmines/no-test-doubles -- process boundary, see tests.md */
+vi.mock(import("#project/package-manager-process"), () => ({
+  runPackageManagerProcess: vi.fn<typeof runPackageManagerProcess>(() => true),
+}));
+/* oxlint-enable landmines/no-test-doubles */
 
 setupCamsTest();
 
@@ -46,7 +56,11 @@ function statuses(json: { checks: Check[] }) {
 }
 
 describe("aio commerce app doctor", () => {
-  beforeEach(() => installLibApp(projectDir));
+  // The local checks pass in a project that sync just wrote.
+  beforeEach(async () => {
+    linkPackage(projectDir);
+    await runCommand(Sync);
+  });
 
   test.each([
     { currentStatus: "INSTALLED", lifecycle: "pass" },

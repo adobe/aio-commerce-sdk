@@ -1,21 +1,10 @@
-operations:
-  workerProcess:
-    - type: action
-      impl: app-management/installation
 runtimeManifest:
   packages:
-    app-management:
-      license: Apache-2.0
-      actions:
-        installation:
-          function: .generated/actions/app-management/installation.js
-          web: "yes"
-          runtime: nodejs:24
-          inputs:
-            LOG_LEVEL: debug
-            AIO_COMMERCE_AUTH_IMS_CLIENT_SECRETS: p8e-client-secret
     events:
       actions:
         customer-login:
           function: actions/customer-login.js
           web: "no"
+          inputs:
+            LOG_LEVEL: debug
+            API_SECRET: p8e-client-secret

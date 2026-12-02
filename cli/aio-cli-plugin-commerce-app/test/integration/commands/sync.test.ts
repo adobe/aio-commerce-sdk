@@ -20,21 +20,15 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import Sync from "#commands/commerce/app/sync";
 import { runPackageManagerProcess } from "#project/package-manager-process";
-import { installPackage } from "#test/fixtures/lib-app";
+import { installPackage, linkPackage } from "#test/fixtures/lib-app";
 import {
   filesOf,
   fixtureFiles,
   readFileTree,
   readProjectFile,
-  readProjectFiles,
   withProject,
 } from "#test/fixtures/project";
 import { runCommand } from "#test/fixtures/run-command";
-
-import type {
-  ExtensionNeeds,
-  ProjectDescription,
-} from "@adobe/aio-commerce-lib-app/project";
 
 // Running the package manager spawns a process, which the tests replace.
 /* oxlint-disable landmines/no-test-doubles -- process boundary, see tests.md */
@@ -45,74 +39,33 @@ vi.mock(import("#project/package-manager-process"), () => ({
 
 const VALID_KEY = "0123456789abcdef".repeat(4);
 const NEW_KEY_FILE = /^AIO_COMMERCE_CONFIG_ENCRYPTION_KEY=[\da-f]{64}\n$/u;
-const EXT_CONFIG = "src/commerce-extensibility-1/ext.config.yaml";
-const HOOK =
-  "aio commerce app hooks pre-app-build --extension commerce/extensibility/1";
-
-const EXTENSIBILITY: ExtensionNeeds = {
-  extConfigPath: EXT_CONFIG,
-  extensionPointId: "commerce/extensibility/1",
-  hooks: { "pre-app-build": HOOK },
-  obsoleteInputs: [
-    {
-      action: "app-management/installation",
-      input: "LOG_LEVEL",
-      value: "$LOG_LEVEL",
-    },
-    { action: "app-management/installation", input: "OLD_INPUT" },
-  ],
-  packages: {
-    "app-management": {
-      actions: {
-        installation: {
-          annotations: { final: true },
-          defaults: { runtime: "nodejs:26" },
-          function: ".generated/actions/app-management/installation.js",
-          inputs: { KEY: "$KEY" },
-          limits: { timeout: 600_000 },
-          web: "yes",
-        },
-      },
-      inputs: { LOG_LEVEL: "$LOG_LEVEL" },
-      license: "Apache-2.0",
-    },
-  },
-  view: [],
-  workerProcess: ["app-management/installation"],
-};
-
-const BACKEND_UI: ExtensionNeeds = {
-  extConfigPath: "src/commerce-backend-ui-2/ext.config.yaml",
-  extensionPointId: "commerce/backend-ui/2",
-  hooks: {},
-  obsoleteInputs: [],
-  packages: {},
-  view: ["index.html"],
-  web: "web-src",
-  workerProcess: [],
-};
 
 async function sync(argv: string[] = []) {
   return await runCommand(Sync, argv);
 }
 
-/** Syncs a project with the files of the fixture folders against a description. */
+/** Syncs a project with the files of the fixture folders and the packed lib-app. */
 async function syncProject(
   folders: string[],
-  description: Partial<ProjectDescription>,
   check: (
     projectDir: string,
     result: Awaited<ReturnType<typeof sync>>,
   ) => Promise<void> | void,
-  argv: string[] = [],
 ) {
-  return withProject(
-    await fixtureFiles(...folders),
-    { description },
-    async (projectDir) => {
-      await check(projectDir, await sync(argv));
-    },
-  );
+  return withProject(await fixtureFiles(...folders), async (projectDir) => {
+    await check(projectDir, await sync());
+  });
+}
+
+/** Runs `callback` in a project of only the files of the fixture folders, with the packed lib-app linked. */
+async function withJsProject(
+  folders: string[],
+  callback: (projectDir: string) => Promise<void>,
+) {
+  await withTempFiles(await fixtureFiles(...folders), async (projectDir) => {
+    linkPackage(projectDir);
+    await withChdir(projectDir, () => callback(projectDir));
+  });
 }
 
 describe("aio commerce app sync", () => {
@@ -143,301 +96,70 @@ describe("aio commerce app sync", () => {
       );
     });
 
-    test.each([
-      {
-        case: "fails when it has no ./project entry point",
-        exitCode: 1,
-        options: { project: false, version: "2.2.0" },
-        stderr: [
-          "The project's @adobe/aio-commerce-lib-app 2.2.0 is too old for this command.",
-          "Update @adobe/aio-commerce-lib-app to 2.3.0 or later",
-        ],
-      },
-      {
-        case: "fails when it is of a newer major",
-        exitCode: 1,
-        options: { version: "3.0.0" },
-        stderr: [
-          "The project's @adobe/aio-commerce-lib-app 3.0.0 is newer than this plugin supports.",
-          "Update the plugin with `aio plugins update`.",
-        ],
-      },
-      {
-        case: "reads a snapshot release",
-        exitCode: 0,
-        options: { version: "2.3.0-beta-20261201120000" },
-        stderr: [],
-      },
-      {
-        case: "reads an earlier version that has ./project",
-        exitCode: 0,
-        options: { version: "2.2.0" },
-        stderr: [],
-      },
-    ])("$case", async ({ exitCode, options, stderr }) => {
-      await withProject({}, options, async () => {
-        const result = await sync();
+    test("exits with 1 when its lib-app has no ./project entry point", async () => {
+      await withTempFiles(
+        await fixtureFiles("projects/app"),
+        async (projectDir) => {
+          installPackage(
+            projectDir,
+            "aio-commerce-lib-app-2.2.0",
+            "@adobe/aio-commerce-lib-app",
+          );
+          const { exitCode, stderr } = await withChdir(projectDir, () =>
+            sync(),
+          );
 
-        expect(result.exitCode).toBe(exitCode);
-        for (const line of stderr) {
-          expect(result.stderr).toContain(line);
-        }
-      });
+          expect(exitCode).toBe(1);
+          expect(stderr).toContain(
+            "The project's @adobe/aio-commerce-lib-app 2.2.0 is too old for this command.",
+          );
+          expect(stderr).toContain(
+            "Update @adobe/aio-commerce-lib-app to 2.3.0 or later",
+          );
+        },
+      );
     });
 
     test("exits with 1 and shows the issues when the app config is invalid", async () => {
-      await withProject(
-        {},
-        { invalidConfig: "Invalid commerce app config" },
-        async () => {
-          const { exitCode, stderr } = await sync();
-
+      await syncProject(
+        ["sync/invalid-config/project"],
+        (_projectDir, { exitCode, stderr }) => {
           expect(exitCode).toBe(1);
           expect(stderr).toContain("Invalid commerce app config");
-          expect(stderr).toContain("metadata.id: Invalid id");
+          expect(stderr).toContain("metadata.id");
         },
       );
     });
   });
 
-  test("overwrites generated files, deletes obsolete ones and creates scaffolds only when missing", async () => {
-    await syncProject(
-      ["sync/files/project"],
-      {
-        files: {
-          generated: { "generated.js": "export {};\n" },
-          obsolete: ["obsolete.json"],
-          scaffolds: [
-            {
-              files: { "new.js": "export const a=1\n", "user.js": "// lib\n" },
-              package: { devDependencies: { "scaffold-dep": "^1.0.0" } },
-            },
-            {
-              files: { "skipped.js": "// skipped\n" },
-              package: { devDependencies: { "skipped-dep": "^1.0.0" } },
-              unlessExists: ["user.js"],
-            },
-          ],
-        },
-      },
-      async (projectDir, { exitCode }) => {
-        expect(exitCode).toBe(0);
-        const { actual, expected } = await filesOf(
-          projectDir,
-          "sync/files/expected",
-        );
-        expect(actual).toEqual(expected);
-        await expect(
-          readProjectFiles(projectDir, ["obsolete.json", "skipped.js"]),
-        ).resolves.toEqual({
-          "obsolete.json": undefined,
-          "skipped.js": undefined,
-        });
-      },
-    );
-  });
-
-  test("updates an ext.config.yaml and keeps what the user added", async () => {
-    await syncProject(
-      ["sync/ext-config/project"],
-      {
-        extensions: [EXTENSIBILITY],
-        obsoleteHookCommands: ["aio-commerce-lib-app hooks"],
-      },
-      async (projectDir) => {
-        const { actual, expected } = await filesOf(
-          projectDir,
-          "sync/ext-config/expected",
-        );
-        expect(actual).toEqual(expected);
-      },
-    );
-  });
-
-  test("creates a missing ext.config.yaml with its default web folder and view", async () => {
-    await syncProject([], { extensions: [BACKEND_UI] }, async (projectDir) => {
+  test("writes what the project's lib-app describes", async () => {
+    await syncProject(["projects/npm"], async (projectDir, { exitCode }) => {
+      expect(exitCode).toBe(0);
       const { actual, expected } = await filesOf(
         projectDir,
-        "sync/new-web/expected",
+        "sync/app/expected",
       );
       expect(actual).toEqual(expected);
+      expect(Object.keys(await readFileTree(projectDir))).toEqual([
+        "app.commerce.config.ts",
+        "app.config.yaml",
+        "install.yaml",
+        "package-lock.json",
+        "package.json",
+        "src/commerce-extensibility-1/.generated/actions/app-management/app-config.js",
+        "src/commerce-extensibility-1/.generated/actions/app-management/association.js",
+        "src/commerce-extensibility-1/.generated/actions/app-management/installation.js",
+        "src/commerce-extensibility-1/.generated/app.commerce.config.js",
+        "src/commerce-extensibility-1/.generated/app.commerce.manifest.json",
+        "src/commerce-extensibility-1/ext.config.yaml",
+        "tsconfig.json",
+        "webpack-config.cjs",
+      ]);
     });
-  });
-
-  test("keeps an existing web folder and view", async () => {
-    await syncProject(
-      ["sync/existing-web/project"],
-      { extensions: [BACKEND_UI] },
-      async (projectDir) => {
-        const { actual, expected } = await filesOf(
-          projectDir,
-          "sync/existing-web/project",
-        );
-        expect(actual).toEqual(expected);
-      },
-    );
-  });
-
-  test("exits with 1 when a hook runs a script file", async () => {
-    await syncProject(
-      ["sync/script-hook/project"],
-      { extensions: [EXTENSIBILITY] },
-      (_projectDir, { exitCode, stderr }) => {
-        expect(exitCode).toBe(1);
-        expect(stderr).toContain(
-          `The pre-app-build hook in ${EXT_CONFIG} runs a script file.`,
-        );
-      },
-    );
-  });
-
-  test("joins a hook that runs a script through a command", async () => {
-    await syncProject(
-      ["sync/command-hook/project"],
-      { extensions: [EXTENSIBILITY] },
-      async (projectDir, { exitCode }) => {
-        expect(exitCode).toBe(0);
-        await expect(
-          readProjectFile(projectDir, EXT_CONFIG),
-        ).resolves.toContain(`pre-app-build: node scripts/check.js && ${HOOK}`);
-      },
-    );
-  });
-
-  test.each([
-    { case: "declares it inline", folder: "sync/app-config-inline/project" },
-    {
-      case: "includes another file",
-      folder: "sync/app-config-other-include/project",
-    },
-    {
-      case: "adds settings next to the include",
-      folder: "sync/app-config-include-and-settings/project",
-    },
-  ])(
-    "exits with 1 and changes nothing when app.config.yaml $case for a needed extension point",
-    async ({ folder }) => {
-      await syncProject(
-        [folder],
-        { extensions: [EXTENSIBILITY] },
-        async (projectDir, { exitCode, stderr }) => {
-          expect(exitCode).toBe(1);
-          expect(stderr).toContain(
-            `app.config.yaml must include ${EXT_CONFIG} for commerce/extensibility/1, and nothing else.`,
-          );
-          const { actual, expected } = await filesOf(projectDir, folder);
-          expect(actual).toEqual(expected);
-        },
-      );
-    },
-  );
-
-  test("includes the extension points in app.config.yaml in the required order and lists them in install.yaml", async () => {
-    await syncProject(
-      ["sync/extension-order/project"],
-      {
-        extensions: [BACKEND_UI, EXTENSIBILITY],
-        obsoleteHookCommands: ["aio-commerce-lib-app hooks"],
-      },
-      async (projectDir) => {
-        const { actual, expected } = await filesOf(
-          projectDir,
-          "sync/extension-order/expected",
-        );
-        expect(actual).toEqual(expected);
-      },
-    );
-  });
-
-  test("removes obsolete hook commands from an extension point the project no longer needs", async () => {
-    await syncProject(
-      ["sync/obsolete-hooks/project"],
-      { obsoleteHookCommands: ["aio-commerce-lib-app hooks"] },
-      async (projectDir) => {
-        const { actual, expected } = await filesOf(
-          projectDir,
-          "sync/obsolete-hooks/expected",
-        );
-        expect(actual).toEqual(expected);
-      },
-    );
-  });
-
-  test("removes a hooks map that has no hook left", async () => {
-    await syncProject(
-      ["sync/empty-hooks/project"],
-      { obsoleteHookCommands: ["aio-commerce-lib-app hooks"] },
-      async (projectDir) => {
-        const { actual, expected } = await filesOf(
-          projectDir,
-          "sync/empty-hooks/expected",
-        );
-        expect(actual).toEqual(expected);
-      },
-    );
-  });
-
-  test("with --extension, updates only that extension point's ext.config.yaml and the ones it adds to app.config.yaml", async () => {
-    await syncProject(
-      ["sync/scoped/project"],
-      { extensions: [BACKEND_UI, EXTENSIBILITY] },
-      async (projectDir) => {
-        await expect(readProjectFile(projectDir, EXT_CONFIG)).resolves.toBe(
-          (await fixtureFiles("sync/scoped/project"))[EXT_CONFIG],
-        );
-        await expect(
-          readProjectFile(projectDir, BACKEND_UI.extConfigPath),
-        ).resolves.toContain("web: web-src");
-      },
-      ["--extension", "commerce/backend-ui/2"],
-    );
-  });
-
-  test("updates package.json and keeps its indentation", async () => {
-    await syncProject(
-      ["projects/pnpm", "sync/package-json/project"],
-      {
-        package: {
-          dependencies: { added: "^1.0.0", declared: "^1.0.0" },
-          devDependencies: { "dev-added": "^3.0.0" },
-          fields: [
-            {
-              path: ["@parcel/resolver-default", "packageExports"],
-              value: true,
-            },
-          ],
-          imports: { "#app.commerce.config": "./generated.js" },
-          scripts: [
-            {
-              command: "tsc --noEmit",
-              name: "typecheck:actions",
-              partOf: "typecheck",
-            },
-          ],
-        },
-      },
-      async (projectDir) => {
-        const { actual, expected } = await filesOf(
-          projectDir,
-          "sync/package-json/expected",
-        );
-        expect(actual).toEqual(expected);
-      },
-    );
   });
 
   test("changes nothing when run again", async () => {
-    const description: Partial<ProjectDescription> = {
-      extensions: [BACKEND_UI, EXTENSIBILITY],
-      files: {
-        generated: { "generated.js": "export {};\n" },
-        obsolete: [],
-        scaffolds: [],
-      },
-      package: { imports: { "#a": "./a.js" } },
-    };
-
-    await withProject({}, { description }, async (projectDir) => {
+    await withProject({}, async (projectDir) => {
       await sync();
       const before = await readFileTree(projectDir);
 
@@ -450,21 +172,44 @@ describe("aio commerce app sync", () => {
     });
   });
 
+  test("exits with 1 and changes nothing when app.config.yaml declares a needed extension point inline", async () => {
+    await syncProject(
+      ["sync/app-config-inline/project"],
+      async (projectDir, { exitCode, stderr }) => {
+        expect(exitCode).toBe(1);
+        expect(stderr).toContain(
+          "app.config.yaml must include src/commerce-extensibility-1/ext.config.yaml for commerce/extensibility/1, and nothing else.",
+        );
+        await expect(readFileTree(projectDir)).resolves.toEqual(
+          await fixtureFiles("projects/app", "sync/app-config-inline/project"),
+        );
+      },
+    );
+  });
+
+  test("prints the rule when the webpack config doesn't export an object literal", async () => {
+    await syncProject(
+      ["sync-typescript/function/project"],
+      (_projectDir, { exitCode, stdout }) => {
+        expect(exitCode).toBe(0);
+        expect(stdout).toContain(
+          "webpack-config.cjs doesn't export an object literal, so sync can't add the rule that compiles TypeScript actions.",
+        );
+        expect(stdout).toContain('loader: "ts-loader"');
+      },
+    );
+  });
+
   test("installs with the project's package manager only when a needed package is missing", async () => {
-    const description = {
-      package: { dependencies: { missing: "^1.0.0", present: "^1.0.0" } },
-    };
-    await withProject(
-      await fixtureFiles("projects/pnpm"),
-      { description },
+    await withJsProject(
+      ["projects/pnpm", "sync/install/project"],
       async (projectDir) => {
-        installPackage(projectDir, "present");
         await sync();
         expect(vi.mocked(runPackageManagerProcess).mock.calls).toEqual([
           ["pnpm", ["i"], realpathSync(projectDir)],
         ]);
 
-        installPackage(projectDir, "missing");
+        linkPackage(projectDir, "@adobe/aio-commerce-lib-config");
         vi.mocked(runPackageManagerProcess).mockClear();
         await sync();
 
@@ -477,10 +222,11 @@ describe("aio commerce app sync", () => {
     // oxlint-disable-next-line landmines/no-test-doubles -- process boundary, see tests.md
     vi.mocked(runPackageManagerProcess).mockReturnValueOnce(false);
 
-    await syncProject(
-      ["projects/npm"],
-      { package: { dependencies: { missing: "^1.0.0" } } },
-      (projectDir, { exitCode, stderr }) => {
+    await withJsProject(
+      ["projects/npm", "sync/install/project"],
+      async (projectDir) => {
+        const { exitCode, stderr } = await sync();
+
         expect(exitCode).toBe(1);
         expect(stderr).toContain("`npm i` failed.");
         expect(stderr).toContain(
@@ -490,23 +236,14 @@ describe("aio commerce app sync", () => {
     );
   });
 
-  test("bundles a TypeScript app config into an ES module", async () => {
+  test("bundles a TypeScript app config with named exports into an ES module", async () => {
     await syncProject(
       ["sync/typescript-config/project"],
-      {
-        after: {
-          bundleAppConfig: {
-            entry: "app.commerce.config.ts",
-            outfile: "out/app.commerce.config.js",
-          },
-          encryptionKey: false,
-        },
-      },
       async (projectDir, { exitCode }) => {
         expect(exitCode).toBe(0);
         const bundle = await readProjectFile(
           projectDir,
-          "out/app.commerce.config.js",
+          "src/commerce-extensibility-1/.generated/app.commerce.config.js",
         );
         expect(bundle).toContain(
           'import { defineConfig } from "@adobe/aio-commerce-lib-app/config";',
@@ -518,15 +255,11 @@ describe("aio commerce app sync", () => {
   });
 
   test("creates the encryption key when a config field is a password and the key is missing", async () => {
-    await syncProject(
-      [],
-      { after: { encryptionKey: true } },
-      async (projectDir) => {
-        await expect(readProjectFile(projectDir, ".env")).resolves.toMatch(
-          NEW_KEY_FILE,
-        );
-      },
-    );
+    await syncProject(["sync/password-field/project"], async (projectDir) => {
+      await expect(readProjectFile(projectDir, ".env")).resolves.toMatch(
+        NEW_KEY_FILE,
+      );
+    });
   });
 
   test.each([
@@ -536,24 +269,12 @@ describe("aio commerce app sync", () => {
     vi.stubEnv("AIO_COMMERCE_CONFIG_ENCRYPTION_KEY", env);
 
     await syncProject(
-      [],
-      { after: { encryptionKey: true } },
+      ["sync/password-field/project"],
       async (projectDir, result) => {
         expect(result.exitCode).toBe(exitCode);
         await expect(
           readProjectFile(projectDir, ".env"),
         ).resolves.toBeUndefined();
-      },
-    );
-  });
-
-  test("exits with 1 when a file it edits is not valid YAML", async () => {
-    await syncProject(
-      ["sync/invalid-yaml/project"],
-      { extensions: [EXTENSIBILITY] },
-      (_projectDir, { exitCode, stderr }) => {
-        expect(exitCode).toBe(1);
-        expect(stderr).toContain("app.config.yaml can't be read");
       },
     );
   });

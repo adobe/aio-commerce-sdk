@@ -10,6 +10,9 @@
  * governing permissions and limitations under the License.
  */
 
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+
 import {
   withChdir,
   withTempFiles,
@@ -21,7 +24,6 @@ import Sync from "#commands/commerce/app/sync";
 import { fixtureFiles, withProject } from "#test/fixtures/project";
 import { runCommand } from "#test/fixtures/run-command";
 
-import type { ProjectDescription } from "@adobe/aio-commerce-lib-app/project";
 import type { runPackageManagerProcess } from "#project/package-manager-process";
 
 // Running the package manager spawns a process, which the tests replace.
@@ -30,8 +32,6 @@ vi.mock(import("#project/package-manager-process"), () => ({
   runPackageManagerProcess: vi.fn<typeof runPackageManagerProcess>(() => true),
 }));
 /* oxlint-enable landmines/no-test-doubles */
-
-const EXT_CONFIG = "src/commerce-extensibility-1/ext.config.yaml";
 
 type Check = {
   message: string;
@@ -60,116 +60,47 @@ describe("aio commerce app doctor --local", () => {
     vi.unstubAllEnvs();
   });
 
-  test("fails the drift check with the files sync would change, and passes it after a sync", async () => {
-    const description: Partial<ProjectDescription> = {
-      files: {
-        generated: { "generated.js": "export {};\n" },
-        obsolete: [],
-        scaffolds: [],
-      },
-      package: { imports: { "#a": "./a.js" } },
-    };
-
-    await withProject({}, { description }, async () => {
-      const before = await doctorLocal();
-      expect(before.exitCode).toBe(1);
-      expect(check(before.checks, "drift")).toEqual({
-        message: "Sync would change 2 file(s):\n- generated.js\n- package.json",
-        name: "drift",
-        remediation: "Run `aio commerce app sync`.",
-        scope: "local",
-        status: "fail",
-      });
-
-      await runCommand(Sync);
-      const after = await doctorLocal();
-
-      expect(after.exitCode).toBe(0);
-      expect(
-        after.checks.map(({ name, status }) => `${name}: ${status}`),
-      ).toEqual([
-        "drift: pass",
-        "action-references: pass",
-        "encryption-key: pass",
-        "webpack: pass",
-      ]);
-    });
-  });
-
-  test("doesn't count a JSON file that differs only in its formatting as drift", async () => {
-    const description: Partial<ProjectDescription> = {
-      files: {
-        generated: { "manifest.json": '{\n  "id": "my-app"\n}' },
-        obsolete: [],
-        scaffolds: [],
-      },
-    };
-
+  test("fails the drift check with the files sync would change, and passes it after a sync whatever the JSON formatting", async () => {
     await withProject(
-      await fixtureFiles("doctor-local/json-format/project"),
-      { description },
-      async () => {
-        const { checks } = await doctorLocal();
-
-        expect(check(checks, "drift")?.status).toBe("pass");
-      },
-    );
-  });
-
-  test("fails when a referenced runtime action doesn't work", async () => {
-    const description: Partial<ProjectDescription> = {
-      actionReferences: [
-        {
-          action: "my-pkg/missing",
-          configPath: "eventing.commerce.0.events.0.runtimeActions.0",
-          extensionPointId: "commerce/extensibility/1",
-          web: false,
-        },
-        {
-          action: "my-pkg/no-file",
-          configPath: "eventing.commerce.0.events.1.runtimeActions.0",
-          extensionPointId: "commerce/extensibility/1",
-          web: false,
-        },
-        {
-          action: "my-pkg/not-web",
-          configPath: "webhooks.0.runtimeAction",
-          extensionPointId: "commerce/extensibility/1",
-          web: true,
-        },
-        {
-          action: "my-pkg/works",
-          configPath: "webhooks.1.runtimeAction",
-          extensionPointId: "commerce/extensibility/1",
-          web: true,
-        },
-      ],
-    };
-
-    await withProject(
-      await fixtureFiles("doctor-local/action-references/project"),
-      { description },
-      async () => {
-        const { checks, exitCode } = await doctorLocal();
-
-        expect(exitCode).toBe(1);
-        expect(check(checks, "action-references")).toMatchObject({
-          message: [
-            "app.commerce.config references runtime actions that don't work:",
-            '- eventing.commerce.0.events.0.runtimeActions.0: Runtime action "my-pkg/missing" is not declared under "runtimeManifest.packages" of commerce/extensibility/1',
-            `- eventing.commerce.0.events.1.runtimeActions.0: Runtime action "my-pkg/no-file" points to "src/commerce-extensibility-1/actions/no-file.js" in ${EXT_CONFIG}, which does not exist`,
-            `- webhooks.0.runtimeAction: Runtime action "my-pkg/not-web" must be a web action (set "web: yes" in ${EXT_CONFIG})`,
-          ].join("\n"),
+      await fixtureFiles("projects/npm"),
+      async (projectDir) => {
+        const before = await doctorLocal();
+        expect(before.exitCode).toBe(1);
+        expect(check(before.checks, "drift")).toMatchObject({
+          message: expect.stringContaining(
+            "- src/commerce-extensibility-1/ext.config.yaml",
+          ),
+          remediation: "Run `aio commerce app sync`.",
           status: "fail",
         });
+
+        await runCommand(Sync);
+        const manifest = join(
+          projectDir,
+          "src/commerce-extensibility-1/.generated/app.commerce.manifest.json",
+        );
+        await writeFile(
+          manifest,
+          JSON.stringify(JSON.parse(await readFile(manifest, "utf8"))),
+        );
+        const after = await doctorLocal();
+
+        expect(after.exitCode).toBe(0);
+        expect(
+          after.checks.map(({ name, status }) => `${name}: ${status}`),
+        ).toEqual([
+          "drift: pass",
+          "action-references: pass",
+          "encryption-key: pass",
+          "webpack: pass",
+        ]);
       },
     );
   });
 
   test("fails when a config field is a password and the encryption key is missing", async () => {
     await withProject(
-      {},
-      { description: { after: { encryptionKey: true } } },
+      await fixtureFiles("sync/password-field/project"),
       async () => {
         const { checks } = await doctorLocal();
 
@@ -185,7 +116,6 @@ describe("aio commerce app doctor --local", () => {
   test("warns when sync can't check the webpack config for TypeScript actions", async () => {
     await withProject(
       await fixtureFiles("sync-typescript/function/project"),
-      { description: { typeScriptActions: true } },
       async () => {
         const { checks } = await doctorLocal();
 

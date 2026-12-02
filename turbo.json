@@ -24,7 +24,7 @@
     },
 
     "pack": {
-      "dependsOn": ["build"],
+      "dependsOn": ["build", "^pack"],
       "cache": false
     },
 

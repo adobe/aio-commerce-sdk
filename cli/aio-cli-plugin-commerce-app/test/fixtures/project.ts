@@ -18,9 +18,7 @@ import {
   withTempFiles,
 } from "@aio-commerce-sdk/scripting-utils/filesystem";
 
-import { installLibApp } from "#test/fixtures/lib-app";
-
-type LibAppOptions = Parameters<typeof installLibApp>[1];
+import { linkPackage } from "#test/fixtures/lib-app";
 
 /** The `test/fixtures` folder. */
 export const FIXTURES_DIR = new URL(".", import.meta.url).pathname;
@@ -55,17 +53,16 @@ export async function fixtureFiles(...folders: string[]) {
 
 /**
  * Runs `callback` in a temporary app project, the `projects/app` fixture with `files` over it,
- * with a fake lib-app installed.
+ * with the packed lib-app linked.
  */
 export async function withProject<T>(
   files: Record<string, string>,
-  libApp: LibAppOptions,
   callback: (projectDir: string) => Promise<T>,
 ) {
   return withTempFiles(
     { ...(await fixtureFiles("projects/app")), ...files },
     async (projectDir) => {
-      installLibApp(projectDir, libApp);
+      linkPackage(projectDir);
       return await withChdir(projectDir, () => callback(projectDir));
     },
   );

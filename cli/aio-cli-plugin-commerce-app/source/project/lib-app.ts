@@ -36,9 +36,6 @@ export const MINIMUM_LIB_APP_VERSION = "2.3.0";
 /** The lib-app versions `init` installs. */
 export const LIB_APP_INSTALL_RANGE = `^${MINIMUM_LIB_APP_VERSION}`;
 
-/** The lib-app versions whose project description this plugin reads: any with `./project` before the next major, prereleases included. */
-const SUPPORTED_LIB_APP_RANGE = "<3.0.0-0";
-
 /** Whether a lib-app version is older than the first one with the `./project` entry point, whose prereleases count. */
 export function isLibAppTooOld(version: string) {
   return !satisfies(version, `>=${MINIMUM_LIB_APP_VERSION}-0`, {
@@ -116,7 +113,7 @@ function findLibApp(root: string) {
 
 /**
  * Checks that the project at `root` has a lib-app the plugin can read, without loading it.
- * @throws A {@link CommandError} If lib-app is missing, older than `./project` or of a newer major.
+ * @throws A {@link CommandError} If lib-app is missing or older than `./project`.
  */
 export function requireUsableLibApp(root: string) {
   const found = findLibApp(root);
@@ -137,16 +134,6 @@ export function requireUsableLibApp(root: string) {
       },
       { cause: error },
     );
-  }
-
-  if (
-    !satisfies(version, SUPPORTED_LIB_APP_RANGE, { includePrerelease: true })
-  ) {
-    throw new CommandError({
-      code: "unsupported-lib-app",
-      hint: "This plugin reads @adobe/aio-commerce-lib-app 2.x. Update the plugin with `aio plugins update`.",
-      message: `The project's ${LIB_APP} ${version} is newer than this plugin supports.`,
-    });
   }
 
   return found;

@@ -1,6 +1,6 @@
 import { defineConfig } from "@adobe/aio-commerce-lib-app/config";
 
-const id: string = "my-app";
+export const id: string = "my-app";
 
 export default defineConfig({
   metadata: {

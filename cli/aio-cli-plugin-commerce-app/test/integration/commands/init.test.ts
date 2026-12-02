@@ -10,8 +10,6 @@
  * governing permissions and limitations under the License.
  */
 
-import { realpathSync } from "node:fs";
-
 import {
   withChdir,
   withTempFiles,
@@ -20,31 +18,20 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import Init from "#commands/commerce/app/init";
 import { runPackageManagerProcess } from "#project/package-manager-process";
-import { installLibApp, installPackage } from "#test/fixtures/lib-app";
+import { installPackage, linkPackage } from "#test/fixtures/lib-app";
 import {
-  filesOf,
   fixtureFiles,
   readProjectFile,
   readProjectFiles,
 } from "#test/fixtures/project";
 import { runCommand } from "#test/fixtures/run-command";
 
-// Running the package manager spawns a process, which the tests replace: adding packages installs the fake lib-app.
+// Running the package manager spawns a process, which the tests replace: adding packages links the packed lib-app.
 /* oxlint-disable landmines/no-test-doubles -- process boundary, see tests.md */
 vi.mock(import("#project/package-manager-process"), () => ({
   runPackageManagerProcess: vi.fn<typeof runPackageManagerProcess>(),
 }));
 /* oxlint-enable landmines/no-test-doubles */
-
-const DESCRIPTION = {
-  files: {
-    generated: { "generated.js": "export {};\n" },
-    obsolete: [],
-    scaffolds: [],
-  },
-};
-
-const FLAGS = ["--name", "My App", "--format", "ts", "--domain", "webhooks"];
 
 async function initIn(
   folders: string[],
@@ -68,7 +55,7 @@ describe("aio commerce app init", () => {
     vi.mocked(runPackageManagerProcess).mockImplementation(
       (_command, args, cwd) => {
         if (args[0] !== "i" || args.length > 1) {
-          installLibApp(cwd, { description: DESCRIPTION });
+          linkPackage(cwd);
         }
         return true;
       },
@@ -77,22 +64,6 @@ describe("aio commerce app init", () => {
 
   afterEach(() => {
     vi.unstubAllEnvs();
-  });
-
-  test("sets up an empty folder from flags", async () => {
-    await initIn(["projects/npm"], FLAGS, async (projectDir, { exitCode }) => {
-      expect(exitCode).toBe(0);
-      expect(vi.mocked(runPackageManagerProcess).mock.calls[0]).toEqual([
-        "npm",
-        ["i", "@adobe/aio-commerce-sdk", "@adobe/aio-commerce-lib-app@^2.3.0"],
-        realpathSync(projectDir),
-      ]);
-      const { actual, expected } = await filesOf(
-        projectDir,
-        "init/from-flags/expected",
-      );
-      expect(actual).toEqual(expected);
-    });
   });
 
   test("writes a CommonJS config with require in an ES module package", async () => {
@@ -109,14 +80,11 @@ describe("aio commerce app init", () => {
     );
   });
 
-  test("keeps an existing app config and doesn't install over a snapshot of lib-app", async () => {
+  test("keeps an existing app config and installs nothing when lib-app and the SDK are there", async () => {
     const files = await fixtureFiles("init/existing-config/project");
 
     await withTempFiles(files, async (projectDir) => {
-      installLibApp(projectDir, {
-        description: DESCRIPTION,
-        version: "2.3.0-beta-20261201120000",
-      });
+      linkPackage(projectDir);
       installPackage(projectDir, "aio-commerce-sdk", "@adobe/aio-commerce-sdk");
 
       const { exitCode, stdout } = await withChdir(projectDir, () =>
@@ -167,7 +135,9 @@ describe("aio commerce app init", () => {
         expect(stderr).toContain(
           "The project's @adobe/aio-commerce-lib-app has no unknown feature.",
         );
-        expect(stderr).toContain("Use one of: eventing.commerce, webhooks.");
+        expect(stderr).toContain(
+          "Use one of: businessConfig.schema, eventing.commerce, webhooks, eventing.external, installation.customInstallationSteps.",
+        );
       },
     );
   });

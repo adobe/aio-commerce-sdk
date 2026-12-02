@@ -1,9 +1,0 @@
-{
-  "name": "@adobe/aio-commerce-lib-app",
-  "version": "2.3.0",
-  "exports": {
-    "./config": "./config.cjs",
-    "./package.json": "./package.json",
-    "./project": "./project.cjs"
-  }
-}

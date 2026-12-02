@@ -17,9 +17,10 @@ import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 
 import { HttpResponse } from "msw";
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { beforeEach, describe, expect, inject, test, vi } from "vitest";
 
 import Info from "#commands/commerce/app/info";
+import Sync from "#commands/commerce/app/sync";
 import {
   camsRequests,
   extension,
@@ -31,9 +32,18 @@ import {
   serveAssociation,
   setupCamsTest,
 } from "#test/fixtures/cams";
-import { APP_CONFIG, installLibApp } from "#test/fixtures/lib-app";
+import { linkPackage } from "#test/fixtures/lib-app";
 import { FIXTURES_DIR } from "#test/fixtures/project";
 import { runCommand } from "#test/fixtures/run-command";
+
+import type { runPackageManagerProcess } from "#project/package-manager-process";
+
+// Running the package manager spawns a process, which the tests replace.
+/* oxlint-disable landmines/no-test-doubles -- process boundary, see tests.md */
+vi.mock(import("#project/package-manager-process"), () => ({
+  runPackageManagerProcess: vi.fn<typeof runPackageManagerProcess>(() => true),
+}));
+/* oxlint-enable landmines/no-test-doubles */
 
 const AIO_CLI_VERSION: string = createRequire(import.meta.url)(
   "@adobe/aio-cli/package.json",
@@ -48,41 +58,12 @@ const BIN_DIR = new URL("../../../node_modules/.bin", import.meta.url).pathname;
 // oxlint-disable-next-line landmines/no-flake-masking -- the real aio CLI takes seconds to start, more on a busy CI runner.
 describe("aio commerce app info", { timeout: 30_000 }, () => {
   beforeEach(async () => {
-    installLibApp(projectDir, {
-      config: {
-        ...APP_CONFIG,
-        eventing: {
-          commerce: [
-            {
-              events: [
-                { fields: [{ name: "id" }], name: "observer.customer_login" },
-                { fields: [], name: "observer.customer_logout" },
-              ],
-              provider: { label: "Provider" },
-            },
-          ],
-        },
-        webhooks: [
-          {
-            description: "A webhook.",
-            env: ["paas"],
-            label: "Webhook",
-            webhook: {
-              batch_name: "my_app",
-              hook_name: "my_hook",
-              method: "POST",
-              url: "https://example.com/webhook",
-              webhook_method: "plugin.method",
-              webhook_type: "after",
-            },
-          },
-        ],
-      },
-    });
+    linkPackage(projectDir);
     for (const folder of ["projects/npm", "info/project"]) {
       // biome-ignore lint/performance/noAwaitInLoops: The later folder overwrites the earlier one.
       await cp(join(FIXTURES_DIR, folder), projectDir, { recursive: true });
     }
+    await runCommand(Sync);
 
     // `info` runs the real `aio info` and `aio app info`. They read secrets from these variables,
     // and the user's aio plugins from the data folder, which the test leaves empty.
@@ -135,8 +116,7 @@ describe("aio commerce app info", { timeout: 30_000 }, () => {
         version: AIO_CLI_VERSION,
       },
       libraries: {
-        "@adobe/aio-commerce-lib-app": "2.3.0",
-        "@adobe/aio-commerce-lib-config": "1.9.0",
+        "@adobe/aio-commerce-lib-app": inject("libAppVersion"),
       },
       node: process.versions.node,
       packageManager: "npm",
@@ -151,7 +131,7 @@ describe("aio commerce app info", { timeout: 30_000 }, () => {
       counts: {
         "eventing.commerce": 1,
         "eventing.commerce[].events": 2,
-        "eventing.commerce[].events[].fields": 1,
+        "eventing.commerce[].events[].fields": 2,
         webhooks: 1,
       },
       domains: ["eventing", "webhooks"],
@@ -162,12 +142,16 @@ describe("aio commerce app info", { timeout: 30_000 }, () => {
           id: "commerce/extensibility/1",
           packages: [
             {
-              actions: [{ name: "installation", web: true }],
-              name: "app-management",
-            },
-            {
               actions: [{ name: "customer-login", web: false }],
               name: "events",
+            },
+            {
+              actions: [
+                { name: "app-config", web: true },
+                { name: "association", web: true },
+                { name: "installation", web: true },
+              ],
+              name: "app-management",
             },
           ],
         },

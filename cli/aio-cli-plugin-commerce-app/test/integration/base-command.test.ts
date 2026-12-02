@@ -20,7 +20,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import EncryptionDoctor from "#commands/commerce/app/config/encryption/doctor";
 import { FailingJsonCommand } from "#test/fixtures/failing-json-command";
-import { installLibApp } from "#test/fixtures/lib-app";
+import { linkPackage } from "#test/fixtures/lib-app";
 import { fixtureFiles } from "#test/fixtures/project";
 import { runCommand } from "#test/fixtures/run-command";
 
@@ -118,7 +118,7 @@ describe("BaseCommand", () => {
       await withTempFiles(
         await fixtureFiles("projects/app"),
         async (projectDir) => {
-          await installLibApp(projectDir);
+          linkPackage(projectDir);
           const result = await withChdir(projectDir, () =>
             runCommand(EncryptionDoctor, argv),
           );

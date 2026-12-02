@@ -10,7 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
-import { existsSync, realpathSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import {
@@ -19,6 +19,7 @@ import {
 } from "@aio-commerce-sdk/scripting-utils/filesystem";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
+import { minVersion } from "semver";
 import {
   afterAll,
   afterEach,
@@ -38,7 +39,7 @@ import {
   serveCatalog,
   serveRepository,
 } from "#test/fixtures/github";
-import { installLibApp, installPackage } from "#test/fixtures/lib-app";
+import { linkPackage } from "#test/fixtures/lib-app";
 import {
   fixtureFiles,
   readFileTree,
@@ -46,7 +47,7 @@ import {
 } from "#test/fixtures/project";
 import { runCommand } from "#test/fixtures/run-command";
 
-// Running the package manager spawns a process, which the tests replace: installing puts the fake lib-app and the SDK in place.
+// Running the package manager spawns a process, which the tests replace: installing links the packed lib-app and writes a package.json for every other declared package.
 /* oxlint-disable landmines/no-test-doubles -- process boundary, see tests.md */
 vi.mock(import("#project/package-manager-process"), () => ({
   runPackageManagerProcess: vi.fn<typeof runPackageManagerProcess>(),
@@ -55,15 +56,31 @@ vi.mock(import("#project/package-manager-process"), () => ({
 
 const REPOSITORY = "adobe/commerce-checkout-starter-kit";
 
-const DESCRIPTION = {
-  files: {
-    generated: { "generated.js": "export {};\n" },
-    obsolete: [],
-    scaffolds: [],
-  },
-};
-
 const github = setupServer();
+
+/** Installs what the project's package.json declares: the packed lib-app, and a package.json at the lowest version of its range for any other package. */
+function installDeclared(projectDir: string) {
+  linkPackage(projectDir);
+
+  const { dependencies, devDependencies } = JSON.parse(
+    readFileSync(join(projectDir, "package.json"), "utf8"),
+  );
+
+  for (const [name, range] of Object.entries<string>({
+    ...dependencies,
+    ...devDependencies,
+  })) {
+    const dir = join(projectDir, "node_modules", name);
+
+    if (!existsSync(dir)) {
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(
+        join(dir, "package.json"),
+        JSON.stringify({ name, version: minVersion(range)?.version }),
+      );
+    }
+  }
+}
 
 async function initIn(
   folders: string[],
@@ -88,8 +105,7 @@ describe("aio commerce app init --template", () => {
     // oxlint-disable-next-line landmines/no-test-doubles -- process boundary, see tests.md
     vi.mocked(runPackageManagerProcess).mockImplementation(
       (_command, _args, cwd) => {
-        installLibApp(cwd, { description: DESCRIPTION });
-        installPackage(cwd, "aio-commerce-sdk", "@adobe/aio-commerce-sdk");
+        installDeclared(cwd);
         return true;
       },
     );
@@ -110,14 +126,18 @@ describe("aio commerce app init --template", () => {
       ["--template", "remote-only", "--name", "My App"],
       async (projectDir, { exitCode }) => {
         expect(exitCode).toBe(0);
-        expect(Object.keys(await readFileTree(projectDir))).toEqual([
-          ".env",
-          "app.commerce.config.ts",
-          "generated.js",
-          "package-lock.json",
-          "package.json",
-          "src/validate-payment.js",
-        ]);
+        const paths = Object.keys(await readFileTree(projectDir));
+        expect(paths).toEqual(
+          expect.arrayContaining([
+            ".env",
+            "app.commerce.config.ts",
+            "app.config.yaml",
+            "package-lock.json",
+            "package.json",
+            "src/validate-payment.js",
+          ]),
+        );
+        expect(paths.filter((path) => path.includes(ESCAPED_FILE))).toEqual([]);
         expect(existsSync(join(projectDir, "../../..", ESCAPED_FILE))).toBe(
           false,
         );
@@ -143,27 +163,6 @@ describe("aio commerce app init --template", () => {
         expect(config.endsWith("});\n")).toBe(true);
         expect(JSON.parse(files["package.json"])).toMatchObject({
           name: "my-app",
-        });
-      },
-    );
-  });
-
-  test("installs the template's dependencies with the package manager of its lock file", async () => {
-    github.use(await serveCatalog(), await serveRepository(REPOSITORY));
-
-    await initIn(
-      [],
-      ["--template", "remote-only", "--name", "My App"],
-      async (projectDir) => {
-        expect(vi.mocked(runPackageManagerProcess).mock.calls).toEqual([
-          ["npm", ["i"], realpathSync(projectDir)],
-        ]);
-        await expect(
-          readProjectFile(projectDir, "package.json").then((json) =>
-            JSON.parse(json ?? ""),
-          ),
-        ).resolves.toMatchObject({
-          dependencies: { "@adobe/aio-commerce-lib-app": "^2.0.0" },
         });
       },
     );

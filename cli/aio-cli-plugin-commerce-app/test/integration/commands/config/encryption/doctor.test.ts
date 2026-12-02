@@ -17,7 +17,7 @@ import {
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import EncryptionDoctor from "#commands/commerce/app/config/encryption/doctor";
-import { installLibApp } from "#test/fixtures/lib-app";
+import { linkPackage } from "#test/fixtures/lib-app";
 import { fixtureFiles } from "#test/fixtures/project";
 import { runCommand } from "#test/fixtures/run-command";
 
@@ -37,7 +37,7 @@ describe("aio commerce app config encryption doctor", () => {
     await withTempFiles(
       await fixtureFiles("projects/app", "encryption/valid-key"),
       async (projectDir) => {
-        await installLibApp(projectDir);
+        linkPackage(projectDir);
         const result = await withChdir(projectDir, () =>
           runCommand(EncryptionDoctor),
         );
@@ -76,7 +76,7 @@ describe("aio commerce app config encryption doctor", () => {
     await withTempFiles(
       await fixtureFiles("projects/app", folder),
       async (projectDir) => {
-        await installLibApp(projectDir);
+        linkPackage(projectDir);
         const result = await withChdir(projectDir, () =>
           runCommand(EncryptionDoctor),
         );

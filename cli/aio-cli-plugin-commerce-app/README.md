@@ -6,7 +6,7 @@ An oclif plugin for the `aio` CLI that owns the `aio commerce app` commands. The
 
 Every command except `init` runs in an app project: the nearest folder, from the working directory up, that has an `app.commerce.config` file. It reads that folder's `.aio` and `.env` files, so it works from any subfolder of the project.
 
-The commands that read the project use the project's own `@adobe/aio-commerce-lib-app`, so the files they write match the library version the app runs with. `sync`, `doctor`, `init` and the hooks need a 2.x version with the `./project` entry point, which 2.3.0 adds, prereleases included; the `config encryption` commands work with any version, through the `@adobe/aio-commerce-lib-config` that lib-app installed.
+The commands that read the project use the project's own `@adobe/aio-commerce-lib-app`, so the files they write match the library version the app runs with. `sync`, `doctor`, `init` and the hooks need a version with the `./project` entry point, which 2.3.0 adds; the `config encryption` commands work with any version, through the `@adobe/aio-commerce-lib-config` that lib-app installed.
 
 | Command | What it does |
 | --- | --- |
@@ -109,7 +109,6 @@ A failed command prints its message and a hint to stderr. A command with `--json
 | `not-in-project` | 1 | No folder from the working directory up has an `app.commerce.config` file. |
 | `lib-app-not-installed` | 1 | The project has no `@adobe/aio-commerce-lib-app`. |
 | `lib-app-too-old` | 1 | The project's `@adobe/aio-commerce-lib-app` has no `./project` entry point. Update lib-app; the hint names the minimum version. |
-| `unsupported-lib-app` | 1 | The project's `@adobe/aio-commerce-lib-app` is of a newer major than this plugin reads. Update the plugin. |
 | `invalid-app-config` | 1 | lib-app can't read or validate `app.commerce.config`. The hint lists the issues. |
 | `invalid-project-file` | 1 | A file that `sync` edits is not valid YAML or JSON. |
 | `invalid-extension-point-entry` | 1 | `app.config.yaml` has an entry for an extension point the app needs that is not only `$include` of its `ext.config.yaml`, such as settings declared inline or an include of another file. `sync` changes nothing. |

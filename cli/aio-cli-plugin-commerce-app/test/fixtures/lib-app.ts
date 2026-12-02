@@ -10,24 +10,18 @@
  * governing permissions and limitations under the License.
  */
 
-import { cpSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { cpSync, existsSync, mkdirSync, symlinkSync } from "node:fs";
+import { dirname, join } from "node:path";
+
+import { inject } from "vitest";
+
+import { LIB_APP } from "#project/lib-app";
 
 import type { ProjectDescription } from "@adobe/aio-commerce-lib-app/project";
 
 const PACKAGES_DIR = new URL("packages/", import.meta.url).pathname;
 
-/** The app config the fake lib-app reads from any project. */
-export const APP_CONFIG = {
-  metadata: {
-    description: "An app.",
-    displayName: "My App",
-    id: "my-app",
-    version: "1.0.0",
-  },
-};
-
-/** A description with nothing to do. */
+/** A project description with nothing to do. */
 export const EMPTY_DESCRIPTION: ProjectDescription = {
   actionReferences: [],
   after: { encryptionKey: false },
@@ -38,25 +32,18 @@ export const EMPTY_DESCRIPTION: ProjectDescription = {
   typeScriptActions: false,
 };
 
-type FakeLibAppOptions = {
-  /** The version in its `package.json`. */
-  version?: string;
+/**
+ * Links a package that the global setup installed, the packed lib-app or one of its dependencies,
+ * into the project's `node_modules`, synchronously as the package manager process it stands in for.
+ */
+export function linkPackage(projectDir: string, name = LIB_APP) {
+  const link = join(projectDir, "node_modules", name);
 
-  /** Whether it has the `./project` entry point. */
-  project?: boolean;
-
-  /** What `describeProject` returns. */
-  description?: Partial<ProjectDescription>;
-
-  /** The message of the validation error that reading the app config throws. */
-  invalidConfig?: string;
-
-  /** What reading the app config returns, instead of {@link APP_CONFIG}. */
-  config?: object;
-
-  /** Whether the app config module has named exports. */
-  hasNamedExports?: boolean;
-};
+  if (!existsSync(link)) {
+    mkdirSync(dirname(link), { recursive: true });
+    symlinkSync(join(inject("installDir"), name), link, "junction");
+  }
+}
 
 /** Copies the package of `test/fixtures/packages/<name>` into the project's `node_modules/<target>`. */
 export function installPackage(
@@ -64,49 +51,7 @@ export function installPackage(
   name: string,
   target = name,
 ) {
-  const dir = join(projectDir, "node_modules", target);
-  cpSync(join(PACKAGES_DIR, name), dir, { recursive: true });
-  return dir;
-}
-
-/**
- * Installs a fake `@adobe/aio-commerce-lib-app`, and the `@adobe/aio-commerce-lib-config` it
- * depends on, in the project's `node_modules`. The plugin loads both from the project, as it loads
- * whatever version the project installed. The fake reads what the test chose from its
- * `options.json`. It writes synchronously, as a package manager process that the tests replace
- * would.
- */
-export function installLibApp(
-  projectDir: string,
-  options: FakeLibAppOptions = {},
-) {
-  const { project = true, version = "2.3.0" } = options;
-  const libApp = installPackage(
-    projectDir,
-    "aio-commerce-lib-app",
-    "@adobe/aio-commerce-lib-app",
-  );
-  installPackage(
-    projectDir,
-    "aio-commerce-lib-config",
-    "@adobe/aio-commerce-lib-config",
-  );
-
-  const packageJsonPath = join(libApp, "package.json");
-  const packageJson = JSON.parse(readFileSync(packageJsonPath, "utf8"));
-  packageJson.version = version;
-  if (!project) {
-    packageJson.exports["./project"] = undefined;
-  }
-  writeFileSync(packageJsonPath, JSON.stringify(packageJson));
-
-  writeFileSync(
-    join(libApp, "options.json"),
-    JSON.stringify({
-      config: options.config ?? APP_CONFIG,
-      description: { ...EMPTY_DESCRIPTION, ...options.description },
-      hasNamedExports: options.hasNamedExports ?? false,
-      invalidConfig: options.invalidConfig,
-    }),
-  );
+  cpSync(join(PACKAGES_DIR, name), join(projectDir, "node_modules", target), {
+    recursive: true,
+  });
 }
