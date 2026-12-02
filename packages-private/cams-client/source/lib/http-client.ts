@@ -63,16 +63,12 @@ export type CamsHttpClientParams = {
   fetchOptions?: Options;
 };
 
-/** Header that carries the organization the request is made for. */
-const ORG_HEADER = "x-org-id";
-
-/** Headers that carry the Commerce instance the request is made for. */
-const COMMERCE_URL_HEADER = "x-ac-url";
-const COMMERCE_ENV_HEADER = "x-ac-env";
-
 /**
  * Builds a before request hook that sets the user token as a bearer token, the IMS organization
  * id of the project and, when there is one, the Commerce instance.
+ *
+ * @param auth - The user token and the organization.
+ * @param commerceInstance - The Commerce instance the requests act on, if any.
  *
  * @throws A {@link CamsClientError} If the token cannot be read.
  */
@@ -86,11 +82,11 @@ function buildAuthHook(auth: CamsAuth, commerceInstance?: CommerceInstance) {
     }
 
     request.headers.set("Authorization", `Bearer ${token}`);
-    request.headers.set(ORG_HEADER, auth.orgId);
+    request.headers.set("x-org-id", auth.orgId);
 
     if (commerceInstance) {
-      request.headers.set(COMMERCE_URL_HEADER, commerceInstance.baseUrl);
-      request.headers.set(COMMERCE_ENV_HEADER, commerceInstance.env);
+      request.headers.set("x-ac-url", commerceInstance.baseUrl);
+      request.headers.set("x-ac-env", commerceInstance.env);
     }
   };
 }
@@ -99,6 +95,8 @@ function buildAuthHook(auth: CamsAuth, commerceInstance?: CommerceInstance) {
  * Tells ky not to retry a failure that cannot pass: a token that cannot be read, or an answer whose
  * `retryable` flag is `false`. ky retries the other answers when their status is one of
  * {@link RETRYABLE_STATUSES}.
+ *
+ * @param state - The failure of the last attempt.
  */
 async function shouldRetry({
   error,
@@ -113,8 +111,8 @@ async function shouldRetry({
     return undefined;
   }
 
+  // ky decides about a retry before `send` reads the answer, so the flag is read here as well.
   const { body } = await readErrorAnswer(error.response);
-
   return body.retryable === false ? false : undefined;
 }
 
@@ -136,14 +134,16 @@ export class CamsHttpClient {
    */
   public constructor(params: CamsHttpClientParams) {
     const { auth, config, fetchOptions } = params;
-    const created = ky.create({
-      hooks: { beforeRequest: [buildAuthHook(auth, config?.commerceInstance)] },
-      prefixUrl: config?.baseUrl ?? PROD_CAMS_URL,
-      retry: { shouldRetry, statusCodes: RETRYABLE_STATUSES },
-      timeout: CAMS_REQUEST_TIMEOUT_MS,
-    });
-
-    const client = fetchOptions ? created.extend(fetchOptions) : created;
+    const client = ky
+      .create({
+        hooks: {
+          beforeRequest: [buildAuthHook(auth, config?.commerceInstance)],
+        },
+        prefixUrl: config?.baseUrl ?? PROD_CAMS_URL,
+        retry: { shouldRetry, statusCodes: RETRYABLE_STATUSES },
+        timeout: CAMS_REQUEST_TIMEOUT_MS,
+      })
+      .extend(fetchOptions ?? {});
 
     this.get = client.get.bind(client);
     this.post = client.post.bind(client);

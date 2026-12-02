@@ -21,17 +21,6 @@ const PROBLEM_CONTENT_TYPE = "application/problem+json";
 export const RETRYABLE_STATUSES = [408, 425, 429, 500, 502, 503, 504];
 
 /**
- * Tells whether the same request can succeed later: the `retryable` flag of the answer when it has
- * one, otherwise whether its status is one of {@link RETRYABLE_STATUSES}.
- */
-export function isRetryableAnswer(
-  status: number,
-  retryable: boolean | undefined,
-) {
-  return retryable ?? RETRYABLE_STATUSES.includes(status);
-}
-
-/**
  * Who refused a request: `service` for a problem of CAMS itself, answered as
  * `application/problem+json`, and `app` for an error of the app that CAMS passed through as
  * `application/json`.
@@ -58,6 +47,11 @@ export type ErrorAnswer = {
   origin: CamsErrorOrigin | undefined;
   code: string | undefined;
   message: string;
+
+  /**
+   * The `retryable` flag of the answer when it has one, otherwise whether its status is one of
+   * {@link RETRYABLE_STATUSES}.
+   */
   retryable: boolean;
 
   /**
@@ -66,7 +60,11 @@ export type ErrorAnswer = {
   body: v.InferOutput<typeof ErrorBodySchema>;
 };
 
-/** Reads the error answer of a response with an error status. */
+/**
+ * Reads the error answer of a response with an error status.
+ *
+ * @param response - The response, which stays readable: its body is read from a clone.
+ */
 export async function readErrorAnswer(
   response: Response,
 ): Promise<ErrorAnswer> {
@@ -95,7 +93,7 @@ export async function readErrorAnswer(
     code,
     message: json ? (message ?? detail ?? "") : text,
     origin,
-    retryable: isRetryableAnswer(response.status, retryable),
+    retryable: retryable ?? RETRYABLE_STATUSES.includes(response.status),
     status: response.status,
   };
 }

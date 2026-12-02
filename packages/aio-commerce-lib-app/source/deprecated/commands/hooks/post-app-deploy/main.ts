@@ -10,7 +10,8 @@
  * governing permissions and limitations under the License.
  */
 
-import { CamsConflictError } from "@aio-commerce-sdk/cams-client";
+import { HTTP_CONFLICT } from "@adobe/aio-commerce-lib-core/responses";
+import { CamsClientError } from "@aio-commerce-sdk/cams-client";
 import {
   getTempLogPath,
   spawnDetached,
@@ -83,7 +84,7 @@ async function planUpgrade(client: CamsInstanceApiClient, extensionId: string) {
   try {
     preview = await client.previewUpgrade({ extensionId });
   } catch (error) {
-    if (error instanceof CamsConflictError) {
+    if (error instanceof CamsClientError && error.status === HTTP_CONFLICT) {
       throw new Error(`The upgrade was not planned: ${error.message}`, {
         cause: error,
       });
@@ -121,7 +122,7 @@ async function startUpgrade(
   try {
     started = await client.startUpgrade({ extensionId, planId: plan.id });
   } catch (error) {
-    if (error instanceof CamsConflictError) {
+    if (error instanceof CamsClientError && error.status === HTTP_CONFLICT) {
       throw new Error(`The upgrade was not started: ${error.message}`, {
         cause: error,
       });

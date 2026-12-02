@@ -14,12 +14,7 @@ import { nonEmptyStringValueSchema } from "@aio-commerce-sdk/common-utils/valibo
 import * as v from "valibot";
 
 /** The statuses a lifecycle run and each of its steps can have. */
-export const RUN_STATUSES = [
-  "pending",
-  "in-progress",
-  "succeeded",
-  "failed",
-] as const;
+const RUN_STATUSES = ["pending", "in-progress", "succeeded", "failed"] as const;
 
 /** The lifecycle operations a plan or a run can carry out. */
 export const LIFECYCLE_OPERATIONS = [

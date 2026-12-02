@@ -46,26 +46,21 @@ import {
 import { getWorkspaceExtension } from "#api/workspaces/endpoints";
 import { CamsHttpClient } from "#lib/http-client";
 
-import type {
-  CamsHttpClientConfig,
-  CamsHttpClientParams,
-  CommerceInstance,
-} from "#lib/http-client";
+import type { Options } from "ky";
+import type { CamsAuth, CommerceInstance } from "#lib/http-client";
 
 /** The parameters to build a CAMS API client for the workspace operations. */
-export type CamsWorkspaceApiClientParams = Omit<
-  CamsHttpClientParams,
-  "config"
-> & {
-  config?: Omit<CamsHttpClientConfig, "commerceInstance">;
+export type CamsWorkspaceApiClientParams = {
+  auth: CamsAuth;
+  config?: { baseUrl?: string };
+  fetchOptions?: Options;
 };
 
 /** The parameters to build a CAMS API client for the operations on a Commerce instance. */
-export type CamsInstanceApiClientParams = Omit<
-  CamsHttpClientParams,
-  "config"
-> & {
-  config: CamsHttpClientConfig & { commerceInstance: CommerceInstance };
+export type CamsInstanceApiClientParams = {
+  auth: CamsAuth;
+  config: { baseUrl?: string; commerceInstance: CommerceInstance };
+  fetchOptions?: Options;
 };
 
 /**

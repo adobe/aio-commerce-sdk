@@ -10,23 +10,28 @@
  * governing permissions and limitations under the License.
  */
 
-import {
-  ADMIN_UI_MASS_ACTION_ENTITIES,
-  ADMIN_UI_VIEW_BUTTON_ENTITIES,
-} from "#config/schema/admin-ui";
+import { hasAdminUiView } from "#config/schema/admin-ui";
 
+import { installationAction } from "./actions";
 import {
   BACKEND_UI_V2_EXTENSION_POINT_ID,
   CONFIGURATION_EXTENSION_POINT_ID,
   EXTENSIBILITY_EXTENSION_POINT_ID,
   extConfigPath,
   GENERATED_ACTIONS_DIR,
+  generatedActionPath,
   PACKAGE_NAME,
 } from "./paths";
 import { adminUiReferences } from "./references";
+import {
+  APP_CONFIG_ACTION_TEMPLATE,
+  ASSOCIATION_ACTION_TEMPLATE,
+  CONFIG_ACTION_TEMPLATE,
+  SCOPE_TREE_ACTION_TEMPLATE,
+} from "./templates";
 
 import type { AdminUi } from "#config/schema/admin-ui";
-import type { ExtensionPointId } from "./paths";
+import type { CommerceAppConfigOutputModel } from "#config/schema/app";
 import type { ActionNeeds, ExtensionNeeds, ObsoleteInput } from "./types";
 
 /** The hook commands of the deprecated `aio-commerce-lib-app` binary. */
@@ -54,13 +59,16 @@ type ActionOptions = {
   timeout?: number;
 };
 
+/** A generated runtime action: what its `ext.config.yaml` entry needs, and its file content. */
+type GeneratedAction = { needs: ActionNeeds; content: string };
+
 /**
  * Hook commands for an extension point.
  *
- * @param id - The extension point.
- * @param hooks - The App Builder hooks it needs.
+ * @param id - The extension point id, such as `commerce/extensibility/1`.
+ * @param hooks - The App Builder hooks it needs, such as `pre-app-build`.
  */
-function hookCommands(id: ExtensionPointId, hooks: string[]) {
+function hookCommands(id: string, hooks: string[]) {
   return Object.fromEntries(
     hooks.map((hook) => [
       hook,
@@ -72,29 +80,40 @@ function hookCommands(id: ExtensionPointId, hooks: string[]) {
 /**
  * A generated runtime action.
  *
- * @param name - The action name.
- * @param options - What the action needs.
+ * @param name - The action name, which names its file.
+ * @param content - The content of its file.
+ * @param options - What the action needs besides the defaults.
  */
-function action(name: string, options: ActionOptions = {}): ActionNeeds {
-  return {
-    annotations: {
-      final: true,
-      "require-adobe-auth": true,
-      ...(options.imsCredentials === true && {
-        "include-ims-credentials": true,
-      }),
-    },
+function action(
+  name: string,
+  content: string,
+  {
+    encryptionKey = false,
+    imsCredentials = false,
+    timeout,
+  }: ActionOptions = {},
+): GeneratedAction {
+  const needs: ActionNeeds = {
+    annotations: { final: true, "require-adobe-auth": true },
     defaults: { runtime: "nodejs:26" },
     function: `${GENERATED_ACTIONS_DIR}/${name}.js`,
-    inputs:
-      options.encryptionKey === true
-        ? { [ENCRYPTION_KEY_INPUT]: `$${ENCRYPTION_KEY_INPUT}` }
-        : {},
-    ...(options.timeout !== undefined && {
-      limits: { timeout: options.timeout },
-    }),
+    inputs: {},
     web: "yes",
   };
+
+  if (imsCredentials) {
+    needs.annotations["include-ims-credentials"] = true;
+  }
+
+  if (encryptionKey) {
+    needs.inputs[ENCRYPTION_KEY_INPUT] = `$${ENCRYPTION_KEY_INPUT}`;
+  }
+
+  if (timeout !== undefined) {
+    needs.limits = { timeout };
+  }
+
+  return { content, needs };
 }
 
 /**
@@ -117,18 +136,26 @@ function obsoleteInputs(actions: Record<string, ActionNeeds>) {
 }
 
 /**
- * An extension point that holds generated actions.
+ * An extension point that holds generated actions, and the files of those actions by path.
  *
- * @param id - The extension point.
- * @param hooks - The App Builder hooks it needs.
- * @param actions - The generated actions by name.
+ * @param id - The extension point id, such as `commerce/extensibility/1`.
+ * @param hooks - The App Builder hooks it needs, such as `pre-app-build`.
+ * @param generatedActions - The generated actions by name.
  */
 function actionsExtension(
-  id: ExtensionPointId,
+  id: string,
   hooks: string[],
-  actions: Record<string, ActionNeeds>,
-): ExtensionNeeds {
-  return {
+  generatedActions: Record<string, GeneratedAction>,
+) {
+  const actions: Record<string, ActionNeeds> = {};
+  const files: Record<string, string> = {};
+
+  for (const [name, { content, needs }] of Object.entries(generatedActions)) {
+    actions[name] = needs;
+    files[generatedActionPath(id, name)] = content;
+  }
+
+  const extension: ExtensionNeeds = {
     extConfigPath: extConfigPath(id),
     extensionPointId: id,
     hooks: hookCommands(id, hooks),
@@ -145,22 +172,30 @@ function actionsExtension(
       (name) => `${PACKAGE_NAME}/${name}`,
     ),
   };
+
+  return { extension, files };
 }
 
 /**
  * The extensibility extension point, which every app needs for app management.
  *
+ * @param config - The app config, whose custom installation steps the installation action loads.
  * @param needsEncryptionKey - Whether the installation action needs the encryption key of the
  * business config, which it does when the config has password fields.
  */
-export function extensibilityExtension(needsEncryptionKey: boolean) {
+export function extensibilityExtension(
+  config: CommerceAppConfigOutputModel,
+  needsEncryptionKey: boolean,
+) {
   return actionsExtension(
     EXTENSIBILITY_EXTENSION_POINT_ID,
     ["pre-app-build", "post-app-deploy"],
     {
-      "app-config": action("app-config"),
-      association: action("association", { imsCredentials: true }),
-      installation: action("installation", {
+      "app-config": action("app-config", APP_CONFIG_ACTION_TEMPLATE),
+      association: action("association", ASSOCIATION_ACTION_TEMPLATE, {
+        imsCredentials: true,
+      }),
+      installation: action("installation", installationAction(config), {
         encryptionKey: needsEncryptionKey,
         imsCredentials: true,
         timeout: 600_000,
@@ -172,61 +207,36 @@ export function extensibilityExtension(needsEncryptionKey: boolean) {
 /** The configuration extension point, which serves the business configuration. */
 export function configurationExtension() {
   return actionsExtension(CONFIGURATION_EXTENSION_POINT_ID, ["pre-app-build"], {
-    config: action("config", { encryptionKey: true }),
-    "scope-tree": action("scope-tree"),
+    config: action("config", CONFIG_ACTION_TEMPLATE, { encryptionKey: true }),
+    "scope-tree": action("scope-tree", SCOPE_TREE_ACTION_TEMPLATE),
   });
-}
-
-/**
- * Whether the Admin UI config needs a web view: a menu, a replaced native page, or a view-type
- * button or mass action.
- *
- * @param adminUi - The Admin UI config.
- */
-export function hasAdminUiView(adminUi: AdminUi) {
-  if (
-    adminUi.menu !== undefined ||
-    (adminUi.nativeUi?.replacedPages.length ?? 0) > 0
-  ) {
-    return true;
-  }
-
-  const entries = [
-    ...ADMIN_UI_VIEW_BUTTON_ENTITIES.flatMap(
-      (key) => adminUi[key]?.viewButtons ?? [],
-    ),
-    ...ADMIN_UI_MASS_ACTION_ENTITIES.flatMap(
-      (key) => adminUi[key]?.massActions ?? [],
-    ),
-  ];
-
-  return entries.some((entry) => entry.type === "view");
 }
 
 /**
  * The Admin UI extension point.
  *
- * @param adminUi - The Admin UI config.
- * @param hasView - Whether the Admin UI config needs a web view.
+ * @param adminUi - The Admin UI config, whose worker entries name the actions.
  */
-export function backendUiExtension(
-  adminUi: AdminUi,
-  hasView: boolean,
-): ExtensionNeeds {
+export function backendUiExtension(adminUi: AdminUi) {
   const id = BACKEND_UI_V2_EXTENSION_POINT_ID;
-
-  return {
+  const extension: ExtensionNeeds = {
     extConfigPath: extConfigPath(id),
     extensionPointId: id,
     hooks: hookCommands(id, ["pre-app-build", "pre-app-dev", "pre-app-run"]),
     obsoleteInputs: [],
     packages: {},
-    view: hasView ? ["index.html"] : [],
-    ...(hasView && { web: "web-src" }),
+    view: [],
     workerProcess: [
       ...new Set(
         adminUiReferences(adminUi).map((reference) => reference.action),
       ),
     ],
   };
+
+  if (hasAdminUiView(adminUi)) {
+    extension.view = ["index.html"];
+    extension.web = "web-src";
+  }
+
+  return extension;
 }

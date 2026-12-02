@@ -11,10 +11,7 @@
  */
 
 import { CommerceSdkValidationError } from "@adobe/aio-commerce-lib-core/error";
-import {
-  CamsClientError,
-  CamsConflictError,
-} from "@aio-commerce-sdk/cams-client";
+import { CamsClientError } from "@aio-commerce-sdk/cams-client";
 import { consola } from "consola";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
@@ -31,7 +28,7 @@ vi.mock("consola", () => ({
 const REQUEST = { method: "POST", path: "/v1/extensions/ext-1/upgrades/plan" };
 
 function conflict() {
-  return new CamsConflictError("Refused", {
+  return new CamsClientError("Refused", {
     code: "in-progress",
     request: REQUEST,
     status: 409,

@@ -17,7 +17,7 @@ import { InProgressRefusalSchema } from "#lib/refusals";
 import { ExtensionParamsSchema } from "#lib/schema";
 
 /** The statuses an extension can have. */
-export const EXTENSION_STATUSES = [
+const EXTENSION_STATUSES = [
   "ASSOCIATED",
   "INSTALLING",
   "PARTIALLY_INSTALLED",
@@ -98,16 +98,18 @@ export const ExtensionSchema = v.object({
 /** The extensions on a Commerce instance. */
 export const ExtensionListSchema = v.array(ExtensionSchema);
 
-/** The outcomes of a refresh of the scope tree of an app. */
+/** The outcomes of a refresh of the scope tree that the scope sync route answers. */
+const SCOPE_SYNC_ROUTE_OUTCOMES = ["REFRESHED", "STALE"] as const;
+
+/** The outcomes of a refresh of the scope tree that an association reports. */
 export const SCOPE_SYNC_OUTCOMES = [
-  "REFRESHED",
-  "STALE",
+  ...SCOPE_SYNC_ROUTE_OUTCOMES,
   "FAILED",
   "UNKNOWN",
 ] as const;
 
 export const ScopeSyncSchema = v.object({
-  outcome: v.picklist(["REFRESHED", "STALE"]),
+  outcome: v.picklist(SCOPE_SYNC_ROUTE_OUTCOMES),
   scopes: v.array(v.unknown()),
 });
 

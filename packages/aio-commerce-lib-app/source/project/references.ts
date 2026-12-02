@@ -32,7 +32,7 @@ type Reference = { action: string; configPath: string };
  * The runtime actions of the worker entries in an `adminUi` config: the grid columns, then the
  * worker mass actions, then the worker view buttons.
  *
- * @param adminUi - The Admin UI config.
+ * @param adminUi - The Admin UI config, whose worker entries reference the actions.
  */
 export function adminUiReferences(adminUi: AdminUi) {
   const references: Reference[] = [];
@@ -80,7 +80,7 @@ export function adminUiReferences(adminUi: AdminUi) {
 /**
  * The runtime actions the config references, with the extension point that must declare each one.
  *
- * @param config - The app config.
+ * @param config - The app config, whose events, webhooks and Admin UI reference the actions.
  */
 export function actionReferences(
   config: CommerceAppConfigOutputModel,

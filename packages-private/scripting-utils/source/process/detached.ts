@@ -20,8 +20,7 @@ import { LIVENESS_FD_ENV, OWNER_PID_ENV } from "./liveness";
 import type { ChildProcess } from "node:child_process";
 import type { Socket } from "node:net";
 
-// The log can hold details of the project and its login.
-/** File mode of the log: owner read and write only. */
+// Owner only: the log can hold project and login details.
 const LOG_MODE = 0o600;
 
 /**

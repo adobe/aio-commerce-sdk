@@ -14,45 +14,27 @@ import { isTypeScriptConfig } from "#config/lib/parser";
 import { hasBackendUiV2Components } from "#config/schema/admin-ui";
 import { hasBusinessConfigSchema } from "#config/schema/business-configuration";
 
-import { actionContent } from "./actions";
 import { appConfigFiles } from "./app-config";
 import {
   backendUiExtension,
   configurationExtension,
   extensibilityExtension,
-  hasAdminUiView,
   OBSOLETE_HOOK_COMMANDS,
 } from "./extensions";
-import { generatedActionPath } from "./paths";
+import { APP_CONFIG_IMPORT_ALIAS, RUNTIME_APP_CONFIG_PATH } from "./paths";
 import { actionReferences } from "./references";
 import { TYPESCRIPT_PACKAGE, TYPESCRIPT_SCAFFOLD } from "./typescript";
 import { WEB_SRC_IMPORT_ALIAS, webSrcScaffolds } from "./web-src";
 
 import type { CommerceAppConfigOutputModel } from "#config/schema/app";
 import type {
+  AfterSync,
   ConfigSource,
   ExtensionNeeds,
   PackageNeeds,
   ProjectDescription,
+  Scaffold,
 } from "./types";
-
-/**
- * The generated action files of an extension point.
- *
- * @param extension - The extension point.
- * @param config - The app config.
- */
-function actionFiles(
-  extension: ExtensionNeeds,
-  config: CommerceAppConfigOutputModel,
-) {
-  return Object.values(extension.packages).flatMap(({ actions }) =>
-    Object.keys(actions).map((name): [string, string] => [
-      generatedActionPath(extension.extensionPointId, name),
-      actionContent(name, config),
-    ]),
-  );
-}
 
 /**
  * Describes what a project needs to work with this version of lib-app: the files lib-app owns, the
@@ -79,46 +61,62 @@ export function describeProject(
 ): ProjectDescription {
   const typeScript = isTypeScriptConfig(source.path);
   const businessConfigSchema = hasBusinessConfigSchema(config);
-  const backendUi = hasBackendUiV2Components(config);
-  const hasView = backendUi && hasAdminUiView(config.adminUi);
-  const { after, generated, imports, obsolete } = appConfigFiles(
+  const backendUi = hasBackendUiV2Components(config)
+    ? backendUiExtension(config.adminUi)
+    : undefined;
+  const encryptionKey =
+    businessConfigSchema &&
+    config.businessConfig.schema.some((field) => field.type === "password");
+  const { bundleAppConfig, generated, obsolete } = appConfigFiles(
     config,
     source,
   );
 
-  const extensions = [
-    ...(backendUi ? [backendUiExtension(config.adminUi, hasView)] : []),
-    ...(businessConfigSchema ? [configurationExtension()] : []),
-    extensibilityExtension(after.encryptionKey),
-  ];
+  const extensions: ExtensionNeeds[] = [];
+  const scaffolds: Scaffold[] = [];
+  const imports = { [APP_CONFIG_IMPORT_ALIAS]: `./${RUNTIME_APP_CONFIG_PATH}` };
 
-  const packageNeeds: PackageNeeds = {
-    ...(typeScript && TYPESCRIPT_PACKAGE),
-    dependencies: businessConfigSchema
-      ? { "@adobe/aio-commerce-lib-config": __LIB_CONFIG_RANGE__ }
-      : {},
-    imports: { ...imports, ...(hasView && WEB_SRC_IMPORT_ALIAS) },
-  };
+  if (backendUi) {
+    extensions.push(backendUi);
+  }
+
+  if (businessConfigSchema) {
+    const configuration = configurationExtension();
+    extensions.push(configuration.extension);
+    Object.assign(generated, configuration.files);
+  }
+
+  const extensibility = extensibilityExtension(config, encryptionKey);
+  extensions.push(extensibility.extension);
+  Object.assign(generated, extensibility.files);
+
+  const packageNeeds: PackageNeeds = {};
+  const after: AfterSync = { encryptionKey };
+
+  if (typeScript) {
+    Object.assign(packageNeeds, TYPESCRIPT_PACKAGE);
+    scaffolds.push(TYPESCRIPT_SCAFFOLD);
+  }
+
+  if (backendUi?.web !== undefined) {
+    Object.assign(imports, WEB_SRC_IMPORT_ALIAS);
+    scaffolds.push(...webSrcScaffolds(config.metadata.displayName, typeScript));
+  }
+
+  if (bundleAppConfig) {
+    after.bundleAppConfig = bundleAppConfig;
+  }
+
+  packageNeeds.dependencies = businessConfigSchema
+    ? { "@adobe/aio-commerce-lib-config": __LIB_CONFIG_RANGE__ }
+    : {};
+  packageNeeds.imports = imports;
 
   return {
     actionReferences: actionReferences(config),
     after,
     extensions,
-    files: {
-      generated: {
-        ...generated,
-        ...Object.fromEntries(
-          extensions.flatMap((extension) => actionFiles(extension, config)),
-        ),
-      },
-      obsolete,
-      scaffolds: [
-        ...(typeScript ? [TYPESCRIPT_SCAFFOLD] : []),
-        ...(hasView
-          ? webSrcScaffolds(config.metadata.displayName, typeScript)
-          : []),
-      ],
-    },
+    files: { generated, obsolete, scaffolds },
     obsoleteHookCommands: OBSOLETE_HOOK_COMMANDS,
     package: packageNeeds,
     typeScriptActions: typeScript,

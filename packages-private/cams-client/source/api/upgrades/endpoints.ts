@@ -13,7 +13,6 @@
 import { HTTP_NO_CONTENT } from "@adobe/aio-commerce-lib-core/responses";
 import { parseOrThrow } from "@aio-commerce-sdk/runtime-utils/valibot";
 
-import { extensionPath } from "#lib/paths";
 import { readRefusal } from "#lib/refusals";
 import { readBody, send } from "#lib/response";
 import { createRunEndpoints } from "#lib/runs";
@@ -40,17 +39,12 @@ import type {
 } from "#lib/schema";
 import type { UpgradePreviewOutcome, UpgradeStartOutcome } from "./schema";
 
-/** The path of the upgrades of an extension, relative to the base URL. */
-function upgradesPath(extensionId: string) {
-  return `${extensionPath(extensionId)}/upgrades`;
-}
-
 /**
  * Asks the app of an extension for an upgrade plan. CAMS records that an upgrade is available.
  *
- * @param httpClient - The {@link CamsHttpClient} to use to make the request.
+ * @param httpClient - The client the request goes through, with the user's token and organization.
  * @param params - The extension to plan the upgrade for.
- * @param fetchOptions - The {@link Options} to use to make the request.
+ * @param fetchOptions - The ky options of this request only, such as a `signal`.
  *
  * @returns The plan with its validation, or why there is none: for example `already-current` when
  * the app is up to date, or `upgrade-conflict` while an upgrade runs.
@@ -64,7 +58,10 @@ export async function previewUpgrade(
 ): Promise<UpgradePreviewOutcome> {
   const { extensionId } = parseOrThrow(ExtensionParamsSchema, params);
   return await send(
-    httpClient.post(`${upgradesPath(extensionId)}/preview`, fetchOptions),
+    httpClient.post(
+      `v1/extensions/${encodeURIComponent(extensionId)}/upgrades/preview`,
+      fetchOptions,
+    ),
     async (response) => ({
       kind: "planned" as const,
       preview: await readBody(PlanPreviewSchema, response),
@@ -76,9 +73,9 @@ export async function previewUpgrade(
 /**
  * Starts the planned upgrade.
  *
- * @param httpClient - The {@link CamsHttpClient} to use to make the request.
+ * @param httpClient - The client the request goes through, with the user's token and organization.
  * @param params - The extension and the plan to start.
- * @param fetchOptions - The {@link Options} to use to make the request.
+ * @param fetchOptions - The ky options of this request only, such as a `signal`.
  *
  * @returns The new run, or why it did not start: for example `stale-plan` when the plan is no longer
  * the pending one, or `in-progress` with the open run.
@@ -96,10 +93,13 @@ export async function startUpgrade(
   );
 
   return await send(
-    httpClient.post(upgradesPath(extensionId), {
-      ...fetchOptions,
-      json: { planId },
-    }),
+    httpClient.post(
+      `v1/extensions/${encodeURIComponent(extensionId)}/upgrades`,
+      {
+        ...fetchOptions,
+        json: { planId },
+      },
+    ),
     async (response) => ({
       kind: "started" as const,
       run: await readBody(RunStatusSchema, response),
@@ -108,23 +108,17 @@ export async function startUpgrade(
   );
 }
 
-const upgradeRuns = createRunEndpoints(upgradesPath);
-
-/** Syncs an upgrade run once. */
+const upgradeRuns = createRunEndpoints("upgrades");
 export const syncUpgradeRun = upgradeRuns.syncRun;
-
-/** Follows an upgrade run until it succeeds or fails. */
 export const followUpgradeRun = upgradeRuns.followRun;
-
-/** Reads an upgrade run without changing anything. */
 export const getUpgradeRun = upgradeRuns.getRun;
 
 /**
  * Reads the latest upgrade run without changing anything. Runs of another operation do not count.
  *
- * @param httpClient - The {@link CamsHttpClient} to use to make the request.
+ * @param httpClient - The client the request goes through, with the user's token and organization.
  * @param params - The extension to read the latest run of.
- * @param fetchOptions - The {@link Options} to use to make the request.
+ * @param fetchOptions - The ky options of this request only, such as a `signal`.
  *
  * @returns The run, or `null` when there is none.
  * @throws A {@link CommerceSdkValidationError} If the parameters are in the wrong format.
@@ -137,7 +131,10 @@ export async function getLatestUpgradeRun(
 ): Promise<RunStatus | null> {
   const { extensionId } = parseOrThrow(ExtensionParamsSchema, params);
   return await send(
-    httpClient.get(upgradesPath(extensionId), fetchOptions),
+    httpClient.get(
+      `v1/extensions/${encodeURIComponent(extensionId)}/upgrades`,
+      fetchOptions,
+    ),
     async (response) =>
       response.status === HTTP_NO_CONTENT
         ? null

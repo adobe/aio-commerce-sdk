@@ -15,23 +15,20 @@ import {
   HTTP_OK,
 } from "@adobe/aio-commerce-lib-core/responses";
 import { parseOrThrow } from "@aio-commerce-sdk/common-utils/valibot";
-import * as v from "valibot";
 
 import { ExtensionSchema } from "#api/extensions/schema";
-import { extensionPath } from "#lib/paths";
 import { readRefusal } from "#lib/refusals";
-import { parseBody, readBody, send } from "#lib/response";
+import { readBody, send } from "#lib/response";
 import { createRunEndpoints } from "#lib/runs";
 import {
   ExtensionParamsSchema,
-  PlanPreviewSchema,
   RunStatusSchema,
   StartParamsSchema,
-  ValidationSchema,
 } from "#lib/schema";
 
 import {
   InstallationPreviewRefusalSchema,
+  InstallationPreviewSchema,
   InstallationRunSchema,
   InstallationStartRefusalSchema,
 } from "./schema";
@@ -46,17 +43,12 @@ import type {
   InstallationStartOutcome,
 } from "./schema";
 
-/** The path of the installation of an extension, relative to the base URL. */
-function installationPath(extensionId: string) {
-  return `${extensionPath(extensionId)}/installation`;
-}
-
 /**
  * Asks the app of an extension for an installation plan, without changing anything.
  *
- * @param httpClient - The {@link CamsHttpClient} to use to make the request.
+ * @param httpClient - The client the request goes through, with the user's token and organization.
  * @param params - The extension to plan the installation for.
- * @param fetchOptions - The {@link Options} to use to make the request.
+ * @param fetchOptions - The ky options of this request only, such as a `signal`.
  *
  * @returns The plan with its validation, or why there is none: `validated` with the validation of
  * an app without lifecycle plans, `no-plan` when the app validates nothing either, or a refusal, for
@@ -72,17 +64,22 @@ export async function previewInstallation(
 ): Promise<InstallationPreviewOutcome> {
   const { extensionId } = parseOrThrow(ExtensionParamsSchema, params);
   return await send(
-    httpClient.post(`${installationPath(extensionId)}/preview`, fetchOptions),
+    httpClient.post(
+      `v1/extensions/${encodeURIComponent(extensionId)}/installation/preview`,
+      fetchOptions,
+    ),
     async (response): Promise<InstallationPreviewOutcome> => {
       if (response.status === HTTP_NO_CONTENT) {
         return { kind: "no-plan" };
       }
 
-      // A body with a plan that does not match the schema is an error, not a validation.
-      const body = await readBody(v.looseObject({}), response);
-      return "plan" in body
-        ? { kind: "planned", preview: parseBody(PlanPreviewSchema, body) }
-        : { kind: "validated", validation: parseBody(ValidationSchema, body) };
+      const { plan, ...validation } = await readBody(
+        InstallationPreviewSchema,
+        response,
+      );
+      return plan === undefined
+        ? { kind: "validated", validation }
+        : { kind: "planned", preview: { ...validation, plan } };
     },
     (answer) => readRefusal(answer, InstallationPreviewRefusalSchema),
   );
@@ -91,9 +88,9 @@ export async function previewInstallation(
 /**
  * Starts the installation with the plan, or without one for an app without lifecycle plans.
  *
- * @param httpClient - The {@link CamsHttpClient} to use to make the request.
+ * @param httpClient - The client the request goes through, with the user's token and organization.
  * @param params - The extension and the plan to start.
- * @param fetchOptions - The {@link Options} to use to make the request.
+ * @param fetchOptions - The ky options of this request only, such as a `signal`.
  *
  * @returns The new run, `installed` with the extension when a start without a plan had nothing to
  * run, or why it did not start: for example `stale-plan` when the plan is no longer the pending one,
@@ -108,10 +105,13 @@ export async function startInstallation(
 ): Promise<InstallationStartOutcome> {
   const { extensionId, planId } = parseOrThrow(StartParamsSchema, params);
   return await send(
-    httpClient.post(installationPath(extensionId), {
-      ...fetchOptions,
-      ...(planId !== undefined && { json: { planId } }),
-    }),
+    httpClient.post(
+      `v1/extensions/${encodeURIComponent(extensionId)}/installation`,
+      {
+        ...fetchOptions,
+        json: planId === undefined ? undefined : { planId },
+      },
+    ),
     async (response): Promise<InstallationStartOutcome> => {
       if (planId !== undefined) {
         return {
@@ -134,13 +134,7 @@ export async function startInstallation(
   );
 }
 
-const installationRuns = createRunEndpoints(installationPath);
-
-/** Syncs an installation run once. */
+const installationRuns = createRunEndpoints("installation");
 export const syncInstallationRun = installationRuns.syncRun;
-
-/** Follows an installation run until it succeeds or fails. */
 export const followInstallationRun = installationRuns.followRun;
-
-/** Reads an installation run without changing anything. */
 export const getInstallationRun = installationRuns.getRun;

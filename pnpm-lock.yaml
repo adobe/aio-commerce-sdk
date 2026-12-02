@@ -602,6 +602,9 @@ importers:
         specifier: 'catalog:'
         version: 2.9.1
     devDependencies:
+      '@adobe/aio-commerce-lib-core':
+        specifier: workspace:*
+        version: link:../../packages/aio-commerce-lib-core
       '@aio-commerce-sdk/config-typedoc':
         specifier: workspace:*
         version: link:../../configs/typedoc

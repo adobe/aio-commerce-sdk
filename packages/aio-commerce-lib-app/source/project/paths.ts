@@ -16,11 +16,6 @@ export const EXTENSIBILITY_EXTENSION_POINT_ID = "commerce/extensibility/1";
 export const CONFIGURATION_EXTENSION_POINT_ID = "commerce/configuration/1";
 export const BACKEND_UI_V2_EXTENSION_POINT_ID = "commerce/backend-ui/2";
 
-export type ExtensionPointId =
-  | typeof EXTENSIBILITY_EXTENSION_POINT_ID
-  | typeof CONFIGURATION_EXTENSION_POINT_ID
-  | typeof BACKEND_UI_V2_EXTENSION_POINT_ID;
-
 /** The runtime package of every action lib-app generates. */
 export const PACKAGE_NAME = "app-management";
 
@@ -44,7 +39,7 @@ export function importSpecifier(fromDir: string, path: string) {
 /**
  * The folder of an extension point, relative to the project root.
  *
- * @param id - The extension point id.
+ * @param id - The extension point id, such as `commerce/extensibility/1`.
  */
 export function extensionFolder(id: string) {
   return `src/${id.replaceAll("/", "-")}`;
@@ -53,26 +48,26 @@ export function extensionFolder(id: string) {
 /**
  * The `ext.config.yaml` of an extension point, relative to the project root.
  *
- * @param id - The extension point id.
+ * @param id - The extension point id, such as `commerce/extensibility/1`.
  */
-export function extConfigPath(id: ExtensionPointId) {
+export function extConfigPath(id: string) {
   return `${extensionFolder(id)}/ext.config.yaml`;
 }
 
 /**
  * A generated file of an extension point, relative to the project root.
  *
- * @param id - The extension point id.
+ * @param id - The extension point id, such as `commerce/extensibility/1`.
  * @param path - The file, relative to the extension point's `.generated` folder.
  */
-export function generatedPath(id: ExtensionPointId, path: string) {
+export function generatedPath(id: string, path: string) {
   return posix.join(extensionFolder(id), ".generated", path);
 }
 
 /**
  * A generated action file, relative to the project root.
  *
- * @param id - The extension point id.
+ * @param id - The extension point id, such as `commerce/extensibility/1`.
  * @param action - The action name.
  */
 export function generatedActionPath(id: string, action: string) {

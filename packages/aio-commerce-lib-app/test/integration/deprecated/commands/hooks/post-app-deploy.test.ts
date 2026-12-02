@@ -13,7 +13,7 @@
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { CamsConflictError } from "@aio-commerce-sdk/cams-client";
+import { CamsClientError } from "@aio-commerce-sdk/cams-client";
 import { consola } from "consola";
 import { HttpResponse, http } from "msw";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
@@ -674,7 +674,8 @@ describe("post-app-deploy hook", () => {
 
       expect(others).toEqual([]);
       expect(logged.message).toContain("The upgrade was not planned");
-      expect(logged.cause).toBeInstanceOf(CamsConflictError);
+      expect(logged.cause).toBeInstanceOf(CamsClientError);
+      expect(logged.cause).toMatchObject({ status: 409 });
     });
 
     test("prints the details of the call that could not read the run", async () => {

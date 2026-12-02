@@ -16,7 +16,6 @@ import {
 } from "@adobe/aio-commerce-lib-core/responses";
 import { parseOrThrow } from "@aio-commerce-sdk/common-utils/valibot";
 
-import { extensionPath } from "#lib/paths";
 import { readRefusal } from "#lib/refusals";
 import { readBody, send } from "#lib/response";
 import { createRunEndpoints } from "#lib/runs";
@@ -44,17 +43,12 @@ import type {
   UninstallationStartOutcome,
 } from "./schema";
 
-/** The path of the uninstallation of an extension, relative to the base URL. */
-function uninstallationPath(extensionId: string) {
-  return `${extensionPath(extensionId)}/uninstallation`;
-}
-
 /**
  * Asks the app of an extension for an uninstallation plan, without changing anything.
  *
- * @param httpClient - The {@link CamsHttpClient} to use to make the request.
+ * @param httpClient - The client the request goes through, with the user's token and organization.
  * @param params - The extension to plan the uninstallation for.
- * @param fetchOptions - The {@link Options} to use to make the request.
+ * @param fetchOptions - The ky options of this request only, such as a `signal`.
  *
  * @returns The plan with its validation, `no-plan` when the uninstallation needs none, or why there
  * is no plan: for example `plan-blocked` with the blocking issues.
@@ -68,7 +62,10 @@ export async function previewUninstallation(
 ): Promise<UninstallationPreviewOutcome> {
   const { extensionId } = parseOrThrow(ExtensionParamsSchema, params);
   return await send(
-    httpClient.post(`${uninstallationPath(extensionId)}/preview`, fetchOptions),
+    httpClient.post(
+      `v1/extensions/${encodeURIComponent(extensionId)}/uninstallation/preview`,
+      fetchOptions,
+    ),
     async (response): Promise<UninstallationPreviewOutcome> =>
       response.status === HTTP_NO_CONTENT
         ? { kind: "no-plan" }
@@ -84,9 +81,9 @@ export async function previewUninstallation(
  * Starts the uninstallation with the plan, or without one when the preview returned `no-plan`. It
  * never unassociates the extension.
  *
- * @param httpClient - The {@link CamsHttpClient} to use to make the request.
+ * @param httpClient - The client the request goes through, with the user's token and organization.
  * @param params - The extension and the plan to start.
- * @param fetchOptions - The {@link Options} to use to make the request.
+ * @param fetchOptions - The ky options of this request only, such as a `signal`.
  *
  * @returns The new run, `uninstalled` with the extension when a start without a plan had nothing to
  * run, or why it did not start: for example `stale-plan` when the plan is no longer the pending one,
@@ -102,10 +99,13 @@ export async function startUninstallation(
 ): Promise<UninstallationStartOutcome> {
   const { extensionId, planId } = parseOrThrow(StartParamsSchema, params);
   return await send(
-    httpClient.post(uninstallationPath(extensionId), {
-      ...fetchOptions,
-      ...(planId !== undefined && { json: { planId } }),
-    }),
+    httpClient.post(
+      `v1/extensions/${encodeURIComponent(extensionId)}/uninstallation`,
+      {
+        ...fetchOptions,
+        json: planId === undefined ? undefined : { planId },
+      },
+    ),
     async (response): Promise<UninstallationStartOutcome> => {
       if (planId !== undefined) {
         return {
@@ -132,13 +132,7 @@ export async function startUninstallation(
   );
 }
 
-const uninstallationRuns = createRunEndpoints(uninstallationPath);
-
-/** Syncs an uninstallation run once. */
+const uninstallationRuns = createRunEndpoints("uninstallation");
 export const syncUninstallationRun = uninstallationRuns.syncRun;
-
-/** Follows an uninstallation run until it succeeds or fails. */
 export const followUninstallationRun = uninstallationRuns.followRun;
-
-/** Reads an uninstallation run without changing anything. */
 export const getUninstallationRun = uninstallationRuns.getRun;

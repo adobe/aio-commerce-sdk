@@ -10,12 +10,11 @@
  * governing permissions and limitations under the License.
  */
 
-import { existsSync } from "node:fs";
-import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { CommerceSdkValidationError } from "@adobe/aio-commerce-lib-core/error";
 import { parseOrThrow } from "@aio-commerce-sdk/common-utils/valibot";
+import { readOptionalFile } from "@aio-commerce-sdk/scripting-utils/filesystem";
 import {
   COMMAND_SEPARATOR,
   getProjectRootDirectory,
@@ -57,22 +56,22 @@ const ExtConfigHooksSchema = v.nullish(
  * @param projectRoot - Resolved project root.
  */
 async function isManagedByPlugin(projectRoot: string) {
-  const paths = [
-    BACKEND_UI_V2_EXTENSION_POINT_ID,
-    CONFIGURATION_EXTENSION_POINT_ID,
-    EXTENSIBILITY_EXTENSION_POINT_ID,
-  ]
-    .map((id) => join(projectRoot, getExtConfigPath(id)))
-    .filter((path) => existsSync(path));
-
   const extConfigs = await Promise.all(
-    paths.map(async (path) =>
-      parseOrThrow(
-        ExtConfigHooksSchema,
-        parse(await readFile(path, "utf-8")),
-        `Invalid hooks in ${path}`,
-      ),
-    ),
+    [
+      BACKEND_UI_V2_EXTENSION_POINT_ID,
+      CONFIGURATION_EXTENSION_POINT_ID,
+      EXTENSIBILITY_EXTENSION_POINT_ID,
+    ].map(async (id) => {
+      const path = join(projectRoot, getExtConfigPath(id));
+      const contents = await readOptionalFile(path);
+      return contents === undefined
+        ? undefined
+        : parseOrThrow(
+            ExtConfigHooksSchema,
+            parse(contents),
+            `Invalid hooks in ${path}`,
+          );
+    }),
   );
 
   return extConfigs.some((extConfig) =>
@@ -164,7 +163,6 @@ export async function exec() {
     }
 
     const appManifest = await loadAppManifest(projectRoot);
-
     await run(appManifest, projectRoot);
   } catch (error) {
     if (error instanceof CommerceSdkValidationError) {

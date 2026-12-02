@@ -49,6 +49,7 @@
     "yaml": "catalog:"
   },
   "devDependencies": {
+    "@adobe/aio-commerce-lib-core": "workspace:*",
     "@aio-commerce-sdk/config-typedoc": "workspace:*",
     "@aio-commerce-sdk/config-typescript": "workspace:*",
     "@aio-commerce-sdk/config-vitest": "workspace:*",

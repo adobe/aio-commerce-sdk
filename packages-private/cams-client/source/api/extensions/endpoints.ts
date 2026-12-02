@@ -13,7 +13,6 @@
 import { HTTP_NO_CONTENT } from "@adobe/aio-commerce-lib-core/responses";
 import { parseOrThrow } from "@aio-commerce-sdk/common-utils/valibot";
 
-import { extensionPath } from "#lib/paths";
 import { readRefusal } from "#lib/refusals";
 import { readBody, send } from "#lib/response";
 import { ExtensionParamsSchema } from "#lib/schema";
@@ -44,8 +43,8 @@ import type {
 /**
  * Lists the extensions on the Commerce instance of the HTTP client.
  *
- * @param httpClient - The {@link CamsHttpClient} to use to make the request.
- * @param fetchOptions - The {@link Options} to use to make the request.
+ * @param httpClient - The client the request goes through, with the user's token and organization.
+ * @param fetchOptions - The ky options of this request only, such as a `signal`.
  *
  * @throws A {@link CamsClientError} If the request fails.
  */
@@ -61,9 +60,9 @@ export async function getAllExtensions(
 /**
  * Gets an extension by its id.
  *
- * @param httpClient - The {@link CamsHttpClient} to use to make the request.
+ * @param httpClient - The client the request goes through, with the user's token and organization.
  * @param params - The extension to get.
- * @param fetchOptions - The {@link Options} to use to make the request.
+ * @param fetchOptions - The ky options of this request only, such as a `signal`.
  *
  * @throws A {@link CommerceSdkValidationError} If the parameters are in the wrong format.
  * @throws A {@link CamsClientError} If the request fails.
@@ -75,7 +74,10 @@ export async function getExtensionById(
 ): Promise<Extension> {
   const { extensionId } = parseOrThrow(ExtensionParamsSchema, params);
   return await send(
-    httpClient.get(extensionPath(extensionId), fetchOptions),
+    httpClient.get(
+      `v1/extensions/${encodeURIComponent(extensionId)}`,
+      fetchOptions,
+    ),
     (response) => readBody(ExtensionSchema, response),
   );
 }
@@ -83,9 +85,9 @@ export async function getExtensionById(
 /**
  * Updates the given fields of an extension.
  *
- * @param httpClient - The {@link CamsHttpClient} to use to make the request.
+ * @param httpClient - The client the request goes through, with the user's token and organization.
  * @param params - The extension, the fields to change and, optionally, the version to change.
- * @param fetchOptions - The {@link Options} to use to make the request.
+ * @param fetchOptions - The ky options of this request only, such as a `signal`.
  *
  * @returns The updated extension, or `stale-config` when the version to change is not the current
  * one.
@@ -109,7 +111,7 @@ export async function updateExtension(
   }
 
   return await send(
-    httpClient.patch(extensionPath(extensionId), {
+    httpClient.patch(`v1/extensions/${encodeURIComponent(extensionId)}`, {
       ...fetchOptions,
       headers,
       json: fields,
@@ -125,9 +127,9 @@ export async function updateExtension(
 /**
  * Unassociates an extension that is not installed. It never uninstalls the app.
  *
- * @param httpClient - The {@link CamsHttpClient} to use to make the request.
+ * @param httpClient - The client the request goes through, with the user's token and organization.
  * @param params - The extension to unassociate.
- * @param fetchOptions - The {@link Options} to use to make the request.
+ * @param fetchOptions - The ky options of this request only, such as a `signal`.
  *
  * @returns The unassociated extension with the cleanup result, `already-unassociated`, or why it was
  * not unassociated: `uninstall-required` while the app is installed, or `in-progress` while a run is
@@ -142,7 +144,10 @@ export async function deleteExtension(
 ): Promise<ExtensionDeletionOutcome> {
   const { extensionId } = parseOrThrow(ExtensionParamsSchema, params);
   return await send(
-    httpClient.delete(extensionPath(extensionId), fetchOptions),
+    httpClient.delete(
+      `v1/extensions/${encodeURIComponent(extensionId)}`,
+      fetchOptions,
+    ),
     async (response) =>
       response.status === HTTP_NO_CONTENT
         ? { kind: "already-unassociated" as const }
@@ -157,9 +162,9 @@ export async function deleteExtension(
 /**
  * Asks the app of an extension to refresh its scope tree from the Commerce instance.
  *
- * @param httpClient - The {@link CamsHttpClient} to use to make the request.
+ * @param httpClient - The client the request goes through, with the user's token and organization.
  * @param params - The extension to refresh the scopes of.
- * @param fetchOptions - The {@link Options} to use to make the request.
+ * @param fetchOptions - The ky options of this request only, such as a `signal`.
  *
  * @returns The outcome of the refresh and the scope tree.
  * @throws A {@link CommerceSdkValidationError} If the parameters are in the wrong format.
@@ -172,7 +177,10 @@ export async function syncExtensionScopes(
 ): Promise<ScopeSync> {
   const { extensionId } = parseOrThrow(ExtensionParamsSchema, params);
   return await send(
-    httpClient.post(`${extensionPath(extensionId)}/scopes/sync`, fetchOptions),
+    httpClient.post(
+      `v1/extensions/${encodeURIComponent(extensionId)}/scopes/sync`,
+      fetchOptions,
+    ),
     (response) => readBody(ScopeSyncSchema, response),
   );
 }

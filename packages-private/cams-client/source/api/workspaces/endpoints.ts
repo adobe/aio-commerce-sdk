@@ -26,9 +26,9 @@ import type { WorkspaceExtension, WorkspaceParams } from "./schema";
  * Gets the extension associated with a workspace. CAMS also lists the workspace's unassociated
  * extensions for a while, which this skips.
  *
- * @param httpClient - The {@link CamsHttpClient} to use to make the request.
+ * @param httpClient - The client the request goes through, with the user's token and organization.
  * @param params - The workspace to look the extension up by.
- * @param fetchOptions - The {@link Options} to use to make the request.
+ * @param fetchOptions - The ky options of this request only, such as a `signal`.
  *
  * @returns The extension, or `null` when the workspace is not associated.
  * @throws A {@link CommerceSdkValidationError} If the parameters are in the wrong format.

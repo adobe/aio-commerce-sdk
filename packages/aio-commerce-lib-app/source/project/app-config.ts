@@ -19,7 +19,6 @@ import { isTypeScriptConfig } from "#config/lib/parser";
 import { hasBusinessConfigSchema } from "#config/schema/business-configuration";
 
 import {
-  APP_CONFIG_IMPORT_ALIAS,
   CONFIG_SCHEMA_PATH,
   importSpecifier,
   MANIFEST_PATH,
@@ -28,13 +27,6 @@ import {
 
 import type { CommerceAppConfigOutputModel } from "#config/schema/app";
 import type { AfterSync, ConfigSource } from "./types";
-
-type AppConfigFiles = {
-  after: AfterSync;
-  generated: Record<string, string>;
-  obsolete: string[];
-  imports: Record<string, string>;
-};
 
 /**
  * An ESM module that re-exports an app config file.
@@ -74,54 +66,45 @@ function passthroughModule(configPath: string) {
 
 /**
  * The runtime config module the generated actions import, the app manifest and the business config
- * schema.
+ * schema: the files to write and remove, and the bundle that builds the runtime config module of a
+ * TypeScript config with named exports or a dynamic schema.
  *
- * @param config - The app config.
+ * @param config - The app config, written as the manifest when JSON can hold it.
  * @param source - Where the app config comes from.
  */
 export function appConfigFiles(
   config: CommerceAppConfigOutputModel,
   source: ConfigSource,
-): AppConfigFiles {
+) {
   // A config with values that JSON can't hold must be imported as the config module itself.
   const isDynamic =
     hasBusinessConfigSchema(config) &&
     hasDynamicSchema(config.businessConfig.schema);
   const usesConfigModule = isDynamic || source.hasNamedExports;
-
-  const files: AppConfigFiles = {
-    after: { encryptionKey: false },
-    generated: {},
-    imports: { [APP_CONFIG_IMPORT_ALIAS]: `./${RUNTIME_APP_CONFIG_PATH}` },
-    obsolete: [],
-  };
+  const generated: Record<string, string> = {};
+  const obsolete: string[] = [];
+  let bundleAppConfig: AfterSync["bundleAppConfig"];
 
   if (!usesConfigModule) {
-    files.generated[MANIFEST_PATH] = stringify(config, null, 2);
-    files.generated[RUNTIME_APP_CONFIG_PATH] = passthroughModule(MANIFEST_PATH);
+    generated[MANIFEST_PATH] = stringify(config, null, 2);
+    generated[RUNTIME_APP_CONFIG_PATH] = passthroughModule(MANIFEST_PATH);
   } else if (isTypeScriptConfig(source.path)) {
-    files.obsolete.push(MANIFEST_PATH);
-    files.after.bundleAppConfig = {
-      entry: source.path,
-      outfile: RUNTIME_APP_CONFIG_PATH,
-    };
+    obsolete.push(MANIFEST_PATH);
+    bundleAppConfig = { entry: source.path, outfile: RUNTIME_APP_CONFIG_PATH };
   } else {
-    files.obsolete.push(MANIFEST_PATH);
-    files.generated[RUNTIME_APP_CONFIG_PATH] = passthroughModule(source.path);
+    obsolete.push(MANIFEST_PATH);
+    generated[RUNTIME_APP_CONFIG_PATH] = passthroughModule(source.path);
   }
 
-  if (hasBusinessConfigSchema(config)) {
-    const { schema } = config.businessConfig;
-    files.after.encryptionKey = schema.some(
-      (field) => field.type === "password",
+  if (isDynamic) {
+    obsolete.push(CONFIG_SCHEMA_PATH);
+  } else if (hasBusinessConfigSchema(config)) {
+    generated[CONFIG_SCHEMA_PATH] = stringify(
+      config.businessConfig.schema,
+      null,
+      2,
     );
-
-    if (isDynamic) {
-      files.obsolete.push(CONFIG_SCHEMA_PATH);
-    } else {
-      files.generated[CONFIG_SCHEMA_PATH] = stringify(schema, null, 2);
-    }
   }
 
-  return files;
+  return { bundleAppConfig, generated, obsolete };
 }

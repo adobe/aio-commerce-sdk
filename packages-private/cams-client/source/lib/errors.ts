@@ -11,7 +11,6 @@
  */
 
 import { CommerceSdkErrorBase } from "@adobe/aio-commerce-lib-core/error";
-import { HTTP_CONFLICT } from "@adobe/aio-commerce-lib-core/responses";
 
 import type { CommerceSdkErrorBaseOptions } from "@adobe/aio-commerce-lib-core/error";
 import type { HTTPError } from "ky";
@@ -90,15 +89,6 @@ export class CamsClientError extends CommerceSdkErrorBase {
 }
 
 /**
- * Thrown when CAMS refuses a request with a 409 that is not an outcome of the call. Its `code` tells
- * why.
- */
-export class CamsConflictError extends CamsClientError {
-  public static override readonly [CommerceSdkErrorBase.brandKey]: symbol =
-    Symbol.for("@adobe/aio-commerce-sdk/CamsConflictError");
-}
-
-/**
  * Builds the error for an answer with an error status.
  *
  * @param error - The error ky threw for the answer.
@@ -111,7 +101,7 @@ export function toCamsResponseError(error: HTTPError, answer: ErrorAnswer) {
     answer.message ||
     `The Commerce App Management Service answered with HTTP ${answered}`;
 
-  const options = {
+  return new CamsClientError(message, {
     cause: error,
     code: answer.code,
     origin: answer.origin,
@@ -121,11 +111,5 @@ export function toCamsResponseError(error: HTTPError, answer: ErrorAnswer) {
     },
     retryable: answer.retryable,
     status,
-  };
-
-  if (status === HTTP_CONFLICT) {
-    return new CamsConflictError(message, options);
-  }
-
-  return new CamsClientError(message, options);
+  });
 }

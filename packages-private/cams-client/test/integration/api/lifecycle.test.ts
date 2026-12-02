@@ -13,7 +13,7 @@
 import { HttpResponse } from "msw";
 import { describe, expect, test, vi } from "vitest";
 
-import { CamsClientError, CamsConflictError } from "#lib/errors";
+import { CamsClientError } from "#lib/errors";
 import {
   appError,
   createInstanceClient,
@@ -330,7 +330,8 @@ describe("syncing a run", () => {
 
     await expect(client.syncUpgradeRun(RUN_IDS)).rejects.toMatchObject({
       code: "attempt-not-open",
-      constructor: CamsConflictError,
+      constructor: CamsClientError,
+      status: 409,
     });
   });
 

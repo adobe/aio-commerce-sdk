@@ -15,7 +15,7 @@ import { TimeoutError } from "ky";
 import { delay, HttpResponse } from "msw";
 import { describe, expect, test, vi } from "vitest";
 
-import { CamsClientError, CamsConflictError } from "#lib/errors";
+import { CamsClientError } from "#lib/errors";
 import {
   appError,
   createInstanceClient,
@@ -93,9 +93,10 @@ describe("a call of the API client", () => {
 
     const error = await failureOf(client.previewUpgrade(PARAMS));
 
-    expect(error).toBeInstanceOf(CamsConflictError);
+    expect(error).toBeInstanceOf(CamsClientError);
     expect(error).toMatchObject({
       code: "unreadable-state",
+      status: 409,
       message: "Unreadable",
       origin: "app",
     });
@@ -112,7 +113,6 @@ describe("a call of the API client", () => {
     const error = await failureOf(client.previewUpgrade(PARAMS));
 
     expect(error).toBeInstanceOf(CamsClientError);
-    expect(error).not.toBeInstanceOf(CamsConflictError);
     expect(error).toMatchObject({
       code: "commerce-access-denied",
       message: "No access to the instance.",

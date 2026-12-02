@@ -709,6 +709,30 @@ export function hasBackendUiV2Components<T extends AnyCommerceAppConfig>(
 }
 
 /**
+ * Whether the Admin UI config needs a web view: a menu, a replaced native page, or a view-type
+ * button or mass action.
+ */
+export function hasAdminUiView(adminUi: AdminUi) {
+  if (
+    adminUi.menu !== undefined ||
+    (adminUi.nativeUi?.replacedPages.length ?? 0) > 0
+  ) {
+    return true;
+  }
+
+  const entries = [
+    ...ADMIN_UI_VIEW_BUTTON_ENTITIES.flatMap(
+      (key) => adminUi[key]?.viewButtons ?? [],
+    ),
+    ...ADMIN_UI_MASS_ACTION_ENTITIES.flatMap(
+      (key) => adminUi[key]?.massActions ?? [],
+    ),
+  ];
+
+  return entries.some((entry) => entry.type === "view");
+}
+
+/**
  * Check whether the config declares at least one Admin UI component (menu, grid
  * columns, custom-attribute columns, mass actions, view buttons, native UI
  * replaced pages, or custom ACL resources). A component-less `adminUi` block

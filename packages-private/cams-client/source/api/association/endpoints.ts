@@ -36,9 +36,9 @@ import type {
  * Tells whether a workspace can be associated with the Commerce instance of the HTTP client,
  * without changing anything.
  *
- * @param httpClient - The {@link CamsHttpClient} to use to make the request.
+ * @param httpClient - The client the request goes through, with the user's token and organization.
  * @param params - The project and the workspace to associate.
- * @param fetchOptions - The {@link Options} to use to make the request.
+ * @param fetchOptions - The ky options of this request only, such as a `signal`.
  *
  * @returns The app that the association would create, or the reason it cannot be created.
  * @throws A {@link CommerceSdkValidationError} If the parameters are in the wrong format.
@@ -62,9 +62,9 @@ export async function previewAssociation(
 /**
  * Associates a workspace with the Commerce instance of the HTTP client.
  *
- * @param httpClient - The {@link CamsHttpClient} to use to make the request.
+ * @param httpClient - The client the request goes through, with the user's token and organization.
  * @param params - The project and the workspace to associate.
- * @param fetchOptions - The {@link Options} to use to make the request.
+ * @param fetchOptions - The ky options of this request only, such as a `signal`.
  *
  * @returns The created extension and how the refresh of its scope tree ended, or why the workspace
  * cannot be associated: `duplicate-association` when it already is with this instance, or

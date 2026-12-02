@@ -28,7 +28,6 @@ import * as v from "valibot";
 import { readOptionalFile } from "./filesystem/helpers";
 
 const UNQUOTED_VALUE = /^[^\s#"'`]*$/u;
-const REGEXP_SPECIAL_CHARACTERS = /[.*+?^${}()|[\]\\]/gu;
 
 /** The credentials of the workspace in aio's config, as `aio app use` wrote them. */
 const WorkspaceCredentialsSchema = v.nullish(
@@ -67,7 +66,9 @@ const ImsContextSchema = v.nullish(
 
 /**
  * Reads the variables of a `.env` file.
+ *
  * @param envPath - The path of the `.env` file.
+ *
  * @returns The variables, or `undefined` when there is no file.
  */
 export async function readEnvFile(envPath: string) {
@@ -109,13 +110,19 @@ export async function writeEnvValues(
 
   for (const [name, value] of entries) {
     const line = `${name}=${envValue(value)}`;
-    const pattern = `^${name.replaceAll(REGEXP_SPECIAL_CHARACTERS, "\\$&")}=.*$`;
+    const lines = contents.split("\n");
 
-    if (new RegExp(pattern, "mu").test(contents)) {
-      contents = contents.replaceAll(new RegExp(pattern, "gmu"), () => line);
+    if (lines.some((existing) => existing.startsWith(`${name}=`))) {
+      // A line of a file with CRLF line endings keeps its carriage return.
+      contents = lines
+        .map((existing) =>
+          existing.startsWith(`${name}=`)
+            ? `${line}${existing.endsWith("\r") ? "\r" : ""}`
+            : existing,
+        )
+        .join("\n");
     } else {
       const separator = contents === "" || contents.endsWith("\n") ? "" : "\n";
-
       contents = `${contents}${separator}${line}\n`;
     }
   }

@@ -20,7 +20,10 @@ import {
   GENERATED_ACTIONS_DIR,
   importSpecifier,
 } from "./paths";
-import { ACTION_TEMPLATES, CUSTOM_SCRIPTS_TEMPLATE } from "./templates";
+import {
+  CUSTOM_SCRIPTS_TEMPLATE,
+  INSTALLATION_ACTION_TEMPLATE,
+} from "./templates";
 
 import type { CommerceAppConfigOutputModel } from "#config/schema/app";
 
@@ -32,10 +35,10 @@ const CUSTOM_SCRIPTS_LOADER = "// {{CUSTOM_SCRIPTS_LOADER}}";
  * The installation action, with a loader for the custom installation scripts when the config has
  * any.
  *
- * @param config - The app config.
+ * @param config - The app config, which lists the custom installation steps.
  */
-function installationAction(config: CommerceAppConfigOutputModel) {
-  const template = ACTION_TEMPLATES.installation;
+export function installationAction(config: CommerceAppConfigOutputModel) {
+  const template = INSTALLATION_ACTION_TEMPLATE;
 
   if (!hasCustomInstallationSteps(config)) {
     return template.replace(
@@ -72,19 +75,4 @@ function installationAction(config: CommerceAppConfigOutputModel) {
       "const args = { appConfig };",
       "const args = { appConfig, customScriptsLoader };",
     );
-}
-
-/**
- * The content of a generated runtime action.
- *
- * @param name - The action name.
- * @param config - The app config.
- */
-export function actionContent(
-  name: string,
-  config: CommerceAppConfigOutputModel,
-) {
-  return name === "installation"
-    ? installationAction(config)
-    : ACTION_TEMPLATES[name];
 }

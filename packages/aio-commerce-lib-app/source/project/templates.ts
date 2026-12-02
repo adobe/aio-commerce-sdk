@@ -15,23 +15,14 @@ import webSrcIndexHtml from "./templates/admin-ui/web-src/index.html?raw";
 import webSrcApp from "./templates/admin-ui/web-src/src/app.jsx?raw";
 import webSrcWelcome from "./templates/admin-ui/web-src/src/components/welcome.jsx?raw";
 import webSrcMainPage from "./templates/admin-ui/web-src/src/pages/main-page.jsx?raw";
-import appConfigAction from "./templates/app-management/app-config.js.template?raw";
-import associationAction from "./templates/app-management/association.js.template?raw";
-import installationAction from "./templates/app-management/installation.js.template?raw";
-import configAction from "./templates/business-configuration/config.js.template?raw";
-import scopeTreeAction from "./templates/business-configuration/scope-tree.js.template?raw";
 
 export { default as WEB_SRC_BABEL_CONFIG } from "./templates/admin-ui/web-src/.babelrc?raw";
+export { default as APP_CONFIG_ACTION_TEMPLATE } from "./templates/app-management/app-config.js.template?raw";
+export { default as ASSOCIATION_ACTION_TEMPLATE } from "./templates/app-management/association.js.template?raw";
 export { default as CUSTOM_SCRIPTS_TEMPLATE } from "./templates/app-management/custom-scripts.js.template?raw";
-
-/** The action templates, by action name. */
-export const ACTION_TEMPLATES: Record<string, string> = {
-  "app-config": appConfigAction,
-  association: associationAction,
-  config: configAction,
-  installation: installationAction,
-  "scope-tree": scopeTreeAction,
-};
+export { default as INSTALLATION_ACTION_TEMPLATE } from "./templates/app-management/installation.js.template?raw";
+export { default as CONFIG_ACTION_TEMPLATE } from "./templates/business-configuration/config.js.template?raw";
+export { default as SCOPE_TREE_ACTION_TEMPLATE } from "./templates/business-configuration/scope-tree.js.template?raw";
 
 /** The web-src scaffold templates, by path relative to the web-src folder. */
 export const WEB_SRC_TEMPLATES = {

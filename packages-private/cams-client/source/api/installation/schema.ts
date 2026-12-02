@@ -20,7 +20,7 @@ import {
   PlanBlockedRefusalSchema,
   StalePlanRefusalSchema,
 } from "#lib/refusals";
-import { RunStatusSchema } from "#lib/schema";
+import { PlanSchema, RunStatusSchema, ValidationSchema } from "#lib/schema";
 
 import type { Extension } from "#api/extensions/schema";
 import type { PlanPreview, RunStatus, Validation } from "#lib/schema";
@@ -28,6 +28,12 @@ import type { PlanPreview, RunStatus, Validation } from "#lib/schema";
 /** The answer to an installation started without a plan, with the run under `installation`. */
 export const InstallationRunSchema = v.object({
   installation: RunStatusSchema,
+});
+
+/** The answer to a preview: the validation, with the plan of an app that has lifecycle plans. */
+export const InstallationPreviewSchema = v.object({
+  ...ValidationSchema.entries,
+  plan: v.optional(PlanSchema),
 });
 
 const NotInstallableRefusalSchema = v.object({

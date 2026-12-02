@@ -12,10 +12,10 @@
 
 import { describe, expect, test } from "vitest";
 
-import { isRetryableAnswer } from "#lib/answer";
+import { readErrorAnswer } from "#lib/answer";
 
 // The statuses come from `ApiException.RETRYABLE_APP_STATUSES` of the CAMS service.
-describe(isRetryableAnswer, () => {
+describe(readErrorAnswer, () => {
   test.each([
     [503, undefined, true],
     [501, undefined, false],
@@ -24,8 +24,9 @@ describe(isRetryableAnswer, () => {
     [503, false, false],
   ])(
     "a %i answer with the flag %o is retryable: %s",
-    (status, flag, expected) => {
-      expect(isRetryableAnswer(status, flag)).toBe(expected);
+    async (status, flag, expected) => {
+      const response = Response.json({ retryable: flag }, { status });
+      expect((await readErrorAnswer(response)).retryable).toBe(expected);
     },
   );
 });

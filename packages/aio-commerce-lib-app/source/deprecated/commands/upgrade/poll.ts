@@ -42,10 +42,11 @@ export type PollResult =
 /**
  * Syncs an upgrade run until it is settled.
  *
- * The loop keeps going through the failures that can pass, which are network failures and a 502 or
- * 503 from the service, and gives up after {@link DEFAULT_MAX_CONSECUTIVE_FAILURES} of them in a
- * row. Any answer resets the count. Any other failure ends the loop at once, because repeating the
- * request cannot fix it, as with a refused token.
+ * The loop keeps going through the failures that can pass, which are network failures, timeouts and
+ * the answers that cams-client marks as retryable, and gives up after
+ * {@link DEFAULT_MAX_CONSECUTIVE_FAILURES} of them in a row. Any answer resets the count. Any
+ * other failure ends the loop at once, because repeating the request cannot fix it, as with a
+ * refused token.
  */
 export async function followUntilSettled(
   client: CamsInstanceApiClient,

@@ -14,7 +14,11 @@
 
 import { join } from "node:path";
 
-import { coalesce } from "@adobe/aio-cli-lib-app-config";
+import { coalesce, load } from "@adobe/aio-cli-lib-app-config";
+import { parseOrThrow } from "@aio-commerce-sdk/common-utils/valibot";
+import * as v from "valibot";
+
+import type { CommerceSdkValidationError } from "@adobe/aio-commerce-lib-core/error";
 
 const APP_CONFIG_FILE = "app.config.yaml";
 
@@ -80,4 +84,63 @@ export async function listExtensionRuntimeActions(
   }
 
   return actions;
+}
+
+const ActionSchema = v.looseObject({ web: v.optional(v.unknown()) });
+
+/** The part of the config that aio's loader returns that holds the runtime actions. */
+const LoadedAppConfigSchema = v.looseObject({
+  all: v.record(
+    v.string(),
+    v.looseObject({
+      manifest: v.optional(
+        v.looseObject({
+          full: v.optional(
+            v.looseObject({
+              packages: v.optional(
+                v.record(
+                  v.string(),
+                  v.looseObject({
+                    actions: v.optional(v.record(v.string(), ActionSchema)),
+                  }),
+                ),
+              ),
+            }),
+          ),
+        }),
+      ),
+    }),
+  ),
+});
+
+/**
+ * Lists the runtime actions of the App Builder app in the working directory by extension point
+ * (`application` for a standalone app) and package, and whether each is a web action. It loads the
+ * app with the loader `aio app info` uses, which validates `app.config.yaml` and reads the legacy
+ * `manifest.yml`, and passes on that loader's error when the app config cannot be loaded or is
+ * invalid.
+ *
+ * @throws A {@link CommerceSdkValidationError} If the loaded config does not have the expected shape.
+ */
+export async function loadAppActions() {
+  const { all } = parseOrThrow(
+    LoadedAppConfigSchema,
+    await load({ allowNoImpl: true, validateAppConfig: true }),
+    "The App Builder config is invalid.",
+  );
+
+  return Object.entries(all).map(([id, extension]) => ({
+    id,
+    packages: Object.entries(extension.manifest?.full?.packages ?? {}).map(
+      ([name, pkg]) => ({
+        actions: Object.entries(pkg.actions ?? {}).map(
+          ([action, settings]) => ({
+            name: action,
+            web: WEB_ACTION_VALUES.has(settings.web),
+          }),
+        ),
+        name,
+      }),
+    ),
+  }));
 }

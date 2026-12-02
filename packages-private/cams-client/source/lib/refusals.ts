@@ -15,6 +15,10 @@ import * as v from "valibot";
 import { parseBody } from "#lib/response";
 import { PlanningIssueSchema, RunStatusSchema } from "#lib/schema";
 
+import type { UnassociationRefusalSchema } from "#api/extensions/schema";
+import type { InstallationStartRefusalSchema } from "#api/installation/schema";
+import type { UninstallationStartRefusalSchema } from "#api/uninstallation/schema";
+import type { UpgradeStartRefusalSchema } from "#api/upgrades/schema";
 import type { ErrorAnswer } from "#lib/answer";
 import type { CamsClientError } from "#lib/errors";
 
@@ -28,7 +32,7 @@ export const AlreadyCurrentRefusalSchema = v.object({
 export const InProgressRefusalSchema = v.object({
   kind: v.literal("in-progress"),
   message: v.string(),
-  run: v.optional(v.fallback(v.nullable(RunStatusSchema), null), null),
+  run: v.fallback(v.nullable(RunStatusSchema), null),
 });
 
 /** The configuration lacks required values. It carries the `fields` to set. */
@@ -67,6 +71,22 @@ export const StalePlanRefusalSchema = v.object({
 export type InProgressRefusal = v.InferOutput<typeof InProgressRefusalSchema>;
 
 /**
+ * A refusal of a lifecycle call: a preview or a start of an installation, an uninstallation or an
+ * upgrade, or the unassociation of an extension.
+ */
+export type LifecycleRefusal =
+  | v.InferOutput<typeof InstallationStartRefusalSchema>
+  | v.InferOutput<typeof UninstallationStartRefusalSchema>
+  | v.InferOutput<typeof UpgradeStartRefusalSchema>
+  | v.InferOutput<typeof UnassociationRefusalSchema>;
+
+/** A refusal: an object whose `kind` is one code of CAMS. */
+type RefusalSchema = v.ObjectSchema<
+  { kind: v.LiteralSchema<string, undefined> } & v.ObjectEntries,
+  undefined
+>;
+
+/**
  * Reads an error answer as one of the refusals of a variant on `kind`: its code becomes the
  * `kind`, and the answer's message its `message`.
  *
@@ -76,28 +96,20 @@ export type InProgressRefusal = v.InferOutput<typeof InProgressRefusalSchema>;
  * @returns The refusal, or `undefined` when the answer has none of their codes.
  * @throws A {@link CamsClientError} If the refusal does not carry what its code needs.
  */
-export function readRefusal<TSchema extends v.GenericSchema>(
-  answer: ErrorAnswer,
-  refusals: TSchema,
-): v.InferOutput<TSchema> | undefined {
+export function readRefusal<
+  TSchema extends v.VariantSchema<"kind", RefusalSchema[], undefined>,
+>(answer: ErrorAnswer, refusals: TSchema): v.InferOutput<TSchema> | undefined {
+  const codes = refusals.options.map((refusal) => refusal.entries.kind.literal);
+
+  if (answer.code === undefined || !codes.includes(answer.code)) {
+    return undefined;
+  }
+
   // CAMS names the run of a refusal `attempt`.
-  const refusal = {
+  return parseBody(refusals, {
     ...answer.body,
     kind: answer.code,
     message: answer.message,
     run: answer.body.attempt,
-  };
-
-  const result = v.safeParse(refusals, refusal);
-
-  if (result.success) {
-    return result.output;
-  }
-
-  // A code that none of the refusals has fails the variant itself, before any of its refusals.
-  if (result.issues[0].type === "variant") {
-    return undefined;
-  }
-
-  return parseBody(refusals, refusal);
+  });
 }
