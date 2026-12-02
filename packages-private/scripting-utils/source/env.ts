@@ -27,16 +27,6 @@ import * as v from "valibot";
 
 import { readOptionalFile } from "./filesystem/helpers";
 
-/** The legacy variable of each field of an OAuth Server-to-Server IMS context. */
-export const IMS_CREDENTIAL_VARIABLES = {
-  client_id: "AIO_COMMERCE_AUTH_IMS_CLIENT_ID",
-  client_secrets: "AIO_COMMERCE_AUTH_IMS_CLIENT_SECRETS",
-  ims_org_id: "AIO_COMMERCE_AUTH_IMS_ORG_ID",
-  scopes: "AIO_COMMERCE_AUTH_IMS_SCOPES",
-  technical_account_email: "AIO_COMMERCE_AUTH_IMS_TECHNICAL_ACCOUNT_EMAIL",
-  technical_account_id: "AIO_COMMERCE_AUTH_IMS_TECHNICAL_ACCOUNT_ID",
-} as const;
-
 const UNQUOTED_VALUE = /^[^\s#"'`]*$/u;
 const REGEXP_SPECIAL_CHARACTERS = /[.*+?^${}()|[\]\\]/gu;
 
@@ -51,8 +41,28 @@ const WorkspaceCredentialsSchema = v.nullish(
   [],
 );
 
+/** A field of an IMS context: a text, or a list that the `.env` file holds comma-separated. */
+const ImsContextFieldSchema = v.optional(
+  v.pipe(
+    v.union([v.string(), v.array(v.string())]),
+    v.transform((value) => (Array.isArray(value) ? value.join(",") : value)),
+  ),
+);
+
+/** The fields of an OAuth Server-to-Server IMS context that the legacy variables hold. */
 const ImsContextSchema = v.nullish(
-  v.object({ data: v.nullish(v.record(v.string(), v.unknown())) }),
+  v.object({
+    data: v.nullish(
+      v.object({
+        client_id: ImsContextFieldSchema,
+        client_secrets: ImsContextFieldSchema,
+        ims_org_id: ImsContextFieldSchema,
+        scopes: ImsContextFieldSchema,
+        technical_account_email: ImsContextFieldSchema,
+        technical_account_id: ImsContextFieldSchema,
+      }),
+    ),
+  }),
 );
 
 /**
@@ -158,33 +168,39 @@ export async function syncImsCredentials(
     (credential) => credential.integration_type === "oauth_server_to_server",
   )?.name;
 
-  const context =
-    name &&
-    parseOrThrow(
-      ImsContextSchema,
-      await aioIms.context.get(name),
-      `The ${name} IMS context in aio's config is invalid.`,
-    );
+  if (!name) {
+    return { ok: false, reason: "no-ims-context" };
+  }
+
+  const context = parseOrThrow(
+    ImsContextSchema,
+    await aioIms.context.get(name),
+    `The ${name} IMS context in aio's config is invalid.`,
+  );
 
   if (!context) {
     return { ok: false, reason: "no-ims-context" };
   }
 
-  const changed = Object.entries(IMS_CREDENTIAL_VARIABLES).flatMap(
-    ([field, variable]) => {
-      const value = context.data?.[field];
+  const { data } = context;
+  const values = {
+    AIO_COMMERCE_AUTH_IMS_CLIENT_ID: data?.client_id,
+    AIO_COMMERCE_AUTH_IMS_CLIENT_SECRETS: data?.client_secrets,
+    AIO_COMMERCE_AUTH_IMS_ORG_ID: data?.ims_org_id,
+    AIO_COMMERCE_AUTH_IMS_SCOPES: data?.scopes,
+    AIO_COMMERCE_AUTH_IMS_TECHNICAL_ACCOUNT_EMAIL:
+      data?.technical_account_email,
+    AIO_COMMERCE_AUTH_IMS_TECHNICAL_ACCOUNT_ID: data?.technical_account_id,
+  };
 
-      if (value === undefined) {
-        return [];
-      }
+  const changed: Record<string, string> = {};
 
-      const text = Array.isArray(value) ? value.join(",") : String(value);
+  for (const [variable, value] of Object.entries(values)) {
+    if (value !== undefined && variables[variable] !== value) {
+      changed[variable] = value;
+    }
+  }
 
-      return variables[variable] === text ? [] : [[variable, text] as const];
-    },
-  );
-
-  await writeEnvValues(envPath, Object.fromEntries(changed));
-
+  await writeEnvValues(envPath, changed);
   return { ok: true };
 }

@@ -23,8 +23,7 @@ const WEB_SRC_DIR = posix.join(
 );
 
 const APP_TITLE_PLACEHOLDER = "APP_TITLE";
-const JSX_EXTENSION = ".jsx";
-const TSX_EXTENSION = ".tsx";
+const JSX_FILE = /\.jsx$/u;
 
 const BABEL_DEV_DEPENDENCIES = {
   "@babel/core": __BABEL_CORE_VERSION__,
@@ -56,7 +55,7 @@ const PARCEL_FIELDS = [
       {
         assets: [
           "**/@react-spectrum/s2/**",
-          "src/commerce-backend-ui-2/web-src/*.{js,jsx,ts,tsx}",
+          `${WEB_SRC_DIR}/*.{js,jsx,ts,tsx}`,
         ],
         name: "s2-styles",
         types: ["css"],
@@ -73,20 +72,20 @@ export const WEB_SRC_IMPORT_ALIAS = {
 
 /**
  * A web-src template as a TypeScript file: `.jsx` files and the imports of them become `.tsx`.
+ *
  * @param path - The template path.
  * @param content - The template content.
  */
 function toTypeScript(path: string, content: string) {
   return {
-    content: content.replaceAll(`${JSX_EXTENSION}"`, `${TSX_EXTENSION}"`),
-    path: path.endsWith(JSX_EXTENSION)
-      ? `${path.slice(0, -JSX_EXTENSION.length)}${TSX_EXTENSION}`
-      : path,
+    content: content.replaceAll('.jsx"', '.tsx"'),
+    path: path.replace(JSX_FILE, ".tsx"),
   };
 }
 
 /**
  * The web-src scaffolds of an Admin UI with a view.
+ *
  * @param appTitle - The title of the generated page.
  * @param typeScript - Whether the scaffold uses TypeScript.
  */
@@ -125,7 +124,6 @@ export function webSrcScaffolds(
 
   if (typeScript) {
     const tsconfigPath = posix.join(WEB_SRC_DIR, "tsconfig.json");
-
     files[tsconfigPath] =
       `${JSON.stringify(WEB_SRC_TYPESCRIPT_CONFIG, null, 2)}\n`;
 

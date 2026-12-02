@@ -40,6 +40,8 @@ import type {
   CamsInstanceApiClient,
   Plan,
   RunStatus,
+  UpgradePreviewOutcome,
+  UpgradeStartOutcome,
 } from "@aio-commerce-sdk/cams-client";
 import type { InterruptNotice } from "#deprecated/commands/hooks/post-app-deploy/interrupt";
 
@@ -72,16 +74,12 @@ const SKIP_MESSAGES: Record<RefusalCode, string> = {
     "Another upgrade of this app is in progress or an automatic upgrade is pending. Try again in a few minutes.",
 };
 
-function isSkipCode(code: unknown): code is RefusalCode {
-  return typeof code === "string" && Object.hasOwn(SKIP_MESSAGES, code);
-}
-
 /**
  * Asks the service to plan the upgrade.
  * @returns The plan, or the code of the reason the upgrade does not apply.
  */
 async function planUpgrade(client: CamsInstanceApiClient, extensionId: string) {
-  let preview: Awaited<ReturnType<CamsInstanceApiClient["previewUpgrade"]>>;
+  let preview: UpgradePreviewOutcome;
   try {
     preview = await client.previewUpgrade({ extensionId });
   } catch (error) {
@@ -94,15 +92,23 @@ async function planUpgrade(client: CamsInstanceApiClient, extensionId: string) {
     throw error;
   }
 
-  if (preview.kind === "planned") {
-    return preview.preview.plan;
-  }
+  switch (preview.kind) {
+    case "planned": {
+      return preview.preview.plan;
+    }
 
-  if (isSkipCode(preview.kind)) {
-    return preview.kind;
-  }
+    case "already-current":
+    case "in-progress":
+    case "not-associated":
+    case "not-installed":
+    case "upgrade-conflict": {
+      return preview.kind;
+    }
 
-  throw new Error(`The upgrade was not planned: ${preview.message}`);
+    default: {
+      throw new Error(`The upgrade was not planned: ${preview.message}`);
+    }
+  }
 }
 
 /** Starts the planned upgrade and returns the new run. */
@@ -111,7 +117,7 @@ async function startUpgrade(
   extensionId: string,
   plan: Plan,
 ) {
-  let started: Awaited<ReturnType<CamsInstanceApiClient["startUpgrade"]>>;
+  let started: UpgradeStartOutcome;
   try {
     started = await client.startUpgrade({ extensionId, planId: plan.id });
   } catch (error) {

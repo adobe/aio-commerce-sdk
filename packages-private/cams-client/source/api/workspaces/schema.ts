@@ -15,7 +15,6 @@ import * as v from "valibot";
 
 import { ExtensionSchema } from "#api/extensions/schema";
 
-/** The parameters of the calls that act on one workspace. */
 export const WorkspaceParamsSchema = v.object({
   workspaceId: nonEmptyStringValueSchema("workspaceId"),
 });
@@ -27,3 +26,8 @@ export const WorkspaceExtensionListSchema = v.array(
 
 /** The parameters of the calls that act on one workspace. */
 export type WorkspaceParams = v.InferInput<typeof WorkspaceParamsSchema>;
+
+/** The extension associated with a workspace, with only its id and its scope. */
+export type WorkspaceExtension = v.InferOutput<
+  typeof WorkspaceExtensionListSchema
+>[number];

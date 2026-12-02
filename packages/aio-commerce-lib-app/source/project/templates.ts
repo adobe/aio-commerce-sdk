@@ -25,7 +25,7 @@ export { default as WEB_SRC_BABEL_CONFIG } from "./templates/admin-ui/web-src/.b
 export { default as CUSTOM_SCRIPTS_TEMPLATE } from "./templates/app-management/custom-scripts.js.template?raw";
 
 /** The action templates, by action name. */
-export const ACTION_TEMPLATES = {
+export const ACTION_TEMPLATES: Record<string, string> = {
   "app-config": appConfigAction,
   association: associationAction,
   config: configAction,

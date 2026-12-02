@@ -13,21 +13,21 @@
 import { HTTP_NO_CONTENT } from "@adobe/aio-commerce-lib-core/responses";
 import { parseOrThrow } from "@aio-commerce-sdk/runtime-utils/valibot";
 
-import {
-  readPlanned,
-  readRefusal,
-  readStarted,
-  UPGRADE_PREVIEW_REFUSALS,
-  UPGRADE_START_REFUSALS,
-} from "#lib/outcomes";
 import { extensionPath } from "#lib/paths";
+import { readRefusal } from "#lib/refusals";
 import { readBody, send } from "#lib/response";
 import { createRunEndpoints } from "#lib/runs";
 import {
   ExtensionParamsSchema,
   PlannedStartParamsSchema,
+  PlanPreviewSchema,
   RunStatusSchema,
 } from "#lib/schema";
+
+import {
+  UpgradePreviewRefusalSchema,
+  UpgradeStartRefusalSchema,
+} from "./schema";
 
 import type { CommerceSdkValidationError } from "@adobe/aio-commerce-lib-core/error";
 import type { Options } from "ky";
@@ -38,7 +38,7 @@ import type {
   PlannedStartParams,
   RunStatus,
 } from "#lib/schema";
-import type { UpgradePreviewOutcome, UpgradeStartOutcome } from "./types";
+import type { UpgradePreviewOutcome, UpgradeStartOutcome } from "./schema";
 
 /** The path of the upgrades of an extension, relative to the base URL. */
 function upgradesPath(extensionId: string) {
@@ -63,12 +63,13 @@ export async function previewUpgrade(
   fetchOptions?: Options,
 ): Promise<UpgradePreviewOutcome> {
   const { extensionId } = parseOrThrow(ExtensionParamsSchema, params);
-
   return await send(
-    httpClient.config.commerceInstance?.env,
     httpClient.post(`${upgradesPath(extensionId)}/preview`, fetchOptions),
-    readPlanned,
-    (answer) => readRefusal(answer, UPGRADE_PREVIEW_REFUSALS),
+    async (response) => ({
+      kind: "planned" as const,
+      preview: await readBody(PlanPreviewSchema, response),
+    }),
+    (answer) => readRefusal(answer, UpgradePreviewRefusalSchema),
   );
 }
 
@@ -95,37 +96,24 @@ export async function startUpgrade(
   );
 
   return await send(
-    httpClient.config.commerceInstance?.env,
     httpClient.post(upgradesPath(extensionId), {
       ...fetchOptions,
       json: { planId },
     }),
-    readStarted,
-    (answer) => readRefusal(answer, UPGRADE_START_REFUSALS),
+    async (response) => ({
+      kind: "started" as const,
+      run: await readBody(RunStatusSchema, response),
+    }),
+    (answer) => readRefusal(answer, UpgradeStartRefusalSchema),
   );
 }
 
 const upgradeRuns = createRunEndpoints(upgradesPath);
 
-/**
- * Syncs an upgrade run once: CAMS reads it from the app and records its outcome once it ended. A
- * run that is no longer the open one is returned as the app reports it, and nothing is recorded.
- * The request is not retried, because following the run is the retry.
- */
+/** Syncs an upgrade run once. */
 export const syncUpgradeRun = upgradeRuns.syncRun;
 
-/**
- * Follows an upgrade run: syncs it until it succeeds or fails and yields its status after each
- * sync. A failure that can pass, such as a timeout or a 503, is synced again after the poll
- * interval, until too many syncs in a row failed.
- *
- * @example
- * ```ts
- * for await (const run of client.followUpgradeRun({ extensionId, runId })) {
- *   console.log(run.status);
- * }
- * ```
- */
+/** Follows an upgrade run until it succeeds or fails. */
 export const followUpgradeRun = upgradeRuns.followRun;
 
 /** Reads an upgrade run without changing anything. */
@@ -148,9 +136,7 @@ export async function getLatestUpgradeRun(
   fetchOptions?: Options,
 ): Promise<RunStatus | null> {
   const { extensionId } = parseOrThrow(ExtensionParamsSchema, params);
-
   return await send(
-    httpClient.config.commerceInstance?.env,
     httpClient.get(upgradesPath(extensionId), fetchOptions),
     async (response) =>
       response.status === HTTP_NO_CONTENT

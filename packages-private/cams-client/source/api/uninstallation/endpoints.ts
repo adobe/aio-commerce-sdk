@@ -16,19 +16,23 @@ import {
 } from "@adobe/aio-commerce-lib-core/responses";
 import { parseOrThrow } from "@aio-commerce-sdk/common-utils/valibot";
 
-import {
-  readPlanned,
-  readRefusal,
-  readStarted,
-  UNINSTALLATION_PREVIEW_REFUSALS,
-  UNINSTALLATION_START_REFUSALS,
-} from "#lib/outcomes";
 import { extensionPath } from "#lib/paths";
+import { readRefusal } from "#lib/refusals";
 import { readBody, send } from "#lib/response";
 import { createRunEndpoints } from "#lib/runs";
-import { ExtensionParamsSchema, StartParamsSchema } from "#lib/schema";
+import {
+  ExtensionParamsSchema,
+  PlanPreviewSchema,
+  RunStatusSchema,
+  StartParamsSchema,
+} from "#lib/schema";
 
-import { UninstallationResultSchema, UninstallationRunSchema } from "./schema";
+import {
+  UninstallationPreviewRefusalSchema,
+  UninstallationResultSchema,
+  UninstallationRunSchema,
+  UninstallationStartRefusalSchema,
+} from "./schema";
 
 import type { CommerceSdkValidationError } from "@adobe/aio-commerce-lib-core/error";
 import type { Options } from "ky";
@@ -38,29 +42,11 @@ import type { ExtensionParams, StartParams } from "#lib/schema";
 import type {
   UninstallationPreviewOutcome,
   UninstallationStartOutcome,
-} from "./types";
+} from "./schema";
 
 /** The path of the uninstallation of an extension, relative to the base URL. */
 function uninstallationPath(extensionId: string) {
   return `${extensionPath(extensionId)}/uninstallation`;
-}
-
-/**
- * Reads the answer to an uninstallation started without a plan: the uninstalled extension when there
- * was nothing to run, or the run.
- */
-async function readStartWithoutPlan(
-  response: Response,
-): Promise<UninstallationStartOutcome> {
-  if (response.status === HTTP_OK) {
-    const { extension } = await readBody(UninstallationResultSchema, response);
-
-    return { extension, kind: "uninstalled" };
-  }
-
-  const { uninstallation } = await readBody(UninstallationRunSchema, response);
-
-  return { kind: "started", run: uninstallation };
 }
 
 /**
@@ -81,15 +67,16 @@ export async function previewUninstallation(
   fetchOptions?: Options,
 ): Promise<UninstallationPreviewOutcome> {
   const { extensionId } = parseOrThrow(ExtensionParamsSchema, params);
-
   return await send(
-    httpClient.config.commerceInstance?.env,
     httpClient.post(`${uninstallationPath(extensionId)}/preview`, fetchOptions),
     async (response): Promise<UninstallationPreviewOutcome> =>
       response.status === HTTP_NO_CONTENT
         ? { kind: "no-plan" }
-        : await readPlanned(response),
-    (answer) => readRefusal(answer, UNINSTALLATION_PREVIEW_REFUSALS),
+        : {
+            kind: "planned",
+            preview: await readBody(PlanPreviewSchema, response),
+          },
+    (answer) => readRefusal(answer, UninstallationPreviewRefusalSchema),
   );
 }
 
@@ -114,32 +101,43 @@ export async function startUninstallation(
   fetchOptions?: Options,
 ): Promise<UninstallationStartOutcome> {
   const { extensionId, planId } = parseOrThrow(StartParamsSchema, params);
-
   return await send(
-    httpClient.config.commerceInstance?.env,
     httpClient.post(uninstallationPath(extensionId), {
       ...fetchOptions,
       ...(planId !== undefined && { json: { planId } }),
     }),
-    planId === undefined ? readStartWithoutPlan : readStarted,
-    (answer) => readRefusal(answer, UNINSTALLATION_START_REFUSALS),
+    async (response): Promise<UninstallationStartOutcome> => {
+      if (planId !== undefined) {
+        return {
+          kind: "started",
+          run: await readBody(RunStatusSchema, response),
+        };
+      }
+
+      if (response.status === HTTP_OK) {
+        const { extension } = await readBody(
+          UninstallationResultSchema,
+          response,
+        );
+        return { extension, kind: "uninstalled" };
+      }
+
+      const { uninstallation } = await readBody(
+        UninstallationRunSchema,
+        response,
+      );
+      return { kind: "started", run: uninstallation };
+    },
+    (answer) => readRefusal(answer, UninstallationStartRefusalSchema),
   );
 }
 
 const uninstallationRuns = createRunEndpoints(uninstallationPath);
 
-/**
- * Syncs an uninstallation run once: CAMS reads it from the app and records its outcome once it
- * ended. A run that is no longer the open one is returned as the app reports it, and nothing is
- * recorded. The request is not retried, because following the run is the retry.
- */
+/** Syncs an uninstallation run once. */
 export const syncUninstallationRun = uninstallationRuns.syncRun;
 
-/**
- * Follows an uninstallation run: syncs it until it succeeds or fails and yields its status after
- * each sync. A failure that can pass, such as a timeout or a 503, is synced again after the poll
- * interval, until too many syncs in a row failed.
- */
+/** Follows an uninstallation run until it succeeds or fails. */
 export const followUninstallationRun = uninstallationRuns.followRun;
 
 /** Reads an uninstallation run without changing anything. */

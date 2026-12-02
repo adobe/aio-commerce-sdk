@@ -12,12 +12,13 @@
 
 import { parseOrThrow } from "@aio-commerce-sdk/common-utils/valibot";
 
-import { ASSOCIATION_REFUSALS, readRefusal } from "#lib/outcomes";
+import { readRefusal } from "#lib/refusals";
 import { readBody, send } from "#lib/response";
 
 import {
   AssociationParamsSchema,
   AssociationPreviewSchema,
+  AssociationRefusalSchema,
   AssociationSchema,
 } from "./schema";
 
@@ -25,8 +26,11 @@ import type { CommerceSdkValidationError } from "@adobe/aio-commerce-lib-core/er
 import type { Options } from "ky";
 import type { CamsClientError } from "#lib/errors";
 import type { CamsHttpClient } from "#lib/http-client";
-import type { AssociationParams } from "./schema";
-import type { AssociationOutcome, AssociationPreview } from "./types";
+import type {
+  AssociationOutcome,
+  AssociationParams,
+  AssociationPreview,
+} from "./schema";
 
 /**
  * Tells whether a workspace can be associated with the Commerce instance of the HTTP client,
@@ -46,14 +50,12 @@ export async function previewAssociation(
   fetchOptions?: Options,
 ): Promise<AssociationPreview> {
   const json = parseOrThrow(AssociationParamsSchema, params);
-
   return await send(
-    httpClient.config.commerceInstance?.env,
     httpClient.post("v1/extensions/association/preview", {
       ...fetchOptions,
       json,
     }),
-    async (response) => await readBody(AssociationPreviewSchema, response),
+    (response) => readBody(AssociationPreviewSchema, response),
   );
 }
 
@@ -76,14 +78,12 @@ export async function createAssociation(
   fetchOptions?: Options,
 ): Promise<AssociationOutcome> {
   const json = parseOrThrow(AssociationParamsSchema, params);
-
   return await send(
-    httpClient.config.commerceInstance?.env,
     httpClient.post("v1/extensions/association", { ...fetchOptions, json }),
     async (response) => ({
       association: await readBody(AssociationSchema, response),
       kind: "associated" as const,
     }),
-    (answer) => readRefusal(answer, ASSOCIATION_REFUSALS),
+    (answer) => readRefusal(answer, AssociationRefusalSchema),
   );
 }

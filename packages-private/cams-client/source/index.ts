@@ -12,6 +12,7 @@
 
 /**
  * Client of the Commerce App Management Service (CAMS). It runs in Node.js and in browsers.
+ *
  * @packageDocumentation
  */
 
@@ -27,8 +28,6 @@ export * from "./api/workspaces/endpoints";
 export {
   createCamsInstanceApiClient,
   createCamsWorkspaceApiClient,
-  createCustomCamsInstanceApiClient,
-  createCustomCamsWorkspaceApiClient,
 } from "./lib/api-client";
 export {
   CAMS_REQUEST_TIMEOUT_MS,
@@ -40,13 +39,12 @@ export { CamsHttpClient } from "./lib/http-client";
 export { DEFAULT_MAX_CONSECUTIVE_FAILURES, isRunFinished } from "./lib/runs";
 export { LIFECYCLE_OPERATIONS, RUN_STATUSES } from "./lib/schema";
 
-export type { AssociationParams } from "./api/association/schema";
 export type {
   Association,
   AssociationOutcome,
+  AssociationParams,
   AssociationPreview,
-} from "./api/association/types";
-export type { UpdateExtensionParams } from "./api/extensions/schema";
+} from "./api/association/schema";
 export type {
   AppConfig,
   Extension,
@@ -55,24 +53,28 @@ export type {
   ExtensionUpdateOutcome,
   ScopeSync,
   Unassociation,
-} from "./api/extensions/types";
+  UpdateExtensionParams,
+} from "./api/extensions/schema";
 export type {
   InstallationPreviewOutcome,
   InstallationStartOutcome,
-} from "./api/installation/types";
+  NotInstallableRefusal,
+} from "./api/installation/schema";
 export type {
   UninstallationPreviewOutcome,
   UninstallationStartOutcome,
-} from "./api/uninstallation/types";
+} from "./api/uninstallation/schema";
 export type {
+  UpgradeConflictRefusal,
   UpgradePreviewOutcome,
   UpgradeStartOutcome,
-} from "./api/upgrades/types";
-export type { WorkspaceParams } from "./api/workspaces/schema";
-export type { WorkspaceExtension } from "./api/workspaces/types";
+} from "./api/upgrades/schema";
+export type {
+  WorkspaceExtension,
+  WorkspaceParams,
+} from "./api/workspaces/schema";
 export type { CamsErrorOrigin } from "./lib/answer";
 export type {
-  CamsApiFunction,
   CamsInstanceApiClient,
   CamsInstanceApiClientParams,
   CamsWorkspaceApiClient,
@@ -85,7 +87,7 @@ export type {
   CamsHttpClientParams,
   CommerceInstance,
 } from "./lib/http-client";
-export type { Refusal } from "./lib/outcomes";
+export type { InProgressRefusal } from "./lib/refusals";
 export type { FollowRunOptions } from "./lib/runs";
 export type {
   ExtensionParams,

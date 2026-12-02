@@ -29,7 +29,6 @@ import { TYPESCRIPT_PACKAGE, TYPESCRIPT_SCAFFOLD } from "./typescript";
 import { WEB_SRC_IMPORT_ALIAS, webSrcScaffolds } from "./web-src";
 
 import type { CommerceAppConfigOutputModel } from "#config/schema/app";
-import type { ExtensionPointId } from "./paths";
 import type {
   ConfigSource,
   ExtensionNeeds,
@@ -39,6 +38,7 @@ import type {
 
 /**
  * The generated action files of an extension point.
+ *
  * @param extension - The extension point.
  * @param config - The app config.
  */
@@ -48,11 +48,8 @@ function actionFiles(
 ) {
   return Object.values(extension.packages).flatMap(({ actions }) =>
     Object.keys(actions).map((name): [string, string] => [
-      // SAFETY: `extensionNeeds` builds each extension from an ExtensionPointId.
-      generatedActionPath(extension.extensionPointId as ExtensionPointId, name),
-
-      // SAFETY: `extensionNeeds` names the generated actions after the keys of ACTION_TEMPLATES.
-      actionContent(name as Parameters<typeof actionContent>[0], config),
+      generatedActionPath(extension.extensionPointId, name),
+      actionContent(name, config),
     ]),
   );
 }
@@ -82,19 +79,15 @@ export function describeProject(
 ): ProjectDescription {
   const typeScript = isTypeScriptConfig(source.path);
   const businessConfigSchema = hasBusinessConfigSchema(config);
-
-  const hasView =
-    hasBackendUiV2Components(config) && hasAdminUiView(config.adminUi);
-
+  const backendUi = hasBackendUiV2Components(config);
+  const hasView = backendUi && hasAdminUiView(config.adminUi);
   const { after, generated, imports, obsolete } = appConfigFiles(
     config,
     source,
   );
 
   const extensions = [
-    ...(hasBackendUiV2Components(config)
-      ? [backendUiExtension(config.adminUi)]
-      : []),
+    ...(backendUi ? [backendUiExtension(config.adminUi, hasView)] : []),
     ...(businessConfigSchema ? [configurationExtension()] : []),
     extensibilityExtension(after.encryptionKey),
   ];

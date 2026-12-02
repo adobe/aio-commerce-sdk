@@ -12,9 +12,24 @@
 
 import * as v from "valibot";
 
-import { isRetryableAnswer } from "#lib/retry";
-
 const PROBLEM_CONTENT_TYPE = "application/problem+json";
+
+/**
+ * The HTTP statuses that can succeed when the same request is sent again. They are the statuses
+ * that CAMS itself treats as retryable when it calls an app (`ApiException.RETRYABLE_APP_STATUSES`).
+ */
+export const RETRYABLE_STATUSES = [408, 425, 429, 500, 502, 503, 504];
+
+/**
+ * Tells whether the same request can succeed later: the `retryable` flag of the answer when it has
+ * one, otherwise whether its status is one of {@link RETRYABLE_STATUSES}.
+ */
+export function isRetryableAnswer(
+  status: number,
+  retryable: boolean | undefined,
+) {
+  return retryable ?? RETRYABLE_STATUSES.includes(status);
+}
 
 /**
  * Who refused a request: `service` for a problem of CAMS itself, answered as

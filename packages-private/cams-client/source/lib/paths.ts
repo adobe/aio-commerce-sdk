@@ -14,13 +14,3 @@
 export function extensionPath(extensionId: string) {
   return `v1/extensions/${encodeURIComponent(extensionId)}`;
 }
-
-/** The path of a workspace, relative to the base URL. */
-export function workspacePath(workspaceId: string) {
-  return `v1/workspaces/${encodeURIComponent(workspaceId)}`;
-}
-
-/** The path of a run under the path of its lifecycle operation. */
-export function runPath(operationPath: string, runId: string) {
-  return `${operationPath}/${encodeURIComponent(runId)}`;
-}

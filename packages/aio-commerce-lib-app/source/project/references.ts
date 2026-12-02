@@ -10,90 +10,118 @@
  * governing permissions and limitations under the License.
  */
 
-import { hasBackendUiV2Components } from "#config/schema/admin-ui";
+import {
+  ADMIN_UI_GRID_COLUMN_ENTITIES,
+  ADMIN_UI_MASS_ACTION_ENTITIES,
+  ADMIN_UI_VIEW_BUTTON_ENTITIES,
+  hasBackendUiV2Components,
+} from "#config/schema/admin-ui";
 
 import {
   BACKEND_UI_V2_EXTENSION_POINT_ID,
   EXTENSIBILITY_EXTENSION_POINT_ID,
 } from "./paths";
 
+import type { AdminUi } from "#config/schema/admin-ui";
 import type { CommerceAppConfigOutputModel } from "#config/schema/app";
 import type { ActionReference } from "./types";
 
 type Reference = { action: string; configPath: string };
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 /**
- * Finds every `runtimeAction` and `runtimeActions` value nested in a config value.
- * @param value - The config value to search.
- * @param path - Dotted config path of `value`.
- * @yields {Reference} Each reference with its dotted config path.
+ * The runtime actions of the worker entries in an `adminUi` config: the grid columns, then the
+ * worker mass actions, then the worker view buttons.
+ *
+ * @param adminUi - The Admin UI config.
  */
-function* findReferences(value: unknown, path: string): Generator<Reference> {
-  if (Array.isArray(value)) {
-    for (const [index, item] of value.entries()) {
-      yield* findReferences(item, `${path}.${index}`);
+export function adminUiReferences(adminUi: AdminUi) {
+  const references: Reference[] = [];
+
+  for (const entity of ADMIN_UI_GRID_COLUMN_ENTITIES) {
+    const action = adminUi[entity]?.gridColumns?.runtimeAction;
+
+    if (action !== undefined) {
+      references.push({
+        action,
+        configPath: `adminUi.${entity}.gridColumns.runtimeAction`,
+      });
     }
-
-    return;
   }
 
-  if (!isRecord(value)) {
-    return;
-  }
-
-  for (const [key, child] of Object.entries(value)) {
-    const childPath = `${path}.${key}`;
-
-    if (key === "runtimeAction" && typeof child === "string") {
-      yield { action: child, configPath: childPath };
-    } else if (key === "runtimeActions" && Array.isArray(child)) {
-      for (const [index, name] of child.entries()) {
-        if (typeof name === "string") {
-          yield { action: name, configPath: `${childPath}.${index}` };
-        }
+  for (const entity of ADMIN_UI_MASS_ACTION_ENTITIES) {
+    for (const [index, entry] of (
+      adminUi[entity]?.massActions ?? []
+    ).entries()) {
+      if (entry.type === "worker") {
+        references.push({
+          action: entry.runtimeAction,
+          configPath: `adminUi.${entity}.massActions.${index}.runtimeAction`,
+        });
       }
-    } else {
-      yield* findReferences(child, childPath);
     }
   }
+
+  for (const entity of ADMIN_UI_VIEW_BUTTON_ENTITIES) {
+    for (const [index, entry] of (
+      adminUi[entity]?.viewButtons ?? []
+    ).entries()) {
+      if (entry.type === "worker") {
+        references.push({
+          action: entry.runtimeAction,
+          configPath: `adminUi.${entity}.viewButtons.${index}.runtimeAction`,
+        });
+      }
+    }
+  }
+
+  return references;
 }
 
 /**
  * The runtime actions the config references, with the extension point that must declare each one.
+ *
  * @param config - The app config.
  */
 export function actionReferences(
   config: CommerceAppConfigOutputModel,
 ): ActionReference[] {
-  const sections = [
-    {
-      extensionPointId: EXTENSIBILITY_EXTENSION_POINT_ID,
-      name: "eventing",
-      value: config.eventing,
-      web: false,
-    },
-    {
-      extensionPointId: EXTENSIBILITY_EXTENSION_POINT_ID,
-      name: "webhooks",
-      value: config.webhooks,
-      web: true,
-    },
-    {
-      extensionPointId: BACKEND_UI_V2_EXTENSION_POINT_ID,
-      name: "adminUi",
-      value: hasBackendUiV2Components(config) ? config.adminUi : undefined,
-      web: false,
-    },
-  ];
+  const references: ActionReference[] = [];
 
-  return sections.flatMap(({ name, value, ...section }) =>
-    [...findReferences(value, name)].map((reference) => ({
-      ...reference,
-      ...section,
-    })),
-  );
+  for (const source of ["commerce", "external"] as const) {
+    for (const [i, provider] of (config.eventing?.[source] ?? []).entries()) {
+      for (const [j, event] of provider.events.entries()) {
+        for (const [k, action] of event.runtimeActions.entries()) {
+          references.push({
+            action,
+            configPath: `eventing.${source}.${i}.events.${j}.runtimeActions.${k}`,
+            extensionPointId: EXTENSIBILITY_EXTENSION_POINT_ID,
+            web: false,
+          });
+        }
+      }
+    }
+  }
+
+  for (const [index, webhook] of (config.webhooks ?? []).entries()) {
+    if ("runtimeAction" in webhook) {
+      references.push({
+        action: webhook.runtimeAction,
+        configPath: `webhooks.${index}.runtimeAction`,
+        extensionPointId: EXTENSIBILITY_EXTENSION_POINT_ID,
+        web: true,
+      });
+    }
+  }
+
+  if (hasBackendUiV2Components(config)) {
+    for (const reference of adminUiReferences(config.adminUi)) {
+      references.push({
+        ...reference,
+        extensionPointId: BACKEND_UI_V2_EXTENSION_POINT_ID,
+        web: false,
+      });
+    }
+  }
+
+  return references;
 }

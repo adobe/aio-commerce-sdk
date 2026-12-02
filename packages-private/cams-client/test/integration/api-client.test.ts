@@ -15,23 +15,15 @@ import { TimeoutError } from "ky";
 import { delay, HttpResponse } from "msw";
 import { describe, expect, test, vi } from "vitest";
 
-import { getExtensionById } from "#api/extensions/endpoints";
-import { getWorkspaceExtension } from "#api/workspaces/endpoints";
-import {
-  createCustomCamsInstanceApiClient,
-  createCustomCamsWorkspaceApiClient,
-} from "#lib/api-client";
 import { CamsClientError, CamsConflictError } from "#lib/errors";
 import {
-  AUTH,
   appError,
-  BASE_URL,
   createInstanceClient,
   problem,
   serve,
   serveJson,
 } from "#test/fixtures/clients";
-import { EXTENSION, PLAN_PREVIEW } from "#test/fixtures/responses";
+import { PLAN_PREVIEW } from "#test/fixtures/responses";
 import { setupApiTestLifecycle } from "#test/setup/api";
 
 setupApiTestLifecycle();
@@ -123,7 +115,6 @@ describe("a call of the API client", () => {
     expect(error).not.toBeInstanceOf(CamsConflictError);
     expect(error).toMatchObject({
       code: "commerce-access-denied",
-      commerceEnv: "paas",
       message: "No access to the instance.",
       origin: "service",
       request: {
@@ -238,43 +229,5 @@ describe("a call of the API client", () => {
     } finally {
       vi.useRealTimers();
     }
-  });
-});
-
-describe("custom clients", () => {
-  test("call the given functions with their HTTP client", async () => {
-    serve(({ request }) =>
-      HttpResponse.json(
-        request.url.includes("/workspaces/") ? [EXTENSION] : EXTENSION,
-      ),
-    );
-    const instanceClient = createCustomCamsInstanceApiClient(
-      {
-        auth: AUTH,
-        config: {
-          baseUrl: BASE_URL,
-          commerceInstance: {
-            baseUrl: "https://commerce.example.com",
-            env: "paas",
-          },
-        },
-      },
-      { getExtensionById },
-    );
-    const workspaceClient = createCustomCamsWorkspaceApiClient(
-      { auth: AUTH, config: { baseUrl: BASE_URL } },
-      { getWorkspaceExtension },
-    );
-
-    await expect(instanceClient.getExtensionById(PARAMS)).resolves.toEqual(
-      EXTENSION,
-    );
-    await expect(
-      workspaceClient.getWorkspaceExtension({ workspaceId: "ws-1" }),
-    ).resolves.toEqual({
-      currentStatus: "INSTALLED",
-      id: "ext-1",
-      scope: EXTENSION.scope,
-    });
   });
 });

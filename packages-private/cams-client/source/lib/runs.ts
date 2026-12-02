@@ -10,16 +10,16 @@
  * governing permissions and limitations under the License.
  */
 
+import { HTTP_CONFLICT } from "@adobe/aio-commerce-lib-core/responses";
 import { parseOrThrow } from "@aio-commerce-sdk/common-utils/valibot";
 
 import { CamsClientError } from "#lib/errors";
-import { readRunNotOpen } from "#lib/outcomes";
-import { runPath } from "#lib/paths";
-import { readBody, send } from "#lib/response";
+import { parseBody, readBody, send } from "#lib/response";
 import { RunParamsSchema, RunStatusSchema } from "#lib/schema";
 
 import type { CommerceSdkValidationError } from "@adobe/aio-commerce-lib-core/error";
 import type { Options } from "ky";
+import type { ErrorAnswer } from "#lib/answer";
 import type { CamsHttpClient } from "#lib/http-client";
 import type { RunParams, RunStatus } from "#lib/schema";
 
@@ -30,6 +30,7 @@ export const DEFAULT_MAX_CONSECUTIVE_FAILURES = 10;
 export type FollowRunOptions = Options & {
   /**
    * The milliseconds to wait between two syncs of the run.
+   *
    * @default 2000
    */
   pollInterval?: number;
@@ -37,6 +38,7 @@ export type FollowRunOptions = Options & {
   /**
    * How many syncs in a row may fail in a way that can pass before following stops with the last
    * failure.
+   *
    * @default 10
    */
   maxConsecutiveFailures?: number;
@@ -54,13 +56,11 @@ async function wait(ms: number, signal: AbortSignal | null | undefined) {
 
     const onAbort = () => {
       clearTimeout(timer);
-
       reject(signal?.reason);
     };
 
     const timer = setTimeout(() => {
       signal?.removeEventListener("abort", onAbort);
-
       resolve();
     }, ms);
 
@@ -73,9 +73,21 @@ export function isRunFinished(run: RunStatus) {
   return run.status === "succeeded" || run.status === "failed";
 }
 
-/** Reads the status of a run. */
-async function readRun(response: Response) {
-  return await readBody(RunStatusSchema, response);
+/**
+ * Reads the run that a 409 `attempt-not-open` carries.
+ *
+ * @returns The run, or `undefined` for any other answer.
+ * @throws A {@link CamsClientError} If the run does not have the expected shape.
+ */
+function readRunNotOpen(answer: ErrorAnswer) {
+  const isRunNotOpen =
+    answer.status === HTTP_CONFLICT &&
+    answer.code === "attempt-not-open" &&
+    answer.body.attempt !== undefined;
+
+  return isRunNotOpen
+    ? parseBody(RunStatusSchema, answer.body.attempt)
+    : undefined;
 }
 
 /**
@@ -97,18 +109,15 @@ async function* pollRun(
     onRetry,
     ...fetchOptions
   } = options;
-
   const { signal } = fetchOptions;
   let failures = 0;
 
   // biome-ignore lint/suspicious/noUnnecessaryConditions: The loop ends with a return or a throw.
   while (true) {
     let run: RunStatus | undefined;
-
     try {
       // biome-ignore lint/performance/noAwaitInLoops: Each sync waits for the previous one.
       run = await sync(fetchOptions);
-
       failures = 0;
     } catch (error) {
       signal?.throwIfAborted();
@@ -139,58 +148,80 @@ async function* pollRun(
 }
 
 /**
- * Builds the functions that sync, follow and read the runs of a lifecycle operation. Each takes the
- * {@link CamsHttpClient}, the extension and the run, and the request options.
+ * Builds the functions that sync, follow and read the runs of a lifecycle operation.
  *
  * @param operationPath - Builds the path of the operation for an extension.
- *
- * @throws A {@link CommerceSdkValidationError} If the parameters are in the wrong format.
- * @throws A {@link CamsClientError} If a request fails, for example with `attempt-not-found`. While
- * following, only a failure that repeating cannot fix, or the last of too many in a row.
- * @throws The reason of the signal, once it aborts.
  */
 export function createRunEndpoints(
   operationPath: (extensionId: string) => string,
 ) {
   function pathOf(params: RunParams) {
     const { extensionId, runId } = parseOrThrow(RunParamsSchema, params);
-
-    return runPath(operationPath(extensionId), runId);
+    return `${operationPath(extensionId)}/${encodeURIComponent(runId)}`;
   }
 
+  /**
+   * Syncs a run once: CAMS reads it from the app and records its outcome once it ended. A run that
+   * is no longer the open one is returned as the app reports it, and nothing is recorded. The
+   * request is not retried, because following the run is the retry.
+   *
+   * @throws A {@link CommerceSdkValidationError} If the parameters are in the wrong format.
+   * @throws A {@link CamsClientError} If the request fails, for example with `attempt-not-found`.
+   */
   async function syncRun(
     httpClient: CamsHttpClient,
     params: RunParams,
     fetchOptions?: Options,
   ): Promise<RunStatus> {
     return await send(
-      httpClient.config.commerceInstance?.env,
       httpClient.post(`${pathOf(params)}/sync`, { ...fetchOptions, retry: 0 }),
-      readRun,
+      (response) => readBody(RunStatusSchema, response),
       readRunNotOpen,
     );
   }
 
+  /**
+   * Follows a run: syncs it until it succeeds or fails and yields its status after each sync. A
+   * failure that can pass, such as a timeout or a 503, is synced again after the poll interval,
+   * until too many syncs in a row failed.
+   *
+   * @throws A {@link CommerceSdkValidationError} If the parameters are in the wrong format.
+   * @throws A {@link CamsClientError} If repeating cannot fix the failure, or if too many syncs in
+   * a row failed.
+   * @throws The reason of the signal, once it aborts.
+   *
+   * @example
+   * ```ts
+   * for await (const run of client.followUpgradeRun({ extensionId, runId })) {
+   *   console.log(run.status);
+   * }
+   * ```
+   */
   function followRun(
     httpClient: CamsHttpClient,
     params: RunParams,
     options?: FollowRunOptions,
   ): AsyncGenerator<RunStatus, void> {
     return pollRun(
-      async (fetchOptions) => await syncRun(httpClient, params, fetchOptions),
+      (fetchOptions) => syncRun(httpClient, params, fetchOptions),
       options,
     );
   }
 
+  /**
+   * Reads a run without changing anything.
+   *
+   * @throws A {@link CommerceSdkValidationError} If the parameters are in the wrong format.
+   * @throws A {@link CamsClientError} If the request fails, for example with `attempt-not-found`.
+   */
   async function getRun(
     httpClient: CamsHttpClient,
     params: RunParams,
     fetchOptions?: Options,
   ): Promise<RunStatus> {
     return await send(
-      httpClient.config.commerceInstance?.env,
       httpClient.get(pathOf(params), fetchOptions),
-      readRun,
+      (response) => readBody(RunStatusSchema, response),
     );
   }
 

@@ -32,11 +32,13 @@ import type {
   Extension,
   ExtensionDeletionOutcome,
   ExtensionStatus,
+  InProgressRefusal,
   InstallationStartOutcome,
   LIFECYCLE_OPERATIONS,
-  Refusal,
+  NotInstallableRefusal,
   RunStatus,
   UninstallationStartOutcome,
+  UpgradeConflictRefusal,
   UpgradeStartOutcome,
 } from "@aio-commerce-sdk/cams-client";
 import type { Association } from "#cams/association";
@@ -225,7 +227,7 @@ export const REFUSALS = {
         ? "The app is already installed."
         : "The app is already up to date.",
   }),
-  "in-progress": (operation: Operation, refusal?: Refusal<"in-progress">) => ({
+  "in-progress": (operation: Operation, refusal?: InProgressRefusal) => ({
     hint: `Wait for it to end, then run \`${OPERATIONS[operation].command}\` again.`,
     message:
       refusal?.run && !isRunFinished(refusal.run)
@@ -411,7 +413,7 @@ export async function readRun(
  */
 export async function confirmInstalled(
   association: Association,
-  refusal: Refusal<"not-installable">,
+  refusal: NotInstallableRefusal,
 ) {
   const { currentStatus } = await association.client.getExtensionById({
     extensionId: association.extensionId,
@@ -439,7 +441,7 @@ export async function confirmInstalled(
 export async function adoptRunInProgress(
   association: Association,
   operation: Operation,
-  refusal: Refusal<"in-progress" | "upgrade-conflict">,
+  refusal: InProgressRefusal | UpgradeConflictRefusal,
 ) {
   let run: RunStatus | null;
 

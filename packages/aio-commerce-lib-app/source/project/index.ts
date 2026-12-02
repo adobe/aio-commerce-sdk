@@ -14,6 +14,7 @@
  * Describes what an Adobe Commerce app project needs from its files to work with this version of
  * the library. Tools such as the `aio commerce app` CLI plugin read the description and update the
  * project.
+ *
  * @packageDocumentation
  */
 

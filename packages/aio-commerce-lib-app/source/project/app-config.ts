@@ -18,18 +18,19 @@ import { stringify } from "safe-stable-stringify";
 import { isTypeScriptConfig } from "#config/lib/parser";
 import { hasBusinessConfigSchema } from "#config/schema/business-configuration";
 
-import { importSpecifier } from "./actions";
 import {
   APP_CONFIG_IMPORT_ALIAS,
   CONFIG_SCHEMA_PATH,
+  importSpecifier,
   MANIFEST_PATH,
   RUNTIME_APP_CONFIG_PATH,
 } from "./paths";
 
 import type { CommerceAppConfigOutputModel } from "#config/schema/app";
-import type { ConfigSource, ProjectDescription } from "./types";
+import type { AfterSync, ConfigSource } from "./types";
 
-type AppConfigFiles = Pick<ProjectDescription, "after"> & {
+type AppConfigFiles = {
+  after: AfterSync;
   generated: Record<string, string>;
   obsolete: string[];
   imports: Record<string, string>;
@@ -37,6 +38,7 @@ type AppConfigFiles = Pick<ProjectDescription, "after"> & {
 
 /**
  * An ESM module that re-exports an app config file.
+ *
  * @param configPath - The app config file, relative to the project root.
  */
 function passthroughModule(configPath: string) {
@@ -71,17 +73,9 @@ function passthroughModule(configPath: string) {
 }
 
 /**
- * Whether the config has values that JSON can't hold, so the generated actions must import the config module itself.
- * @param config - The app config.
- */
-export function hasDynamicAppConfig(config: CommerceAppConfigOutputModel) {
-  const schema = config.businessConfig?.schema;
-
-  return Array.isArray(schema) && hasDynamicSchema(schema);
-}
-
-/**
- * The runtime config module the generated actions import, the app manifest and the business config schema.
+ * The runtime config module the generated actions import, the app manifest and the business config
+ * schema.
+ *
  * @param config - The app config.
  * @param source - Where the app config comes from.
  */
@@ -89,7 +83,10 @@ export function appConfigFiles(
   config: CommerceAppConfigOutputModel,
   source: ConfigSource,
 ): AppConfigFiles {
-  const isDynamic = hasDynamicAppConfig(config);
+  // A config with values that JSON can't hold must be imported as the config module itself.
+  const isDynamic =
+    hasBusinessConfigSchema(config) &&
+    hasDynamicSchema(config.businessConfig.schema);
   const usesConfigModule = isDynamic || source.hasNamedExports;
 
   const files: AppConfigFiles = {
@@ -104,20 +101,17 @@ export function appConfigFiles(
     files.generated[RUNTIME_APP_CONFIG_PATH] = passthroughModule(MANIFEST_PATH);
   } else if (isTypeScriptConfig(source.path)) {
     files.obsolete.push(MANIFEST_PATH);
-
     files.after.bundleAppConfig = {
       entry: source.path,
       outfile: RUNTIME_APP_CONFIG_PATH,
     };
   } else {
     files.obsolete.push(MANIFEST_PATH);
-
     files.generated[RUNTIME_APP_CONFIG_PATH] = passthroughModule(source.path);
   }
 
   if (hasBusinessConfigSchema(config)) {
     const { schema } = config.businessConfig;
-
     files.after.encryptionKey = schema.some(
       (field) => field.type === "password",
     );

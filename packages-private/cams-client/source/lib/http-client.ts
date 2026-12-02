@@ -13,10 +13,9 @@
 import { stringifyError } from "@adobe/aio-commerce-lib-core/error";
 import ky, { HTTPError } from "ky";
 
-import { readErrorAnswer } from "#lib/answer";
+import { RETRYABLE_STATUSES, readErrorAnswer } from "#lib/answer";
 import { CAMS_REQUEST_TIMEOUT_MS, PROD_CAMS_URL } from "#lib/config";
 import { CamsClientError } from "#lib/errors";
-import { RETRYABLE_STATUSES } from "#lib/retry";
 
 import type { CommerceEnv } from "@adobe/aio-commerce-lib-core/commerce";
 import type { KyInstance, KyRequest, Options } from "ky";
@@ -43,6 +42,7 @@ export type CommerceInstance = {
 export type CamsHttpClientConfig = {
   /**
    * The base URL to use for CAMS.
+   *
    * @default "https://app-management.api.commerce.adobe.com"
    */
   baseUrl?: string;
@@ -86,7 +86,6 @@ function buildAuthHook(auth: CamsAuth, commerceInstance?: CommerceInstance) {
     }
 
     request.headers.set("Authorization", `Bearer ${token}`);
-
     request.headers.set(ORG_HEADER, auth.orgId);
 
     if (commerceInstance) {
@@ -119,62 +118,36 @@ async function shouldRetry({
   return body.retryable === false ? false : undefined;
 }
 
-type KyHttpClient = Omit<KyInstance, "extend" | "create">;
-
 /**
  * A Ky-based HTTP client used to make requests to CAMS.
  *
- * It has the shape of the HTTP clients of `@adobe/aio-commerce-lib-api`, which do not export their
- * base class.
  * @see https://github.com/sindresorhus/ky
  */
-export class CamsHttpClient implements KyHttpClient {
-  /** The actual HTTP client instance. */
-  protected readonly httpClient: Readonly<KyInstance>;
-
-  /** The configuration used by the HTTP client, with its defaults applied. */
-  public readonly config: Readonly<CamsHttpClientConfig & { baseUrl: string }>;
-
+export class CamsHttpClient {
   public readonly get: KyInstance["get"];
   public readonly post: KyInstance["post"];
-  public readonly put: KyInstance["put"];
   public readonly delete: KyInstance["delete"];
   public readonly patch: KyInstance["patch"];
-  public readonly head: KyInstance["head"];
-  public readonly retry: KyInstance["retry"];
-  public readonly stop: KyInstance["stop"];
 
   /**
    * Creates a new CAMS HTTP client instance.
+   *
    * @param params - The authentication, configuration and fetch options.
    */
   public constructor(params: CamsHttpClientParams) {
     const { auth, config, fetchOptions } = params;
-    this.config = Object.freeze({
-      baseUrl: config?.baseUrl ?? PROD_CAMS_URL,
-      commerceInstance: config?.commerceInstance,
-    });
-
-    const httpClient = ky.create({
-      hooks: {
-        beforeRequest: [buildAuthHook(auth, this.config.commerceInstance)],
-      },
-      prefixUrl: this.config.baseUrl,
+    const created = ky.create({
+      hooks: { beforeRequest: [buildAuthHook(auth, config?.commerceInstance)] },
+      prefixUrl: config?.baseUrl ?? PROD_CAMS_URL,
       retry: { shouldRetry, statusCodes: RETRYABLE_STATUSES },
       timeout: CAMS_REQUEST_TIMEOUT_MS,
     });
 
-    this.httpClient = Object.freeze(
-      fetchOptions ? httpClient.extend(fetchOptions) : httpClient,
-    );
+    const client = fetchOptions ? created.extend(fetchOptions) : created;
 
-    this.get = this.httpClient.get.bind(this.httpClient);
-    this.post = this.httpClient.post.bind(this.httpClient);
-    this.put = this.httpClient.put.bind(this.httpClient);
-    this.delete = this.httpClient.delete.bind(this.httpClient);
-    this.patch = this.httpClient.patch.bind(this.httpClient);
-    this.head = this.httpClient.head.bind(this.httpClient);
-    this.retry = this.httpClient.retry.bind(this.httpClient);
-    this.stop = this.httpClient.stop;
+    this.get = client.get.bind(client);
+    this.post = client.post.bind(client);
+    this.delete = client.delete.bind(client);
+    this.patch = client.patch.bind(client);
   }
 }

@@ -6,7 +6,7 @@ A client of the Commerce App Management Service (CAMS) API, and nothing more. It
 
 - Each endpoint function mirrors the contract of its route, legacy answers included, with no separate legacy functions. For example, `startInstallation` takes an optional `planId` because its route accepts a start without one.
 - The answers that CAMS documents for a route, such as `stale-plan`, `in-progress` or a preview's 204, come back as typed outcomes whose `kind` names them. Every other failure (network, timeout, 5xx, auth, a body that does not match its schema) throws `CamsClientError`.
-- Endpoint functions are standalone and tree-shakeable. Each takes the `CamsHttpClient` first, then its parameters and the ky options: `(httpClient, params, fetchOptions)`. The `follow*Run` functions have the same shape. `createCams*ApiClient` binds all of them and `createCustomCams*ApiClient` binds the ones you pass. Don't wrap them in a client class or group them in objects per resource.
+- Endpoint functions are standalone and tree-shakeable. Each takes the `CamsHttpClient` first, then its parameters and the ky options: `(httpClient, params, fetchOptions)`. The `follow*Run` functions have the same shape. `createCams*ApiClient` binds all of them, one line per endpoint. Don't wrap them in a client class or group them in objects per resource.
 - Endpoints live in `source/api/<resource>/endpoints.ts`, with the resource named after its API path (`installation`, `upgrades`). The response handling of an endpoint lives inside its function.
 - The client runs in browsers too. Code under `source/` imports no `node:` modules, and Biome's `noNodejsModules` rule enforces it. Tests may use Node.js modules.
 

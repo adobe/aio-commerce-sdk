@@ -10,6 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
+import { isRunFinished } from "@aio-commerce-sdk/cams-client";
 import { consola } from "consola";
 
 import {
@@ -18,7 +19,7 @@ import {
   requireCommerceInstance,
 } from "#deprecated/commands/common/cams/context";
 import { reportFailure } from "#deprecated/commands/common/cams/report";
-import { describeOutcome, isSettled } from "#deprecated/commands/upgrade/poll";
+import { describeOutcome } from "#deprecated/commands/upgrade/poll";
 
 import type {
   CamsInstanceApiClient,
@@ -72,7 +73,7 @@ async function resolveRun(
 
 /** Prints how a run stands now. */
 function printStatus(status: RunStatus) {
-  if (!isSettled(status)) {
+  if (!isRunFinished(status)) {
     consola.info(`The app upgrade (run ${status.id}) is ${status.status}.`);
 
     return;

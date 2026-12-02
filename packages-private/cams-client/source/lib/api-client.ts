@@ -10,11 +10,39 @@
  * governing permissions and limitations under the License.
  */
 
-import * as associationEndpoints from "#api/association/endpoints";
-import * as extensionEndpoints from "#api/extensions/endpoints";
-import * as installationEndpoints from "#api/installation/endpoints";
-import * as uninstallationEndpoints from "#api/uninstallation/endpoints";
-import * as upgradeEndpoints from "#api/upgrades/endpoints";
+import {
+  createAssociation,
+  previewAssociation,
+} from "#api/association/endpoints";
+import {
+  deleteExtension,
+  getAllExtensions,
+  getExtensionById,
+  syncExtensionScopes,
+  updateExtension,
+} from "#api/extensions/endpoints";
+import {
+  followInstallationRun,
+  getInstallationRun,
+  previewInstallation,
+  startInstallation,
+  syncInstallationRun,
+} from "#api/installation/endpoints";
+import {
+  followUninstallationRun,
+  getUninstallationRun,
+  previewUninstallation,
+  startUninstallation,
+  syncUninstallationRun,
+} from "#api/uninstallation/endpoints";
+import {
+  followUpgradeRun,
+  getLatestUpgradeRun,
+  getUpgradeRun,
+  previewUpgrade,
+  startUpgrade,
+  syncUpgradeRun,
+} from "#api/upgrades/endpoints";
 import { getWorkspaceExtension } from "#api/workspaces/endpoints";
 import { CamsHttpClient } from "#lib/http-client";
 
@@ -23,25 +51,6 @@ import type {
   CamsHttpClientParams,
   CommerceInstance,
 } from "#lib/http-client";
-
-/** A function of the CAMS API that takes the HTTP client first and then its own arguments. */
-export type CamsApiFunction<TArgs extends unknown[], TResult> = (
-  httpClient: CamsHttpClient,
-  ...args: TArgs
-) => TResult;
-
-/** The functions of a CAMS API client, bound to its HTTP client. */
-type CamsApiClientRecord<
-  // biome-ignore lint/suspicious/noExplicitAny: We can't know the type of the argument/return type.
-  TFunctions extends Record<string, CamsApiFunction<any[], any>>,
-> = {
-  [K in keyof TFunctions]: TFunctions[K] extends CamsApiFunction<
-    infer TArgs,
-    infer TResult
-  >
-    ? (...args: TArgs) => TResult
-    : never;
-};
 
 /** The parameters to build a CAMS API client for the workspace operations. */
 export type CamsWorkspaceApiClientParams = Omit<
@@ -59,33 +68,24 @@ export type CamsInstanceApiClientParams = Omit<
   config: CamsHttpClientConfig & { commerceInstance: CommerceInstance };
 };
 
-/** Binds the functions to the HTTP client. */
-function bind<
-  // biome-ignore lint/suspicious/noExplicitAny: We can't know the type of the argument/return type.
-  TFunctions extends Record<string, CamsApiFunction<any[], any>>,
->(httpClient: CamsHttpClient, functions: TFunctions) {
-  // SAFETY: each key of `functions` maps to its function with the HTTP client bound, which is what
-  // CamsApiClientRecord describes. Object.fromEntries can't keep the mapped type.
-  return Object.fromEntries(
-    Object.entries(functions).map(([key, fn]) => [
-      key,
-      (...args: unknown[]) => fn(httpClient, ...args),
-    ]),
-  ) as CamsApiClientRecord<TFunctions>;
-}
-
 /**
  * Creates a CAMS API client for the workspace operations, which send no Commerce instance headers.
+ *
  * @param params - The parameters to build the HTTP client that will communicate with CAMS.
  */
 export function createCamsWorkspaceApiClient(
   params: CamsWorkspaceApiClientParams,
 ) {
-  return bind(new CamsHttpClient(params), { getWorkspaceExtension });
+  const httpClient = new CamsHttpClient(params);
+
+  return {
+    getWorkspaceExtension: getWorkspaceExtension.bind(undefined, httpClient),
+  };
 }
 
 /**
  * A CAMS API client for the workspace operations.
+ *
  * @see {@link createCamsWorkspaceApiClient}
  */
 export type CamsWorkspaceApiClient = ReturnType<
@@ -93,50 +93,51 @@ export type CamsWorkspaceApiClient = ReturnType<
 >;
 
 /**
- * Creates a customized CAMS API client for the workspace operations.
- * @param params - The parameters to build the HTTP client that will communicate with CAMS.
- * @param functions - The API functions to include in the client.
- */
-export function createCustomCamsWorkspaceApiClient<
-  // biome-ignore lint/suspicious/noExplicitAny: We can't know the type of the argument/return type.
-  TFunctions extends Record<string, CamsApiFunction<any[], any>>,
->(params: CamsWorkspaceApiClientParams, functions: TFunctions) {
-  return bind(new CamsHttpClient(params), functions);
-}
-
-/**
  * Creates a CAMS API client for the operations on the extensions of a Commerce instance, which send
  * the Commerce instance headers.
+ *
  * @param params - The parameters to build the HTTP client that will communicate with CAMS.
  */
 export function createCamsInstanceApiClient(
   params: CamsInstanceApiClientParams,
 ) {
-  return bind(new CamsHttpClient(params), {
-    ...extensionEndpoints,
-    ...associationEndpoints,
-    ...installationEndpoints,
-    ...uninstallationEndpoints,
-    ...upgradeEndpoints,
-  });
+  const httpClient = new CamsHttpClient(params);
+
+  return {
+    createAssociation: createAssociation.bind(undefined, httpClient),
+    deleteExtension: deleteExtension.bind(undefined, httpClient),
+    followInstallationRun: followInstallationRun.bind(undefined, httpClient),
+    followUninstallationRun: followUninstallationRun.bind(
+      undefined,
+      httpClient,
+    ),
+    followUpgradeRun: followUpgradeRun.bind(undefined, httpClient),
+    getAllExtensions: getAllExtensions.bind(undefined, httpClient),
+    getExtensionById: getExtensionById.bind(undefined, httpClient),
+    getInstallationRun: getInstallationRun.bind(undefined, httpClient),
+    getLatestUpgradeRun: getLatestUpgradeRun.bind(undefined, httpClient),
+    getUninstallationRun: getUninstallationRun.bind(undefined, httpClient),
+    getUpgradeRun: getUpgradeRun.bind(undefined, httpClient),
+    previewAssociation: previewAssociation.bind(undefined, httpClient),
+    previewInstallation: previewInstallation.bind(undefined, httpClient),
+    previewUninstallation: previewUninstallation.bind(undefined, httpClient),
+    previewUpgrade: previewUpgrade.bind(undefined, httpClient),
+    startInstallation: startInstallation.bind(undefined, httpClient),
+    startUninstallation: startUninstallation.bind(undefined, httpClient),
+    startUpgrade: startUpgrade.bind(undefined, httpClient),
+    syncExtensionScopes: syncExtensionScopes.bind(undefined, httpClient),
+    syncInstallationRun: syncInstallationRun.bind(undefined, httpClient),
+    syncUninstallationRun: syncUninstallationRun.bind(undefined, httpClient),
+    syncUpgradeRun: syncUpgradeRun.bind(undefined, httpClient),
+    updateExtension: updateExtension.bind(undefined, httpClient),
+  };
 }
 
 /**
  * A CAMS API client for the operations on the extensions of a Commerce instance.
+ *
  * @see {@link createCamsInstanceApiClient}
  */
 export type CamsInstanceApiClient = ReturnType<
   typeof createCamsInstanceApiClient
 >;
-
-/**
- * Creates a customized CAMS API client for the operations on the extensions of a Commerce instance.
- * @param params - The parameters to build the HTTP client that will communicate with CAMS.
- * @param functions - The API functions to include in the client.
- */
-export function createCustomCamsInstanceApiClient<
-  // biome-ignore lint/suspicious/noExplicitAny: We can't know the type of the argument/return type.
-  TFunctions extends Record<string, CamsApiFunction<any[], any>>,
->(params: CamsInstanceApiClientParams, functions: TFunctions) {
-  return bind(new CamsHttpClient(params), functions);
-}

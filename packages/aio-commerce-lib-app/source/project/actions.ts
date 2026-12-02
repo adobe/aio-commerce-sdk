@@ -18,6 +18,7 @@ import {
   EXTENSIBILITY_EXTENSION_POINT_ID,
   extensionFolder,
   GENERATED_ACTIONS_DIR,
+  importSpecifier,
 } from "./paths";
 import { ACTION_TEMPLATES, CUSTOM_SCRIPTS_TEMPLATE } from "./templates";
 
@@ -28,18 +29,9 @@ const CUSTOM_SCRIPTS_MAP = "// {{CUSTOM_SCRIPTS_MAP}}";
 const CUSTOM_SCRIPTS_LOADER = "// {{CUSTOM_SCRIPTS_LOADER}}";
 
 /**
- * A path as an ESM import specifier relative to a folder.
- * @param fromDir - The folder that imports, relative to the project root.
- * @param path - The imported file, relative to the project root.
- */
-export function importSpecifier(fromDir: string, path: string) {
-  const specifier = posix.relative(fromDir, path);
-
-  return specifier.startsWith(".") ? specifier : `./${specifier}`;
-}
-
-/**
- * The installation action, with a loader for the custom installation scripts when the config has any.
+ * The installation action, with a loader for the custom installation scripts when the config has
+ * any.
+ *
  * @param config - The app config.
  */
 function installationAction(config: CommerceAppConfigOutputModel) {
@@ -58,7 +50,6 @@ function installationAction(config: CommerceAppConfigOutputModel) {
   );
 
   const steps = config.installation.customInstallationSteps;
-
   const imports = steps
     .map(
       (step, index) =>
@@ -85,11 +76,12 @@ function installationAction(config: CommerceAppConfigOutputModel) {
 
 /**
  * The content of a generated runtime action.
+ *
  * @param name - The action name.
  * @param config - The app config.
  */
 export function actionContent(
-  name: keyof typeof ACTION_TEMPLATES,
+  name: string,
   config: CommerceAppConfigOutputModel,
 ) {
   return name === "installation"

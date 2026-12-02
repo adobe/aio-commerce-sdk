@@ -23,18 +23,30 @@ export type ConfigSource = {
 export type ProjectDescription = {
   files: ProjectFiles;
 
-  /** The Commerce extension points the project needs, in the order `app.config.yaml` must list them. */
+  /**
+   * The Commerce extension points the project needs, in the order `app.config.yaml` must list
+   * them.
+   */
   extensions: ExtensionNeeds[];
 
   package: PackageNeeds;
 
-  /** Runtime actions the config references and the user writes. They must exist, but a sync can't create them. */
+  /**
+   * Runtime actions the config references and the user writes. They must exist, but a sync can't
+   * create them.
+   */
   actionReferences: ActionReference[];
 
-  /** Commands containing one of these strings are removed from every hook of every extension point in `app.config.yaml`, including those the project no longer needs. */
+  /**
+   * Commands containing one of these strings are removed from every hook of every extension point
+   * in `app.config.yaml`, including those the project no longer needs.
+   */
   obsoleteHookCommands: string[];
 
-  /** Whether the project's actions are TypeScript, so App Builder's webpack build must compile `.ts` files. */
+  /**
+   * Whether the project's actions are TypeScript, so App Builder's webpack build must compile `.ts`
+   * files.
+   */
   typeScriptActions: boolean;
 
   /** Work that follows writing the files. */
@@ -88,7 +100,10 @@ export type ExtensionNeeds = {
   /** Runtime packages lib-app owns. A sync replaces each package's `actions` map. */
   packages: Record<string, RuntimePackageNeeds>;
 
-  /** Action inputs to remove from the `ext.config.yaml`. With a `value`, only an input with that value is removed. */
+  /**
+   * Action inputs to remove from the `ext.config.yaml`. With a `value`, only an input with that
+   * value is removed.
+   */
   obsoleteInputs: ObsoleteInput[];
 };
 
@@ -129,10 +144,16 @@ export type PackageNeeds = {
   /** Entries `imports` must have. */
   imports?: Record<string, string>;
 
-  /** Scripts the project needs. A script that is `partOf` another runs from it as `<package manager> run <name>`. */
+  /**
+   * Scripts the project needs. A script that is `partOf` another runs from it as
+   * `<package manager> run <name>`.
+   */
   scripts?: PackageScript[];
 
-  /** Packages that must be declared and installed at a matching version, unless the project already declares them. */
+  /**
+   * Packages that must be declared and installed at a matching version, unless the project already
+   * declares them.
+   */
   dependencies?: Record<string, string>;
   devDependencies?: Record<string, string>;
 
@@ -165,9 +186,9 @@ export type ActionReference = {
 /** Work that follows writing the files. */
 export type AfterSync = {
   /**
-   * Bundle the TypeScript app config into the module the generated actions import. Paths are relative
-   * to the project root. The runtime needs an ESM bundle for the `node` platform with `node22` as the
-   * target, and every package kept external.
+   * Bundle the TypeScript app config into the module the generated actions import. Paths are
+   * relative to the project root. The runtime needs an ESM bundle for the `node` platform with
+   * `node22` as the target, and every package kept external.
    */
   bundleAppConfig?: { entry: string; outfile: string };
 

@@ -15,11 +15,14 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { CommerceSdkValidationError } from "@adobe/aio-commerce-lib-core/error";
+import { parseOrThrow } from "@aio-commerce-sdk/common-utils/valibot";
 import {
+  COMMAND_SEPARATOR,
   getProjectRootDirectory,
   loadPackageJson,
 } from "@aio-commerce-sdk/scripting-utils/project";
 import consola from "consola";
+import * as v from "valibot";
 import { parse } from "yaml";
 
 import { ensureExtensionPointsOrder } from "#deprecated/commands/common/extension-points";
@@ -35,16 +38,18 @@ import { getExtConfigPath, loadAppManifest } from "#deprecated/commands/utils";
 
 import type { CommerceAppConfigOutputModel } from "#config/schema/app";
 
-/** The hook commands that `aio commerce app sync` writes. */
+/** What the hook commands that `aio commerce app sync` writes contain. */
 const PLUGIN_HOOK_COMMAND = "aio commerce app hooks";
 const POSTINSTALL_COMMAND = "aio-commerce-lib-app hooks postinstall";
-const COMMAND_SEPARATOR = " && ";
 const COMMAND_SEPARATOR_PATTERN = /\s*&&\s*/u;
 const SHELL_OPERATOR_PATTERN = /[;|&]/u;
 
-function isOwnCommand(command: string) {
-  return command.includes(POSTINSTALL_COMMAND);
-}
+/** The hooks of an `ext.config.yaml`. An empty file, key or hook has none. */
+const ExtConfigHooksSchema = v.nullish(
+  v.object({
+    hooks: v.nullish(v.record(v.string(), v.nullish(v.string()))),
+  }),
+);
 
 /**
  * Whether the `aio commerce app` plugin manages the project, which it shows by writing its own hook
@@ -56,28 +61,33 @@ async function isManagedByPlugin(projectRoot: string) {
     BACKEND_UI_V2_EXTENSION_POINT_ID,
     CONFIGURATION_EXTENSION_POINT_ID,
     EXTENSIBILITY_EXTENSION_POINT_ID,
-  ].flatMap((id) => {
-    const path = join(projectRoot, getExtConfigPath(id));
-
-    return existsSync(path) ? [path] : [];
-  });
+  ]
+    .map((id) => join(projectRoot, getExtConfigPath(id)))
+    .filter((path) => existsSync(path));
 
   const extConfigs = await Promise.all(
-    paths.map(async (path) => parse(await readFile(path, "utf-8"))),
+    paths.map(async (path) =>
+      parseOrThrow(
+        ExtConfigHooksSchema,
+        parse(await readFile(path, "utf-8")),
+        `Invalid hooks in ${path}`,
+      ),
+    ),
   );
 
   return extConfigs.some((extConfig) =>
-    Object.values(extConfig?.hooks ?? {}).some(
-      (command) =>
-        typeof command === "string" && command.includes(PLUGIN_HOOK_COMMAND),
+    Object.values(extConfig?.hooks ?? {}).some((command) =>
+      command?.includes(PLUGIN_HOOK_COMMAND),
     ),
   );
 }
 
 /**
- * Removes this hook's command from the `postinstall` script, and the script when nothing else is left in it.
+ * Removes this hook's command from the `postinstall` script, and the script when nothing else is
+ * left in it.
  * @param projectRoot - Resolved project root containing package.json.
- * @returns False when the command shares a segment of the `&&` chain with other shell commands, which stay untouched.
+ * @returns `false` when the command shares a segment of the `&&` chain with other shell commands,
+ * which stay untouched, and `true` otherwise, also when there is no package.json.
  */
 async function removePostinstallScript(projectRoot: string) {
   const pkg = await loadPackageJson(projectRoot);
@@ -93,28 +103,25 @@ async function removePostinstallScript(projectRoot: string) {
   if (
     commands.some(
       (command) =>
-        isOwnCommand(command) && SHELL_OPERATOR_PATTERN.test(command),
+        command.includes(POSTINSTALL_COMMAND) &&
+        SHELL_OPERATOR_PATTERN.test(command),
     )
   ) {
     return false;
   }
 
   const remaining = commands
-    .filter((command) => !isOwnCommand(command))
+    .filter((command) => !command.includes(POSTINSTALL_COMMAND))
     .join(COMMAND_SEPARATOR);
 
   const scripts = Object.fromEntries(
     Object.entries({ ...pkg.content.scripts, postinstall: remaining }).filter(
-      (entry): entry is [string, string] =>
-        entry[1] !== undefined &&
-        (entry[0] !== "postinstall" || remaining !== ""),
+      ([name]) => name !== "postinstall" || remaining !== "",
     ),
   );
 
   pkg.update({ scripts });
-
   await pkg.save();
-
   return true;
 }
 
@@ -130,11 +137,8 @@ export async function run(
   templatesDir?: string,
 ) {
   await generateActions(appManifest, projectRoot, templatesDir);
-
   await generateManifest(appManifest, projectRoot);
-
   await generateSchema(appManifest, projectRoot);
-
   await ensureExtensionPointsOrder(projectRoot);
 }
 

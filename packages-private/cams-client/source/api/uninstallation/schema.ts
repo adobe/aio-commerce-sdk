@@ -13,7 +13,17 @@
 import * as v from "valibot";
 
 import { ExtensionSchema } from "#api/extensions/schema";
+import {
+  InProgressRefusalSchema,
+  NotAssociatedRefusalSchema,
+  NotInstalledRefusalSchema,
+  PlanBlockedRefusalSchema,
+  StalePlanRefusalSchema,
+} from "#lib/refusals";
 import { RunStatusSchema } from "#lib/schema";
+
+import type { Extension } from "#api/extensions/schema";
+import type { PlanPreview, RunStatus } from "#lib/schema";
 
 /** The answer to an uninstallation started without a plan, with the run under `uninstallation`. */
 export const UninstallationRunSchema = v.object({
@@ -24,3 +34,40 @@ export const UninstallationRunSchema = v.object({
 export const UninstallationResultSchema = v.object({
   extension: ExtensionSchema,
 });
+
+export const UninstallationPreviewRefusalSchema = v.variant("kind", [
+  InProgressRefusalSchema,
+  NotAssociatedRefusalSchema,
+  PlanBlockedRefusalSchema,
+]);
+
+export const UninstallationStartRefusalSchema = v.variant("kind", [
+  ...UninstallationPreviewRefusalSchema.options,
+  NotInstalledRefusalSchema,
+  v.object({ kind: v.literal("nothing-to-uninstall"), message: v.string() }),
+  StalePlanRefusalSchema,
+]);
+
+/**
+ * How a preview of an uninstallation ended: the plan with its validation (`planned`), `no-plan` when
+ * the uninstallation needs none, or a refusal whose `kind` tells why there is no plan.
+ *
+ * An uninstallation needs no plan when the app is not installed, has only business configuration,
+ * or predates lifecycle plans.
+ */
+export type UninstallationPreviewOutcome =
+  | { kind: "planned"; preview: PlanPreview }
+  | { kind: "no-plan" }
+  | v.InferOutput<typeof UninstallationPreviewRefusalSchema>;
+
+/**
+ * How a start of an uninstallation ended: the new run (`started`), the extension when a start
+ * without a plan had nothing to run (`uninstalled`), or a refusal whose `kind` tells why.
+ *
+ * A start without a plan has nothing to run for an app with only business configuration, or for an
+ * app on an older SDK that uninstalls at once.
+ */
+export type UninstallationStartOutcome =
+  | { kind: "started"; run: RunStatus }
+  | { kind: "uninstalled"; extension: Extension }
+  | v.InferOutput<typeof UninstallationStartRefusalSchema>;

@@ -38,8 +38,8 @@ import { value } from "#output/style";
 import type {
   InstallationPreviewOutcome,
   InstallationStartOutcome,
+  NotInstallableRefusal,
   PlanPreview,
-  Refusal,
   RunStatus,
   UninstallationPreviewOutcome,
   UninstallationStartOutcome,
@@ -276,7 +276,7 @@ export abstract class LifecycleCommand<
    */
   protected async reportInstalled(
     association: Association,
-    refusal: Refusal<"not-installable">,
+    refusal: NotInstallableRefusal,
   ) {
     const installed = await confirmInstalled(association, refusal);
 

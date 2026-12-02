@@ -70,7 +70,7 @@ export async function getVariables() {
     new URL("../../pnpm-workspace.yaml", import.meta.url),
     "utf-8",
   );
-  // tsdown loads this file with Node's own import, which can't resolve the extensionless imports in common-utils' source, so `parseOrThrow` is out of reach.
+  // Node loads this file, and can't import common-utils' extensionless source.
   const { react } = v.parse(WorkspaceCatalogsSchema, parse(workspace)).catalogs;
 
   return {

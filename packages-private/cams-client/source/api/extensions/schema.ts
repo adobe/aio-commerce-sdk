@@ -13,6 +13,7 @@
 import { CommerceEnvSchema } from "@adobe/aio-commerce-lib-core/commerce";
 import * as v from "valibot";
 
+import { InProgressRefusalSchema } from "#lib/refusals";
 import { ExtensionParamsSchema } from "#lib/schema";
 
 /** The statuses an extension can have. */
@@ -64,12 +65,10 @@ export const AppMetadataSchema = v.looseObject({
   version: v.optional(v.string()),
 });
 
-/** The configuration of an app, with its metadata typed and the rest kept as the app wrote it. */
 export const AppConfigSchema = v.looseObject({
   metadata: v.optional(AppMetadataSchema),
 });
 
-/** An extension: the association of an App Builder app with a Commerce instance. */
 export const ExtensionSchema = v.object({
   configuration: v.object({
     appConfig: v.nullable(AppConfigSchema),
@@ -107,19 +106,16 @@ export const SCOPE_SYNC_OUTCOMES = [
   "UNKNOWN",
 ] as const;
 
-/** The scope tree of an app after a refresh, `REFRESHED` from Commerce or `STALE` as stored. */
 export const ScopeSyncSchema = v.object({
   outcome: v.picklist(["REFRESHED", "STALE"]),
   scopes: v.array(v.unknown()),
 });
 
-/** The unassociated extension and the result of the cleanup in the app. */
 export const UnassociationSchema = v.object({
   appCleanup: v.picklist(["DONE", "NOOP"]),
   extension: ExtensionSchema,
 });
 
-/** The parameters to update an extension. */
 export const UpdateExtensionParamsSchema = v.object({
   ...ExtensionParamsSchema.entries,
   appConfig: v.optional(v.record(v.string(), v.unknown())),
@@ -139,3 +135,44 @@ export const UpdateExtensionParamsSchema = v.object({
 export type UpdateExtensionParams = v.InferInput<
   typeof UpdateExtensionParamsSchema
 >;
+
+/** A status an extension can have. */
+export type ExtensionStatus = (typeof EXTENSION_STATUSES)[number];
+
+/** An extension: the association of an App Builder app with a Commerce instance. */
+export type Extension = v.InferOutput<typeof ExtensionSchema>;
+
+/** The configuration of an app, with its metadata typed and the rest kept as the app wrote it. */
+export type AppConfig = v.InferOutput<typeof AppConfigSchema>;
+
+/** The scope tree of an app after a refresh, `REFRESHED` from Commerce or `STALE` as stored. */
+export type ScopeSync = v.InferOutput<typeof ScopeSyncSchema>;
+
+/** The unassociated extension and the result of the cleanup in the app. */
+export type Unassociation = v.InferOutput<typeof UnassociationSchema>;
+
+export const UpdateRefusalSchema = v.variant("kind", [
+  v.object({ kind: v.literal("stale-config"), message: v.string() }),
+]);
+
+/**
+ * How an update of an extension ended: the `updated` extension, or `stale-config` when the version
+ * to change is not the current one.
+ */
+export type ExtensionUpdateOutcome =
+  | { kind: "updated"; extension: Extension }
+  | v.InferOutput<typeof UpdateRefusalSchema>;
+
+export const UnassociationRefusalSchema = v.variant("kind", [
+  InProgressRefusalSchema,
+  v.object({ kind: v.literal("uninstall-required"), message: v.string() }),
+]);
+
+/**
+ * How the unassociation of an extension ended: `unassociated` with the cleanup result,
+ * `already-unassociated`, or a refusal whose `kind` tells why it was not unassociated.
+ */
+export type ExtensionDeletionOutcome =
+  | { kind: "unassociated"; unassociation: Unassociation }
+  | { kind: "already-unassociated" }
+  | v.InferOutput<typeof UnassociationRefusalSchema>;

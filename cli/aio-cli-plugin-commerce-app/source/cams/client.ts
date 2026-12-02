@@ -70,9 +70,6 @@ function fromCamsError(error: unknown) {
   }
 
   const hint =
-    (error.code === "commerce-access-denied" && error.commerceEnv
-      ? COMMERCE_ACCESS_HINTS[error.commerceEnv].hint
-      : undefined) ??
     (error.code === undefined ? undefined : CAMS_HINTS.get(error.code)) ??
     (error.retryable ? "Try again in a moment." : undefined);
 

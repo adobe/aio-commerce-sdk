@@ -28,27 +28,20 @@ export const LIFECYCLE_OPERATIONS = [
   "upgrade",
 ] as const;
 
-/** The parameters of the calls that act on one extension. */
 export const ExtensionParamsSchema = v.object({
   extensionId: nonEmptyStringValueSchema("extensionId"),
 });
 
-/** The parameters of the calls that act on one lifecycle run of an extension. */
 export const RunParamsSchema = v.object({
   ...ExtensionParamsSchema.entries,
   runId: nonEmptyStringValueSchema("runId"),
 });
 
-/**
- * The parameters to start a lifecycle operation, with the plan to run. Without a `planId`, CAMS
- * starts the operation the way it did before the app had a lifecycle API.
- */
 export const StartParamsSchema = v.object({
   ...ExtensionParamsSchema.entries,
   planId: v.optional(nonEmptyStringValueSchema("planId")),
 });
 
-/** The parameters to start a planned lifecycle operation. */
 export const PlannedStartParamsSchema = v.object({
   ...ExtensionParamsSchema.entries,
   planId: nonEmptyStringValueSchema("planId"),
@@ -72,7 +65,6 @@ export type PlannedStartParams = v.InferInput<typeof PlannedStartParamsSchema>;
 /** The severities of the issues that planning or validating a lifecycle operation finds. */
 const ISSUE_SEVERITIES = ["error", "warning", "info"] as const;
 
-/** An issue that planning a lifecycle operation found. */
 export const PlanningIssueSchema = v.looseObject({
   blocking: v.boolean(),
   code: v.string(),
@@ -82,7 +74,6 @@ export const PlanningIssueSchema = v.looseObject({
   severity: v.optional(v.picklist(ISSUE_SEVERITIES)),
 });
 
-/** A plan for review, as the app returns it through CAMS. */
 export const PlanSchema = v.looseObject({
   id: v.string(),
   issues: v.array(PlanningIssueSchema),
@@ -105,18 +96,9 @@ const ValidationIssueSchema = v.object({
   severity: v.picklist(ISSUE_SEVERITIES),
 });
 
-/** The input of {@link StepResultSchema}, which is recursive. */
-type StepResultInput = {
-  children: StepResultInput[];
-  issues: v.InferInput<typeof ValidationIssueSchema>[];
-  meta: v.InferInput<typeof StepMetaSchema>;
-  name: string;
-  path: string[];
-};
-
-/** The output of {@link StepResultSchema}, which is recursive. */
-type StepResultOutput = {
-  children: StepResultOutput[];
+/** The type of {@link StepResultSchema}, which is recursive. */
+type StepResult = {
+  children: StepResult[];
   issues: v.InferOutput<typeof ValidationIssueSchema>[];
   meta: v.InferOutput<typeof StepMetaSchema>;
   name: string;
@@ -124,16 +106,14 @@ type StepResultOutput = {
 };
 
 /** The validation result of one step of an installation and of its children. */
-const StepResultSchema: v.GenericSchema<StepResultInput, StepResultOutput> =
-  v.object({
-    children: v.array(v.lazy(() => StepResultSchema)),
-    issues: v.array(ValidationIssueSchema),
-    meta: StepMetaSchema,
-    name: v.string(),
-    path: v.array(v.string()),
-  });
+const StepResultSchema: v.GenericSchema<StepResult> = v.object({
+  children: v.array(v.lazy(() => StepResultSchema)),
+  issues: v.array(ValidationIssueSchema),
+  meta: StepMetaSchema,
+  name: v.string(),
+  path: v.array(v.string()),
+});
 
-/** The validation of an installation, as the app returns it through CAMS. */
 export const ValidationSchema = v.object({
   result: StepResultSchema,
   summary: v.object({
@@ -144,7 +124,6 @@ export const ValidationSchema = v.object({
   valid: v.boolean(),
 });
 
-/** A plan for review together with its validation. */
 export const PlanPreviewSchema = v.object({
   ...ValidationSchema.entries,
   plan: PlanSchema,
@@ -170,7 +149,6 @@ const RunStepSchema: v.GenericSchema<RunStepInput> = v.object({
   status: v.picklist(RUN_STATUSES),
 });
 
-/** The status of a lifecycle run: an installation, an uninstallation or an upgrade. */
 export const RunStatusSchema = v.object({
   activations: v.optional(
     v.object({
@@ -211,7 +189,7 @@ export type PlanningIssue = v.InferOutput<typeof PlanningIssueSchema>;
 /** A plan for review, as the app returns it through CAMS. */
 export type Plan = v.InferOutput<typeof PlanSchema>;
 
-/** The validation of an installation. */
+/** The validation of an installation, as the app returns it through CAMS. */
 export type Validation = v.InferOutput<typeof ValidationSchema>;
 
 /** A plan for review together with its validation. */

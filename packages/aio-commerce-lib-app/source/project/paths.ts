@@ -31,15 +31,28 @@ export const GENERATED_ACTIONS_DIR = `.generated/actions/${PACKAGE_NAME}`;
 export const APP_CONFIG_IMPORT_ALIAS = "#app.commerce.config";
 
 /**
+ * A path as an ESM import specifier relative to a folder.
+ *
+ * @param fromDir - The folder that imports, relative to the project root.
+ * @param path - The imported file, relative to the project root.
+ */
+export function importSpecifier(fromDir: string, path: string) {
+  const specifier = posix.relative(fromDir, path);
+  return specifier.startsWith(".") ? specifier : `./${specifier}`;
+}
+
+/**
  * The folder of an extension point, relative to the project root.
+ *
  * @param id - The extension point id.
  */
-export function extensionFolder(id: ExtensionPointId) {
+export function extensionFolder(id: string) {
   return `src/${id.replaceAll("/", "-")}`;
 }
 
 /**
  * The `ext.config.yaml` of an extension point, relative to the project root.
+ *
  * @param id - The extension point id.
  */
 export function extConfigPath(id: ExtensionPointId) {
@@ -48,6 +61,7 @@ export function extConfigPath(id: ExtensionPointId) {
 
 /**
  * A generated file of an extension point, relative to the project root.
+ *
  * @param id - The extension point id.
  * @param path - The file, relative to the extension point's `.generated` folder.
  */
@@ -57,10 +71,11 @@ export function generatedPath(id: ExtensionPointId, path: string) {
 
 /**
  * A generated action file, relative to the project root.
+ *
  * @param id - The extension point id.
  * @param action - The action name.
  */
-export function generatedActionPath(id: ExtensionPointId, action: string) {
+export function generatedActionPath(id: string, action: string) {
   return posix.join(extensionFolder(id), GENERATED_ACTIONS_DIR, `${action}.js`);
 }
 

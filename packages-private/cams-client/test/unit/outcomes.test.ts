@@ -10,21 +10,29 @@
  * governing permissions and limitations under the License.
  */
 
+import * as v from "valibot";
 import { describe, expect, test } from "vitest";
 
+import { AssociationRefusalSchema } from "#api/association/schema";
 import { CamsClientError } from "#lib/errors";
-import { readRefusal } from "#lib/outcomes";
+import {
+  InProgressRefusalSchema,
+  MissingRequiredConfigurationRefusalSchema,
+  PlanBlockedRefusalSchema,
+  readRefusal,
+  StalePlanRefusalSchema,
+} from "#lib/refusals";
 import { BLOCKING_ISSUE, RUN } from "#test/fixtures/responses";
 
 import type { ErrorAnswer } from "#lib/answer";
 
-const CODES = [
-  "duplicate-association",
-  "in-progress",
-  "missing-required-configuration",
-  "plan-blocked",
-  "stale-plan",
-] as const;
+const REFUSALS = v.variant("kind", [
+  ...AssociationRefusalSchema.options,
+  InProgressRefusalSchema,
+  MissingRequiredConfigurationRefusalSchema,
+  PlanBlockedRefusalSchema,
+  StalePlanRefusalSchema,
+]);
 
 function refused(code: string, details: Record<string, unknown> = {}) {
   return {
@@ -74,14 +82,14 @@ describe(readRefusal, () => {
       { divergent: true, kind: "duplicate-association" },
     ],
   ])("reads %s", (_, answer, expected) => {
-    expect(readRefusal(answer, CODES)).toEqual({
+    expect(readRefusal(answer, REFUSALS)).toEqual({
       message: "Refused",
       ...expected,
     });
   });
 
   test("returns nothing for a code that is not among the given ones", () => {
-    expect(readRefusal(refused("not-installed"), CODES)).toBeUndefined();
+    expect(readRefusal(refused("not-installed"), REFUSALS)).toBeUndefined();
   });
 
   test.each([
@@ -95,6 +103,6 @@ describe(readRefusal, () => {
       refused("duplicate-association", { existingId: "ext-1" }),
     ],
   ])("throws for %s", (_, answer) => {
-    expect(() => readRefusal(answer, CODES)).toThrow(CamsClientError);
+    expect(() => readRefusal(answer, REFUSALS)).toThrow(CamsClientError);
   });
 });

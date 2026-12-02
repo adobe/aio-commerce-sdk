@@ -12,9 +12,64 @@
 
 import * as v from "valibot";
 
+import {
+  AlreadyCurrentRefusalSchema,
+  InProgressRefusalSchema,
+  MissingRequiredConfigurationRefusalSchema,
+  NotAssociatedRefusalSchema,
+  PlanBlockedRefusalSchema,
+  StalePlanRefusalSchema,
+} from "#lib/refusals";
 import { RunStatusSchema } from "#lib/schema";
+
+import type { Extension } from "#api/extensions/schema";
+import type { PlanPreview, RunStatus, Validation } from "#lib/schema";
 
 /** The answer to an installation started without a plan, with the run under `installation`. */
 export const InstallationRunSchema = v.object({
   installation: RunStatusSchema,
 });
+
+const NotInstallableRefusalSchema = v.object({
+  kind: v.literal("not-installable"),
+  message: v.string(),
+});
+
+/** A refusal of an installation of an app that is installed, or in a state that allows none. */
+export type NotInstallableRefusal = v.InferOutput<
+  typeof NotInstallableRefusalSchema
+>;
+
+export const InstallationPreviewRefusalSchema = v.variant("kind", [
+  AlreadyCurrentRefusalSchema,
+  InProgressRefusalSchema,
+  NotAssociatedRefusalSchema,
+  NotInstallableRefusalSchema,
+  PlanBlockedRefusalSchema,
+]);
+
+export const InstallationStartRefusalSchema = v.variant("kind", [
+  ...InstallationPreviewRefusalSchema.options,
+  MissingRequiredConfigurationRefusalSchema,
+  StalePlanRefusalSchema,
+]);
+
+/**
+ * How a preview of an installation ended: the plan with its validation (`planned`), or why there is
+ * no plan. An app without lifecycle plans answers with its validation (`validated`), or with nothing
+ * (`no-plan`) when it has no validation either. A refusal's `kind` tells why CAMS or the app refused.
+ */
+export type InstallationPreviewOutcome =
+  | { kind: "planned"; preview: PlanPreview }
+  | { kind: "validated"; validation: Validation }
+  | { kind: "no-plan" }
+  | v.InferOutput<typeof InstallationPreviewRefusalSchema>;
+
+/**
+ * How a start of an installation ended: the new run (`started`), the extension when a start without
+ * a plan had nothing to run (`installed`), or a refusal whose `kind` tells why.
+ */
+export type InstallationStartOutcome =
+  | { kind: "started"; run: RunStatus }
+  | { kind: "installed"; extension: Extension }
+  | v.InferOutput<typeof InstallationStartRefusalSchema>;

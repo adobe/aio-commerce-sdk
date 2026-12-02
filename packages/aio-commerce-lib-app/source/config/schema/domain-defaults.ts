@@ -23,7 +23,10 @@ type DomainDefaults = {
   };
 };
 
-/** The starting value and the label of the config domains that `init` offers, in the order it offers them. */
+/**
+ * The starting value and the label of the config domains that `init` offers, in the order it
+ * offers them.
+ */
 export const COMMERCE_APP_CONFIG_DOMAIN_DEFAULTS = {
   "businessConfig.schema": {
     label: "Business Configuration",
@@ -56,7 +59,6 @@ export const COMMERCE_APP_CONFIG_DOMAIN_DEFAULTS = {
           {
             description: "Use case description for the event.",
             fields: [{ name: "*" }],
-
             label: "Sample Event",
             name: "plugin.sample_event",
             runtimeActions: ["my-package/handle-sample-event"],

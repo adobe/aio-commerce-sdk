@@ -20,7 +20,8 @@ import { LIVENESS_FD_ENV, OWNER_PID_ENV } from "./liveness";
 import type { ChildProcess } from "node:child_process";
 import type { Socket } from "node:net";
 
-/** Only the user may read the log, because it can hold details of the project and its login. */
+// The log can hold details of the project and its login.
+/** File mode of the log: owner read and write only. */
 const LOG_MODE = 0o600;
 
 /**
@@ -99,7 +100,6 @@ export function spawnDetached(
 
   try {
     logFd = openSync(logPath, "a", LOG_MODE);
-
     fchmodSync(logFd, LOG_MODE);
 
     const child = spawnProcess(process.execPath, [script, ...args], {

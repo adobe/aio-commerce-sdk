@@ -13,12 +13,8 @@
 import { HTTP_NO_CONTENT } from "@adobe/aio-commerce-lib-core/responses";
 import { parseOrThrow } from "@aio-commerce-sdk/common-utils/valibot";
 
-import {
-  readRefusal,
-  UNASSOCIATION_REFUSALS,
-  UPDATE_REFUSALS,
-} from "#lib/outcomes";
 import { extensionPath } from "#lib/paths";
+import { readRefusal } from "#lib/refusals";
 import { readBody, send } from "#lib/response";
 import { ExtensionParamsSchema } from "#lib/schema";
 
@@ -26,8 +22,10 @@ import {
   ExtensionListSchema,
   ExtensionSchema,
   ScopeSyncSchema,
+  UnassociationRefusalSchema,
   UnassociationSchema,
   UpdateExtensionParamsSchema,
+  UpdateRefusalSchema,
 } from "./schema";
 
 import type { CommerceSdkValidationError } from "@adobe/aio-commerce-lib-core/error";
@@ -35,13 +33,13 @@ import type { Options } from "ky";
 import type { CamsClientError } from "#lib/errors";
 import type { CamsHttpClient } from "#lib/http-client";
 import type { ExtensionParams } from "#lib/schema";
-import type { UpdateExtensionParams } from "./schema";
 import type {
   Extension,
   ExtensionDeletionOutcome,
   ExtensionUpdateOutcome,
   ScopeSync,
-} from "./types";
+  UpdateExtensionParams,
+} from "./schema";
 
 /**
  * Lists the extensions on the Commerce instance of the HTTP client.
@@ -55,10 +53,8 @@ export async function getAllExtensions(
   httpClient: CamsHttpClient,
   fetchOptions?: Options,
 ): Promise<Extension[]> {
-  return await send(
-    httpClient.config.commerceInstance?.env,
-    httpClient.get("v1/extensions", fetchOptions),
-    async (response) => await readBody(ExtensionListSchema, response),
+  return await send(httpClient.get("v1/extensions", fetchOptions), (response) =>
+    readBody(ExtensionListSchema, response),
   );
 }
 
@@ -78,11 +74,9 @@ export async function getExtensionById(
   fetchOptions?: Options,
 ): Promise<Extension> {
   const { extensionId } = parseOrThrow(ExtensionParamsSchema, params);
-
   return await send(
-    httpClient.config.commerceInstance?.env,
     httpClient.get(extensionPath(extensionId), fetchOptions),
-    async (response) => await readBody(ExtensionSchema, response),
+    (response) => readBody(ExtensionSchema, response),
   );
 }
 
@@ -93,7 +87,8 @@ export async function getExtensionById(
  * @param params - The extension, the fields to change and, optionally, the version to change.
  * @param fetchOptions - The {@link Options} to use to make the request.
  *
- * @returns The updated extension, or `stale-config` when the version to change is not the current one.
+ * @returns The updated extension, or `stale-config` when the version to change is not the current
+ * one.
  * @throws A {@link CommerceSdkValidationError} If the parameters are in the wrong format.
  * @throws A {@link CamsClientError} If the request fails.
  */
@@ -114,7 +109,6 @@ export async function updateExtension(
   }
 
   return await send(
-    httpClient.config.commerceInstance?.env,
     httpClient.patch(extensionPath(extensionId), {
       ...fetchOptions,
       headers,
@@ -124,7 +118,7 @@ export async function updateExtension(
       extension: await readBody(ExtensionSchema, response),
       kind: "updated" as const,
     }),
-    (answer) => readRefusal(answer, UPDATE_REFUSALS),
+    (answer) => readRefusal(answer, UpdateRefusalSchema),
   );
 }
 
@@ -147,9 +141,7 @@ export async function deleteExtension(
   fetchOptions?: Options,
 ): Promise<ExtensionDeletionOutcome> {
   const { extensionId } = parseOrThrow(ExtensionParamsSchema, params);
-
   return await send(
-    httpClient.config.commerceInstance?.env,
     httpClient.delete(extensionPath(extensionId), fetchOptions),
     async (response) =>
       response.status === HTTP_NO_CONTENT
@@ -158,7 +150,7 @@ export async function deleteExtension(
             kind: "unassociated" as const,
             unassociation: await readBody(UnassociationSchema, response),
           },
-    (answer) => readRefusal(answer, UNASSOCIATION_REFUSALS),
+    (answer) => readRefusal(answer, UnassociationRefusalSchema),
   );
 }
 
@@ -179,10 +171,8 @@ export async function syncExtensionScopes(
   fetchOptions?: Options,
 ): Promise<ScopeSync> {
   const { extensionId } = parseOrThrow(ExtensionParamsSchema, params);
-
   return await send(
-    httpClient.config.commerceInstance?.env,
     httpClient.post(`${extensionPath(extensionId)}/scopes/sync`, fetchOptions),
-    async (response) => await readBody(ScopeSyncSchema, response),
+    (response) => readBody(ScopeSyncSchema, response),
   );
 }

@@ -18,23 +18,23 @@ import { parseOrThrow } from "@aio-commerce-sdk/common-utils/valibot";
 import * as v from "valibot";
 
 import { ExtensionSchema } from "#api/extensions/schema";
-import {
-  INSTALLATION_PREVIEW_REFUSALS,
-  INSTALLATION_START_REFUSALS,
-  readRefusal,
-  readStarted,
-} from "#lib/outcomes";
 import { extensionPath } from "#lib/paths";
+import { readRefusal } from "#lib/refusals";
 import { parseBody, readBody, send } from "#lib/response";
 import { createRunEndpoints } from "#lib/runs";
 import {
   ExtensionParamsSchema,
   PlanPreviewSchema,
+  RunStatusSchema,
   StartParamsSchema,
   ValidationSchema,
 } from "#lib/schema";
 
-import { InstallationRunSchema } from "./schema";
+import {
+  InstallationPreviewRefusalSchema,
+  InstallationRunSchema,
+  InstallationStartRefusalSchema,
+} from "./schema";
 
 import type { CommerceSdkValidationError } from "@adobe/aio-commerce-lib-core/error";
 import type { Options } from "ky";
@@ -44,49 +44,11 @@ import type { ExtensionParams, StartParams } from "#lib/schema";
 import type {
   InstallationPreviewOutcome,
   InstallationStartOutcome,
-} from "./types";
+} from "./schema";
 
 /** The path of the installation of an extension, relative to the base URL. */
 function installationPath(extensionId: string) {
   return `${extensionPath(extensionId)}/installation`;
-}
-
-/**
- * Reads the answer to an installation preview. An app without lifecycle plans answers with its
- * validation, or with nothing when it has no validation either.
- */
-async function readPreview(
-  response: Response,
-): Promise<InstallationPreviewOutcome> {
-  if (response.status === HTTP_NO_CONTENT) {
-    return { kind: "no-plan" };
-  }
-
-  // A body with a plan that does not match the schema is an error, not a validation.
-  const body = await readBody(v.looseObject({}), response);
-
-  return "plan" in body
-    ? { kind: "planned", preview: parseBody(PlanPreviewSchema, body) }
-    : { kind: "validated", validation: parseBody(ValidationSchema, body) };
-}
-
-/**
- * Reads the answer to an installation started without a plan: the installed extension when there
- * was nothing to run, or the run.
- */
-async function readStartWithoutPlan(
-  response: Response,
-): Promise<InstallationStartOutcome> {
-  if (response.status === HTTP_OK) {
-    return {
-      extension: await readBody(ExtensionSchema, response),
-      kind: "installed",
-    };
-  }
-
-  const { installation } = await readBody(InstallationRunSchema, response);
-
-  return { kind: "started", run: installation };
 }
 
 /**
@@ -109,12 +71,20 @@ export async function previewInstallation(
   fetchOptions?: Options,
 ): Promise<InstallationPreviewOutcome> {
   const { extensionId } = parseOrThrow(ExtensionParamsSchema, params);
-
   return await send(
-    httpClient.config.commerceInstance?.env,
     httpClient.post(`${installationPath(extensionId)}/preview`, fetchOptions),
-    readPreview,
-    (answer) => readRefusal(answer, INSTALLATION_PREVIEW_REFUSALS),
+    async (response): Promise<InstallationPreviewOutcome> => {
+      if (response.status === HTTP_NO_CONTENT) {
+        return { kind: "no-plan" };
+      }
+
+      // A body with a plan that does not match the schema is an error, not a validation.
+      const body = await readBody(v.looseObject({}), response);
+      return "plan" in body
+        ? { kind: "planned", preview: parseBody(PlanPreviewSchema, body) }
+        : { kind: "validated", validation: parseBody(ValidationSchema, body) };
+    },
+    (answer) => readRefusal(answer, InstallationPreviewRefusalSchema),
   );
 }
 
@@ -137,32 +107,39 @@ export async function startInstallation(
   fetchOptions?: Options,
 ): Promise<InstallationStartOutcome> {
   const { extensionId, planId } = parseOrThrow(StartParamsSchema, params);
-
   return await send(
-    httpClient.config.commerceInstance?.env,
     httpClient.post(installationPath(extensionId), {
       ...fetchOptions,
       ...(planId !== undefined && { json: { planId } }),
     }),
-    planId === undefined ? readStartWithoutPlan : readStarted,
-    (answer) => readRefusal(answer, INSTALLATION_START_REFUSALS),
+    async (response): Promise<InstallationStartOutcome> => {
+      if (planId !== undefined) {
+        return {
+          kind: "started",
+          run: await readBody(RunStatusSchema, response),
+        };
+      }
+
+      if (response.status === HTTP_OK) {
+        return {
+          extension: await readBody(ExtensionSchema, response),
+          kind: "installed",
+        };
+      }
+
+      const { installation } = await readBody(InstallationRunSchema, response);
+      return { kind: "started", run: installation };
+    },
+    (answer) => readRefusal(answer, InstallationStartRefusalSchema),
   );
 }
 
 const installationRuns = createRunEndpoints(installationPath);
 
-/**
- * Syncs an installation run once: CAMS reads it from the app and records its outcome once it ended.
- * A run that is no longer the open one is returned as the app reports it, and nothing is recorded.
- * The request is not retried, because following the run is the retry.
- */
+/** Syncs an installation run once. */
 export const syncInstallationRun = installationRuns.syncRun;
 
-/**
- * Follows an installation run: syncs it until it succeeds or fails and yields its status after each
- * sync. A failure that can pass, such as a timeout or a 503, is synced again after the poll
- * interval, until too many syncs in a row failed.
- */
+/** Follows an installation run until it succeeds or fails. */
 export const followInstallationRun = installationRuns.followRun;
 
 /** Reads an installation run without changing anything. */

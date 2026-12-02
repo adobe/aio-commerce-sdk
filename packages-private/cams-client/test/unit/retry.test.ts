@@ -12,7 +12,7 @@
 
 import { describe, expect, test } from "vitest";
 
-import { isRetryableAnswer } from "#lib/retry";
+import { isRetryableAnswer } from "#lib/answer";
 
 // The statuses come from `ApiException.RETRYABLE_APP_STATUSES` of the CAMS service.
 describe(isRetryableAnswer, () => {

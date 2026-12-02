@@ -53,11 +53,6 @@ export function describeCamsFailure(error: CamsClientError) {
 const PROJECT_ACCESS_HINT =
   "Hint: the credential cannot access the project. Add the I/O Management API to the workspace credential.";
 
-const COMMERCE_ACCESS_HINTS: Record<string, string> = {
-  paas: "Hint: the credential cannot access the Commerce instance. Create its technical account as an admin user in the instance, with the permissions the app needs.",
-  saas: "Hint: the credential cannot access the Commerce instance. Add the Adobe Commerce as a Cloud Service API to the credential and assign it a profile for the instance.",
-};
-
 const COMMERCE_ACCESS_HINT =
   "Hint: the credential cannot access the Commerce instance. On SaaS, add the Adobe Commerce as a Cloud Service API to the credential and assign it a profile for the instance. On PaaS, create its technical account as an admin user in the instance.";
 
@@ -68,10 +63,7 @@ function hintFor(error: CamsClientError) {
   }
 
   if (error.code === "commerce-access-denied") {
-    return (
-      (error.commerceEnv && COMMERCE_ACCESS_HINTS[error.commerceEnv]) ||
-      COMMERCE_ACCESS_HINT
-    );
+    return COMMERCE_ACCESS_HINT;
   }
 }
 

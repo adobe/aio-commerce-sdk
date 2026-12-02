@@ -19,7 +19,6 @@ import {
   SCOPE_SYNC_OUTCOMES,
 } from "#api/extensions/schema";
 
-/** The parameters to preview or create the association of a workspace with a Commerce instance. */
 export const AssociationParamsSchema = v.object({
   projectId: nonEmptyStringValueSchema("projectId"),
   workspaceId: nonEmptyStringValueSchema("workspaceId"),
@@ -46,7 +45,6 @@ const RefusedPreviewSchema = v.object({
   message: v.string(),
 });
 
-/** What associating a workspace with a Commerce instance would produce. */
 export const AssociationPreviewSchema = v.variant("canAssociate", [
   v.object({
     app: PreviewAppSchema,
@@ -72,8 +70,38 @@ export const AssociationPreviewSchema = v.variant("canAssociate", [
   ]),
 ]);
 
-/** The created extension and how the refresh of its scope tree ended. */
+/** What associating a workspace with a Commerce instance would produce. */
+export type AssociationPreview = v.InferOutput<typeof AssociationPreviewSchema>;
+
 export const AssociationSchema = v.object({
   ...ExtensionSchema.entries,
   scopeSync: v.optional(v.picklist(SCOPE_SYNC_OUTCOMES)),
 });
+
+/** The created extension and how the refresh of its scope tree ended. */
+export type Association = v.InferOutput<typeof AssociationSchema>;
+
+export const AssociationRefusalSchema = v.variant("kind", [
+  v.object({
+    divergent: v.boolean(),
+    existingId: v.optional(v.string()),
+    kind: v.literal("duplicate-association"),
+    message: v.string(),
+  }),
+  v.object({
+    commerceId: v.string(),
+    existingId: v.string(),
+    kind: v.literal("workspace-already-associated"),
+    message: v.string(),
+  }),
+]);
+
+/**
+ * How an association ended: the created extension (`associated`), or a refusal whose `kind` tells
+ * why. `duplicate-association` carries `divergent`, whether the association with this instance
+ * differs from the request, and its `existingId` when CAMS knows it. `workspace-already-associated`
+ * carries the `existingId` and the `commerceId` of the association with another instance.
+ */
+export type AssociationOutcome =
+  | { kind: "associated"; association: Association }
+  | v.InferOutput<typeof AssociationRefusalSchema>;

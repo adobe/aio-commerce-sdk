@@ -207,6 +207,22 @@ describe("commands/hooks/postinstall", () => {
       },
     );
 
+    test.each([
+      ["an empty hooks key", ["hooks:"]],
+      ["a hook without a command", ["hooks:", "  post-app-deploy:"]],
+    ])("succeeds with %s in an ext.config.yaml", async (_, lines) => {
+      await withTempProject(
+        {
+          ...BUSINESS_CONFIG_PROJECT,
+          "src/commerce-extensibility-1/ext.config.yaml": lines.join("\n"),
+        },
+        async () => {
+          await exec();
+          expect(exitSpy).not.toHaveBeenCalled();
+        },
+      );
+    });
+
     test("exits with 1 when config file is missing", async () => {
       await withTempProject(EMPTY_PROJECT, async () => {
         await exec();

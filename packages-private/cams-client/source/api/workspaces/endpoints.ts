@@ -12,7 +12,6 @@
 
 import { parseOrThrow } from "@aio-commerce-sdk/common-utils/valibot";
 
-import { workspacePath } from "#lib/paths";
 import { readBody, send } from "#lib/response";
 
 import { WorkspaceExtensionListSchema, WorkspaceParamsSchema } from "./schema";
@@ -21,8 +20,7 @@ import type { CommerceSdkValidationError } from "@adobe/aio-commerce-lib-core/er
 import type { Options } from "ky";
 import type { CamsClientError } from "#lib/errors";
 import type { CamsHttpClient } from "#lib/http-client";
-import type { WorkspaceParams } from "./schema";
-import type { WorkspaceExtension } from "./types";
+import type { WorkspaceExtension, WorkspaceParams } from "./schema";
 
 /**
  * Gets the extension associated with a workspace. CAMS also lists the workspace's unassociated
@@ -42,11 +40,12 @@ export async function getWorkspaceExtension(
   fetchOptions?: Options,
 ): Promise<WorkspaceExtension | null> {
   const { workspaceId } = parseOrThrow(WorkspaceParamsSchema, params);
-
   const extensions = await send(
-    httpClient.config.commerceInstance?.env,
-    httpClient.get(`${workspacePath(workspaceId)}/extensions`, fetchOptions),
-    async (response) => await readBody(WorkspaceExtensionListSchema, response),
+    httpClient.get(
+      `v1/workspaces/${encodeURIComponent(workspaceId)}/extensions`,
+      fetchOptions,
+    ),
+    (response) => readBody(WorkspaceExtensionListSchema, response),
   );
 
   return (

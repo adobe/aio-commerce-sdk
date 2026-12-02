@@ -12,11 +12,7 @@
 
 import { CommerceSdkErrorBase } from "@adobe/aio-commerce-lib-core/error";
 import { HTTP_CONFLICT } from "@adobe/aio-commerce-lib-core/responses";
-import { TimeoutError } from "ky";
 
-import { CAMS_REQUEST_TIMEOUT_MS } from "#lib/config";
-
-import type { CommerceEnv } from "@adobe/aio-commerce-lib-core/commerce";
 import type { CommerceSdkErrorBaseOptions } from "@adobe/aio-commerce-lib-core/error";
 import type { HTTPError } from "ky";
 import type { CamsErrorOrigin, ErrorAnswer } from "#lib/answer";
@@ -43,9 +39,6 @@ type CamsClientErrorOptions = CommerceSdkErrorBaseOptions & {
 
   /** The request that CAMS answered with an error. */
   request?: CamsRequest;
-
-  /** The kind of Commerce instance the request was made for, when it names one. */
-  commerceEnv?: CommerceEnv;
 };
 
 /**
@@ -77,9 +70,6 @@ export class CamsClientError extends CommerceSdkErrorBase {
   /** The request that CAMS answered with an error, when CAMS answered. */
   public readonly request: CamsRequest | undefined;
 
-  /** The kind of Commerce instance the request was made for, when it names one. */
-  public readonly commerceEnv: CommerceEnv | undefined;
-
   public constructor(message: string, options: CamsClientErrorOptions = {}) {
     const {
       retryable = false,
@@ -87,7 +77,6 @@ export class CamsClientError extends CommerceSdkErrorBase {
       code,
       origin,
       request,
-      commerceEnv,
       ...rest
     } = options;
     super(message, rest);
@@ -97,11 +86,13 @@ export class CamsClientError extends CommerceSdkErrorBase {
     this.code = code;
     this.origin = origin;
     this.request = request;
-    this.commerceEnv = commerceEnv;
   }
 }
 
-/** Thrown when CAMS refuses a request with a 409 that is not an outcome of the call. Its `code` tells why. */
+/**
+ * Thrown when CAMS refuses a request with a 409 that is not an outcome of the call. Its `code` tells
+ * why.
+ */
 export class CamsConflictError extends CamsClientError {
   public static override readonly [CommerceSdkErrorBase.brandKey]: symbol =
     Symbol.for("@adobe/aio-commerce-sdk/CamsConflictError");
@@ -109,15 +100,11 @@ export class CamsConflictError extends CamsClientError {
 
 /**
  * Builds the error for an answer with an error status.
+ *
  * @param error - The error ky threw for the answer.
  * @param answer - The error answer read from its body.
- * @param commerceEnv - The kind of Commerce instance the request was made for, if any.
  */
-export function toCamsResponseError(
-  error: HTTPError,
-  answer: ErrorAnswer,
-  commerceEnv: CommerceEnv | undefined,
-) {
+export function toCamsResponseError(error: HTTPError, answer: ErrorAnswer) {
   const { status, statusText } = error.response;
   const answered = [status, statusText].filter(Boolean).join(" ");
   const message =
@@ -127,7 +114,6 @@ export function toCamsResponseError(
   const options = {
     cause: error,
     code: answer.code,
-    commerceEnv,
     origin: answer.origin,
     request: {
       method: error.request.method,
@@ -142,26 +128,4 @@ export function toCamsResponseError(
   }
 
   return new CamsClientError(message, options);
-}
-
-/**
- * Builds the error for a request that got no answer: a timeout or a network failure. Any other
- * error, such as an abort or a {@link CamsClientError} from the token, is returned as it is.
- */
-export function toCamsRequestError(error: unknown) {
-  if (error instanceof TimeoutError) {
-    return new CamsClientError(
-      `The Commerce App Management Service did not answer within ${CAMS_REQUEST_TIMEOUT_MS / 1000} seconds`,
-      { cause: error, retryable: true },
-    );
-  }
-
-  if (error instanceof TypeError) {
-    return new CamsClientError(
-      "The Commerce App Management Service could not be reached",
-      { cause: error, retryable: true },
-    );
-  }
-
-  return error;
 }

@@ -24,8 +24,6 @@ import {
   reportFailure,
 } from "#deprecated/commands/common/cams/report";
 
-import type { CommerceEnv } from "@adobe/aio-commerce-lib-core/commerce";
-
 vi.mock("consola", () => ({
   consola: { debug: vi.fn(), error: vi.fn() },
 }));
@@ -106,16 +104,13 @@ describe("reportFailure", () => {
     expect(consola.debug).toHaveBeenCalledExactlyOnceWith(error);
   });
 
-  test.each<[string, CommerceEnv | undefined, string]>([
-    ["project-access-denied", undefined, "I/O Management API"],
-    ["commerce-access-denied", "saas", "Cloud Service API"],
-    ["commerce-access-denied", "paas", "admin user in the instance, with"],
-    ["commerce-access-denied", undefined, "On SaaS"],
-  ])("adds a hint to a %s failure on %s", (code, commerceEnv, hint) => {
+  test.each([
+    ["project-access-denied", "I/O Management API"],
+    ["commerce-access-denied", "On SaaS"],
+  ])("adds a hint to a %s failure", (code, hint) => {
     reportFailure(
       new CamsClientError("Denied", {
         code,
-        commerceEnv,
         request: REQUEST,
         status: 403,
       }),

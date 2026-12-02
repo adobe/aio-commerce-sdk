@@ -11,22 +11,19 @@
  */
 
 import { parseOrThrow } from "@aio-commerce-sdk/common-utils/valibot";
-import { HTTPError } from "ky";
+import { HTTPError, TimeoutError } from "ky";
 
 import { readErrorAnswer } from "#lib/answer";
-import {
-  CamsClientError,
-  toCamsRequestError,
-  toCamsResponseError,
-} from "#lib/errors";
+import { CAMS_REQUEST_TIMEOUT_MS } from "#lib/config";
+import { CamsClientError, toCamsResponseError } from "#lib/errors";
 
-import type { CommerceEnv } from "@adobe/aio-commerce-lib-core/commerce";
 import type { ResponsePromise } from "ky";
 import type * as v from "valibot";
 import type { ErrorAnswer } from "#lib/answer";
 
 /**
  * Checks a value of an answer against the schema.
+ *
  * @throws A {@link CamsClientError} If the value does not match the schema.
  */
 export function parseBody<TSchema extends v.GenericSchema>(
@@ -45,6 +42,7 @@ export function parseBody<TSchema extends v.GenericSchema>(
 
 /**
  * Reads the JSON body of a response and checks it against the schema.
+ *
  * @throws A {@link CamsClientError} If the body is not JSON or does not match the schema.
  */
 export async function readBody<TSchema extends v.GenericSchema>(
@@ -52,7 +50,6 @@ export async function readBody<TSchema extends v.GenericSchema>(
   response: Response,
 ): Promise<v.InferOutput<TSchema>> {
   let text: string;
-
   try {
     text = await response.text();
   } catch (error) {
@@ -63,7 +60,6 @@ export async function readBody<TSchema extends v.GenericSchema>(
   }
 
   let body: unknown;
-
   try {
     body = JSON.parse(text);
   } catch (error) {
@@ -80,38 +76,48 @@ export async function readBody<TSchema extends v.GenericSchema>(
  * Waits for the answer of a request and reads it. An error answer that `readError` turns into an
  * outcome is returned as that outcome.
  *
- * @param commerceEnv - The kind of Commerce instance the HTTP client sends the request for, if any.
  * @param request - The request sent with the HTTP client.
  * @param read - Reads an answer with a success status.
  * @param readError - Reads an error answer as an outcome, or returns `undefined` when it is not one.
  *
- * @throws A {@link CamsClientError} If the request got no answer, the answer is an error that is not
- * an outcome, or the answer does not have the expected shape.
+ * @throws A {@link CamsClientError} If the request got no answer, the answer is an error that is
+ * not an outcome, or the answer does not have the expected shape.
  */
 export async function send<TAnswer, TOutcome = never>(
-  commerceEnv: CommerceEnv | undefined,
   request: ResponsePromise,
-  read: (response: Response) => Promise<TAnswer> | TAnswer,
+  read: (response: Response) => Promise<TAnswer>,
   readError?: (answer: ErrorAnswer) => TOutcome | undefined,
 ): Promise<TAnswer | TOutcome> {
   let response: Response;
-
   try {
     response = await request;
   } catch (error) {
+    if (error instanceof TimeoutError) {
+      throw new CamsClientError(
+        `The Commerce App Management Service did not answer within ${CAMS_REQUEST_TIMEOUT_MS / 1000} seconds`,
+        { cause: error, retryable: true },
+      );
+    }
+
+    if (error instanceof TypeError) {
+      throw new CamsClientError(
+        "The Commerce App Management Service could not be reached",
+        { cause: error, retryable: true },
+      );
+    }
+
     if (!(error instanceof HTTPError)) {
-      throw toCamsRequestError(error);
+      throw error;
     }
 
     const answer = await readErrorAnswer(error.response);
-
     const outcome = readError?.(answer);
 
     if (outcome !== undefined) {
       return outcome;
     }
 
-    throw toCamsResponseError(error, answer, commerceEnv);
+    throw toCamsResponseError(error, answer);
   }
 
   return await read(response);
