@@ -111,6 +111,7 @@ export async function previewInstallation(
   const { extensionId } = parseOrThrow(ExtensionParamsSchema, params);
 
   return await send(
+    httpClient.config.commerceInstance?.env,
     httpClient.post(`${installationPath(extensionId)}/preview`, fetchOptions),
     readPreview,
     (answer) => readRefusal(answer, INSTALLATION_PREVIEW_REFUSALS),
@@ -138,6 +139,7 @@ export async function startInstallation(
   const { extensionId, planId } = parseOrThrow(StartParamsSchema, params);
 
   return await send(
+    httpClient.config.commerceInstance?.env,
     httpClient.post(installationPath(extensionId), {
       ...fetchOptions,
       ...(planId !== undefined && { json: { planId } }),

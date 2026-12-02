@@ -10,8 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { readFile } from "node:fs/promises";
 
 import adminUiPkg from "@adobe/aio-commerce-lib-admin-ui/package.json" with {
   type: "json",
@@ -19,15 +18,25 @@ import adminUiPkg from "@adobe/aio-commerce-lib-admin-ui/package.json" with {
 import libConfigPkg from "@adobe/aio-commerce-lib-config/package.json" with {
   type: "json",
 };
-import { readWantedLockfile } from "@pnpm/lockfile.fs";
+import * as v from "valibot";
+import { parse } from "yaml";
 
 import spec from "./docs/openapi.json" with { type: "json" };
 import pkg from "./package.json" with { type: "json" };
 
-import type { ResolvedCatalogEntry } from "@pnpm/lockfile.fs";
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
+const WorkspaceCatalogsSchema = v.object({
+  catalogs: v.object({
+    react: v.object({
+      "@babel/core": v.string(),
+      "@babel/preset-react": v.string(),
+      "@react-spectrum/s2": v.string(),
+      "@types/react": v.string(),
+      "@types/react-dom": v.string(),
+      react: v.string(),
+      "react-dom": v.string(),
+    }),
+  }),
+});
 
 /**
  * Serializes a value as JavaScript code for TSDown/Vitest define replacement.
@@ -55,63 +64,28 @@ function getPeerDependencySpecifier(
   return defineString(specifier);
 }
 
-/**
- * Ensures the package is in the catalog and returns its specifier.
- * @param packageName - The name of the package to get the specifier for.
- * @param catalogEntries - The catalog entries to search.
- */
-function getSpecifier(
-  packageName: string,
-  catalogEntries: Record<string, ResolvedCatalogEntry>,
-) {
-  const entry = catalogEntries[packageName];
-
-  if (!entry) {
-    throw new Error(
-      `Could not find catalog entry for package "${packageName}".`,
-    );
-  }
-
-  return defineString(entry.specifier);
-}
-
 /** Returns the build variables for TSDown */
 export async function getVariables() {
-  const workspaceRoot = resolve(__dirname, "../..");
-  const lockfile = await readWantedLockfile(workspaceRoot, {
-    ignoreIncompatible: true,
-  });
-
-  if (!lockfile) {
-    throw new Error(
-      "Could not read pnpm lockfile. It's required to resolve dependency versions.",
-    );
-  }
-
-  const reactCatalog = lockfile.catalogs?.react;
-
-  if (!reactCatalog) {
-    throw new Error(
-      "Could not find react catalog in pnpm lockfile. It's required to resolve dependency versions.",
-    );
-  }
+  const workspace = await readFile(
+    new URL("../../pnpm-workspace.yaml", import.meta.url),
+    "utf-8",
+  );
+  // tsdown loads this file with Node's own import, which can't resolve the extensionless imports in common-utils' source, so `parseOrThrow` is out of reach.
+  const { react } = v.parse(WorkspaceCatalogsSchema, parse(workspace)).catalogs;
 
   return {
-    __BABEL_CORE_VERSION__: getSpecifier("@babel/core", reactCatalog),
-    __BABEL_PRESET_REACT_VERSION__: getSpecifier(
-      "@babel/preset-react",
-      reactCatalog,
-    ),
+    __BABEL_CORE_VERSION__: defineString(react["@babel/core"]),
+    __BABEL_PRESET_REACT_VERSION__: defineString(react["@babel/preset-react"]),
     __LIB_ADMIN_UI_RANGE__: defineString(`^${adminUiPkg.version}`),
     __LIB_CONFIG_RANGE__: defineString(`^${libConfigPkg.version}`),
     __NODE_TYPES_VERSION__: getPeerDependencySpecifier("@types/node"),
     __OPENAPI_VERSION__: defineString(spec.info.version),
     __PKG_VERSION__: defineString(pkg.version),
-    __REACT_DOM_TYPES_VERSION__: getSpecifier("@types/react-dom", reactCatalog),
-    __REACT_DOM_VERSION__: getSpecifier("react-dom", reactCatalog),
-    __REACT_TYPES_VERSION__: getSpecifier("@types/react", reactCatalog),
-    __REACT_VERSION__: getSpecifier("react", reactCatalog),
-    __SPECTRUM_S2_VERSION__: getSpecifier("@react-spectrum/s2", reactCatalog),
+    __REACT_DOM_TYPES_VERSION__: defineString(react["@types/react-dom"]),
+    __REACT_DOM_VERSION__: defineString(react["react-dom"]),
+    __REACT_TYPES_VERSION__: defineString(react["@types/react"]),
+    __REACT_VERSION__: defineString(react.react),
+    __SPECTRUM_S2_VERSION__: defineString(react["@react-spectrum/s2"]),
     __TS_LOADER_VERSION__: getPeerDependencySpecifier("ts-loader"),
     __TSCONFIG_BASES_VERSION__: getPeerDependencySpecifier("@tsconfig/bases"),
     __TYPESCRIPT_VERSION__: getPeerDependencySpecifier("typescript"),

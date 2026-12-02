@@ -20,6 +20,7 @@ import {
   toCamsResponseError,
 } from "#lib/errors";
 
+import type { CommerceEnv } from "@adobe/aio-commerce-lib-core/commerce";
 import type { ResponsePromise } from "ky";
 import type * as v from "valibot";
 import type { ErrorAnswer } from "#lib/answer";
@@ -79,6 +80,7 @@ export async function readBody<TSchema extends v.GenericSchema>(
  * Waits for the answer of a request and reads it. An error answer that `readError` turns into an
  * outcome is returned as that outcome.
  *
+ * @param commerceEnv - The kind of Commerce instance the HTTP client sends the request for, if any.
  * @param request - The request sent with the HTTP client.
  * @param read - Reads an answer with a success status.
  * @param readError - Reads an error answer as an outcome, or returns `undefined` when it is not one.
@@ -87,6 +89,7 @@ export async function readBody<TSchema extends v.GenericSchema>(
  * an outcome, or the answer does not have the expected shape.
  */
 export async function send<TAnswer, TOutcome = never>(
+  commerceEnv: CommerceEnv | undefined,
   request: ResponsePromise,
   read: (response: Response) => Promise<TAnswer> | TAnswer,
   readError?: (answer: ErrorAnswer) => TOutcome | undefined,
@@ -108,7 +111,7 @@ export async function send<TAnswer, TOutcome = never>(
       return outcome;
     }
 
-    throw toCamsResponseError(error, answer);
+    throw toCamsResponseError(error, answer, commerceEnv);
   }
 
   return await read(response);

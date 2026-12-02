@@ -24,6 +24,8 @@ import {
   reportFailure,
 } from "#deprecated/commands/common/cams/report";
 
+import type { CommerceEnv } from "@adobe/aio-commerce-lib-core/commerce";
+
 vi.mock("consola", () => ({
   consola: { debug: vi.fn(), error: vi.fn() },
 }));
@@ -104,7 +106,7 @@ describe("reportFailure", () => {
     expect(consola.debug).toHaveBeenCalledExactlyOnceWith(error);
   });
 
-  test.each([
+  test.each<[string, CommerceEnv | undefined, string]>([
     ["project-access-denied", undefined, "I/O Management API"],
     ["commerce-access-denied", "saas", "Cloud Service API"],
     ["commerce-access-denied", "paas", "admin user in the instance, with"],

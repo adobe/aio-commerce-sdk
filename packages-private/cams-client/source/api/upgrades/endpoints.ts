@@ -65,6 +65,7 @@ export async function previewUpgrade(
   const { extensionId } = parseOrThrow(ExtensionParamsSchema, params);
 
   return await send(
+    httpClient.config.commerceInstance?.env,
     httpClient.post(`${upgradesPath(extensionId)}/preview`, fetchOptions),
     readPlanned,
     (answer) => readRefusal(answer, UPGRADE_PREVIEW_REFUSALS),
@@ -94,6 +95,7 @@ export async function startUpgrade(
   );
 
   return await send(
+    httpClient.config.commerceInstance?.env,
     httpClient.post(upgradesPath(extensionId), {
       ...fetchOptions,
       json: { planId },
@@ -148,6 +150,7 @@ export async function getLatestUpgradeRun(
   const { extensionId } = parseOrThrow(ExtensionParamsSchema, params);
 
   return await send(
+    httpClient.config.commerceInstance?.env,
     httpClient.get(upgradesPath(extensionId), fetchOptions),
     async (response) =>
       response.status === HTTP_NO_CONTENT

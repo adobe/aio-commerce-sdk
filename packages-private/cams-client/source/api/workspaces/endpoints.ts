@@ -44,6 +44,7 @@ export async function getWorkspaceExtension(
   const { workspaceId } = parseOrThrow(WorkspaceParamsSchema, params);
 
   const extensions = await send(
+    httpClient.config.commerceInstance?.env,
     httpClient.get(`${workspacePath(workspaceId)}/extensions`, fetchOptions),
     async (response) => await readBody(WorkspaceExtensionListSchema, response),
   );

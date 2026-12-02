@@ -164,6 +164,7 @@ export function createRunEndpoints(
     fetchOptions?: Options,
   ): Promise<RunStatus> {
     return await send(
+      httpClient.config.commerceInstance?.env,
       httpClient.post(`${pathOf(params)}/sync`, { ...fetchOptions, retry: 0 }),
       readRun,
       readRunNotOpen,
@@ -186,7 +187,11 @@ export function createRunEndpoints(
     params: RunParams,
     fetchOptions?: Options,
   ): Promise<RunStatus> {
-    return await send(httpClient.get(pathOf(params), fetchOptions), readRun);
+    return await send(
+      httpClient.config.commerceInstance?.env,
+      httpClient.get(pathOf(params), fetchOptions),
+      readRun,
+    );
   }
 
   return { followRun, getRun, syncRun };

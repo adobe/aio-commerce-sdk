@@ -48,6 +48,7 @@ export async function previewAssociation(
   const json = parseOrThrow(AssociationParamsSchema, params);
 
   return await send(
+    httpClient.config.commerceInstance?.env,
     httpClient.post("v1/extensions/association/preview", {
       ...fetchOptions,
       json,
@@ -77,6 +78,7 @@ export async function createAssociation(
   const json = parseOrThrow(AssociationParamsSchema, params);
 
   return await send(
+    httpClient.config.commerceInstance?.env,
     httpClient.post("v1/extensions/association", { ...fetchOptions, json }),
     async (response) => ({
       association: await readBody(AssociationSchema, response),

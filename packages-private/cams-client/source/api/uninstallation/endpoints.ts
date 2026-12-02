@@ -83,6 +83,7 @@ export async function previewUninstallation(
   const { extensionId } = parseOrThrow(ExtensionParamsSchema, params);
 
   return await send(
+    httpClient.config.commerceInstance?.env,
     httpClient.post(`${uninstallationPath(extensionId)}/preview`, fetchOptions),
     async (response): Promise<UninstallationPreviewOutcome> =>
       response.status === HTTP_NO_CONTENT
@@ -115,6 +116,7 @@ export async function startUninstallation(
   const { extensionId, planId } = parseOrThrow(StartParamsSchema, params);
 
   return await send(
+    httpClient.config.commerceInstance?.env,
     httpClient.post(uninstallationPath(extensionId), {
       ...fetchOptions,
       ...(planId !== undefined && { json: { planId } }),

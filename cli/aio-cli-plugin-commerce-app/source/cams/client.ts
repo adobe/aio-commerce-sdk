@@ -69,11 +69,9 @@ function fromCamsError(error: unknown) {
     return error.cause;
   }
 
-  const env = COMMERCE_ENVS.find((known) => known === error.commerceEnv);
-
   const hint =
-    (error.code === "commerce-access-denied" && env
-      ? COMMERCE_ACCESS_HINTS[env].hint
+    (error.code === "commerce-access-denied" && error.commerceEnv
+      ? COMMERCE_ACCESS_HINTS[error.commerceEnv].hint
       : undefined) ??
     (error.code === undefined ? undefined : CAMS_HINTS.get(error.code)) ??
     (error.retryable ? "Try again in a moment." : undefined);

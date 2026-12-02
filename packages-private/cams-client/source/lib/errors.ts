@@ -16,6 +16,7 @@ import { TimeoutError } from "ky";
 
 import { CAMS_REQUEST_TIMEOUT_MS } from "#lib/config";
 
+import type { CommerceEnv } from "@adobe/aio-commerce-lib-core/commerce";
 import type { CommerceSdkErrorBaseOptions } from "@adobe/aio-commerce-lib-core/error";
 import type { HTTPError } from "ky";
 import type { CamsErrorOrigin, ErrorAnswer } from "#lib/answer";
@@ -44,7 +45,7 @@ type CamsClientErrorOptions = CommerceSdkErrorBaseOptions & {
   request?: CamsRequest;
 
   /** The kind of Commerce instance the request was made for, when it names one. */
-  commerceEnv?: string;
+  commerceEnv?: CommerceEnv;
 };
 
 /**
@@ -77,7 +78,7 @@ export class CamsClientError extends CommerceSdkErrorBase {
   public readonly request: CamsRequest | undefined;
 
   /** The kind of Commerce instance the request was made for, when it names one. */
-  public readonly commerceEnv: string | undefined;
+  public readonly commerceEnv: CommerceEnv | undefined;
 
   public constructor(message: string, options: CamsClientErrorOptions = {}) {
     const {
@@ -106,8 +107,17 @@ export class CamsConflictError extends CamsClientError {
     Symbol.for("@adobe/aio-commerce-sdk/CamsConflictError");
 }
 
-/** Builds the error for an answer with an error status. */
-export function toCamsResponseError(error: HTTPError, answer: ErrorAnswer) {
+/**
+ * Builds the error for an answer with an error status.
+ * @param error - The error ky threw for the answer.
+ * @param answer - The error answer read from its body.
+ * @param commerceEnv - The kind of Commerce instance the request was made for, if any.
+ */
+export function toCamsResponseError(
+  error: HTTPError,
+  answer: ErrorAnswer,
+  commerceEnv: CommerceEnv | undefined,
+) {
   const { status, statusText } = error.response;
   const answered = [status, statusText].filter(Boolean).join(" ");
   const message =
@@ -117,7 +127,7 @@ export function toCamsResponseError(error: HTTPError, answer: ErrorAnswer) {
   const options = {
     cause: error,
     code: answer.code,
-    commerceEnv: error.request.headers.get("x-ac-env") ?? undefined,
+    commerceEnv,
     origin: answer.origin,
     request: {
       method: error.request.method,

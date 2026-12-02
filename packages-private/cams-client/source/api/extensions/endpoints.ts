@@ -56,6 +56,7 @@ export async function getAllExtensions(
   fetchOptions?: Options,
 ): Promise<Extension[]> {
   return await send(
+    httpClient.config.commerceInstance?.env,
     httpClient.get("v1/extensions", fetchOptions),
     async (response) => await readBody(ExtensionListSchema, response),
   );
@@ -79,6 +80,7 @@ export async function getExtensionById(
   const { extensionId } = parseOrThrow(ExtensionParamsSchema, params);
 
   return await send(
+    httpClient.config.commerceInstance?.env,
     httpClient.get(extensionPath(extensionId), fetchOptions),
     async (response) => await readBody(ExtensionSchema, response),
   );
@@ -112,6 +114,7 @@ export async function updateExtension(
   }
 
   return await send(
+    httpClient.config.commerceInstance?.env,
     httpClient.patch(extensionPath(extensionId), {
       ...fetchOptions,
       headers,
@@ -146,6 +149,7 @@ export async function deleteExtension(
   const { extensionId } = parseOrThrow(ExtensionParamsSchema, params);
 
   return await send(
+    httpClient.config.commerceInstance?.env,
     httpClient.delete(extensionPath(extensionId), fetchOptions),
     async (response) =>
       response.status === HTTP_NO_CONTENT
@@ -177,6 +181,7 @@ export async function syncExtensionScopes(
   const { extensionId } = parseOrThrow(ExtensionParamsSchema, params);
 
   return await send(
+    httpClient.config.commerceInstance?.env,
     httpClient.post(`${extensionPath(extensionId)}/scopes/sync`, fetchOptions),
     async (response) => await readBody(ScopeSyncSchema, response),
   );
