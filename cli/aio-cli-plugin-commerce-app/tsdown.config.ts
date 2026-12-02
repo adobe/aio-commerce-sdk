@@ -28,47 +28,11 @@ const bundleLibCore = {
     source.startsWith(LIB_CORE) ? requireFromCamsClient.resolve(source) : null,
 };
 
-// oclif finds commands by walking dist/commands and takes each command's id from its file path, so
-// each command is an entry named for its id, wherever its source lives.
+// oclif takes a command's id from its path under dist/commands, and a folder's `index` is the folder's command.
 export default {
   ...mergeConfig(baseConfig, {
     dts: false,
-    entry: {
-      "commands/commerce/app/associate": "./source/commands/associate/index.ts",
-      "commands/commerce/app/config/encryption/doctor":
-        "./source/commands/config/encryption/doctor/index.ts",
-      "commands/commerce/app/config/encryption/setup":
-        "./source/commands/config/encryption/setup/index.ts",
-      "commands/commerce/app/doctor": "./source/commands/doctor/index.ts",
-      "commands/commerce/app/hooks/post-app-deploy":
-        "./source/commands/hooks/post-app-deploy/index.ts",
-      "commands/commerce/app/hooks/pre-app-build":
-        "./source/commands/hooks/pre-app-build/index.ts",
-      "commands/commerce/app/hooks/pre-app-dev":
-        "./source/commands/hooks/pre-app-dev/index.ts",
-      "commands/commerce/app/hooks/pre-app-run":
-        "./source/commands/hooks/pre-app-run/index.ts",
-      "commands/commerce/app/info": "./source/commands/info/index.ts",
-      "commands/commerce/app/init": "./source/commands/init/index.ts",
-      "commands/commerce/app/install": "./source/commands/install/index.ts",
-      "commands/commerce/app/install/preview":
-        "./source/commands/install/preview/index.ts",
-      "commands/commerce/app/install/status":
-        "./source/commands/install/status/index.ts",
-      "commands/commerce/app/sync": "./source/commands/sync/index.ts",
-      "commands/commerce/app/unassociate":
-        "./source/commands/unassociate/index.ts",
-      "commands/commerce/app/unassociate/preview":
-        "./source/commands/unassociate/preview/index.ts",
-      "commands/commerce/app/unassociate/status":
-        "./source/commands/unassociate/status/index.ts",
-      "commands/commerce/app/upgrade": "./source/commands/upgrade/index.ts",
-      "commands/commerce/app/upgrade/preview":
-        "./source/commands/upgrade/preview/index.ts",
-      "commands/commerce/app/upgrade/status":
-        "./source/commands/upgrade/status/index.ts",
-      "commands/commerce/app/watch": "./source/commands/watch/index.ts",
-    },
+    entry: { "commands/commerce/app/*": "./source/commands/**/index.ts" },
     format: "esm",
     outDir: "dist",
   }),

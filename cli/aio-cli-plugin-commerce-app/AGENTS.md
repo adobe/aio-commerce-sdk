@@ -16,7 +16,6 @@ The `aio commerce` plugins follow one written contract for flags, exit codes, er
 ## Layout
 
 - A command is a folder named for its id; its entry file holds the command class only. Helpers only that command uses sit next to it. Code several commands use is shared, in plain files named for what they do; it moves there when a second command needs it.
-- oclif finds commands by their path in the build output, so the build maps each command explicitly: a new command needs its entry in the build config.
 - Tests of shared code mirror its location; command tests sit with the other command tests.
 
 ## Code
