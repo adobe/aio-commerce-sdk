@@ -13,12 +13,16 @@
 import aioIms from "@adobe/aio-lib-ims";
 
 import { CommandError } from "#base/error";
+import { hasText } from "#base/text";
 
 const CLI_CONTEXT = "cli";
 
 /** The context of aio's own config, which `@adobe/aio-lib-ims` uses outside I/O Runtime. */
 type CliContext = {
-  setCli: (contextData: object, local?: boolean) => Promise<void>;
+  setCli: (
+    contextData: { "cli.bare-output": boolean },
+    local?: boolean,
+  ) => Promise<void>;
 };
 
 /** The code of the error `@adobe/aio-lib-ims-oauth` throws when a login would open a browser in CI. */
@@ -30,19 +34,26 @@ const CI_LOGIN_ERROR = "IMSOAUTHCLI_LOGIN_CI_ERROR";
  */
 async function resolveContextName() {
   const current = await aioIms.context.getCurrent();
-  if (current && current !== CLI_CONTEXT) {
+
+  if (hasText(current) && current !== CLI_CONTEXT) {
     return current;
   }
 
+  // SAFETY: outside I/O Runtime, @adobe/aio-lib-ims's context is its CLI context, which has setCli.
   await (aioIms.context as CliContext).setCli(
     { "cli.bare-output": true },
     false,
   );
+
   return CLI_CONTEXT;
 }
 
 function toLoginError(error: unknown) {
-  if ((error as { code?: unknown }).code === CI_LOGIN_ERROR) {
+  if (
+    error instanceof Error &&
+    "code" in error &&
+    error.code === CI_LOGIN_ERROR
+  ) {
     return new CommandError(
       {
         code: "not-logged-in",
@@ -67,11 +78,11 @@ function toLoginError(error: unknown) {
 /** Rejects after `timeoutMs` with a login error, so a caller without a terminal never waits for a login. */
 async function withTimeout(token: Promise<string>, timeoutMs: number) {
   let timer: NodeJS.Timeout | undefined;
-  const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(
-      () => reject(new Error(`No token after ${timeoutMs / 1000} seconds.`)),
-      timeoutMs,
-    );
+
+  const timeout = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error(`No token after ${timeoutMs / 1000} seconds.`));
+    }, timeoutMs);
   });
 
   try {
@@ -92,6 +103,7 @@ export function createTokenReader(timeoutMs?: number) {
 
   const readToken = async () => {
     contextName ??= resolveContextName();
+
     return await aioIms.getToken(await contextName, {});
   };
 

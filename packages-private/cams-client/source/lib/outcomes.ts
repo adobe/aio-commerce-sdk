@@ -134,14 +134,19 @@ export function readRefusal<const TCode extends string>(
   codes: readonly TCode[],
 ): Refusal<TCode> | undefined {
   const code = codes.find((known) => known === answer.code);
+
   if (code === undefined) {
-    return;
+    return undefined;
   }
 
-  const schema: v.GenericSchema<unknown, object> | undefined =
-    REFUSAL_DETAILS[code as keyof typeof REFUSAL_DETAILS];
-  const details = schema ? parseBody(schema, answer.body) : {};
+  const schema = Object.entries(REFUSAL_DETAILS).find(
+    ([known]) => known === code,
+  )?.[1];
 
+  const details = schema === undefined ? {} : parseBody(schema, answer.body);
+
+  // SAFETY: `details` was parsed with the schema of `code`, which is what Refusal<TCode> carries
+  // for it. TypeScript can't relate the parsed value to the conditional type.
   return { ...details, kind: code, message: answer.message } as Refusal<TCode>;
 }
 
@@ -152,13 +157,14 @@ export function readRefusal<const TCode extends string>(
  * @throws A {@link CamsClientError} If the run does not have the expected shape.
  */
 export function readRunNotOpen(answer: ErrorAnswer) {
-  if (
+  const isRunNotOpen =
     answer.status === HTTP_CONFLICT &&
     answer.code === "attempt-not-open" &&
-    answer.body.attempt !== undefined
-  ) {
-    return parseBody(RunStatusSchema, answer.body.attempt);
-  }
+    answer.body.attempt !== undefined;
+
+  return isRunNotOpen
+    ? parseBody(RunStatusSchema, answer.body.attempt)
+    : undefined;
 }
 
 /** Reads the plan of a preview. */

@@ -12,6 +12,7 @@
 
 import { createTokenReader } from "#aio/auth";
 import { readWorkspace } from "#aio/config";
+import { hasText } from "#base/text";
 import { findAssociation, isSameInstance } from "#cams/association";
 import { failedCheck, skippedCheck } from "#diagnostics/checks";
 
@@ -85,27 +86,30 @@ function skipped(name: string) {
   return skippedCheck(name, "live");
 }
 
-function lifecycleCheck(extension: Extension): Check {
+function lifecycleCheck(extension: Extension) {
   const status = extension.currentStatus;
+
   if (!status) {
     return {
       message: "The Commerce App Management Service reports no status.",
       name: "lifecycle",
       scope: "live",
       status: "warn",
-    };
+    } satisfies Check;
   }
 
-  const version = extension.currentVersion
+  const version = hasText(extension.currentVersion)
     ? ` Version ${extension.currentVersion}.`
     : "";
+
   const check = LIFECYCLE_CHECKS[status];
+
   return {
     ...check,
     message: `${check.message}${version}`,
     name: "lifecycle",
     scope: "live",
-  };
+  } satisfies Check;
 }
 
 /** The live checks, with what they read from CAMS. */
@@ -122,14 +126,38 @@ export type LiveDiagnosis = {
   error?: unknown;
 };
 
+function associationCheck(
+  association: Association,
+  instance: string | undefined,
+) {
+  const { baseUrl, env } = association.instance;
+
+  if (hasText(instance) && !isSameInstance(instance, baseUrl)) {
+    return {
+      message: `The workspace is associated with ${baseUrl}, not ${instance}.`,
+      name: "association",
+      remediation:
+        "Run `aio commerce app unassociate`, then `aio commerce app associate --instance <base-url>`, to move the app to the other instance.",
+      scope: "live",
+      status: "fail",
+    } satisfies Check;
+  }
+
+  return {
+    message: `Associated with ${baseUrl} (${env}).`,
+    name: "association",
+    scope: "live",
+    status: "pass",
+  } satisfies Check;
+}
+
 /**
  * The live checks of `aio commerce app doctor`: a workspace is selected, aio is logged in, the
  * workspace is associated, with `instanceFlag` when given, and the app is installed.
  */
-export async function diagnoseLive(
-  instanceFlag: string | undefined,
-): Promise<LiveDiagnosis> {
+export async function diagnoseLive(instanceFlag: string | undefined) {
   let workspace: Workspace;
+
   try {
     workspace = readWorkspace();
   } catch (error) {
@@ -141,7 +169,7 @@ export async function diagnoseLive(
         skipped("lifecycle"),
       ],
       error,
-    };
+    } satisfies LiveDiagnosis;
   }
 
   const checks: Check[] = [
@@ -155,6 +183,7 @@ export async function diagnoseLive(
 
   try {
     await createTokenReader()();
+
     checks.push({
       message: "aio is logged in.",
       name: "login",
@@ -170,17 +199,18 @@ export async function diagnoseLive(
         skipped("lifecycle"),
       ],
       error,
-    };
+    } satisfies LiveDiagnosis;
   }
 
   let association: Association | null;
+
   try {
     association = await findAssociation(workspace);
   } catch (error) {
     return {
       checks: [...checks, failed("association", error), skipped("lifecycle")],
       error,
-    };
+    } satisfies LiveDiagnosis;
   }
 
   if (!association) {
@@ -197,49 +227,26 @@ export async function diagnoseLive(
         },
         skipped("lifecycle"),
       ],
-    };
+    } satisfies LiveDiagnosis;
   }
 
   checks.push(associationCheck(association, instanceFlag));
+
   try {
     const extension = await association.client.getExtensionById({
       extensionId: association.extensionId,
     });
+
     return {
       association,
       checks: [...checks, lifecycleCheck(extension)],
       extension,
-    };
+    } satisfies LiveDiagnosis;
   } catch (error) {
     return {
       association,
       checks: [...checks, failed("lifecycle", error)],
       error,
-    };
+    } satisfies LiveDiagnosis;
   }
-}
-
-function associationCheck(
-  association: Association,
-  instance: string | undefined,
-): Check {
-  const { baseUrl, env } = association.instance;
-
-  if (instance && !isSameInstance(instance, baseUrl)) {
-    return {
-      message: `The workspace is associated with ${baseUrl}, not ${instance}.`,
-      name: "association",
-      remediation:
-        "Run `aio commerce app unassociate`, then `aio commerce app associate --instance <base-url>`, to move the app to the other instance.",
-      scope: "live",
-      status: "fail",
-    };
-  }
-
-  return {
-    message: `Associated with ${baseUrl} (${env}).`,
-    name: "association",
-    scope: "live",
-    status: "pass",
-  };
 }

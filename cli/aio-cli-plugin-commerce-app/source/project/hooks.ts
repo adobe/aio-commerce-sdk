@@ -14,6 +14,7 @@
 import aioConfig from "@adobe/aio-lib-core-config";
 import aioIms from "@adobe/aio-lib-ims";
 
+import { hasText } from "#base/text";
 import {
   envFilePath,
   readEnvVariables,
@@ -50,14 +51,17 @@ export async function setNodeEnv(
  */
 export async function syncImsCredentials(root: string) {
   const envPath = envFilePath(root);
+
   const variables = await readEnvVariables(envPath);
+
   const credentials = (aioConfig.get("project.workspace.details.credentials") ??
     []) as WorkspaceCredential[];
+
   const name = credentials.find(
     (credential) => credential.integration_type === "oauth_server_to_server",
   )?.name;
 
-  if (!(variables && name)) {
+  if (variables === undefined || !hasText(name)) {
     return;
   }
 
@@ -67,11 +71,13 @@ export async function syncImsCredentials(root: string) {
 
   for (const [field, variable] of Object.entries(IMS_CREDENTIAL_VARIABLES)) {
     const value = context.data?.[field];
+
     if (value === undefined) {
       continue;
     }
 
     const text = Array.isArray(value) ? value.join(",") : String(value);
+
     if (variables[variable] !== text) {
       // biome-ignore lint/performance/noAwaitInLoops: each write reads the file the previous one wrote.
       await writeEnvValue(envPath, variable, text);

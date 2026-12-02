@@ -13,6 +13,7 @@
 import { parseDocument, YAMLMap } from "yaml";
 
 import { CommandError } from "#base/error";
+import { isJsonObject } from "#base/json";
 
 import type { Document, ToStringOptions } from "yaml";
 import type { ProjectFiles } from "#project/files";
@@ -45,15 +46,19 @@ export async function editYaml(
   options?: ToStringOptions,
 ) {
   const content = await files.read(path);
+
   const doc: Document = parseDocument(content ?? "", {
     keepSourceTokens: true,
   });
+
   if (doc.errors.length > 0) {
     throw invalidFile(path, doc.errors[0].message, doc.errors[0]);
   }
 
   doc.contents ??= new YAMLMap();
+
   const before = JSON.stringify(doc.toJS());
+
   edit(doc);
 
   if (JSON.stringify(doc.toJS()) === before) {
@@ -61,6 +66,7 @@ export async function editYaml(
   }
 
   await files.write(path, doc.toString(options));
+
   return true;
 }
 
@@ -76,23 +82,32 @@ export async function editJson(
   edit: (value: Record<string, unknown>) => void,
 ) {
   const content = await files.read(path);
+
   let value: unknown;
+
   try {
     value = content === undefined ? {} : JSON.parse(content);
   } catch (error) {
-    throw invalidFile(path, (error as Error).message, error);
+    throw invalidFile(
+      path,
+      error instanceof Error ? error.message : String(error),
+      error,
+    );
   }
 
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+  if (!isJsonObject(value)) {
     throw invalidFile(path, "it is not a JSON object.");
   }
 
   const before = JSON.stringify(value);
-  edit(value as Record<string, unknown>);
+
+  edit(value);
+
   if (JSON.stringify(value) === before) {
     return;
   }
 
   const indent = content?.match(INDENT)?.groups?.indent ?? DEFAULT_INDENT;
+
   await files.write(path, `${JSON.stringify(value, null, indent)}\n`);
 }

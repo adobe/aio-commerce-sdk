@@ -55,8 +55,9 @@ export async function getAllExtensions(
   httpClient: CamsHttpClient,
   fetchOptions?: Options,
 ): Promise<Extension[]> {
-  return await send(httpClient.get("v1/extensions", fetchOptions), (response) =>
-    readBody(ExtensionListSchema, response),
+  return await send(
+    httpClient.get("v1/extensions", fetchOptions),
+    async (response) => await readBody(ExtensionListSchema, response),
   );
 }
 
@@ -79,7 +80,7 @@ export async function getExtensionById(
 
   return await send(
     httpClient.get(extensionPath(extensionId), fetchOptions),
-    (response) => readBody(ExtensionSchema, response),
+    async (response) => await readBody(ExtensionSchema, response),
   );
 }
 
@@ -104,9 +105,8 @@ export async function updateExtension(
     params,
   );
 
-  const headers = new Headers(
-    fetchOptions?.headers as ConstructorParameters<typeof Headers>[0],
-  );
+  const headers = new Headers(fetchOptions?.headers);
+
   if (ifMatch !== undefined) {
     headers.set("If-Match", ifMatch);
   }
@@ -178,6 +178,6 @@ export async function syncExtensionScopes(
 
   return await send(
     httpClient.post(`${extensionPath(extensionId)}/scopes/sync`, fetchOptions),
-    (response) => readBody(ScopeSyncSchema, response),
+    async (response) => await readBody(ScopeSyncSchema, response),
   );
 }

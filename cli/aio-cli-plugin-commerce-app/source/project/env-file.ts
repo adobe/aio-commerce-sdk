@@ -14,6 +14,8 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parseEnv } from "node:util";
 
+import { hasText } from "#base/text";
+
 const UNQUOTED_VALUE = /^[^\s#"'`]*$/u;
 const REGEXP_SPECIAL_CHARACTERS = /[.*+?^${}()|[\]\\]/gu;
 
@@ -24,9 +26,9 @@ export function envFilePath(root: string) {
 
 async function readEnvFile(envPath: string) {
   try {
-    return await readFile(envPath, "utf8");
+    return await readFile(envPath, "utf-8");
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+    if (error instanceof Error && "code" in error && error.code === "ENOENT") {
       return;
     }
 
@@ -37,6 +39,7 @@ async function readEnvFile(envPath: string) {
 /** The variables of the `.env` file at `envPath`, or `undefined` when there is no file. */
 export async function readEnvVariables(envPath: string) {
   const contents = await readEnvFile(envPath);
+
   return contents === undefined ? undefined : parseEnv(contents);
 }
 
@@ -45,11 +48,15 @@ export async function readEnvVariables(envPath: string) {
  * Returns `undefined` when neither sets it.
  */
 export async function readEnvValue(envPath: string, name: string) {
-  if (process.env[name]) {
+  if (hasText(process.env[name])) {
     return process.env[name];
   }
 
-  return (await readEnvVariables(envPath))?.[name] || undefined;
+  const variables = await readEnvVariables(envPath);
+
+  const value = variables?.[name];
+
+  return hasText(value) ? value : undefined;
 }
 
 /** Writes `name=value` to the `.env` file at `envPath`, in place of an existing line or at the end. Creates the file if needed. */
@@ -59,7 +66,8 @@ export async function writeEnvValue(
   value: string,
 ) {
   const contents = (await readEnvFile(envPath)) ?? "";
-  const escapedName = name.replace(REGEXP_SPECIAL_CHARACTERS, "\\$&");
+
+  const escapedName = name.replaceAll(REGEXP_SPECIAL_CHARACTERS, "\\$&");
   const existingLine = new RegExp(`^${escapedName}=.*$`, "mu");
   const line = `${name}=${UNQUOTED_VALUE.test(value) ? value : JSON.stringify(value)}`;
 
@@ -68,9 +76,11 @@ export async function writeEnvValue(
       envPath,
       contents.replace(existingLine, () => line),
     );
+
     return;
   }
 
   const separator = contents === "" || contents.endsWith("\n") ? "" : "\n";
+
   await writeFile(envPath, `${contents}${separator}${line}\n`);
 }

@@ -39,12 +39,15 @@ export default class UnassociateStatus extends LifecycleCommand<
 
   public async run() {
     const association = await findAssociation(readWorkspace());
+
     if (!association) {
       this.report("The workspace is not associated with a Commerce instance.");
+
       return { kind: "unassociated" as const };
     }
 
     assertAssociatedInstance(association, this.flags.instance);
+
     const run = await readRun(association, "uninstall", this.args["run-id"]);
 
     return await this.settleRun({

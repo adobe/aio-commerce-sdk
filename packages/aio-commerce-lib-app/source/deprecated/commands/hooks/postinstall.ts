@@ -42,6 +42,10 @@ const COMMAND_SEPARATOR = " && ";
 const COMMAND_SEPARATOR_PATTERN = /\s*&&\s*/u;
 const SHELL_OPERATOR_PATTERN = /[;|&]/u;
 
+function isOwnCommand(command: string) {
+  return command.includes(POSTINSTALL_COMMAND);
+}
+
 /**
  * Whether the `aio commerce app` plugin manages the project, which it shows by writing its own hook
  * commands into an `ext.config.yaml`.
@@ -52,9 +56,11 @@ async function isManagedByPlugin(projectRoot: string) {
     BACKEND_UI_V2_EXTENSION_POINT_ID,
     CONFIGURATION_EXTENSION_POINT_ID,
     EXTENSIBILITY_EXTENSION_POINT_ID,
-  ]
-    .map((id) => join(projectRoot, getExtConfigPath(id)))
-    .filter((path) => existsSync(path));
+  ].flatMap((id) => {
+    const path = join(projectRoot, getExtConfigPath(id));
+
+    return existsSync(path) ? [path] : [];
+  });
 
   const extConfigs = await Promise.all(
     paths.map(async (path) => parse(await readFile(path, "utf-8"))),
@@ -75,6 +81,7 @@ async function isManagedByPlugin(projectRoot: string) {
  */
 async function removePostinstallScript(projectRoot: string) {
   const pkg = await loadPackageJson(projectRoot);
+
   if (pkg === null) {
     return true;
   }
@@ -82,9 +89,6 @@ async function removePostinstallScript(projectRoot: string) {
   const commands = (pkg.content.scripts?.postinstall ?? "").split(
     COMMAND_SEPARATOR_PATTERN,
   );
-
-  const isOwnCommand = (command: string) =>
-    command.includes(POSTINSTALL_COMMAND);
 
   if (
     commands.some(
@@ -110,6 +114,7 @@ async function removePostinstallScript(projectRoot: string) {
   pkg.update({ scripts });
 
   await pkg.save();
+
   return true;
 }
 
@@ -125,14 +130,18 @@ export async function run(
   templatesDir?: string,
 ) {
   await generateActions(appManifest, projectRoot, templatesDir);
+
   await generateManifest(appManifest, projectRoot);
+
   await generateSchema(appManifest, projectRoot);
+
   await ensureExtensionPointsOrder(projectRoot);
 }
 
 /** Runs the postinstall hook */
 export async function exec() {
   consola.debug("Running lib-app postinstall hook");
+
   try {
     const projectRoot = await getProjectRootDirectory();
 
@@ -151,6 +160,7 @@ export async function exec() {
     }
 
     const appManifest = await loadAppManifest(projectRoot);
+
     await run(appManifest, projectRoot);
   } catch (error) {
     if (error instanceof CommerceSdkValidationError) {
@@ -158,6 +168,7 @@ export async function exec() {
     } else {
       consola.error(error);
     }
+
     process.exit(1);
   }
 }

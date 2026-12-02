@@ -47,7 +47,7 @@ export async function getWorkspaceExtension(
       `v1/workspaces/${encodeURIComponent(workspaceId)}/extensions`,
       fetchOptions,
     ),
-    (response) => readBody(WorkspaceExtensionListSchema, response),
+    async (response) => await readBody(WorkspaceExtensionListSchema, response),
   );
 
   return (

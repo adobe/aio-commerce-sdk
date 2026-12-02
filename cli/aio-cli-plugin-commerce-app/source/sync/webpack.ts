@@ -54,6 +54,7 @@ export type WebpackTypeScript =
     };
 
 type AstNode = { type: string } & Record<string, unknown>;
+
 type ObjectNode = AstNode & { properties: AstNode[] };
 
 function isObjectNode(node: unknown): node is ObjectNode {
@@ -62,6 +63,7 @@ function isObjectNode(node: unknown): node is ObjectNode {
 
 function keyName(property: AstNode) {
   const key = property.key as AstNode | undefined;
+
   return key?.type === "Identifier" ? key.name : key?.value;
 }
 
@@ -78,12 +80,14 @@ function expressionNode(code: string) {
 
 function addProperty(object: ObjectNode, name: string, valueCode: string) {
   const wrapper = expressionNode(`({ ${name}: ${valueCode} })`) as ObjectNode;
+
   object.properties.push(wrapper.properties[0]);
 }
 
 function isModuleExports(node: AstNode) {
   const object = node.object as AstNode | undefined;
   const property = node.property as AstNode | undefined;
+
   return (
     node.type === "MemberExpression" &&
     object?.name === "module" &&
@@ -95,6 +99,7 @@ function isModuleExports(node: AstNode) {
 function exportedObject(program: { body: AstNode[] }) {
   for (const statement of program.body) {
     const declaration = statement.declaration as AstNode | undefined;
+
     if (
       statement.type === "ExportDefaultDeclaration" &&
       isObjectNode(declaration)
@@ -103,6 +108,7 @@ function exportedObject(program: { body: AstNode[] }) {
     }
 
     const expression = statement.expression as AstNode | undefined;
+
     if (
       expression?.type === "AssignmentExpression" &&
       isModuleExports(expression.left as AstNode) &&
@@ -116,6 +122,7 @@ function exportedObject(program: { body: AstNode[] }) {
 /** Whether a rule's `test` is a regular expression that matches TypeScript files. */
 function isTypeScriptRule(rule: AstNode) {
   const test = isObjectNode(rule) ? propertyValue(rule, "test") : undefined;
+
   return (
     test?.type === "RegExpLiteral" &&
     new RegExp(String(test.pattern), String(test.flags)).test("action.ts")
@@ -128,6 +135,7 @@ function isTypeScriptRule(rule: AstNode) {
  */
 function addTypeScriptRule(code: string) {
   let module: ReturnType<typeof parseModule>;
+
   try {
     module = parseModule(code);
   } catch {
@@ -135,19 +143,23 @@ function addTypeScriptRule(code: string) {
   }
 
   const config = exportedObject(module.$ast as unknown as { body: AstNode[] });
+
   if (!config) {
     return;
   }
 
   const moduleOptions = propertyValue(config, "module");
+
   if (moduleOptions === undefined) {
     addProperty(config, "module", `{ rules: [${TYPESCRIPT_RULE}] }`);
   } else if (isObjectNode(moduleOptions)) {
     const rules = propertyValue(moduleOptions, "rules");
+
     if (rules === undefined) {
       addProperty(moduleOptions, "rules", `[${TYPESCRIPT_RULE}]`);
     } else if (rules.type === "ArrayExpression") {
       const elements = rules.elements as AstNode[];
+
       if (elements.some(isTypeScriptRule)) {
         return code;
       }
@@ -176,31 +188,38 @@ function addTypeScriptRule(code: string) {
 export async function reconcileWebpack(
   files: ProjectFiles,
   typeScriptActions: boolean,
-): Promise<{ package?: PackageNeeds; webpack: WebpackTypeScript }> {
+) {
   if (!typeScriptActions) {
-    return { webpack: { status: "not-needed" } };
+    return { webpack: { status: "not-needed" } satisfies WebpackTypeScript };
   }
 
   for (const path of WEBPACK_CONFIG_PATHS) {
     // biome-ignore lint/performance/noAwaitInLoops: App Builder uses the first config it finds.
     const code = await files.read(path);
+
     if (code === undefined) {
       continue;
     }
 
     const updated = addTypeScriptRule(code);
+
     if (updated === undefined) {
-      return { webpack: { path, status: "manual" } };
+      return {
+        webpack: { path, status: "manual" } satisfies WebpackTypeScript,
+      };
     }
 
     if (updated === code) {
-      return { webpack: { path, status: "present" } };
+      return {
+        webpack: { path, status: "present" } satisfies WebpackTypeScript,
+      };
     }
 
     await files.write(path, updated, { format: true });
+
     return {
       package: TYPESCRIPT_LOADER_PACKAGE,
-      webpack: { path, status: "added" },
+      webpack: { path, status: "added" } satisfies WebpackTypeScript,
     };
   }
 
@@ -210,6 +229,9 @@ export async function reconcileWebpack(
 
   return {
     package: TYPESCRIPT_LOADER_PACKAGE,
-    webpack: { path: NEW_WEBPACK_CONFIG_PATH, status: "created" },
+    webpack: {
+      path: NEW_WEBPACK_CONFIG_PATH,
+      status: "created",
+    } satisfies WebpackTypeScript,
   };
 }

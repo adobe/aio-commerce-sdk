@@ -23,6 +23,7 @@ export function splitCommands(chain: unknown) {
 /** Appends a command to a chain, unless the chain already runs it. */
 export function appendCommand(chain: unknown, command: string) {
   const commands = splitCommands(chain);
+
   return (commands.includes(command) ? commands : [...commands, command]).join(
     COMMAND_SEPARATOR,
   );

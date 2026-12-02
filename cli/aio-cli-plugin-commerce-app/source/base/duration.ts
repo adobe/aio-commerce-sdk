@@ -28,5 +28,6 @@ export function parseDuration(input: string) {
     );
   }
 
+  // SAFETY: DURATION matches only the units of UNIT_MS.
   return amount * UNIT_MS[groups.unit as keyof typeof UNIT_MS];
 }

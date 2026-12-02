@@ -125,6 +125,7 @@ export async function syncUpgradeRun(
   fetchOptions?: Options,
 ): Promise<RunStatus> {
   const { extensionId, runId } = parseOrThrow(RunParamsSchema, params);
+
   return await syncRun(
     httpClient,
     upgradesPath(extensionId),
@@ -159,7 +160,8 @@ export function followUpgradeRun(
   options?: FollowRunOptions,
 ): AsyncGenerator<RunStatus, void> {
   return followRun(
-    (fetchOptions) => syncUpgradeRun(httpClient, params, fetchOptions),
+    async (fetchOptions) =>
+      await syncUpgradeRun(httpClient, params, fetchOptions),
     options,
   );
 }
@@ -180,6 +182,7 @@ export async function getUpgradeRun(
   fetchOptions?: Options,
 ): Promise<RunStatus> {
   const { extensionId, runId } = parseOrThrow(RunParamsSchema, params);
+
   return await getRun(
     httpClient,
     upgradesPath(extensionId),
@@ -208,9 +211,9 @@ export async function getLatestUpgradeRun(
 
   return await send(
     httpClient.get(upgradesPath(extensionId), fetchOptions),
-    (response) =>
+    async (response) =>
       response.status === HTTP_NO_CONTENT
         ? null
-        : readBody(RunStatusSchema, response),
+        : await readBody(RunStatusSchema, response),
   );
 }

@@ -16,6 +16,7 @@ import { Command, Errors, Flags } from "@oclif/core";
 
 import { CommandError, ExitCode } from "#base/error";
 import { createLogger } from "#base/logger";
+import { hasText } from "#base/text";
 import { enterProject } from "#project/root";
 
 import type { Interfaces } from "@oclif/core";
@@ -29,26 +30,39 @@ type CommandArgs<T extends typeof Command> = Interfaces.InferredArgs<T["args"]>;
 
 const HTTP_NOT_FOUND = 404;
 
-const COMMERCE_ACCESS_HINTS: Record<string, string> = {
-  paas: "Create the credential's technical account as an admin user in the Commerce instance, with the permissions the app needs.",
-  saas: "Add the Adobe Commerce as a Cloud Service API to the credential and assign it a profile for the Commerce instance.",
-};
+const COMMERCE_ACCESS_HINTS = new Map([
+  [
+    "paas",
+    "Create the credential's technical account as an admin user in the Commerce instance, with the permissions the app needs.",
+  ],
+  [
+    "saas",
+    "Add the Adobe Commerce as a Cloud Service API to the credential and assign it a profile for the Commerce instance.",
+  ],
+]);
 
-const CAMS_HINTS: Record<string, string> = {
-  "commerce-access-denied":
+const CAMS_HINTS = new Map([
+  [
+    "commerce-access-denied",
     "On SaaS, add the Adobe Commerce as a Cloud Service API to the credential and assign it a profile for the instance. On PaaS, create its technical account as an admin user in the instance.",
-  "invalid-token": "Run `aio login`, then try again.",
-  "project-access-denied":
+  ],
+  ["invalid-token", "Run `aio login`, then try again."],
+  [
+    "project-access-denied",
     "Add the I/O Management API to the workspace credential.",
-};
+  ],
+]);
 
 /** The error of a failed call to CAMS. CAMS codes pass through, and a missing resource exits with 3. */
 function fromCamsError(error: CamsClientError) {
+  const accessHint =
+    error.code === "commerce-access-denied" && error.commerceEnv !== undefined
+      ? COMMERCE_ACCESS_HINTS.get(error.commerceEnv)
+      : undefined;
+
   const hint =
-    (error.code === "commerce-access-denied" &&
-      error.commerceEnv &&
-      COMMERCE_ACCESS_HINTS[error.commerceEnv]) ||
-    (error.code && CAMS_HINTS[error.code]) ||
+    accessHint ??
+    (error.code === undefined ? undefined : CAMS_HINTS.get(error.code)) ??
     (error.retryable ? "Try again in a moment." : undefined);
 
   return new CommandError(
@@ -66,22 +80,26 @@ function fromCamsError(error: CamsClientError) {
 /** Finds a {@link CommandError} in the error and its causes, else turns the first {@link CamsClientError} into one. */
 function findKnownError(error: unknown) {
   const chain: Error[] = [];
+
   for (let current = error; current instanceof Error; current = current.cause) {
     chain.push(current);
   }
 
   const commandError = chain.find((item) => item instanceof CommandError);
+
   if (commandError) {
     return commandError;
   }
 
   const camsError = chain.find((item) => item instanceof CamsClientError);
+
   return camsError && fromCamsError(camsError);
 }
 
 /** Turns any error into the {@link CommandError} that the command reports. */
 export function toCommandError(error: unknown) {
   const known = findKnownError(error);
+
   if (known) {
     return known;
   }
@@ -131,7 +149,10 @@ export abstract class BaseCommand<T extends typeof Command> extends Command {
         strict: this.ctor.strict,
       });
 
+      // SAFETY: oclif parsed the flags of this.ctor, which are the ones of T.
       this.flags = flags as CommandFlags<T>;
+
+      // SAFETY: oclif parsed the args of this.ctor, which are the ones of T.
       this.args = args as CommandArgs<T>;
     } catch (error) {
       throw new CommandError(
@@ -144,6 +165,7 @@ export abstract class BaseCommand<T extends typeof Command> extends Command {
       );
     }
 
+    // SAFETY: every command of this plugin extends BaseCommand.
     if ((this.ctor as typeof BaseCommand).requiresProject) {
       this.projectRoot = enterProject();
     }
@@ -155,12 +177,14 @@ export abstract class BaseCommand<T extends typeof Command> extends Command {
     }
 
     this.logger.debug(error);
+
     const commandError = toCommandError(error);
 
     if (this.jsonEnabled()) {
       this.logJson(this.toErrorJson(commandError));
     } else {
       const lines = [commandError.message, commandError.hint].filter(Boolean);
+
       log.error(lines.join("\n"), { output: process.stderr });
     }
 
@@ -194,6 +218,7 @@ export abstract class BaseCommand<T extends typeof Command> extends Command {
   // biome-ignore lint/style/useThisInClassMethods: overrides oclif's instance method.
   protected override toErrorJson(error: unknown) {
     const { code, message, hint } = toCommandError(error);
-    return { error: { code, message, ...(hint ? { hint } : {}) } };
+
+    return { error: { code, message, ...(hasText(hint) && { hint }) } };
   }
 }

@@ -33,28 +33,35 @@ export type ErrorAnswer = {
   body: Record<string, unknown>;
 };
 
+function isJsonObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 /** Reads the body as a JSON object, or returns `undefined` when it is not one. */
 function parseObject(text: string): Record<string, unknown> | undefined {
   try {
     const json: unknown = JSON.parse(text);
-    if (typeof json === "object" && json !== null && !Array.isArray(json)) {
-      return json as Record<string, unknown>;
+
+    if (isJsonObject(json)) {
+      return json;
     }
   } catch {
     // The body is not JSON, so its text is the message.
   }
+
+  return undefined;
 }
 
 /** Reads the error answer of a response with an error status. */
 export async function readErrorAnswer(
   response: Response,
 ): Promise<ErrorAnswer> {
-  const text = (
-    await response
-      .clone()
-      .text()
-      .catch(() => "")
-  ).trim();
+  const body = await response
+    .clone()
+    .text()
+    .catch(() => "");
+
+  const text = body.trim();
 
   const json = parseObject(text);
   const { code, detail, message, retryable } = json ?? {};
@@ -65,6 +72,7 @@ export async function readErrorAnswer(
     !isProblem && typeof code === "string" && typeof message === "string";
 
   let origin: CamsErrorOrigin | undefined;
+
   if (isProblem) {
     origin = "service";
   } else if (isAppError) {

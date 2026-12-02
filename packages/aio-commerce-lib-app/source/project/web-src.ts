@@ -125,8 +125,10 @@ export function webSrcScaffolds(
 
   if (typeScript) {
     const tsconfigPath = posix.join(WEB_SRC_DIR, "tsconfig.json");
+
     files[tsconfigPath] =
       `${JSON.stringify(WEB_SRC_TYPESCRIPT_CONFIG, null, 2)}\n`;
+
     packageNeeds.scripts = [
       {
         command: `tsc --noEmit -p ${tsconfigPath}`,

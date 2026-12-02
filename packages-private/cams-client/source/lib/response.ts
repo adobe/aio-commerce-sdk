@@ -52,6 +52,7 @@ export async function readBody<TSchema extends v.GenericSchema>(
   response: Response,
 ): Promise<v.InferOutput<TSchema>> {
   let text: string;
+
   try {
     text = await response.text();
   } catch (error) {
@@ -62,6 +63,7 @@ export async function readBody<TSchema extends v.GenericSchema>(
   }
 
   let body: unknown;
+
   try {
     body = JSON.parse(text);
   } catch (error) {
@@ -91,6 +93,7 @@ export async function send<TAnswer, TOutcome = never>(
   readError?: (answer: ErrorAnswer) => TOutcome | undefined,
 ): Promise<TAnswer | TOutcome> {
   let response: Response;
+
   try {
     response = await request;
   } catch (error) {
@@ -99,7 +102,9 @@ export async function send<TAnswer, TOutcome = never>(
     }
 
     const answer = await readErrorAnswer(error.response);
+
     const outcome = readError?.(answer);
+
     if (outcome !== undefined) {
       return outcome;
     }

@@ -41,6 +41,7 @@ export default class UpgradeStatus extends LifecycleCommand<
       readWorkspace(),
       this.flags.instance,
     );
+
     const run = await readRun(association, "upgrade", this.args["run-id"]);
 
     return await this.settleRun({

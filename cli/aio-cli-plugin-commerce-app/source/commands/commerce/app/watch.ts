@@ -20,6 +20,7 @@ import { Args } from "@oclif/core";
 import { createTokenReader } from "#aio/auth";
 import { readWorkspace } from "#aio/config";
 import { BaseCommand } from "#base/command";
+import { hasText } from "#base/text";
 import { findAssociation } from "#cams/association";
 import {
   describeRun,
@@ -63,14 +64,16 @@ export default class Watch extends BaseCommand<typeof Watch> {
   };
 
   public async run() {
+    // SAFETY: the options of the operation argument are the operations.
     const operation = this.args.operation as Operation;
     const runId = this.args["run-id"];
 
-    if (process.env[OWNER_PID_ENV]) {
+    if (hasText(process.env[OWNER_PID_ENV])) {
       await waitForOwnerExit();
     }
 
     log(`Following the ${operation} run ${runId}.`);
+
     const association = await findAssociation(
       readWorkspace(),
       createTokenReader(TOKEN_TIMEOUT_MS),
@@ -78,10 +81,12 @@ export default class Watch extends BaseCommand<typeof Watch> {
 
     if (!association) {
       log("The workspace is not associated with a Commerce instance anymore.");
+
       return;
     }
 
     const started = await readRun(association, operation, runId);
+
     const { run } = isRunFinished(started)
       ? { run: started }
       : await followRun({
@@ -100,6 +105,7 @@ export default class Watch extends BaseCommand<typeof Watch> {
     }
 
     log(describeRun(operation, run));
+
     if (operation !== "uninstall") {
       return;
     }
@@ -108,15 +114,19 @@ export default class Watch extends BaseCommand<typeof Watch> {
     const extension = await association.client.getExtensionById({
       extensionId: association.extensionId,
     });
+
     const newest = newestStatusEntry(extension);
+
     if (!(newest?.status === "UNINSTALLED" && newest.attemptId === runId)) {
       log(
         `The extension changed after the run (status ${newest?.status ?? "unknown"}), so the association stays.`,
       );
+
       return;
     }
 
     const removed = await removeAssociation(association);
+
     log(
       removed.kind === "unassociated"
         ? "Removed the association."

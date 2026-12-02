@@ -16,6 +16,8 @@ import { dirname, join } from "node:path";
 import { format, getFileInfo, resolveConfig } from "prettier";
 import { parse as parseYaml } from "yaml";
 
+import { hasText } from "#base/text";
+
 /** A file whose content a sync changes. `undefined` content means the file doesn't exist. */
 export type FileChange = {
   after: string | undefined;
@@ -25,14 +27,13 @@ export type FileChange = {
 
 type Entry = FileChange & { format: boolean };
 
-const JSON_FILE = /\.json$/u;
 const YAML_FILE = /\.ya?ml$/u;
 
 async function readOptional(path: string) {
   try {
-    return await readFile(path, "utf8");
+    return await readFile(path, "utf-8");
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+    if (error instanceof Error && "code" in error && error.code === "ENOENT") {
       return;
     }
 
@@ -43,16 +44,18 @@ async function readOptional(path: string) {
 /** Formats a file the plugin creates with prettier and the project's prettier config, when prettier knows its language. */
 export async function formatNewFile(path: string, content: string) {
   const { inferredParser } = await getFileInfo(path);
-  if (!inferredParser) {
+
+  if (!hasText(inferredParser)) {
     return content;
   }
 
   const options = (await resolveConfig(path)) ?? {};
+
   return await format(content, { ...options, filepath: path });
 }
 
 function parseValue(path: string, content: string) {
-  if (JSON_FILE.test(path)) {
+  if (path.endsWith(".json")) {
     return JSON.stringify(JSON.parse(content));
   }
 
@@ -86,9 +89,12 @@ export class ProjectFiles {
 
   async #entry(path: string) {
     let entry = this.#entries.get(path);
+
     if (!entry) {
       const content = await readOptional(join(this.root, path));
+
       entry = { after: content, before: content, format: false, path };
+
       this.#entries.set(path, entry);
     }
 
@@ -97,7 +103,9 @@ export class ProjectFiles {
 
   /** The content of a file, relative to the root, or `undefined` when it doesn't exist. */
   public async read(path: string) {
-    return (await this.#entry(path)).after;
+    const entry = await this.#entry(path);
+
+    return entry.after;
   }
 
   public async exists(path: string) {
@@ -111,19 +119,22 @@ export class ProjectFiles {
     options?: { format?: boolean },
   ) {
     const entry = await this.#entry(path);
+
     entry.after = content;
     entry.format = options?.format ?? false;
   }
 
   public async delete(path: string) {
-    (await this.#entry(path)).after = undefined;
+    const entry = await this.#entry(path);
+
+    entry.after = undefined;
   }
 
   /** The files whose content differs from the disk, in the order they were first read. */
-  public changes(): FileChange[] {
-    return [...this.#entries.values()]
-      .filter((entry) => entry.after !== entry.before)
-      .map(({ after, before, path }) => ({ after, before, path }));
+  public changes() {
+    return [...this.#entries.values()].flatMap(({ after, before, path }) =>
+      after === before ? [] : [{ after, before, path } satisfies FileChange],
+    );
   }
 
   /** Writes the changes to disk. */
@@ -131,15 +142,20 @@ export class ProjectFiles {
     await Promise.all(
       this.changes().map(async ({ after, path }) => {
         const fullPath = join(this.root, path);
+
         if (after === undefined) {
           await rm(fullPath, { force: true });
+
           return;
         }
 
-        const content = this.#entries.get(path)?.format
-          ? await formatNewFile(fullPath, after)
-          : after;
+        const content =
+          this.#entries.get(path)?.format === true
+            ? await formatNewFile(fullPath, after)
+            : after;
+
         await mkdir(dirname(fullPath), { recursive: true });
+
         await writeFile(fullPath, content);
       }),
     );

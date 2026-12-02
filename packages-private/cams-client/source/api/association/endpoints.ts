@@ -52,7 +52,7 @@ export async function previewAssociation(
       ...fetchOptions,
       json,
     }),
-    (response) => readBody(AssociationPreviewSchema, response),
+    async (response) => await readBody(AssociationPreviewSchema, response),
   );
 }
 

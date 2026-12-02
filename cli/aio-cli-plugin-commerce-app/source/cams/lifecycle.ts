@@ -20,6 +20,7 @@ import { Errors } from "@oclif/core";
 
 import { BaseCommand } from "#base/command";
 import { CommandError, ExitCode } from "#base/error";
+import { hasText } from "#base/text";
 import { createLineProgress, createLiveProgress } from "#cams/progress";
 import { INTERRUPTED_EXIT_CODE } from "#output/prompts";
 
@@ -76,6 +77,7 @@ export function isRunFinished(run: RunStatus) {
 /** One sentence about the state of a run, such as "The installation run run-1 is in-progress." */
 export function describeRun(operation: Operation, run: RunStatus) {
   const verb = isRunFinished(run) ? "" : "is ";
+
   return `The ${OPERATIONS[operation].noun} run ${run.id} ${verb}${run.status}.`;
 }
 
@@ -88,35 +90,47 @@ export function runFailedError(operation: Operation, run: RunStatus) {
   });
 }
 
-const REFUSAL_HINTS: Record<string, (operation: Operation) => string> = {
-  "in-progress": (operation) =>
-    `Another run is in progress. Wait for it to end, then run \`${operationCommand(operation)}\` again.`,
-  "not-associated": () => "Run `aio commerce app associate` first.",
-  "not-installed": () => "Run `aio commerce app install` first.",
-  "stale-plan": (operation) =>
-    `Run \`${operationCommand(operation)} preview\` again and start the new plan.`,
-  "upgrade-conflict": () =>
-    "Another upgrade is running. Follow it with `aio commerce app upgrade status --follow`.",
-};
+const REFUSAL_HINTS = new Map<string, (operation: Operation) => string>([
+  [
+    "in-progress",
+    (operation) =>
+      `Another run is in progress. Wait for it to end, then run \`${operationCommand(operation)}\` again.`,
+  ],
+  ["not-associated", () => "Run `aio commerce app associate` first."],
+  ["not-installed", () => "Run `aio commerce app install` first."],
+  [
+    "stale-plan",
+    (operation) =>
+      `Run \`${operationCommand(operation)} preview\` again and start the new plan.`,
+  ],
+  [
+    "upgrade-conflict",
+    () =>
+      "Another upgrade is running. Follow it with `aio commerce app upgrade status --follow`.",
+  ],
+]);
 
 /** The error of a CAMS refusal: its code passes through, with a hint about what to do next. */
 export function refusalError(operation: Operation, refusal: Refusal<string>) {
+  // SAFETY: cams-client parsed the issues of a plan-blocked refusal with its PlanningIssueSchema.
   const details =
     "issues" in refusal && Array.isArray(refusal.issues)
       ? (refusal.issues as { blocking: boolean; message: string }[])
           .filter((issue) => issue.blocking)
           .map((issue) => `- ${issue.message}`)
       : [];
+
   const fields =
     "fields" in refusal &&
     Array.isArray(refusal.fields) &&
     refusal.fields.length > 0
       ? [`Set these configuration fields first: ${refusal.fields.join(", ")}.`]
       : [];
+
   const hint = [
     ...details,
     ...fields,
-    REFUSAL_HINTS[refusal.kind]?.(operation),
+    REFUSAL_HINTS.get(refusal.kind)?.(operation),
   ].filter(Boolean);
 
   return new CommandError({
@@ -128,17 +142,21 @@ export function refusalError(operation: Operation, refusal: Refusal<string>) {
   });
 }
 
-function getRun(association: Association, operation: Operation, runId: string) {
+async function getRun(
+  association: Association,
+  operation: Operation,
+  runId: string,
+) {
   const params = { extensionId: association.extensionId, runId };
   const { client } = association;
 
   if (operation === "install") {
-    return client.getInstallationRun(params);
+    return await client.getInstallationRun(params);
   }
 
   return operation === "upgrade"
-    ? client.getUpgradeRun(params)
-    : client.getUninstallationRun(params);
+    ? await client.getUpgradeRun(params)
+    : await client.getUninstallationRun(params);
 }
 
 function syncUntilFinished(
@@ -179,7 +197,7 @@ export function newestRunIdInHistory(
   const { runningStatus } = OPERATIONS[operation];
 
   return statusHistory(extension).findLast(
-    (entry) => entry.status === runningStatus && entry.attemptId,
+    (entry) => entry.status === runningStatus && hasText(entry.attemptId),
   )?.attemptId;
 }
 
@@ -193,13 +211,16 @@ export async function findLatestRun(
   operation: Operation,
 ) {
   const { client, extensionId } = association;
+
   if (operation === "upgrade") {
     return await client.getLatestUpgradeRun({ extensionId });
   }
 
   const extension = await client.getExtensionById({ extensionId });
+
   const runId = newestRunIdInHistory(extension, operation);
-  return runId ? await getRun(association, operation, runId) : null;
+
+  return hasText(runId) ? await getRun(association, operation, runId) : null;
 }
 
 /**
@@ -211,7 +232,7 @@ export async function readRun(
   operation: Operation,
   runId: string | undefined,
 ) {
-  const run = runId
+  const run = hasText(runId)
     ? await getRun(association, operation, runId)
     : await findLatestRun(association, operation);
 
@@ -280,6 +301,7 @@ export async function adoptRunInProgress(
 ) {
   const named = "run" in refusal ? refusal.run : null;
   let run: RunStatus | null;
+
   try {
     run = named ?? (await findLatestRun(association, operation));
   } catch (error) {
@@ -292,6 +314,7 @@ export async function adoptRunInProgress(
   }
 
   const isOwnRun = !run?.operation || run.operation === operation;
+
   if (!run || isRunFinished(run) || !isOwnRun) {
     throw refusalError(operation, refusal);
   }
@@ -318,16 +341,25 @@ export async function followRun(options: {
     progress,
     timeoutMs,
   } = options;
+
   let latest = options.run;
   let failures = 0;
 
   const controller = new AbortController();
+
   const timer =
     timeoutMs === undefined
       ? undefined
-      : setTimeout(() => controller.abort(TIMED_OUT), timeoutMs);
-  const onInterrupt = () => controller.abort(INTERRUPTED);
+      : setTimeout(() => {
+          controller.abort(TIMED_OUT);
+        }, timeoutMs);
+
+  const onInterrupt = () => {
+    controller.abort(INTERRUPTED);
+  };
+
   process.once("SIGINT", onInterrupt);
+
   progress?.update(latest);
 
   try {
@@ -335,6 +367,7 @@ export async function followRun(options: {
       maxConsecutiveFailures,
       onRetry: (error) => {
         failures += 1;
+
         progress?.retry(error, failures, maxConsecutiveFailures);
       },
       signal: controller.signal,
@@ -342,7 +375,9 @@ export async function followRun(options: {
 
     for await (const run of runs) {
       failures = 0;
+
       latest = run;
+
       progress?.update(run);
     }
 
@@ -357,12 +392,14 @@ export async function followRun(options: {
         `Stopped following the ${OPERATIONS[operation].noun} run ${latest.id}. It keeps running.`,
         { output: process.stderr },
       );
+
       Errors.exit(INTERRUPTED_EXIT_CODE);
     }
 
     throw error;
   } finally {
     clearTimeout(timer);
+
     process.removeListener("SIGINT", onInterrupt);
   }
 }
@@ -376,8 +413,8 @@ function runTitle(operation: Operation) {
  * The progress of a followed run for people: redrawn in place on a terminal, line by line in CI or
  * when the output is not a terminal.
  */
-export function createProgress(operation: Operation): RunProgress {
-  return process.stdout.isTTY && !process.env.CI
+export function createProgress(operation: Operation) {
+  return process.stdout.isTTY && !hasText(process.env.CI)
     ? createLiveProgress(runTitle(operation))
     : createLineProgress(runTitle(operation), (line) => {
         log.message(line, { spacing: 0 });
@@ -392,13 +429,14 @@ export function createProgress(operation: Operation): RunProgress {
  * @returns The path of the watcher's log, or `undefined` when no watcher started.
  */
 export function startWatcher(operation: Operation, runId: string) {
-  if (process.env.CI) {
+  if (hasText(process.env.CI)) {
     return;
   }
 
   const logPath = getTempLogPath(`aio-commerce-app-${operation}-${runId}`);
   // Without DEBUG and AIO_LOG_LEVEL, because aio's libraries then log tokens.
   const { AIO_LOG_LEVEL: _logLevel, DEBUG: _debug, ...env } = process.env;
+
   const watcher = spawnDetached({
     args: ["commerce", "app", "watch", operation, runId],
     // aio's login then refuses at once instead of opening a browser from a background process.
@@ -421,17 +459,20 @@ export async function removeAssociation(association: Association) {
   });
 
   switch (deletion.kind) {
-    case "unassociated":
+    case "unassociated": {
       return {
         appCleanup: deletion.unassociation.appCleanup,
         kind: deletion.kind,
       };
+    }
 
-    case "already-unassociated":
+    case "already-unassociated": {
       return { kind: deletion.kind };
+    }
 
-    default:
+    default: {
       throw refusalError("uninstall", deletion);
+    }
   }
 }
 
@@ -468,6 +509,7 @@ export abstract class LifecycleCommand<
       });
 
       ({ run } = followed);
+
       kind = run.status;
 
       if (followed.timedOut) {
@@ -510,24 +552,26 @@ export abstract class LifecycleCommand<
     timeoutMs: number;
   }) {
     const { follow, operation, run } = options;
+
     const watcherLog = isRunFinished(run)
       ? undefined
       : startWatcher(operation, run.id);
 
-    if (watcherLog) {
+    if (hasText(watcherLog)) {
       this.logger.debug(`The watcher logs to ${watcherLog}`);
     }
 
     if (!(follow || isRunFinished(run))) {
       this.report(
-        watcherLog
+        hasText(watcherLog)
           ? `A background process follows the run. Its log is ${watcherLog}.`
           : "Nothing follows the run in the background. Add --follow to wait for it.",
       );
     }
 
     const result = await this.settleRun(options);
-    return watcherLog ? { ...result, watcherLog } : result;
+
+    return hasText(watcherLog) ? { ...result, watcherLog } : result;
   }
 
   /** Prints a plan for review, unless `--json` is on. */
@@ -538,10 +582,12 @@ export abstract class LifecycleCommand<
 
     const { plan } = preview;
     const versions = [plan.sourceVersion, plan.targetVersion].filter(Boolean);
+
     log.info(`Plan ${plan.id}: ${[plan.operation, ...versions].join(", ")}.`);
 
     for (const issue of plan.issues) {
       const line = `${issue.blocking ? "Blocking: " : ""}${issue.message}`;
+
       if (issue.blocking) {
         log.error(line);
       } else {

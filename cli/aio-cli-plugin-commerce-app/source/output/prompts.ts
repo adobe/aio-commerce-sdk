@@ -14,26 +14,28 @@ import { confirm, isCancel } from "@clack/prompts";
 import { Errors } from "@oclif/core";
 
 import { CommandError, ExitCode } from "#base/error";
+import { hasText } from "#base/text";
 
 /** The exit code of a command the user interrupted with Ctrl-C. */
 export const INTERRUPTED_EXIT_CODE = 130;
 
 /** Whether the command may prompt: stdin and stdout are terminals, `--json` is off and `CI` is unset. */
 export function canPrompt(jsonEnabled: boolean) {
-  return Boolean(
-    process.stdin.isTTY &&
-      process.stdout.isTTY &&
-      !jsonEnabled &&
-      !process.env.CI,
+  return (
+    process.stdin.isTTY === true &&
+    process.stdout.isTTY === true &&
+    !jsonEnabled &&
+    !hasText(process.env.CI)
   );
 }
 
 /** Ends the command with exit code 130 when the user cancelled a prompt with Ctrl-C, else returns the answer. */
-export function answered<T>(answer: T): Exclude<T, symbol> {
+export function answered<T>(answer: T) {
   if (isCancel(answer)) {
     return Errors.exit(INTERRUPTED_EXIT_CODE);
   }
 
+  // SAFETY: a clack prompt returns its answer or the cancel symbol, which isCancel caught above.
   return answer as Exclude<T, symbol>;
 }
 
@@ -63,6 +65,7 @@ export async function confirmStep(options: {
   }
 
   const answer = answered(await confirm({ message: options.message }));
+
   if (!answer) {
     throw new CommandError({
       code: "cancelled",

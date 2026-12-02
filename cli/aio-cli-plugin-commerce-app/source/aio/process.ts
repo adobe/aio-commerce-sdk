@@ -19,11 +19,11 @@ const MAX_OUTPUT_BYTES = 64 * 1024 * 1024;
  * Runs an `aio` command in `cwd` and returns what it printed to stdout. Its stderr is dropped.
  * @throws If the command fails or takes longer than two minutes.
  */
-export function runAioProcess(args: string[], cwd: string) {
+export async function runAioProcess(args: string[], cwd: string) {
   // Without DEBUG and AIO_LOG_LEVEL, because aio's libraries then log tokens.
   const { AIO_LOG_LEVEL: _logLevel, DEBUG: _debug, ...env } = process.env;
 
-  return new Promise<string>((resolve, reject) => {
+  return await new Promise<string>((resolve, reject) => {
     execFile(
       "aio",
       args,
@@ -34,7 +34,13 @@ export function runAioProcess(args: string[], cwd: string) {
         shell: process.platform === "win32",
         timeout: TIMEOUT_MS,
       },
-      (error, stdout) => (error ? reject(error) : resolve(stdout)),
+      (error, stdout) => {
+        if (error === null) {
+          resolve(stdout);
+        } else {
+          reject(error);
+        }
+      },
     );
   });
 }

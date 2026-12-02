@@ -17,6 +17,7 @@ import { dirname, join } from "node:path";
 import aioConfig from "@adobe/aio-lib-core-config";
 
 import { CommandError } from "#base/error";
+import { hasText } from "#base/text";
 
 /** The names lib-app loads the app's config from. */
 const APP_CONFIG_FILES = [
@@ -54,7 +55,8 @@ export function findProjectRoot(start: string) {
 /** The folder `init` sets up: the app project around `start`, else the nearest folder with a `package.json`, else `start`. */
 export function findInitRoot(start: string) {
   const projectRoot = findProjectRoot(start);
-  if (projectRoot) {
+
+  if (hasText(projectRoot)) {
     return projectRoot;
   }
 
@@ -78,7 +80,8 @@ export function findInitRoot(start: string) {
  */
 export function enterProject() {
   const root = findProjectRoot(process.cwd());
-  if (!root) {
+
+  if (!hasText(root)) {
     throw new CommandError({
       code: "not-in-project",
       hint: "Run the command inside an app project, which has an app.commerce.config file at its root.",
@@ -87,6 +90,8 @@ export function enterProject() {
   }
 
   process.chdir(root);
+
   aioConfig.reload();
+
   return root;
 }

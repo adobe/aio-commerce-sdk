@@ -76,6 +76,7 @@ function passthroughModule(configPath: string) {
  */
 export function hasDynamicAppConfig(config: CommerceAppConfigOutputModel) {
   const schema = config.businessConfig?.schema;
+
   return Array.isArray(schema) && hasDynamicSchema(schema);
 }
 
@@ -90,6 +91,7 @@ export function appConfigFiles(
 ): AppConfigFiles {
   const isDynamic = hasDynamicAppConfig(config);
   const usesConfigModule = isDynamic || source.hasNamedExports;
+
   const files: AppConfigFiles = {
     after: { encryptionKey: false },
     generated: {},
@@ -102,17 +104,20 @@ export function appConfigFiles(
     files.generated[RUNTIME_APP_CONFIG_PATH] = passthroughModule(MANIFEST_PATH);
   } else if (isTypeScriptConfig(source.path)) {
     files.obsolete.push(MANIFEST_PATH);
+
     files.after.bundleAppConfig = {
       entry: source.path,
       outfile: RUNTIME_APP_CONFIG_PATH,
     };
   } else {
     files.obsolete.push(MANIFEST_PATH);
+
     files.generated[RUNTIME_APP_CONFIG_PATH] = passthroughModule(source.path);
   }
 
   if (hasBusinessConfigSchema(config)) {
     const { schema } = config.businessConfig;
+
     files.after.encryptionKey = schema.some(
       (field) => field.type === "password",
     );

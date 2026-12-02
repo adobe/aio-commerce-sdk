@@ -15,6 +15,7 @@ import aioConfig from "@adobe/aio-lib-core-config";
 import { PROD_CAMS_URL, STAGE_CAMS_URL } from "@aio-commerce-sdk/cams-client";
 
 import { CommandError } from "#base/error";
+import { hasText } from "#base/text";
 
 import type { CommerceInstance } from "@aio-commerce-sdk/cams-client";
 
@@ -47,7 +48,7 @@ type AioProjectConfig = {
 export function isCommerceEnv(
   value: unknown,
 ): value is CommerceInstance["env"] {
-  return COMMERCE_ENVS.includes(value as CommerceInstance["env"]);
+  return COMMERCE_ENVS.some((env) => env === value);
 }
 
 /**
@@ -55,12 +56,13 @@ export function isCommerceEnv(
  * `AIO_PROJECT_*` variables in CI.
  * @throws A {@link CommandError} If no workspace is selected.
  */
-export function readWorkspace(): Workspace {
+export function readWorkspace() {
   const project = aioConfig.get("project") as AioProjectConfig | undefined;
+  const projectId = project?.id;
   const orgId = project?.org?.ims_org_id;
   const workspaceId = project?.workspace?.id;
 
-  if (!(project?.id && orgId && workspaceId)) {
+  if (!(hasText(projectId) && hasText(orgId) && hasText(workspaceId))) {
     throw new CommandError({
       code: "workspace-not-selected",
       hint: "Run `aio app use` in the app's folder. In CI, set the AIO_PROJECT_* variables.",
@@ -70,10 +72,10 @@ export function readWorkspace(): Workspace {
 
   return {
     orgId,
-    projectId: project.id,
+    projectId,
     workspaceId,
-    workspaceName: project.workspace?.name,
-  };
+    workspaceName: project?.workspace?.name,
+  } satisfies Workspace;
 }
 
 /**
@@ -81,13 +83,15 @@ export function readWorkspace(): Workspace {
  * @returns The instance, or `undefined` when no default is set.
  * @throws A {@link CommandError} If the default has a URL but no valid deployment type.
  */
-export function readDefaultInstance(): CommerceInstance | undefined {
+export function readDefaultInstance() {
   const baseUrl = aioConfig.get(INSTANCE_CONFIG_KEYS.url) as string | undefined;
-  if (!baseUrl) {
+
+  if (!hasText(baseUrl)) {
     return;
   }
 
   const env: unknown = aioConfig.get(INSTANCE_CONFIG_KEYS.env);
+
   if (!isCommerceEnv(env)) {
     throw new CommandError({
       code: "invalid-instance-default",
@@ -96,13 +100,16 @@ export function readDefaultInstance(): CommerceInstance | undefined {
     });
   }
 
-  return { baseUrl, env };
+  return { baseUrl, env } satisfies CommerceInstance;
 }
 
 /** The CAMS host: the override variable, else stage or prod as aio's `cli.env` says. */
 export function readCamsBaseUrl() {
-  return (
-    process.env[CAMS_URL_ENV_VAR] ||
-    (aioConfig.get("cli.env") === "stage" ? STAGE_CAMS_URL : PROD_CAMS_URL)
-  );
+  const override = process.env[CAMS_URL_ENV_VAR];
+
+  if (hasText(override)) {
+    return override;
+  }
+
+  return aioConfig.get("cli.env") === "stage" ? STAGE_CAMS_URL : PROD_CAMS_URL;
 }

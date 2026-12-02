@@ -19,6 +19,8 @@ import { readWorkspace } from "#aio/config";
 import { runAioProcess } from "#aio/process";
 import { toCommandError } from "#base/command";
 import { CommandError } from "#base/error";
+import { isJsonObject } from "#base/json";
+import { hasText } from "#base/text";
 import { newestRunIdInHistory } from "#cams/lifecycle";
 import { localChecks } from "#diagnostics/checks";
 import { diagnoseLive } from "#diagnostics/live-checks";
@@ -46,12 +48,13 @@ export function isUnknown(fact: unknown): fact is Unknown {
   return typeof fact === "object" && fact !== null && "error" in fact;
 }
 
-function unknown(error: unknown): Unknown {
+function unknown(error: unknown) {
   const { code, message } = toCommandError(error);
-  return { error: { code, message } };
+
+  return { error: { code, message } } satisfies Unknown;
 }
 
-async function readFact<T>(read: () => Promise<T> | T): Promise<Fact<T>> {
+async function readFact<T>(read: () => Promise<T> | T) {
   try {
     return await read();
   } catch (error) {
@@ -66,10 +69,13 @@ async function readFact<T>(read: () => Promise<T> | T): Promise<Fact<T>> {
 async function runAioJson(args: string[], root: string) {
   const command = `aio ${[...args, "--json"].join(" ")}`;
   let stdout: string;
+
   try {
     stdout = await runAioProcess([...args, "--json"], root);
   } catch (error) {
-    const { code } = error as { code?: unknown };
+    const code =
+      error instanceof Error && "code" in error ? error.code : undefined;
+
     throw new CommandError(
       {
         code: "aio-command-failed",
@@ -80,7 +86,9 @@ async function runAioJson(args: string[], root: string) {
   }
 
   try {
-    return JSON.parse(stdout) as unknown;
+    const json: unknown = JSON.parse(stdout);
+
+    return json;
   } catch (error) {
     throw new CommandError(
       {
@@ -111,6 +119,7 @@ const AioInfoSchema = v.looseObject({
 /** The OS, the aio version and its plugins, from `aio info`. */
 async function readAioInfo(root: string) {
   const info = v.parse(AioInfoSchema, await runAioJson(["info"], root));
+
   const plugins = Object.values(info["CLI Plugins"] ?? {})
     .flat()
     .map(({ name, type, version }) => ({ name, type, version }));
@@ -125,31 +134,34 @@ async function readAioInfo(root: string) {
 /** Every `@adobe/aio-commerce-*` package that the project declares or has in `node_modules`, with the version it resolves. */
 async function readLibraries(root: string) {
   const pkg = JSON.parse(
-    await readFile(join(root, "package.json"), "utf8").catch(() => "{}"),
+    await readFile(join(root, "package.json"), "utf-8").catch(() => "{}"),
   ) as { dependencies?: object; devDependencies?: object };
+
   const declared = Object.keys({ ...pkg.dependencies, ...pkg.devDependencies });
-  const installed = await readdir(join(root, "node_modules", ADOBE_SCOPE)).then(
-    (folders) => folders.map((folder) => `${ADOBE_SCOPE}/${folder}`),
-    () => [],
-  );
+
+  const installed = await readdir(join(root, "node_modules", ADOBE_SCOPE))
+    .then((folders) => folders.map((folder) => `${ADOBE_SCOPE}/${folder}`))
+    .catch(() => []);
 
   const names = [...new Set([...declared, ...installed])]
     .filter((name) => name.startsWith(`${ADOBE_SCOPE}/${LIBRARY_PREFIX}`))
-    .sort();
+    .toSorted();
+
   const versions = await Promise.all(
-    names.map((name) => findInstalledVersion(root, name)),
+    names.map(async (name) => await findInstalledVersion(root, name)),
   );
 
   return Object.fromEntries(
     names.flatMap((name, index) =>
-      versions[index] ? [[name, versions[index]]] : [],
+      hasText(versions[index]) ? [[name, versions[index]] as const] : [],
     ),
-  ) as Record<string, string>;
+  );
 }
 
 /** The format of an app config file, as `init --format` names it. */
 async function configFormat(root: string, file: string) {
   const extension = extname(file);
+
   if ([".ts", ".mts", ".cts"].includes(extension)) {
     return "ts";
   }
@@ -158,21 +170,21 @@ async function configFormat(root: string, file: string) {
     return extension === ".mjs" ? "esm" : "cjs";
   }
 
-  const pkg = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
+  const pkg = JSON.parse(await readFile(join(root, "package.json"), "utf-8"));
+
   return pkg.type === "module" ? "esm" : "cjs";
 }
 
 async function readProject(root: string) {
   const file = findAppConfigFile(root);
+
   return {
     appConfigFile: file,
-    format: file && (await readFact(() => configFormat(root, file))),
+    format: hasText(file)
+      ? await readFact(async () => await configFormat(root, file))
+      : file,
     root,
   };
-}
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /**
@@ -185,7 +197,8 @@ function countItems(
   counts: Record<string, number>,
 ) {
   if (Array.isArray(value)) {
-    const items = value.filter(isPlainObject);
+    const items = value.filter(isJsonObject);
+
     if (items.length > 0) {
       counts[path] = (counts[path] ?? 0) + items.length;
     }
@@ -193,10 +206,11 @@ function countItems(
     for (const item of items) {
       countItems(item, `${path}[]`, counts);
     }
+
     return;
   }
 
-  if (isPlainObject(value)) {
+  if (isJsonObject(value)) {
     for (const [key, child] of Object.entries(value)) {
       countItems(child, path ? `${path}.${key}` : key, counts);
     }
@@ -207,8 +221,10 @@ function countItems(
 export function summarizeAppConfig(config: Record<string, unknown>) {
   const domains = Object.keys(config)
     .filter((key) => key !== "metadata" && config[key] !== undefined)
-    .sort();
+    .toSorted();
+
   const counts: Record<string, number> = {};
+
   for (const domain of domains) {
     countItems(config[domain], domain, counts);
   }
@@ -217,7 +233,7 @@ export function summarizeAppConfig(config: Record<string, unknown>) {
 }
 
 /** The values of an action's `web` field that make it a web action. */
-const WEB_ACTION_VALUES: unknown[] = [true, "yes", "raw"];
+const WEB_ACTION_VALUES = new Set<unknown>([true, "yes", "raw"]);
 
 const ActionSchema = v.looseObject({ web: v.optional(v.unknown()) });
 
@@ -258,7 +274,7 @@ async function readExtensionPoints(root: string) {
       ([name, pkg]) => ({
         actions: Object.entries(pkg.actions ?? {}).map(([action, config]) => ({
           name: action,
-          web: WEB_ACTION_VALUES.includes(config.web),
+          web: WEB_ACTION_VALUES.has(config.web),
         })),
         name,
       }),
@@ -269,6 +285,7 @@ async function readExtensionPoints(root: string) {
 /** The org, project and workspace ids of the App Builder workspace. */
 function readWorkspaceIds() {
   const { orgId, projectId, workspaceId } = readWorkspace();
+
   return { orgId, projectId, workspaceId };
 }
 
@@ -283,8 +300,9 @@ async function readCams({ association, error, extension }: LiveDiagnosis) {
   }
 
   const { client, extensionId, instance } = association;
-  const upgrade = await readFact(() =>
-    client.getLatestUpgradeRun({ extensionId }),
+
+  const upgrade = await readFact(
+    async () => await client.getLatestUpgradeRun({ extensionId }),
   );
 
   return {
@@ -309,15 +327,16 @@ function summarizeChecks(checks: Check[]) {
     skip: 0,
     warn: 0,
   };
+
   for (const { status } of checks) {
     counts[status] += 1;
   }
 
   return {
     counts,
-    problems: checks
-      .filter(({ status }) => status === "fail" || status === "warn")
-      .map(({ message, name, status }) => ({ message, name, status })),
+    problems: checks.flatMap(({ message, name, status }) =>
+      status === "fail" || status === "warn" ? [{ message, name, status }] : [],
+    ),
   };
 }
 
@@ -331,19 +350,29 @@ export async function collectInfo(
   root: string,
   plugins: Record<string, string>,
 ) {
-  const aio = readFact(() => readAioInfo(root));
-  const extensionPoints = readFact(() => readExtensionPoints(root));
-  const libraries = readFact(() => readLibraries(root));
+  const aio = readFact(async () => await readAioInfo(root));
+
+  const extensionPoints = readFact(async () => await readExtensionPoints(root));
+
+  const libraries = readFact(async () => await readLibraries(root));
+
   const packageManager = detectPackageManager(root);
 
   const project = await readProject(root);
+
   const appConfig = await readFact(async () =>
     summarizeAppConfig(await readAppConfigWithAnyLibApp(root)),
   );
+
   const workspace = await readFact(readWorkspaceIds);
+
   const local = await localChecks(root);
+
   const live = await diagnoseLive(undefined);
+
   const cams = await readCams(live);
+
+  const { name: packageManagerName } = await packageManager;
 
   return {
     appBuilder: { extensionPoints: await extensionPoints, workspace },
@@ -355,7 +384,7 @@ export async function collectInfo(
       aio: await aio,
       libraries: await libraries,
       node: process.versions.node,
-      packageManager: (await packageManager).name,
+      packageManager: packageManagerName,
       plugins,
     },
   };

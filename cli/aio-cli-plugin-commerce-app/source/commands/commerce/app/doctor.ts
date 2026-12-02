@@ -18,6 +18,8 @@ import { associatedInstanceFlag } from "#base/flags";
 import { localChecks, reportChecks } from "#diagnostics/checks";
 import { diagnoseLive } from "#diagnostics/live-checks";
 
+import type { Check } from "#diagnostics/checks";
+
 export default class Doctor extends BaseCommand<typeof Doctor> {
   public static override summary =
     "Diagnose the app's project files, workspace, association and installation.";
@@ -36,12 +38,13 @@ export default class Doctor extends BaseCommand<typeof Doctor> {
   };
 
   public async run() {
-    const checks = [
-      ...(await localChecks(this.projectRoot)),
-      ...(this.flags.local
-        ? []
-        : (await diagnoseLive(this.flags.instance)).checks),
-    ];
+    const checks: Check[] = await localChecks(this.projectRoot);
+
+    if (!this.flags.local) {
+      const live = await diagnoseLive(this.flags.instance);
+
+      checks.push(...live.checks);
+    }
 
     if (!this.jsonEnabled()) {
       reportChecks(checks);

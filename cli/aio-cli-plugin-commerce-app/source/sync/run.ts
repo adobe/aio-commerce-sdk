@@ -51,15 +51,21 @@ export type SyncReport = (
 
 /** The packages that `needs` names and the project doesn't resolve at the range `package.json` declares. */
 async function findMissingPackages(root: string, needs: PackageNeeds[]) {
-  const pkg = JSON.parse(await readFile(join(root, PACKAGE_JSON_PATH), "utf8"));
+  const pkg = JSON.parse(
+    await readFile(join(root, PACKAGE_JSON_PATH), "utf-8"),
+  );
+
   const declared: Record<string, string> = {
     ...pkg.devDependencies,
     ...pkg.dependencies,
   };
 
   const names = neededPackageNames(needs);
+
   const installed = await Promise.all(
-    names.map((name) => isInstalled(root, name, declared[name] ?? "*")),
+    names.map(
+      async (name) => await isInstalled(root, name, declared[name] ?? "*"),
+    ),
   );
 
   return names.filter((_, index) => !installed[index]);
@@ -124,6 +130,7 @@ function reportChanges(
   report: SyncReport,
 ) {
   const { reorderedExtensions, webpack } = reconciliation;
+
   if (reorderedExtensions) {
     report(
       `The extension points in ${APP_CONFIG_PATH} were reordered to ensure an upgrade works reliably. This is a one-off change.`,
@@ -132,9 +139,9 @@ function reportChanges(
   }
 
   for (const kind of ["generated", "created", "updated", "deleted"] as const) {
-    const paths = changes
-      .filter((change) => changeKind(change, generated) === kind)
-      .map(({ path }) => path);
+    const paths = changes.flatMap((change) =>
+      changeKind(change, generated) === kind ? [change.path] : [],
+    );
 
     if (paths.length > 0) {
       report(
@@ -159,9 +166,12 @@ async function installMissing(
   report: SyncReport,
 ) {
   const missing = await findMissingPackages(root, needs);
+
   if (missing.length > 0) {
     report(installingMessage(packageManager, missing), "step");
+
     installDeclared(packageManager, root);
+
     report(INSTALLED_MESSAGE, "success");
   }
 
@@ -180,7 +190,9 @@ export async function syncProject(
   options: { report: SyncReport; scope?: string },
 ) {
   const { description } = await describeProject(root);
+
   const packageManager = await detectPackageManager(root);
+
   const files = new ProjectFiles(root);
 
   const reconciliation = await reconcileProject(files, description, {
@@ -189,7 +201,9 @@ export async function syncProject(
   });
 
   const changes = files.changes();
+
   await files.commit();
+
   reportChanges(
     changes,
     description.files.generated,
@@ -205,12 +219,14 @@ export async function syncProject(
   );
 
   const { bundleAppConfig: bundle, encryptionKey } = description.after;
+
   if (bundle) {
     await bundleAppConfig(root, bundle);
   }
 
   const createdKey =
     encryptionKey && (await ensureEncryptionKey(root, loadLibConfig(root)));
+
   if (createdKey) {
     options.report(
       `Added a new ${style("cyan", ENCRYPTION_KEY_ENV_VAR)} to .env`,

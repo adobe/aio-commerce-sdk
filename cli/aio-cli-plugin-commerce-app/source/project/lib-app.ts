@@ -17,6 +17,7 @@ import { join, relative } from "node:path";
 import { satisfies } from "semver";
 
 import { CommandError } from "#base/error";
+import { hasText } from "#base/text";
 import { findPackageDir } from "#project/package-manager";
 
 import type * as LibAppConfig from "@adobe/aio-commerce-lib-app/config";
@@ -79,7 +80,7 @@ export type AppConfig = ReturnType<
 >;
 
 function errorCode(error: unknown) {
-  return (error as NodeJS.ErrnoException | undefined)?.code;
+  return error instanceof Error && "code" in error ? error.code : undefined;
 }
 
 const INSTALL_HINT = `Run \`aio commerce app init\`, or add ${LIB_APP}@${LIB_APP_INSTALL_RANGE} to the project with its package manager.`;
@@ -90,7 +91,8 @@ const INSTALL_HINT = `Run \`aio commerce app init\`, or add ${LIB_APP}@${LIB_APP
  */
 function findLibApp(root: string) {
   const packageDir = findPackageDir(root, LIB_APP);
-  if (!packageDir) {
+
+  if (!hasText(packageDir)) {
     throw new CommandError({
       code: "lib-app-not-installed",
       hint: INSTALL_HINT,
@@ -99,7 +101,8 @@ function findLibApp(root: string) {
   }
 
   const packageJsonPath = join(packageDir, "package.json");
-  const { version } = JSON.parse(readFileSync(packageJsonPath, "utf8")) as {
+
+  const { version } = JSON.parse(readFileSync(packageJsonPath, "utf-8")) as {
     version: string;
   };
 
@@ -169,6 +172,7 @@ export function loadLibApp(root: string): LibApp {
  */
 export function loadLibConfig(root: string): LibConfigModule {
   const { packageJsonPath } = findLibApp(root);
+
   return createRequire(packageJsonPath)(LIB_CONFIG);
 }
 
@@ -179,6 +183,8 @@ export function loadLibConfig(root: string): LibConfigModule {
 export function appConfigError(error: unknown) {
   const isValidationError =
     error instanceof Error && error.name === "CommerceSdkValidationError";
+
+  // SAFETY: lib-core's CommerceSdkValidationError, matched by name, has `display`.
   const display = isValidationError
     ? (error as Error & { display?: (withColor?: boolean) => string }).display
     : undefined;
@@ -197,7 +203,8 @@ export function appConfigError(error: unknown) {
 export async function readAppConfig(libApp: LibApp, root: string) {
   try {
     const path = await libApp.config.resolveCommerceAppConfig(root);
-    if (!path) {
+
+    if (!hasText(path)) {
       throw new Error("The project has no app.commerce.config file.");
     }
 
@@ -220,6 +227,7 @@ export async function readAppConfig(libApp: LibApp, root: string) {
  */
 export async function readAppConfigWithAnyLibApp(root: string) {
   const { requireFromLibApp } = findLibApp(root);
+
   const config: Pick<LibAppConfigModule, "parseCommerceAppConfig"> =
     requireFromLibApp(`${LIB_APP}/config`);
 
@@ -233,6 +241,7 @@ export async function readAppConfigWithAnyLibApp(root: string) {
 /** Describes what the project at `root` needs, with its own lib-app. */
 export async function describeProject(root: string) {
   const libApp = loadLibApp(root);
+
   const { config, source } = await readAppConfig(libApp, root);
 
   return {

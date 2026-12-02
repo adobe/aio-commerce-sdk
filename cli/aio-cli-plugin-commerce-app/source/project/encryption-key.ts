@@ -11,6 +11,7 @@
  */
 
 import { CommandError } from "#base/error";
+import { hasText } from "#base/text";
 import { envFilePath, readEnvValue, writeEnvValue } from "#project/env-file";
 
 import type { LibConfigModule } from "#project/lib-app";
@@ -20,8 +21,8 @@ export const ENCRYPTION_KEY_ENV_VAR = "AIO_COMMERCE_CONFIG_ENCRYPTION_KEY";
 const SETUP_COMMAND = "aio commerce app config encryption setup";
 
 /** Reads the encryption key from the environment, else from the project's `.env` file. */
-export function readEncryptionKey(root: string) {
-  return readEnvValue(envFilePath(root), ENCRYPTION_KEY_ENV_VAR);
+export async function readEncryptionKey(root: string) {
+  return await readEnvValue(envFilePath(root), ENCRYPTION_KEY_ENV_VAR);
 }
 
 /** Writes a new encryption key to the project's `.env` file. */
@@ -45,7 +46,8 @@ export async function requireValidEncryptionKey(
   libConfig: LibConfigModule,
 ) {
   const key = await readEncryptionKey(root);
-  if (!key) {
+
+  if (!hasText(key)) {
     throw new CommandError({
       code: "encryption-key-not-set",
       hint: `Run \`${SETUP_COMMAND}\` to generate one.`,
@@ -76,11 +78,13 @@ export async function ensureEncryptionKey(
   root: string,
   libConfig: LibConfigModule,
 ) {
-  if (await readEncryptionKey(root)) {
+  if (hasText(await readEncryptionKey(root))) {
     await requireValidEncryptionKey(root, libConfig);
+
     return false;
   }
 
   await writeNewEncryptionKey(root, libConfig);
+
   return true;
 }

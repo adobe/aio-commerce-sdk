@@ -26,6 +26,7 @@ const isHookRun =
 
 if (!isHookRun) {
   const replacement = REPLACEMENTS[command] ?? "the aio commerce app commands";
+
   console.warn(
     `Warning: the aio-commerce-lib-app CLI is deprecated and will be removed in the next major version. Use ${replacement} instead, from the aio plugin @adobe/aio-cli-plugin-commerce.`,
   );

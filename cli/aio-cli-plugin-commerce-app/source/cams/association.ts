@@ -18,6 +18,7 @@ import {
 import { createTokenReader } from "#aio/auth";
 import { isCommerceEnv, readCamsBaseUrl } from "#aio/config";
 import { CommandError } from "#base/error";
+import { hasText } from "#base/text";
 
 import type {
   CamsInstanceApiClient,
@@ -75,8 +76,9 @@ export function isSameInstance(left: string, right: string) {
 export async function findAssociation(
   workspace: Workspace,
   getToken?: () => Promise<string>,
-): Promise<Association | null> {
+) {
   const clients = createCamsClients(workspace, getToken);
+
   const extension = await clients.workspace.getWorkspaceExtension({
     workspaceId: workspace.workspaceId,
   });
@@ -86,7 +88,8 @@ export async function findAssociation(
   }
 
   const { commerceBaseUrl, commerceEnv } = extension.scope ?? {};
-  if (!(commerceBaseUrl && isCommerceEnv(commerceEnv))) {
+
+  if (!(hasText(commerceBaseUrl) && isCommerceEnv(commerceEnv))) {
     throw new CommandError({
       code: "association-incomplete",
       hint: "Unassociate the app and associate it again.",
@@ -95,11 +98,12 @@ export async function findAssociation(
   }
 
   const instance = { baseUrl: commerceBaseUrl, env: commerceEnv };
+
   return {
     client: clients.forInstance(instance),
     extensionId: extension.id,
     instance,
-  };
+  } satisfies Association;
 }
 
 /**
@@ -111,7 +115,7 @@ export function assertAssociatedInstance(
   instanceFlag: string | undefined,
 ) {
   if (
-    instanceFlag &&
+    hasText(instanceFlag) &&
     !isSameInstance(instanceFlag, association.instance.baseUrl)
   ) {
     throw new CommandError({
@@ -131,6 +135,7 @@ export async function requireAssociation(
   instanceFlag: string | undefined,
 ) {
   const association = await findAssociation(workspace);
+
   if (!association) {
     throw new CommandError({
       code: "not-associated",
@@ -140,5 +145,6 @@ export async function requireAssociation(
   }
 
   assertAssociatedInstance(association, instanceFlag);
+
   return association;
 }

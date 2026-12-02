@@ -68,10 +68,12 @@ export const MANIFEST_PATH = generatedPath(
   EXTENSIBILITY_EXTENSION_POINT_ID,
   "app.commerce.manifest.json",
 );
+
 export const RUNTIME_APP_CONFIG_PATH = generatedPath(
   EXTENSIBILITY_EXTENSION_POINT_ID,
   "app.commerce.config.js",
 );
+
 export const CONFIG_SCHEMA_PATH = generatedPath(
   CONFIGURATION_EXTENSION_POINT_ID,
   "configuration-schema.json",

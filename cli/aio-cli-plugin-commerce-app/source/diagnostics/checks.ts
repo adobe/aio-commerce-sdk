@@ -17,6 +17,7 @@ import { listExtensionRuntimeActions } from "@aio-commerce-sdk/scripting-utils/a
 import { log } from "@clack/prompts";
 
 import { toCommandError } from "#base/command";
+import { hasText } from "#base/text";
 import {
   ENCRYPTION_KEY_ENV_VAR,
   requireValidEncryptionKey,
@@ -71,30 +72,40 @@ export function failedCheck(
   name: string,
   scope: Check["scope"],
   error: unknown,
-): Check {
+) {
   const { hint, message } = toCommandError(error);
-  return { message, name, remediation: hint, scope, status: "fail" };
+
+  return {
+    message,
+    name,
+    remediation: hint,
+    scope,
+    status: "fail",
+  } satisfies Check;
 }
 
 /** A check that didn't run because an earlier one failed. */
-export function skippedCheck(name: string, scope: Check["scope"]): Check {
+export function skippedCheck(name: string, scope: Check["scope"]) {
   return {
     message: "Skipped because an earlier check failed.",
     name,
     scope,
     status: "skip",
-  };
+  } satisfies Check;
 }
 
-function driftCheck(changes: FileChange[]): Check {
-  const paths = changes.filter(changesMeaning).map(({ path }) => path);
+function driftCheck(changes: FileChange[]) {
+  const paths = changes.flatMap((change) =>
+    changesMeaning(change) ? [change.path] : [],
+  );
+
   if (paths.length === 0) {
     return {
       message: "The project's files match what app.commerce.config needs.",
       name: "drift",
       scope: "local",
       status: "pass",
-    };
+    } satisfies Check;
   }
 
   return {
@@ -103,7 +114,7 @@ function driftCheck(changes: FileChange[]): Check {
     remediation: `Run \`${SYNC_COMMAND}\`.`,
     scope: "local",
     status: "fail",
-  };
+  } satisfies Check;
 }
 
 const WEB_ACTION_SECTION = "webhooks";
@@ -114,12 +125,14 @@ function referenceProblem(
   declared: Map<string, DeclaredRuntimeAction>,
 ) {
   const action = declared.get(reference.action);
+
   if (!action) {
     return `Runtime action "${reference.action}" is not declared under "runtimeManifest.packages" of ${reference.extensionPointId}`;
   }
 
   const source = relative(root, action.source);
-  if (!action.function) {
+
+  if (!hasText(action.function)) {
     return `Runtime action "${reference.action}" has no "function" in ${source}`;
   }
 
@@ -127,31 +140,34 @@ function referenceProblem(
     return `Runtime action "${reference.action}" points to "${relative(root, action.function)}" in ${source}, which does not exist`;
   }
 
-  if (reference.web && !action.isWebAction) {
-    return `Runtime action "${reference.action}" must be a web action (set "web: yes" in ${source})`;
-  }
+  return reference.web && !action.isWebAction
+    ? `Runtime action "${reference.action}" must be a web action (set "web: yes" in ${source})`
+    : undefined;
 }
 
 async function actionReferencesCheck(
   root: string,
   references: ActionReference[],
-): Promise<Check> {
+) {
   const name = "action-references";
+
   if (references.length === 0) {
     return {
       message: "app.commerce.config references no runtime actions.",
       name,
       scope: "local",
       status: "pass",
-    };
+    } satisfies Check;
   }
 
   const ids = [...new Set(references.map((ref) => ref.extensionPointId))];
   let declared: Map<string, Map<string, DeclaredRuntimeAction>>;
+
   try {
     const lists = await Promise.all(
-      ids.map((id) => listExtensionRuntimeActions(root, id)),
+      ids.map(async (id) => await listExtensionRuntimeActions(root, id)),
     );
+
     declared = new Map(ids.map((id, index) => [id, lists[index]]));
   } catch (error) {
     return failedCheck(name, "local", error);
@@ -161,9 +177,11 @@ async function actionReferencesCheck(
     const problem = referenceProblem(
       root,
       reference,
-      declared.get(reference.extensionPointId) ?? new Map(),
+      declared.get(reference.extensionPointId) ??
+        new Map<string, DeclaredRuntimeAction>(),
     );
-    return problem ? [`${reference.configPath}: ${problem}`] : [];
+
+    return hasText(problem) ? [`${reference.configPath}: ${problem}`] : [];
   });
 
   if (problems.length === 0) {
@@ -172,7 +190,7 @@ async function actionReferencesCheck(
       name,
       scope: "local",
       status: "pass",
-    };
+    } satisfies Check;
   }
 
   return {
@@ -181,21 +199,19 @@ async function actionReferencesCheck(
     remediation: `Declare each action in the ext.config.yaml of its extension point, and write its file.${references.some((ref) => ref.configPath.startsWith(WEB_ACTION_SECTION)) ? " Webhook actions must be web actions." : ""}`,
     scope: "local",
     status: "fail",
-  };
+  } satisfies Check;
 }
 
-async function encryptionKeyCheck(
-  root: string,
-  needed: boolean,
-): Promise<Check> {
+async function encryptionKeyCheck(root: string, needed: boolean) {
   const name = "encryption-key";
+
   if (!needed) {
     return {
       message: "No config field is a password, so no encryption key is needed.",
       name,
       scope: "local",
       status: "pass",
-    };
+    } satisfies Check;
   }
 
   try {
@@ -209,57 +225,64 @@ async function encryptionKeyCheck(
     name,
     scope: "local",
     status: "pass",
-  };
+  } satisfies Check;
 }
 
-function webpackCheck(webpack: WebpackTypeScript, synced: boolean): Check {
+function webpackCheck(webpack: WebpackTypeScript, synced: boolean) {
   const check = { name: "webpack", scope: "local" } as const;
-  const compiles = (path: string): Check => ({
-    ...check,
-    message: `${path} compiles TypeScript actions.`,
-    status: "pass",
-  });
+
+  const compiles = (path: string) =>
+    ({
+      ...check,
+      message: `${path} compiles TypeScript actions.`,
+      status: "pass",
+    }) satisfies Check;
 
   switch (webpack.status) {
-    case "not-needed":
+    case "not-needed": {
       return {
         ...check,
         message:
           "The actions are JavaScript, so webpack needs no TypeScript rule.",
         status: "pass",
-      };
+      } satisfies Check;
+    }
 
-    case "present":
+    case "present": {
       return compiles(webpack.path);
+    }
 
-    case "manual":
+    case "manual": {
       return {
         ...check,
         message: `${webpack.path} doesn't export an object literal, so sync can't check or add the rule that compiles TypeScript actions.`,
         remediation: `Make sure it compiles .ts files, as this config does:\n${TYPESCRIPT_WEBPACK_CONFIG}`,
         status: "warn",
-      };
+      } satisfies Check;
+    }
 
-    case "created":
+    case "created": {
       return synced
         ? compiles(webpack.path)
-        : {
+        : ({
             ...check,
             message:
               "The project has no webpack config that compiles TypeScript actions.",
             remediation: `Run \`${SYNC_COMMAND}\` to create ${webpack.path}.`,
             status: "fail",
-          };
+          } satisfies Check);
+    }
 
-    default:
+    default: {
       return synced
         ? compiles(webpack.path)
-        : {
+        : ({
             ...check,
             message: `${webpack.path} has no rule that compiles TypeScript actions.`,
             remediation: `Run \`${SYNC_COMMAND}\` to add it.`,
             status: "fail",
-          };
+          } satisfies Check);
+    }
   }
 }
 
@@ -280,6 +303,7 @@ export async function projectChecks(
   },
 ) {
   const { description, scope } = options;
+
   const references = description.actionReferences.filter(
     (reference) => scope === undefined || reference.extensionPointId === scope,
   );
@@ -299,8 +323,9 @@ const LOCAL_CHECKS = [
 ];
 
 /** The local checks of `aio commerce app doctor`: whether sync would change a file, and the {@link projectChecks}. */
-export async function localChecks(root: string): Promise<Check[]> {
+export async function localChecks(root: string) {
   let description: ProjectDescription;
+
   try {
     ({ description } = await describeProject(root));
   } catch (error) {
@@ -312,6 +337,7 @@ export async function localChecks(root: string): Promise<Check[]> {
 
   const files = new ProjectFiles(root);
   let webpack: WebpackTypeScript;
+
   try {
     ({ webpack } = await reconcileProject(files, description, {
       packageManager: await detectPackageManager(root),
@@ -322,6 +348,7 @@ export async function localChecks(root: string): Promise<Check[]> {
       synced: false,
       webpack: { status: "not-needed" },
     });
+
     return [
       failedCheck("drift", "local", error),
       references,

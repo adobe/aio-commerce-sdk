@@ -89,9 +89,11 @@ export async function loadTemplateCatalog(logger: Logger<ILogObj>) {
     const remote = await ky
       .get(CATALOG_URL, { retry: 0, timeout: CATALOG_TIMEOUT_MS })
       .json();
+
     return v.parse(CatalogSchema, remote).templates;
   } catch (error) {
     logger.debug("Using the template catalog shipped with the plugin.", error);
+
     return v.parse(CatalogSchema, shippedCatalog).templates;
   }
 }
@@ -102,6 +104,7 @@ export async function loadTemplateCatalog(logger: Logger<ILogObj>) {
  */
 export function findTemplate(catalog: Template[], name: string) {
   const template = catalog.find((entry) => entry.name === name);
+
   if (!template) {
     throw new CommandError({
       code: "template-not-found",
@@ -125,6 +128,7 @@ export async function resolveTemplate(
 ): Promise<TemplateSource> {
   const separator = value.indexOf("#");
   const spec = separator === -1 ? value : value.slice(0, separator);
+
   const ref =
     separator === -1 ? undefined : value.slice(separator + 1) || undefined;
 
@@ -135,7 +139,9 @@ export async function resolveTemplate(
   const [owner = "", repo = "", ...path] = spec
     .slice(GITHUB_PREFIX.length)
     .split("/");
+
   const repository = `${owner}/${repo}`;
+
   if (!REPOSITORY.test(repository)) {
     throw new CommandError({
       code: "invalid-usage",
@@ -160,10 +166,12 @@ export function templateUrl({ path, ref, repository }: TemplateSource) {
 
 async function downloadRepository(template: TemplateSource) {
   const url = `https://codeload.github.com/${template.repository}/tar.gz/${template.ref ?? "HEAD"}`;
+
   try {
     const archive = await ky
       .get(url, { timeout: DOWNLOAD_TIMEOUT_MS })
       .arrayBuffer();
+
     return await unpackTar(gunzipSync(archive));
   } catch (error) {
     if (
@@ -203,6 +211,7 @@ function templateFiles(
     // GitHub puts every file of the archive under a folder named after the repository and ref.
     const path = header.name.slice(header.name.indexOf("/") + 1);
     const relativePath = path.slice(prefix.length);
+
     const isInside =
       header.type === "file" &&
       path.startsWith(prefix) &&
@@ -224,6 +233,7 @@ function templateFiles(
  */
 export async function prepareTemplate(template: TemplateSource, root: string) {
   const files = templateFiles(await downloadRepository(template), template);
+
   if (files.length === 0) {
     throw new CommandError({
       code: "template-not-found",
@@ -238,6 +248,7 @@ export async function prepareTemplate(template: TemplateSource, root: string) {
   const conflicts = files
     .map(({ path }) => path)
     .filter((path) => existsSync(join(root, path)));
+
   if (conflicts.length > 0) {
     throw new CommandError({
       code: "would-overwrite",
@@ -249,8 +260,10 @@ export async function prepareTemplate(template: TemplateSource, root: string) {
   return async () => {
     for (const { data, path } of files) {
       const target = join(root, path);
+
       // biome-ignore lint/performance/noAwaitInLoops: a file's folder must exist before the file.
       await mkdir(dirname(target), { recursive: true });
+
       await writeFile(target, data);
     }
 
@@ -268,13 +281,17 @@ async function requireUsableLockedLibApp(
   files: ReturnType<typeof templateFiles>,
 ) {
   const decoder = new TextDecoder();
+
   const readFileOf = (path: string) => {
     const file = files.find((entry) => entry.path === path);
+
     return file && decoder.decode(file.data);
   };
 
   const packageManager = await detectPackageManagerOfFiles(readFileOf);
+
   const version = await lockedVersion(packageManager, readFileOf, LIB_APP);
+
   if (version && isLibAppTooOld(version)) {
     throw new CommandError({
       code: "template-incompatible",
@@ -290,18 +307,25 @@ async function requireUsableLockedLibApp(
  */
 export async function renameApp(root: string, name: string) {
   const file = findAppConfigFile(root);
+
   if (!file) {
     return false;
   }
 
   const path = join(root, file);
+
   try {
-    const module = parseModule(await readFile(path, "utf8"));
+    const module = parseModule(await readFile(path, "utf-8"));
+
     const { metadata } = getDefaultExportOptions(module);
+
     metadata.displayName = name;
     metadata.id = appId(name);
+
     const { code } = generateCode(module);
+
     await writeFile(path, code.endsWith("\n") ? code : `${code}\n`);
+
     return true;
   } catch {
     return false;

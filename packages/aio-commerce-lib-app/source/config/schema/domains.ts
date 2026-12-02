@@ -54,6 +54,7 @@ export const CommerceAppConfigSchemas = {
 export type CommerceAppConfigDomain = keyof typeof CommerceAppConfigSchemas;
 
 /** Every domain of the commerce app config. */
+// SAFETY: Object.keys returns the keys of CommerceAppConfigSchemas, which TypeScript widens to string.
 export const COMMERCE_APP_CONFIG_DOMAINS = Object.freeze(
   Object.keys(CommerceAppConfigSchemas),
 ) as readonly CommerceAppConfigDomain[];

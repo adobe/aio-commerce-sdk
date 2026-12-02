@@ -17,6 +17,7 @@ import { Errors } from "@oclif/core";
 import { readWorkspace } from "#aio/config";
 import { CommandError } from "#base/error";
 import { hookExtensionFlag } from "#base/flags";
+import { hasText } from "#base/text";
 import { findAssociation } from "#cams/association";
 import {
   followRun,
@@ -32,16 +33,22 @@ import type { Association } from "#cams/association";
 import type { RunProgress } from "#cams/progress";
 
 /** Why the hook doesn't upgrade, when the service refuses to plan an upgrade for a reason that isn't a failure. */
-const SKIP_MESSAGES: Record<string, string> = {
-  "already-current": "The app is already up to date.",
-  "in-progress": "An upgrade is already in progress.",
-  "not-associated":
-    "The app is not associated with a Commerce instance. Nothing to upgrade.",
-  "not-installed":
+const NOT_ASSOCIATED_MESSAGE =
+  "The app is not associated with a Commerce instance. Nothing to upgrade.";
+
+const SKIP_MESSAGES = new Map([
+  ["already-current", "The app is already up to date."],
+  ["in-progress", "An upgrade is already in progress."],
+  ["not-associated", NOT_ASSOCIATED_MESSAGE],
+  [
+    "not-installed",
     "The app is not installed on the Commerce instance. Nothing to upgrade.",
-  "upgrade-conflict":
+  ],
+  [
+    "upgrade-conflict",
     "Another upgrade of this app is in progress or an automatic upgrade is pending. Try again in a few minutes.",
-};
+  ],
+]);
 
 const SKIP_VARIABLE = "AIO_COMMERCE_APP_SKIP_POST_DEPLOY_HOOK";
 const MAX_CONSECUTIVE_FAILURES = 10;
@@ -57,28 +64,33 @@ function statusCommand(runId: string) {
 }
 
 /** Prints the status of the run each time it changes, and each poll that is tried again. */
-function upgradeProgress(): RunProgress {
+function upgradeProgress() {
   let previous: RunStatus["status"] | undefined;
+
   return {
     retry: (error) => {
       log.warn(`${error.message}. Trying again.`);
     },
     update: (run) => {
       const settled = run.status === "succeeded" || run.status === "failed";
+
       if (!settled && run.status !== previous) {
         previous = run.status;
+
         log.step(`App upgrade is ${style("yellow", run.status)}.`);
       }
     },
-  };
+  } satisfies RunProgress;
 }
 
 /** The error of a run that ended `failed`, with its activation and reason. */
 function upgradeFailedError(run: RunStatus) {
   const execution = run.activations?.execution;
-  const activation = execution
+
+  const activation = hasText(execution)
     ? `, execution activation ${style("cyan", execution)}`
     : "";
+
   const reason = run.error?.message ?? run.error?.key ?? "No reason was given";
 
   return new CommandError({
@@ -91,6 +103,7 @@ function upgradeFailedError(run: RunStatus) {
 /** The error of a run the hook stopped following because the service failed to answer it. */
 function followFailedError(runId: string, error: unknown) {
   const run = `run ${style("cyan", runId)}`;
+
   const message =
     error instanceof CamsClientError && error.retryable
       ? `Stopped following the app upgrade (${run}): the service did not answer ${style("yellow", String(MAX_CONSECUTIVE_FAILURES))} times in a row.`
@@ -120,28 +133,38 @@ export default class PostAppDeploy extends LifecycleCommand<
   public static override flags = { extension: hookExtensionFlag };
 
   public async run() {
-    if (process.env.AIO_CLI_ENV === "stage" && process.env[SKIP_VARIABLE]) {
+    if (
+      process.env.AIO_CLI_ENV === "stage" &&
+      hasText(process.env[SKIP_VARIABLE])
+    ) {
       log.warn(
         `The post-app-deploy hook was skipped because ${style("cyan", SKIP_VARIABLE)} is set.\n`,
       );
+
       return;
     }
 
     const libApp = loadLibApp(this.projectRoot);
+
     const { config } = await readAppConfig(libApp, this.projectRoot);
 
     // A blank line sets the hook's output apart from aio's deploy output.
     process.stdout.write("\n");
+
     log.step("Checking the status of the app...");
 
     const association = await findAssociation(readWorkspace());
+
     if (!association) {
-      log.info(`${SKIP_MESSAGES["not-associated"]}\n`);
+      log.info(`${NOT_ASSOCIATED_MESSAGE}\n`);
+
       return;
     }
 
     log.step("Checking if the app needs an upgrade...");
+
     const plan = await this.planUpgrade(association);
+
     if (!plan) {
       return;
     }
@@ -150,6 +173,7 @@ export default class PostAppDeploy extends LifecycleCommand<
       log.success(
         `Upgrade detected. A plan has been created but will not be executed since ${UPGRADE_MODE} is set to ${style("cyan", "manual")}.\n`,
       );
+
       return;
     }
 
@@ -169,13 +193,16 @@ export default class PostAppDeploy extends LifecycleCommand<
   /** @returns The plan, or `undefined` when the upgrade doesn't apply. */
   private async planUpgrade({ client, extensionId }: Association) {
     const preview = await client.previewUpgrade({ extensionId });
+
     if (preview.kind === "planned") {
       this.logger.debug("Upgrade plan", preview.preview.plan);
+
       return preview.preview.plan;
     }
 
-    const skip = SKIP_MESSAGES[preview.kind];
-    if (!skip) {
+    const skip = SKIP_MESSAGES.get(preview.kind);
+
+    if (skip === undefined) {
       throw refusalError("upgrade", preview);
     }
 
@@ -184,18 +211,23 @@ export default class PostAppDeploy extends LifecycleCommand<
 
   private async upgrade(association: Association, plan: Plan) {
     const { client, extensionId } = association;
+
     const started = await client.startUpgrade({ extensionId, planId: plan.id });
+
     if (started.kind !== "started") {
       throw refusalError("upgrade", started);
     }
 
     log.info(`App upgrade started (run ${style("cyan", started.run.id)}).`);
+
     const watcherLog = startWatcher("upgrade", started.run.id);
-    if (watcherLog) {
+
+    if (hasText(watcherLog)) {
       this.logger.debug(`The watcher logs to ${watcherLog}`);
     }
 
     let run: RunStatus;
+
     try {
       ({ run } = await followRun({
         association,
@@ -217,8 +249,9 @@ export default class PostAppDeploy extends LifecycleCommand<
     }
 
     const version = run.result?.appVersion;
+
     log.success(
-      `App upgrade ${style("greenBright", "completed")}.${version ? ` The app is now at version ${style("cyan", version)}.` : ""}\n`,
+      `App upgrade ${style("greenBright", "completed")}.${hasText(version) ? ` The app is now at version ${style("cyan", version)}.` : ""}\n`,
     );
   }
 }

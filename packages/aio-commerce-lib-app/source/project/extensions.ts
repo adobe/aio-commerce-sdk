@@ -27,12 +27,7 @@ import {
 
 import type { AdminUi } from "#config/schema/admin-ui";
 import type { ExtensionPointId } from "./paths";
-import type {
-  ActionNeeds,
-  ExtensionNeeds,
-  ObsoleteInput,
-  RuntimePackageNeeds,
-} from "./types";
+import type { ActionNeeds, ExtensionNeeds, ObsoleteInput } from "./types";
 
 /** The hook commands of the deprecated `aio-commerce-lib-app` binary. */
 export const OBSOLETE_HOOK_COMMANDS = ["aio-commerce-lib-app hooks"];
@@ -87,13 +82,16 @@ function action(name: string, options: ActionOptions = {}): ActionNeeds {
     annotations: {
       final: true,
       "require-adobe-auth": true,
-      ...(options.imsCredentials && { "include-ims-credentials": true }),
+      ...(options.imsCredentials === true && {
+        "include-ims-credentials": true,
+      }),
     },
     defaults: { runtime: "nodejs:26" },
     function: `${GENERATED_ACTIONS_DIR}/${name}.js`,
-    inputs: options.encryptionKey
-      ? { [ENCRYPTION_KEY_INPUT]: `$${ENCRYPTION_KEY_INPUT}` }
-      : {},
+    inputs:
+      options.encryptionKey === true
+        ? { [ENCRYPTION_KEY_INPUT]: `$${ENCRYPTION_KEY_INPUT}` }
+        : {},
     ...(options.timeout !== undefined && {
       limits: { timeout: options.timeout },
     }),
@@ -105,9 +103,7 @@ function action(name: string, options: ActionOptions = {}): ActionNeeds {
  * The runtime package that holds the generated actions.
  * @param actions - The actions by name.
  */
-function runtimePackage(
-  actions: Record<string, ActionNeeds>,
-): Record<string, RuntimePackageNeeds> {
+function runtimePackage(actions: Record<string, ActionNeeds>) {
   return {
     [PACKAGE_NAME]: {
       actions,
@@ -124,6 +120,7 @@ function runtimePackage(
 function obsoleteInputs(actions: Record<string, ActionNeeds>) {
   return Object.entries(actions).flatMap(([name, { annotations }]) => {
     const id = `${PACKAGE_NAME}/${name}`;
+
     const imsInputs = annotations["include-ims-credentials"]
       ? LEGACY_IMS_CREDENTIAL_INPUTS.map((input) => ({ action: id, input }))
       : [];
@@ -213,7 +210,10 @@ function adminUiWorkerActions(adminUi: AdminUi | undefined) {
  * @param adminUi - The Admin UI config.
  */
 export function hasAdminUiView(adminUi: AdminUi | undefined) {
-  if (adminUi?.menu !== undefined || adminUi?.nativeUi?.replacedPages.length) {
+  if (
+    adminUi?.menu !== undefined ||
+    (adminUi?.nativeUi?.replacedPages.length ?? 0) > 0
+  ) {
     return true;
   }
 

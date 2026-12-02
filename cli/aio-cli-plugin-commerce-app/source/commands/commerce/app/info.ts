@@ -13,6 +13,7 @@
 import { log, spinner } from "@clack/prompts";
 
 import { BaseCommand } from "#base/command";
+import { hasText } from "#base/text";
 import { collectInfo, isUnknown } from "#diagnostics/info";
 import { formatList } from "#output/style";
 
@@ -30,6 +31,7 @@ function lines<T>(fact: Fact<T>, describe: (value: T) => string[]) {
 
 function versionLines({ versions }: AppInfo) {
   const { aio, libraries, node, packageManager, plugins } = versions;
+
   return [
     ...Object.entries(plugins).map(([name, version]) => `${name} ${version}`),
     `Node ${node}`,
@@ -40,7 +42,7 @@ function versionLines({ versions }: AppInfo) {
       formatList(
         aioPlugins.map(
           ({ name, type, version: pluginVersion }) =>
-            `${name} ${pluginVersion}${type ? ` (${type})` : ""}`,
+            `${name} ${pluginVersion}${hasText(type) ? ` (${type})` : ""}`,
         ),
       ),
     ]),
@@ -99,16 +101,18 @@ function camsLines({ cams }: AppInfo) {
     }
 
     const { extensionId, instance, latestRuns, status, version } = association;
+
     const runs = Object.entries(latestRuns).flatMap(([operation, id]) => {
       if (isUnknown(id)) {
         return [`${operation} unknown (${id.error.message})`];
       }
 
-      return id ? [`${operation} ${id}`] : [];
+      return hasText(id) ? [`${operation} ${id}`] : [];
     });
+
     return [
       `Extension ${extensionId}, associated with ${instance.baseUrl} (${instance.env})`,
-      `Status ${status ?? "unknown"}${version ? `, version ${version}` : ""}`,
+      `Status ${status ?? "unknown"}${hasText(version) ? `, version ${version}` : ""}`,
       `Latest runs: ${runs.join(", ") || "none"}`,
     ];
   });
@@ -149,24 +153,29 @@ export default class Info extends BaseCommand<typeof Info> {
 
   public async run() {
     const progress = this.jsonEnabled() ? undefined : spinner();
+
     progress?.start("Collecting information...");
 
     const plugins = Object.fromEntries(
       PLUGINS.flatMap((name) => {
         const plugin = this.config.plugins.get(name);
-        return plugin ? [[name, plugin.version]] : [];
+
+        return plugin ? [[name, plugin.version] as const] : [];
       }),
-    ) as Record<string, string>;
+    );
+
     const info = await collectInfo(this.projectRoot, plugins);
+
     progress?.stop("Collected information.");
 
     if (!this.jsonEnabled()) {
       for (const [title, describe] of SECTIONS) {
         log.step(title);
+
         log.message(describe(info).join("\n"));
       }
 
-      if (info.project.appConfigFile) {
+      if (hasText(info.project.appConfigFile)) {
         log.info(
           `When you contact support, attach ${info.project.appConfigFile} along with this output.`,
         );

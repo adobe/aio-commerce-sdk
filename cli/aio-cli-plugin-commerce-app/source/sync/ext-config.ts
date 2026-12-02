@@ -58,6 +58,7 @@ export function removeObsoleteHookCommands(
   keep: string[] = [],
 ) {
   const hooks = owner.get("hooks");
+
   if (!isMap(hooks) || obsolete.length === 0) {
     return;
   }
@@ -66,11 +67,13 @@ export function removeObsoleteHookCommands(
 
   for (const pair of [...hooks.items]) {
     const value = isScalar(pair.value) ? pair.value.value : pair.value;
+
     if (typeof value !== "string") {
       continue;
     }
 
     const commands = splitCommands(value);
+
     const kept = commands.filter(
       (command) => !obsolete.some((text) => command.includes(text)),
     );
@@ -80,7 +83,9 @@ export function removeObsoleteHookCommands(
     }
 
     changed = true;
+
     const name = String(isScalar(pair.key) ? pair.key.value : pair.key);
+
     if (kept.length === 0 && !keep.includes(name)) {
       hooks.delete(pair.key);
     } else {
@@ -99,6 +104,7 @@ export function removeObsoleteHookCommands(
  */
 function setHooks(doc: Document, path: string, hooks: Record<string, string>) {
   const names = Object.keys(hooks);
+
   if (names.length === 0) {
     return;
   }
@@ -106,12 +112,14 @@ function setHooks(doc: Document, path: string, hooks: Record<string, string>) {
   const map = getOrCreateMap(doc, ["hooks"], {
     onBeforeCreate: (pair) => {
       spaced(pair);
+
       pair.key.commentBefore = ` The [${names.join(", ")}] hooks run the aio commerce app plugin. Do not remove them.`;
     },
   });
 
   for (const [name, command] of Object.entries(hooks)) {
     const current = String(map.get(name) ?? "").trim();
+
     if (SCRIPT_HOOK.test(current)) {
       throw new CommandError({
         code: "hook-conflict",
@@ -134,6 +142,7 @@ function setOperations(
 
   if (workerProcess.length > 0) {
     getOrCreateMap(doc, operationsPath, { onBeforeCreate: spaced });
+
     const workers = getOrCreateSeq(doc, workerPath, {
       onBeforeCreate: (pair) => {
         pair.key.commentBefore =
@@ -150,13 +159,16 @@ function setOperations(
 
   if (view.length > 0) {
     getOrCreateMap(doc, operationsPath, { onBeforeCreate: spaced });
+
     const views = getOrCreateSeq(doc, ["operations", "view"]);
+
     if (views.items.length === 0) {
       views.items = view.map((impl) => doc.createNode({ type: "web", impl }));
     }
   }
 
   const operations = doc.getIn(operationsPath);
+
   if (isMap(operations) && operations.items.length === 0) {
     doc.deleteIn(operationsPath);
   }
@@ -167,7 +179,9 @@ function actionNode(doc: Document, action: ActionNeeds, existing?: YAMLMap) {
   const node = new YAMLMap();
 
   node.set("function", action.function);
+
   node.set("web", action.web);
+
   node.set(
     "runtime",
     getExistingString("runtime", existing) ?? action.defaults.runtime,
@@ -178,6 +192,7 @@ function actionNode(doc: Document, action: ActionNeeds, existing?: YAMLMap) {
   }
 
   node.set("annotations", doc.createNode(action.annotations));
+
   if (action.limits) {
     node.set("limits", doc.createNode(action.limits));
   }
@@ -195,6 +210,7 @@ function setPackages(
   }
 
   getOrCreateMap(doc, ["runtimeManifest"], { onBeforeCreate: spaced });
+
   getOrCreateMap(doc, ["runtimeManifest", "packages"]);
 
   for (const [name, needs] of Object.entries(packages)) {
@@ -217,6 +233,7 @@ function setPackages(
       const existing = isMap(existingActions)
         ? existingActions.get(actionName)
         : undefined;
+
       actions.set(
         actionName,
         actionNode(doc, action, isMap(existing) ? existing : undefined),
@@ -224,9 +241,11 @@ function setPackages(
     }
 
     packageMap.set("license", needs.license);
+
     if (Object.keys(inputs).length > 0) {
       packageMap.set("inputs", doc.createNode(inputs));
     }
+
     packageMap.set("actions", actions);
   }
 }
@@ -234,6 +253,7 @@ function setPackages(
 function removeObsoleteInputs(doc: Document, inputs: ObsoleteInput[]) {
   for (const { action, input, value } of inputs) {
     const [packageName, actionName] = action.split("/");
+
     const path = [
       "runtimeManifest",
       "packages",
@@ -275,7 +295,10 @@ export function reconcileExtConfig(
   }
 
   setHooks(doc, path, needs.hooks);
+
   setOperations(doc, needs);
+
   removeObsoleteInputs(doc, needs.obsoleteInputs);
+
   setPackages(doc, needs.packages);
 }

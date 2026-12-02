@@ -22,6 +22,7 @@ import { detect, getUserAgent } from "package-manager-detector/detect";
 import { satisfies, validRange } from "semver";
 
 import { CommandError } from "#base/error";
+import { hasText } from "#base/text";
 import { formatList } from "#output/style";
 import { runPackageManagerProcess } from "#project/package-manager-process";
 
@@ -37,26 +38,30 @@ export type PackageManager = (typeof PACKAGE_MANAGERS)[number];
 export type ProjectPackageManager = { agent: Agent; name: PackageManager };
 
 function isPackageManager(value: unknown): value is PackageManager {
-  return PACKAGE_MANAGERS.includes(value as PackageManager);
+  return PACKAGE_MANAGERS.some((name) => name === value);
 }
 
 /**
  * Detects the project's package manager from its lock file, else the one that runs the CLI, else npm.
  * @param stopDir - The last folder to look for a lock file in, from `root` up.
  */
-export async function detectPackageManager(
-  root: string,
-  stopDir?: string,
-): Promise<ProjectPackageManager> {
+export async function detectPackageManager(root: string, stopDir?: string) {
   const detected = await detect({ cwd: root, stopDir });
+
   if (detected && isPackageManager(detected.name)) {
-    return { agent: detected.agent, name: detected.name };
+    return {
+      agent: detected.agent,
+      name: detected.name,
+    } satisfies ProjectPackageManager;
   }
 
   const userAgent = getUserAgent();
-  return isPackageManager(userAgent)
-    ? { agent: userAgent, name: userAgent }
-    : { agent: "npm", name: "npm" };
+
+  return (
+    isPackageManager(userAgent)
+      ? { agent: userAgent, name: userAgent }
+      : { agent: "npm", name: "npm" }
+  ) satisfies ProjectPackageManager;
 }
 
 /** The files of a folder that decide its package manager: the lock files, `rush.json` and `package.json`. */
@@ -72,15 +77,18 @@ export async function detectPackageManagerOfFiles(
   readFileOf: (path: string) => string | undefined,
 ) {
   const dir = await mkdtemp(join(tmpdir(), "aio-commerce-detect-"));
+
   try {
     await Promise.all(
-      DETECTION_FILES.map((name) => {
+      DETECTION_FILES.map(async (name) => {
         const content = readFileOf(name);
-        return content === undefined
-          ? undefined
-          : writeFile(join(dir, name), content);
+
+        if (content !== undefined) {
+          await writeFile(join(dir, name), content);
+        }
       }),
     );
+
     return await detectPackageManager(dir, dir);
   } finally {
     await rm(dir, { force: true, recursive: true });
@@ -111,17 +119,21 @@ export async function lockedVersion(
     (file) =>
       LOCKS[file] === packageManager.name && readFileOf(file) !== undefined,
   );
-  if (!lockFile) {
+
+  const lock = lockFile === undefined ? undefined : readFileOf(lockFile);
+
+  if (lockFile === undefined || lock === undefined) {
     return;
   }
 
   const packageJson = readFileOf("package.json");
   let root: ParsedDependency;
+
   try {
     ({ root } = await parseLock(
-      readFileOf(lockFile) as string,
+      lock,
       lockFile === "npm-shrinkwrap.json" ? "npm" : lockFile,
-      packageJson ? JSON.parse(packageJson) : undefined,
+      hasText(packageJson) ? JSON.parse(packageJson) : undefined,
     ));
   } catch {
     return;
@@ -139,6 +151,7 @@ export async function lockedVersion(
 export function findPackageDir(root: string, name: string) {
   for (let dir = root; ; dir = dirname(dir)) {
     const packageDir = join(dir, "node_modules", name);
+
     if (existsSync(join(packageDir, "package.json"))) {
       return realpathSync(packageDir);
     }
@@ -152,19 +165,22 @@ export function findPackageDir(root: string, name: string) {
 /** The version of a package that the project resolves, or `undefined` when it has none. */
 export async function findInstalledVersion(root: string, name: string) {
   const packageDir = findPackageDir(root, name);
-  if (!packageDir) {
+
+  if (!hasText(packageDir)) {
     return;
   }
 
   const { version } = JSON.parse(
-    await readFile(join(packageDir, "package.json"), "utf8"),
+    await readFile(join(packageDir, "package.json"), "utf-8"),
   );
+
   return typeof version === "string" ? version : undefined;
 }
 
 /** Whether the project resolves the package at a version in `range`. Any version satisfies a range that isn't semver, such as a tag or a path. */
 export async function isInstalled(root: string, name: string, range: string) {
   const version = await findInstalledVersion(root, name);
+
   if (version === undefined) {
     return false;
   }
@@ -186,6 +202,7 @@ function run(
 
   if (!runPackageManagerProcess(commandLine.command, commandLine.args, root)) {
     const line = [commandLine.command, ...commandLine.args].join(" ");
+
     throw new CommandError({
       code: "install-failed",
       hint: `Run \`${line}\` in ${root} to see why.`,

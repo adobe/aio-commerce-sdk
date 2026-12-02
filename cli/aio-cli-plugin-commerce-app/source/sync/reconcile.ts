@@ -41,17 +41,20 @@ export type Reconciliation = Awaited<ReturnType<typeof reconcileProject>>;
  */
 async function applyScaffold(files: ProjectFiles, scaffold: Scaffold) {
   const guards = await Promise.all(
-    (scaffold.unlessExists ?? []).map((path) => files.exists(path)),
+    (scaffold.unlessExists ?? []).map(async (path) => await files.exists(path)),
   );
+
   if (guards.some(Boolean)) {
     return;
   }
 
   let created = false;
+
   for (const [path, content] of Object.entries(scaffold.files)) {
     // biome-ignore lint/performance/noAwaitInLoops: reads are cached, and the order of the created files is the order of the changes.
     if (!(await files.exists(path))) {
       await files.write(path, content, { format: true });
+
       created = true;
     }
   }
@@ -82,28 +85,35 @@ export async function reconcileProject(
   }
 
   const packageNeeds: PackageNeeds[] = [description.package];
+
   for (const scaffold of description.files.scaffolds) {
     // biome-ignore lint/performance/noAwaitInLoops: a scaffold may create a file the next one checks.
     const needs = await applyScaffold(files, scaffold);
+
     if (needs) {
       packageNeeds.push(needs);
     }
   }
 
   const { extensions, obsoleteHookCommands } = description;
+
   let appConfig: ReturnType<typeof reconcileAppConfig> = {
     added: [],
     reordered: false,
   };
+
   await editYaml(files, APP_CONFIG_PATH, (doc) => {
     appConfig = reconcileAppConfig(doc, extensions, obsoleteHookCommands);
   });
+
   const { added } = appConfig;
+
   await editYaml(files, INSTALL_YAML_PATH, (doc) => {
     reconcileInstallYaml(doc, extensions);
   });
 
   const appConfigDoc = parseDocument((await files.read(APP_CONFIG_PATH)) ?? "");
+
   const inScope = (id: string) =>
     options.scope === undefined || id === options.scope || added.includes(id);
 
@@ -128,6 +138,7 @@ export async function reconcileProject(
   }
 
   const webpack = await reconcileWebpack(files, description.typeScriptActions);
+
   if (webpack.package) {
     packageNeeds.push(webpack.package);
   }

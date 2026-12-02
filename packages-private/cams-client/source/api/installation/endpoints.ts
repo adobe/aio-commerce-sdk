@@ -71,6 +71,7 @@ async function readPreview(
 
   // A body with a plan that does not match the schema is an error, not a validation.
   const body = await readBody(v.looseObject({}), response);
+
   return "plan" in body
     ? { kind: "planned", preview: parseBody(PlanPreviewSchema, body) }
     : { kind: "validated", validation: parseBody(ValidationSchema, body) };
@@ -91,6 +92,7 @@ async function readStartWithoutPlan(
   }
 
   const { installation } = await readBody(InstallationRunSchema, response);
+
   return { kind: "started", run: installation };
 }
 
@@ -145,7 +147,7 @@ export async function startInstallation(
   return await send(
     httpClient.post(installationPath(extensionId), {
       ...fetchOptions,
-      ...(planId === undefined ? {} : { json: { planId } }),
+      ...(planId !== undefined && { json: { planId } }),
     }),
     planId === undefined ? readStartWithoutPlan : readStarted,
     (answer) => readRefusal(answer, INSTALLATION_START_REFUSALS),
@@ -171,6 +173,7 @@ export async function syncInstallationRun(
   fetchOptions?: Options,
 ): Promise<RunStatus> {
   const { extensionId, runId } = parseOrThrow(RunParamsSchema, params);
+
   return await syncRun(
     httpClient,
     installationPath(extensionId),
@@ -198,7 +201,8 @@ export function followInstallationRun(
   options?: FollowRunOptions,
 ): AsyncGenerator<RunStatus, void> {
   return followRun(
-    (fetchOptions) => syncInstallationRun(httpClient, params, fetchOptions),
+    async (fetchOptions) =>
+      await syncInstallationRun(httpClient, params, fetchOptions),
     options,
   );
 }
@@ -219,6 +223,7 @@ export async function getInstallationRun(
   fetchOptions?: Options,
 ): Promise<RunStatus> {
   const { extensionId, runId } = parseOrThrow(RunParamsSchema, params);
+
   return await getRun(
     httpClient,
     installationPath(extensionId),

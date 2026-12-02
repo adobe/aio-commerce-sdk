@@ -14,6 +14,8 @@ import { clearScreenDown, moveCursor } from "node:readline";
 
 import { unicodeOr } from "@clack/prompts";
 
+import { hasText } from "#base/text";
+
 import type { CamsClientError, RunStatus } from "@aio-commerce-sdk/cams-client";
 
 type RunStep = NonNullable<RunStatus["step"]>;
@@ -37,17 +39,18 @@ const STATUS_SYMBOLS: Record<RunStep["status"], string> = {
 };
 
 function stepLabel(step: RunStep) {
-  return step.meta?.label || step.name;
+  const label = step.meta?.label;
+
+  return hasText(label) ? label : step.name;
 }
 
-function flattenSteps(
-  step: RunStep,
-  depth = 0,
-): { depth: number; step: RunStep }[] {
-  return [
+function flattenSteps(step: RunStep, depth = 0) {
+  const steps: { depth: number; step: RunStep }[] = [
     { depth, step },
     ...(step.children ?? []).flatMap((child) => flattenSteps(child, depth + 1)),
   ];
+
+  return steps;
 }
 
 /** The step tree of a run, one line per step: indented by depth, with a symbol for its status. */
@@ -79,9 +82,11 @@ export function describeStepChanges(
 }
 
 function describeRetry(error: CamsClientError, attempt: number, limit: number) {
-  const failure = error.status
-    ? `CAMS answered with HTTP ${error.status}`
-    : "CAMS did not answer";
+  const failure =
+    error.status !== undefined && error.status !== 0
+      ? `CAMS answered with HTTP ${error.status}`
+      : "CAMS did not answer";
+
   return `${failure} (${attempt}/${limit}), trying again.`;
 }
 
@@ -96,7 +101,7 @@ function clock(now: Date) {
 export function createLiveProgress(
   title: (run: RunStatus) => string,
   stream: NodeJS.WriteStream = process.stdout,
-): RunProgress {
+) {
   let run: RunStatus | undefined;
   let retryLine: string | undefined;
   let drawnLines = 0;
@@ -107,6 +112,7 @@ export function createLiveProgress(
     }
 
     const width = Math.max((stream.columns ?? 80) - 1, 20);
+
     const lines = [
       title(run),
       ...renderStepTree(run),
@@ -114,22 +120,28 @@ export function createLiveProgress(
     ].map((line) => line.slice(0, width));
 
     moveCursor(stream, 0, -drawnLines);
+
     clearScreenDown(stream);
+
     stream.write(`${lines.join("\n")}\n`);
+
     drawnLines = lines.length;
   };
 
   return {
     retry: (error, attempt, limit) => {
       retryLine = describeRetry(error, attempt, limit);
+
       draw();
     },
     update: (next) => {
       run = next;
+
       retryLine = undefined;
+
       draw();
     },
-  };
+  } satisfies RunProgress;
 }
 
 /**
@@ -139,7 +151,7 @@ export function createLiveProgress(
 export function createLineProgress(
   title: (run: RunStatus) => string,
   print: (line: string) => void,
-): RunProgress {
+) {
   let run: RunStatus | undefined;
   let printedAt = Date.now();
 
@@ -170,9 +182,12 @@ export function createLineProgress(
         ...(run?.status === next.status ? [] : [title(next)]),
         ...describeStepChanges(run, next),
       ];
+
       run = next;
+
       printLines(lines);
+
       heartbeat();
     },
-  };
+  } satisfies RunProgress;
 }

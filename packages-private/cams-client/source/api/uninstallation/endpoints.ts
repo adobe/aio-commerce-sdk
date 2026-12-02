@@ -64,10 +64,12 @@ async function readStartWithoutPlan(
 ): Promise<UninstallationStartOutcome> {
   if (response.status === HTTP_OK) {
     const { extension } = await readBody(UninstallationResultSchema, response);
+
     return { extension, kind: "uninstalled" };
   }
 
   const { uninstallation } = await readBody(UninstallationRunSchema, response);
+
   return { kind: "started", run: uninstallation };
 }
 
@@ -125,7 +127,7 @@ export async function startUninstallation(
   return await send(
     httpClient.post(uninstallationPath(extensionId), {
       ...fetchOptions,
-      ...(planId === undefined ? {} : { json: { planId } }),
+      ...(planId !== undefined && { json: { planId } }),
     }),
     planId === undefined ? readStartWithoutPlan : readStarted,
     (answer) => readRefusal(answer, UNINSTALLATION_START_REFUSALS),
@@ -151,6 +153,7 @@ export async function syncUninstallationRun(
   fetchOptions?: Options,
 ): Promise<RunStatus> {
   const { extensionId, runId } = parseOrThrow(RunParamsSchema, params);
+
   return await syncRun(
     httpClient,
     uninstallationPath(extensionId),
@@ -178,7 +181,8 @@ export function followUninstallationRun(
   options?: FollowRunOptions,
 ): AsyncGenerator<RunStatus, void> {
   return followRun(
-    (fetchOptions) => syncUninstallationRun(httpClient, params, fetchOptions),
+    async (fetchOptions) =>
+      await syncUninstallationRun(httpClient, params, fetchOptions),
     options,
   );
 }
@@ -199,6 +203,7 @@ export async function getUninstallationRun(
   fetchOptions?: Options,
 ): Promise<RunStatus> {
   const { extensionId, runId } = parseOrThrow(RunParamsSchema, params);
+
   return await getRun(
     httpClient,
     uninstallationPath(extensionId),

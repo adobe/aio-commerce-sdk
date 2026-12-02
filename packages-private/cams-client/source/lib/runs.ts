@@ -43,16 +43,19 @@ const POLL_INTERVAL_MS = 2000;
 const MAX_CONSECUTIVE_FAILURES = 10;
 
 /** Waits for the given milliseconds, or rejects with the reason of the signal once it aborts. */
-function wait(ms: number, signal: AbortSignal | null | undefined) {
-  return new Promise<void>((resolve, reject) => {
+async function wait(ms: number, signal: AbortSignal | null | undefined) {
+  await new Promise<void>((resolve, reject) => {
     signal?.throwIfAborted();
 
     const onAbort = () => {
       clearTimeout(timer);
+
       reject(signal?.reason);
     };
+
     const timer = setTimeout(() => {
       signal?.removeEventListener("abort", onAbort);
+
       resolve();
     }, ms);
 
@@ -74,6 +77,7 @@ function isRunFinished(run: RunStatus) {
  * @param options - The request options, which carry the signal that stops following, and how to
  * poll.
  *
+ * @yields {RunStatus} The status of the run after each sync.
  * @throws A {@link CamsClientError} If a sync fails in a way that repeating it cannot fix, or after
  * the last of too many failures in a row.
  * @throws The reason of the signal, once it aborts.
@@ -88,23 +92,28 @@ export async function* followRun(
     onRetry,
     ...fetchOptions
   } = options;
+
   const { signal } = fetchOptions;
   let failures = 0;
 
   // biome-ignore lint/suspicious/noUnnecessaryConditions: The loop ends with a return or a throw.
   while (true) {
     let run: RunStatus | undefined;
+
     try {
       // biome-ignore lint/performance/noAwaitInLoops: Each sync waits for the previous one.
       run = await sync(fetchOptions);
+
       failures = 0;
     } catch (error) {
       signal?.throwIfAborted();
+
       if (!(error instanceof CamsClientError && error.retryable)) {
         throw error;
       }
 
       failures += 1;
+
       if (failures >= maxConsecutiveFailures) {
         throw error;
       }
@@ -125,8 +134,8 @@ export async function* followRun(
 }
 
 /** Reads the status of a run. */
-function readRun(response: Response) {
-  return readBody(RunStatusSchema, response);
+async function readRun(response: Response) {
+  return await readBody(RunStatusSchema, response);
 }
 
 /**

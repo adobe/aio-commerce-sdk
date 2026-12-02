@@ -14,6 +14,7 @@ import { log } from "@clack/prompts";
 import { Flags } from "@oclif/core";
 
 import { BaseCommand } from "#base/command";
+import { hasText } from "#base/text";
 import {
   ENCRYPTION_KEY_ENV_VAR,
   readEncryptionKey,
@@ -39,20 +40,25 @@ export default class EncryptionSetup extends BaseCommand<
 
   public async run() {
     const envPath = envFilePath(this.projectRoot);
+
     this.logger.debug(`Using the env file ${envPath}`);
+
     const libConfig = loadLibConfig(this.projectRoot);
 
-    if (await readEncryptionKey(this.projectRoot)) {
+    if (hasText(await readEncryptionKey(this.projectRoot))) {
       log.info(`${ENCRYPTION_KEY_ENV_VAR} is already set.`);
+
       return;
     }
 
     if (this.flags["dry-run"]) {
       log.info(`Would add a new ${ENCRYPTION_KEY_ENV_VAR} to ${envPath}.`);
+
       return;
     }
 
     await writeNewEncryptionKey(this.projectRoot, libConfig);
+
     log.success(`Added a new ${ENCRYPTION_KEY_ENV_VAR} to ${envPath}.`);
   }
 }

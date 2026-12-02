@@ -37,8 +37,11 @@ export default class PreAppBuild extends BaseCommand<typeof PreAppBuild> {
   public async run() {
     const root = this.projectRoot;
     const scope = this.flags.extension;
+
     const { description, webpack } = await syncProject(root, {
-      report: (message, level) => log[level](message),
+      report: (message, level) => {
+        log[level](message);
+      },
       scope,
     });
 
@@ -69,17 +72,21 @@ export default class PreAppBuild extends BaseCommand<typeof PreAppBuild> {
     });
 
     const problems = checks.filter(({ status }) => status !== "pass");
+
     reportChecks(problems);
+
     if (problems.some(({ status }) => status === "fail")) {
-      return this.exit(ExitCode.Failed);
+      this.exit(ExitCode.Failed);
     }
   }
 
   private async syncLegacyImsCredentials() {
     log.info("Syncing IMS credentials...");
+
     log.warn(
       "Deprecated: if your actions use AIO_COMMERCE_AUTH_IMS_* inputs for OAuth Server-to-Server credentials, replace them with the `include-ims-credentials: true` action annotation. This hook still syncs legacy credentials for compatibility; that sync will be removed in a future major release.",
     );
+
     await syncImsCredentials(this.projectRoot);
   }
 }

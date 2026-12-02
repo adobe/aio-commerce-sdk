@@ -85,7 +85,9 @@ function buildAuthHook(auth: CamsAuth, commerceInstance?: CommerceInstance) {
     }
 
     request.headers.set("Authorization", `Bearer ${token}`);
+
     request.headers.set(ORG_HEADER, auth.orgId);
+
     if (commerceInstance) {
       request.headers.set(COMMERCE_URL_HEADER, commerceInstance.baseUrl);
       request.headers.set(COMMERCE_ENV_HEADER, commerceInstance.env);
@@ -98,13 +100,17 @@ function buildAuthHook(auth: CamsAuth, commerceInstance?: CommerceInstance) {
  * `retryable` flag is `false`. ky retries the other answers when their status is one of
  * {@link RETRYABLE_STATUSES}.
  */
-async function shouldRetry({ error }: { error: Error }) {
+async function shouldRetry({
+  error,
+}: {
+  error: Error;
+}): Promise<boolean | undefined> {
   if (error instanceof CamsClientError) {
     return error.retryable;
   }
 
   if (!(error instanceof HTTPError)) {
-    return;
+    return undefined;
   }
 
   const body: unknown = await error.response

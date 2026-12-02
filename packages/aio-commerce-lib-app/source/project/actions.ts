@@ -34,6 +34,7 @@ const CUSTOM_SCRIPTS_LOADER = "// {{CUSTOM_SCRIPTS_LOADER}}";
  */
 export function importSpecifier(fromDir: string, path: string) {
   const specifier = posix.relative(fromDir, path);
+
   return specifier.startsWith(".") ? specifier : `./${specifier}`;
 }
 
@@ -57,6 +58,7 @@ function installationAction(config: CommerceAppConfigOutputModel) {
   );
 
   const steps = config.installation.customInstallationSteps;
+
   const imports = steps
     .map(
       (step, index) =>

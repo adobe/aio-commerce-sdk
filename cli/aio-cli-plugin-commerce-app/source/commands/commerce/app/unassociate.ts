@@ -14,6 +14,7 @@ import { Args, Flags } from "@oclif/core";
 
 import { readWorkspace } from "#aio/config";
 import { associatedInstanceFlag, followFlags } from "#base/flags";
+import { hasText } from "#base/text";
 import { assertAssociatedInstance, findAssociation } from "#cams/association";
 import {
   adoptRunInProgress,
@@ -71,13 +72,17 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
 
   public async run() {
     const workspace = readWorkspace();
+
     const association = await findAssociation(workspace);
+
     if (!association) {
       this.report("The workspace is not associated with a Commerce instance.");
+
       return { kind: "already-unassociated" as const };
     }
 
     assertAssociatedInstance(association, this.flags.instance);
+
     const { extensionId, instance } = association;
 
     await confirmStep({
@@ -88,21 +93,26 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
     });
 
     const started = await this.uninstall(association, this.args["plan-id"]);
+
     if (started && !isRunFinished(started.run)) {
       const watcherLog = startWatcher("uninstall", started.run.id);
+
       if (!this.flags.follow) {
         return this.reportLeftToWatcher(started, watcherLog);
       }
     }
 
     const run = started && (await this.follow(association, started.run));
+
     const removed = await removeAssociation(association);
+
     this.report(
       removed.kind === "unassociated"
         ? `Removed the association with ${instance.baseUrl}.`
         : "The workspace is not associated with a Commerce instance.",
       "success",
     );
+
     if (removed.kind === "unassociated" && removed.appCleanup === "ERROR") {
       this.report(
         "The app reported an error while it forgot the instance.",
@@ -121,8 +131,9 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
   private async uninstall(
     association: Association,
     planId: string | undefined,
-  ): Promise<{ kind: "started" | "in-progress"; run: RunStatus } | undefined> {
+  ) {
     let outcome = await this.start(association, planId);
+
     if (outcome.kind === "nothing-to-uninstall") {
       outcome = await association.client.startUninstallation({
         extensionId: association.extensionId,
@@ -130,49 +141,56 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
     }
 
     switch (outcome.kind) {
-      case "started":
+      case "started": {
         return outcome;
+      }
 
-      case "in-progress":
+      case "in-progress": {
         return {
           kind: outcome.kind,
           run: await adoptRunInProgress(association, "uninstall", outcome),
         };
+      }
 
       case "uninstalled":
       case "not-installed":
-      case "not-associated":
+      case "not-associated": {
         return;
+      }
 
-      default:
+      default: {
         throw refusalError("uninstall", outcome);
+      }
     }
   }
 
   /** Starts the uninstallation with the plan, else with the plan of a new preview, else without one. */
-  private async start(
-    association: Association,
-    planId: string | undefined,
-  ): Promise<UninstallationStartOutcome> {
+  private async start(association: Association, planId: string | undefined) {
     const { client, extensionId } = association;
-    if (planId) {
+
+    if (hasText(planId)) {
       return await client.startUninstallation({ extensionId, planId });
     }
 
     const preview = await client.previewUninstallation({ extensionId });
+
     switch (preview.kind) {
-      case "planned":
+      case "planned": {
         this.reportPlan(preview.preview);
+
         return await client.startUninstallation({
           extensionId,
           planId: preview.preview.plan.id,
         });
+      }
 
-      case "no-plan":
+      case "no-plan": {
         return await client.startUninstallation({ extensionId });
+      }
 
-      default:
-        return preview;
+      default: {
+        return preview satisfies UninstallationStartOutcome;
+      }
     }
   }
 
@@ -213,11 +231,11 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
     watcherLog: string | undefined,
   ) {
     this.report(
-      watcherLog
+      hasText(watcherLog)
         ? `${describeRun("uninstall", started.run)}\nA background process removes the association once it succeeds. Its log is ${watcherLog}.`
         : `${describeRun("uninstall", started.run)}\nNothing removes the association in the background. ${AGAIN_HINT}`,
     );
 
-    return watcherLog ? { ...started, watcherLog } : started;
+    return hasText(watcherLog) ? { ...started, watcherLog } : started;
   }
 }

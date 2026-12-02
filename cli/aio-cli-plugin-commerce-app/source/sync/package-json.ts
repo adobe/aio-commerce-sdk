@@ -10,6 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
+import { isJsonObject } from "#base/json";
 import { appendCommand } from "#sync/command-chain";
 
 import type { PackageNeeds } from "@adobe/aio-commerce-lib-app/project";
@@ -19,19 +20,18 @@ export const PACKAGE_JSON_PATH = "package.json";
 
 type JsonObject = Record<string, unknown>;
 
-function isObject(value: unknown): value is JsonObject {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 /** The object at `key`, created when it is missing or not an object. */
 function objectAt(parent: JsonObject, key: string) {
   const current = parent[key];
-  if (isObject(current)) {
+
+  if (isJsonObject(current)) {
     return current;
   }
 
   const created: JsonObject = {};
+
   parent[key] = created;
+
   return created;
 }
 
@@ -66,6 +66,7 @@ function addScripts(
 ) {
   for (const script of scripts) {
     const map = objectAt(pkg, "scripts");
+
     map[script.name] = script.command;
 
     if (script.partOf) {
@@ -85,12 +86,14 @@ function addPackages(
 ) {
   for (const [name, range] of Object.entries(packages)) {
     const declared = [pkg.dependencies, pkg.devDependencies].some(
-      (map) => isObject(map) && name in map,
+      (map) => isJsonObject(map) && name in map,
     );
 
     if (!declared) {
       const map = objectAt(pkg, key);
+
       map[name] = range;
+
       sortKeys(map);
     }
   }
@@ -111,11 +114,19 @@ export function reconcilePackageJson(
     }
 
     addScripts(pkg, packageManager, need.scripts);
+
     addPackages(pkg, "dependencies", need.dependencies);
+
     addPackages(pkg, "devDependencies", need.devDependencies);
 
     for (const { path, value } of need.fields ?? []) {
-      const parent = path.slice(0, -1).reduce(objectAt, pkg);
+      let parent = pkg;
+
+      for (const key of path.slice(0, -1)) {
+        parent = objectAt(parent, key);
+      }
+
+      // SAFETY: lib-app declares each package field by a non-empty path.
       parent[path.at(-1) as string] = value;
     }
   }

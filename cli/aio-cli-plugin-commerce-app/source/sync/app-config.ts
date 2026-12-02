@@ -19,6 +19,7 @@ import {
 import { isMap, isNode, isScalar } from "yaml";
 
 import { CommandError } from "#base/error";
+import { hasText } from "#base/text";
 import { removeObsoleteHookCommands } from "#sync/ext-config";
 
 import type { ExtensionNeeds } from "@adobe/aio-commerce-lib-app/project";
@@ -38,11 +39,13 @@ function pairKey(pair: Pair) {
 function sortExtensions(extensions: YAMLMap, ids: string[]) {
   const rank = (pair: Pair) => {
     const index = ids.indexOf(pairKey(pair));
+
     return index === -1 ? ids.length : index;
   };
 
   const pairs = extensions.items;
   const ranks = pairs.map(rank);
+
   if (ranks.every((value, index) => index === 0 || ranks[index - 1] <= value)) {
     return false;
   }
@@ -50,8 +53,9 @@ function sortExtensions(extensions: YAMLMap, ids: string[]) {
   const [first, second] = pairs;
 
   // The yaml library keeps the comment above the first entry on the map, so it would stay at the top instead of moving with its entry.
-  if (extensions.commentBefore && isNode(first.key)) {
+  if (hasText(extensions.commentBefore) && isNode(first.key)) {
     first.key.commentBefore = extensions.commentBefore;
+
     extensions.commentBefore = undefined;
   }
 
@@ -73,12 +77,14 @@ function sortExtensions(extensions: YAMLMap, ids: string[]) {
 /** The `$include` path of each extension point in `app.config.yaml`. */
 export function extensionIncludes(doc: Document) {
   const extensions = doc.get("extensions");
+
   if (!isMap(extensions)) {
     return [];
   }
 
   return extensions.items.map((pair) => {
     const include = isMap(pair.value) ? pair.value.get("$include") : undefined;
+
     return {
       id: pairKey(pair),
       include:
@@ -93,6 +99,7 @@ function assertIncludeEntry(
   extConfigPath: string,
 ) {
   const include = isMap(entry) ? entry.get("$include") : undefined;
+
   const isInclude =
     isMap(entry) &&
     entry.items.length === 1 &&
@@ -129,17 +136,21 @@ export function reconcileAppConfig(
 
   for (const { extConfigPath, extensionPointId } of extensions) {
     const path = ["extensions", extensionPointId];
+
     if (doc.hasIn(path)) {
       assertIncludeEntry(doc.getIn(path), extensionPointId, extConfigPath);
+
       continue;
     }
 
     added.push(extensionPointId);
+
     const entry = getOrCreateMap(doc, path, {
       onBeforeCreate: (pair) => {
         pair.key.spaceBefore = map.items.length > 0;
       },
     });
+
     entry.set("$include", extConfigPath);
   }
 
@@ -176,7 +187,9 @@ export function reconcileInstallYaml(
 
     if (!listed) {
       const node = doc.createNode({ extensionPointId });
+
       node.spaceBefore = list.items.length > 0;
+
       list.items.push(node);
     }
   }

@@ -13,6 +13,7 @@
  */
 
 const [command, target] = process.argv.slice(2);
+
 const replacement =
   command === "encryption" && target
     ? `aio commerce app config encryption ${target}`

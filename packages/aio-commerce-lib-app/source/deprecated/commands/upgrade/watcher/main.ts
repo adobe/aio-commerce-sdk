@@ -106,6 +106,7 @@ export async function runWatcher(
   log(`The hook is gone (${signal}). Following the run ${args.runId}.`);
 
   const client = await createClient();
+
   const result = await followUntilSettled(client, args, {
     onRetry: (error) => log(`${error.message}. Trying again.`),
     onStatus: (status) => log(`Status ${status.status}.`),

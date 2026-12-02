@@ -14,6 +14,7 @@ import { Args } from "@oclif/core";
 
 import { readWorkspace } from "#aio/config";
 import { associatedInstanceFlag, followFlags } from "#base/flags";
+import { hasText } from "#base/text";
 import { requireAssociation } from "#cams/association";
 import {
   adoptRunInProgress,
@@ -51,6 +52,7 @@ export default class Upgrade extends LifecycleCommand<typeof Upgrade> {
     );
 
     const outcome = await this.start(association, this.args["plan-id"]);
+
     switch (outcome.kind) {
       case "started":
       case "in-progress":
@@ -70,31 +72,34 @@ export default class Upgrade extends LifecycleCommand<typeof Upgrade> {
         });
       }
 
-      case "already-current":
+      case "already-current": {
         this.report("The app is already up to date.");
-        return outcome;
 
-      default:
+        return outcome;
+      }
+
+      default: {
         throw refusalError("upgrade", outcome);
+      }
     }
   }
 
   /** Starts the upgrade with the plan, else with the plan of a new preview. */
-  private async start(
-    association: Association,
-    planId: string | undefined,
-  ): Promise<UpgradeStartOutcome> {
+  private async start(association: Association, planId: string | undefined) {
     const { client, extensionId } = association;
-    if (planId) {
+
+    if (hasText(planId)) {
       return await client.startUpgrade({ extensionId, planId });
     }
 
     const preview = await client.previewUpgrade({ extensionId });
+
     if (preview.kind !== "planned") {
-      return preview;
+      return preview satisfies UpgradeStartOutcome;
     }
 
     this.reportPlan(preview.preview);
+
     return await client.startUpgrade({
       extensionId,
       planId: preview.preview.plan.id,

@@ -16,6 +16,7 @@ import { readDefaultInstance, readWorkspace } from "#aio/config";
 import { BaseCommand } from "#base/command";
 import { CommandError, ExitCode } from "#base/error";
 import { dryRunFlag } from "#base/flags";
+import { hasText } from "#base/text";
 import { createCamsClients, normalizeBaseUrl } from "#cams/association";
 
 import type {
@@ -53,6 +54,7 @@ export default class Associate extends BaseCommand<typeof Associate> {
     const workspace = readWorkspace();
     const instance = this.selectInstance();
     const client = createCamsClients(workspace).forInstance(instance);
+
     const params = {
       projectId: workspace.projectId,
       workspaceId: workspace.workspaceId,
@@ -60,6 +62,7 @@ export default class Associate extends BaseCommand<typeof Associate> {
 
     if (this.flags["dry-run"]) {
       const preview = await client.previewAssociation(params);
+
       if (!preview.canAssociate) {
         return this.alreadyAssociatedOrFail(preview);
       }
@@ -68,6 +71,7 @@ export default class Associate extends BaseCommand<typeof Associate> {
     }
 
     const outcome = await client.createAssociation(params);
+
     if (outcome.kind === "workspace-already-associated") {
       throw new CommandError({
         code: outcome.kind,
@@ -94,13 +98,18 @@ export default class Associate extends BaseCommand<typeof Associate> {
    * The instance to associate with: `--instance`, else the global default.
    * @throws A {@link CommandError} If there is neither.
    */
-  private selectInstance(): CommerceInstance {
+  private selectInstance() {
     const { instance, "instance-env": env } = this.flags;
+
     if (instance && env) {
-      return { baseUrl: normalizeBaseUrl(instance.href), env };
+      return {
+        baseUrl: normalizeBaseUrl(instance.href),
+        env,
+      } satisfies CommerceInstance;
     }
 
     const defaultInstance = readDefaultInstance();
+
     if (!defaultInstance) {
       throw new CommandError({
         code: "missing-input",
@@ -126,9 +135,9 @@ export default class Associate extends BaseCommand<typeof Associate> {
         preview.reasonCode === "workspace-already-associated"
           ? UNASSOCIATE_HINT
           : "Run `aio commerce app doctor` to check the app.",
-      message:
-        preview.message ||
-        `The app can't be associated: ${preview.reasonCode}.`,
+      message: hasText(preview.message)
+        ? preview.message
+        : `The app can't be associated: ${preview.reasonCode}.`,
     });
   }
 

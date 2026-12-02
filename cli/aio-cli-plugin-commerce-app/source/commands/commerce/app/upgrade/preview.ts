@@ -32,29 +32,37 @@ export default class UpgradePreview extends LifecycleCommand<
       readWorkspace(),
       this.flags.instance,
     );
+
     const outcome = await association.client.previewUpgrade({
       extensionId: association.extensionId,
     });
 
     switch (outcome.kind) {
-      case "planned":
+      case "planned": {
         this.reportPlan(outcome.preview);
-        return outcome;
 
-      case "already-current":
+        return outcome;
+      }
+
+      case "already-current": {
         this.report("The app is already up to date.");
-        return outcome;
 
-      case "in-progress":
+        return outcome;
+      }
+
+      case "in-progress": {
         this.report(
           outcome.run
             ? describeRun("upgrade", outcome.run)
             : "Another run is in progress.",
         );
-        return outcome;
 
-      default:
+        return outcome;
+      }
+
+      default: {
         throw refusalError("upgrade", outcome);
+      }
     }
   }
 }

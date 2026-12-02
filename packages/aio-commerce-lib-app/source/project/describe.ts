@@ -47,8 +47,11 @@ function actionFiles(
   config: CommerceAppConfigOutputModel,
 ) {
   return Object.values(extension.packages).flatMap(({ actions }) =>
-    Object.keys(actions).map((name) => [
+    Object.keys(actions).map((name): [string, string] => [
+      // SAFETY: `extensionNeeds` builds each extension from an ExtensionPointId.
       generatedActionPath(extension.extensionPointId as ExtensionPointId, name),
+
+      // SAFETY: `extensionNeeds` names the generated actions after the keys of ACTION_TEMPLATES.
       actionContent(name as Parameters<typeof actionContent>[0], config),
     ]),
   );
@@ -79,9 +82,11 @@ export function describeProject(
 ): ProjectDescription {
   const typeScript = isTypeScriptConfig(source.path);
   const businessConfigSchema = hasBusinessConfigSchema(config);
+
   const hasPasswordFields =
     businessConfigSchema &&
     config.businessConfig.schema.some((field) => field.type === "password");
+
   const hasView =
     hasBackendUiV2Components(config) && hasAdminUiView(config.adminUi);
 

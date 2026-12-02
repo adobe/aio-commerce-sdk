@@ -41,6 +41,7 @@ export default class InstallStatus extends LifecycleCommand<
       readWorkspace(),
       this.flags.instance,
     );
+
     const run = await readRun(association, "install", this.args["run-id"]);
 
     return await this.settleRun({

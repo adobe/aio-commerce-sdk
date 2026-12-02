@@ -31,6 +31,7 @@ export default class EncryptionDoctor extends BaseCommand<
 
   public async run() {
     this.logger.debug(`Using the env file ${envFilePath(this.projectRoot)}`);
+
     await requireValidEncryptionKey(
       this.projectRoot,
       loadLibConfig(this.projectRoot),

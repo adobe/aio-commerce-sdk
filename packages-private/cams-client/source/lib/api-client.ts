@@ -64,6 +64,8 @@ function bind<
   // biome-ignore lint/suspicious/noExplicitAny: We can't know the type of the argument/return type.
   TFunctions extends Record<string, CamsApiFunction<any[], any>>,
 >(httpClient: CamsHttpClient, functions: TFunctions) {
+  // SAFETY: each key of `functions` maps to its function with the HTTP client bound, which is what
+  // CamsApiClientRecord describes. Object.fromEntries can't keep the mapped type.
   return Object.fromEntries(
     Object.entries(functions).map(([key, fn]) => [
       key,

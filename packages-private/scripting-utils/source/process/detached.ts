@@ -99,7 +99,9 @@ export function spawnDetached(
 
   try {
     logFd = openSync(logPath, "a", LOG_MODE);
+
     fchmodSync(logFd, LOG_MODE);
+
     const child = spawnProcess(process.execPath, [script, ...args], {
       cwd,
       // A new session, so signals sent to this process group do not reach the child.

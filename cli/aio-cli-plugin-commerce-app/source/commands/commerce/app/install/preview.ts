@@ -37,42 +37,54 @@ export default class InstallPreview extends LifecycleCommand<
       readWorkspace(),
       this.flags.instance,
     );
+
     const outcome = await association.client.previewInstallation({
       extensionId: association.extensionId,
     });
 
     switch (outcome.kind) {
-      case "planned":
+      case "planned": {
         this.reportPlan(outcome.preview);
+
         return outcome;
+      }
 
       case "validated":
-      case "no-plan":
+      case "no-plan": {
         this.report(
           "The app has no installation plan. `aio commerce app install` installs it without one.",
         );
-        return outcome;
 
-      case "already-current":
-        this.report("The app is already installed.");
         return outcome;
+      }
+
+      case "already-current": {
+        this.report("The app is already installed.");
+
+        return outcome;
+      }
 
       case "not-installable": {
         const installed = await confirmInstalled(association, outcome);
+
         this.report("The app is already installed.");
+
         return installed;
       }
 
-      case "in-progress":
+      case "in-progress": {
         this.report(
           outcome.run
             ? describeRun("install", outcome.run)
             : "Another run is in progress.",
         );
-        return outcome;
 
-      default:
+        return outcome;
+      }
+
+      default: {
         throw refusalError("install", outcome);
+      }
     }
   }
 }

@@ -30,37 +30,47 @@ export default class UnassociatePreview extends LifecycleCommand<
 
   public async run() {
     const association = await findAssociation(readWorkspace());
+
     if (!association) {
       this.report("The workspace is not associated with a Commerce instance.");
+
       return { kind: "already-unassociated" as const };
     }
 
     assertAssociatedInstance(association, this.flags.instance);
+
     const outcome = await association.client.previewUninstallation({
       extensionId: association.extensionId,
     });
 
     switch (outcome.kind) {
-      case "planned":
+      case "planned": {
         this.reportPlan(outcome.preview);
-        return outcome;
 
-      case "no-plan":
+        return outcome;
+      }
+
+      case "no-plan": {
         this.report(
           "The app has nothing to uninstall with a plan. `aio commerce app unassociate` uninstalls it without one and removes the association.",
         );
-        return outcome;
 
-      case "in-progress":
+        return outcome;
+      }
+
+      case "in-progress": {
         this.report(
           outcome.run
             ? describeRun("uninstall", outcome.run)
             : "Another run is in progress.",
         );
-        return outcome;
 
-      default:
+        return outcome;
+      }
+
+      default: {
         throw refusalError("uninstall", outcome);
+      }
     }
   }
 }

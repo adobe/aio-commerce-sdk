@@ -30,6 +30,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * Finds every `runtimeAction` and `runtimeActions` value nested in a config value.
  * @param value - The config value to search.
  * @param path - Dotted config path of `value`.
+ * @yields {Reference} Each reference with its dotted config path.
  */
 function* findReferences(value: unknown, path: string): Generator<Reference> {
   if (Array.isArray(value)) {

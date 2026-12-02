@@ -40,6 +40,7 @@ export class CommandError extends Error {
     options?: ErrorOptions,
   ) {
     super(message, options);
+
     this.name = "CommandError";
     this.code = code;
     this.hint = hint;
