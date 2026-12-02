@@ -19,11 +19,15 @@ import { installPackage } from "#test/fixtures/lib-app";
 describe(isInstalled, () => {
   test("counts a prerelease as installed for a range below it", async () => {
     await withTempFiles({}, async (projectDir) => {
-      installPackage(
-        projectDir,
-        "aio-commerce-lib-app-snapshot",
-        "@adobe/aio-commerce-lib-app",
-      );
+      installPackage(projectDir, "@adobe/aio-commerce-lib-app", {
+        "package.json": [
+          "{",
+          '  "name": "@adobe/aio-commerce-lib-app",',
+          '  "version": "2.3.0-beta-20261201120000"',
+          "}",
+          "",
+        ].join("\n"),
+      });
 
       await expect(
         isInstalled(projectDir, "@adobe/aio-commerce-lib-app", "^2.2.0"),

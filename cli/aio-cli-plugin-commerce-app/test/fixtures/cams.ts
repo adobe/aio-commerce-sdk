@@ -11,7 +11,7 @@
  */
 
 import { randomUUID } from "node:crypto";
-import { cp, mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -21,7 +21,7 @@ import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, beforeEach, vi } from "vitest";
 
-import { FIXTURES_DIR } from "#test/fixtures/project";
+import { APP_PROJECT, writeProjectFiles } from "#test/fixtures/project";
 
 import type { HttpResponseResolver } from "msw";
 
@@ -62,9 +62,7 @@ export function setupCamsTest() {
     camsRequests.length = 0;
 
     projectDir = await mkdtemp(join(tmpdir(), "app-"));
-    await cp(join(FIXTURES_DIR, "projects/app"), projectDir, {
-      recursive: true,
-    });
+    await writeProjectFiles(projectDir, APP_PROJECT);
     await mkdir(join(projectDir, "src"));
     process.chdir(join(projectDir, "src"));
 

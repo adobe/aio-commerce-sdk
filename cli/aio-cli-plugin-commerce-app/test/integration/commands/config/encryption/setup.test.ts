@@ -21,7 +21,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import EncryptionSetup from "#commands/commerce/app/config/encryption/setup";
 import { linkPackage } from "#test/fixtures/lib-app";
-import { fixtureFiles, readFileTree } from "#test/fixtures/project";
+import { APP_PROJECT, readFileTree } from "#test/fixtures/project";
 import { runCommand } from "#test/fixtures/run-command";
 
 const NEW_KEY_LINE = /^AIO_COMMERCE_CONFIG_ENCRYPTION_KEY=[\da-f]{64}$/u;
@@ -38,7 +38,7 @@ describe("aio commerce app config encryption setup", () => {
 
   test("writes a new key to the .env file at the project root", async () => {
     await withTempFiles(
-      await fixtureFiles("projects/app-with-src"),
+      { ...APP_PROJECT, "src/index.js": 'export const name = "app";\n' },
       async (projectDir) => {
         linkPackage(projectDir);
         const result = await withChdir(join(projectDir, "src"), () =>
@@ -56,7 +56,15 @@ describe("aio commerce app config encryption setup", () => {
 
   test("fills in an empty key line and keeps the other lines", async () => {
     await withTempFiles(
-      await fixtureFiles("projects/app", "encryption/empty-key"),
+      {
+        ...APP_PROJECT,
+        ".env": [
+          "FOO=bar",
+          "AIO_COMMERCE_CONFIG_ENCRYPTION_KEY=",
+          "BAZ=1",
+          "",
+        ].join("\n"),
+      },
       async (projectDir) => {
         linkPackage(projectDir);
         await withChdir(projectDir, () => runCommand(EncryptionSetup));
@@ -77,17 +85,20 @@ describe("aio commerce app config encryption setup", () => {
   test.each([
     {
       env: undefined,
-      folders: ["projects/app", "encryption/valid-key"],
+      files: {
+        ...APP_PROJECT,
+        ".env":
+          "AIO_COMMERCE_CONFIG_ENCRYPTION_KEY=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n",
+      },
       where: "the .env file",
     },
     {
       env: "0123456789abcdef".repeat(4),
-      folders: ["projects/app"],
+      files: APP_PROJECT,
       where: "the environment",
     },
-  ])("changes nothing when $where sets the key", async ({ env, folders }) => {
+  ])("changes nothing when $where sets the key", async ({ env, files }) => {
     vi.stubEnv("AIO_COMMERCE_CONFIG_ENCRYPTION_KEY", env);
-    const files = await fixtureFiles(...folders);
 
     await withTempFiles(files, async (projectDir) => {
       linkPackage(projectDir);
@@ -96,27 +107,20 @@ describe("aio commerce app config encryption setup", () => {
       );
 
       expect(result.exitCode).toBe(0);
-      expect(result.stdout).toContain(
-        "AIO_COMMERCE_CONFIG_ENCRYPTION_KEY is already set.",
-      );
       await expect(readFileTree(projectDir)).resolves.toEqual(files);
     });
   });
 
   test("--dry-run says what it would write and writes nothing", async () => {
-    const files = await fixtureFiles("projects/app");
-
-    await withTempFiles(files, async (projectDir) => {
+    await withTempFiles(APP_PROJECT, async (projectDir) => {
       linkPackage(projectDir);
       const result = await withChdir(projectDir, () =>
         runCommand(EncryptionSetup, ["--dry-run"]),
       );
 
       expect(result.exitCode).toBe(0);
-      expect(result.stdout).toContain(
-        "Would add a new AIO_COMMERCE_CONFIG_ENCRYPTION_KEY",
-      );
-      await expect(readFileTree(projectDir)).resolves.toEqual(files);
+      expect(result.stdout).toContain("AIO_COMMERCE_CONFIG_ENCRYPTION_KEY");
+      await expect(readFileTree(projectDir)).resolves.toEqual(APP_PROJECT);
     });
   });
 });

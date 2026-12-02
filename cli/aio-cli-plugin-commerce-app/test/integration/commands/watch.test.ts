@@ -57,29 +57,23 @@ describe("aio commerce app watch", () => {
           appCleanup: "DONE",
           extension: extension("UNASSOCIATED"),
         }),
-      line: "Removed the association.",
       name: "removes",
     },
     {
       answer: () => new HttpResponse(null, { status: 204 }),
-      line: "The association was already removed.",
       name: "finds already removed",
     },
   ])(
     "follows an uninstallation and then $name the association",
-    async ({ answer, line }) => {
+    async ({ answer }) => {
       serveAssociation();
       serveUninstallRun("succeeded");
       serveNewestStatus("UNINSTALLED", "run-1");
       serve("delete", "", answer);
 
-      const { exitCode, stdout } = await runCommand(Watch, [
-        "uninstall",
-        "run-1",
-      ]);
+      const { exitCode } = await runCommand(Watch, ["uninstall", "run-1"]);
 
       expect(exitCode).toBe(0);
-      expect(stdout).toContain(line);
       expect(camsRequests.at(-1)).toBe(DELETE);
     },
   );

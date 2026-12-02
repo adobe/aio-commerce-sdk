@@ -10,18 +10,15 @@
  * governing permissions and limitations under the License.
  */
 
+import { styleText } from "node:util";
+
+import { box, spinner } from "@clack/prompts";
+
 import { BaseCommand, toCommandError } from "#base/command";
-import { hasText } from "#base/text";
 import { collectInfo, isUnknown } from "#diagnostics/info";
-import { box, spinner } from "#output/draw";
 import { log } from "#output/log";
-import {
-  formatList,
-  formatMessage,
-  style,
-  value,
-  wrapText,
-} from "#output/style";
+import { isLiveTerminal } from "#output/prompts";
+import { formatList, formatMessage, value, wrapText } from "#output/style";
 
 import type { AppInfo, Fact, InfoStep } from "#diagnostics/info";
 
@@ -50,7 +47,7 @@ function versionLines({ versions }: AppInfo) {
       formatList(
         aioPlugins.map(
           ({ name, type, version: pluginVersion }) =>
-            `${name} ${value(pluginVersion)}${hasText(type) ? ` (${type})` : ""}`,
+            `${name} ${value(pluginVersion)}${type ? ` (${type})` : ""}`,
         ),
       ),
     ]),
@@ -115,12 +112,12 @@ function camsLines({ cams }: AppInfo) {
         return [`${operation} unknown (${id.error.message})`];
       }
 
-      return hasText(id) ? [`${operation} ${value(id)}`] : [];
+      return id ? [`${operation} ${value(id)}`] : [];
     });
 
     return [
       `Extension ${value(extensionId)}, associated with ${instance.baseUrl} (${instance.env})`,
-      `Status ${status ?? "unknown"}${hasText(version) ? `, version ${value(version)}` : ""}`,
+      `Status ${status ?? "unknown"}${version ? `, version ${value(version)}` : ""}`,
       `Latest runs: ${runs.join(", ") || "none"}`,
     ];
   });
@@ -154,6 +151,7 @@ const SECTIONS = [
 function showSteps(live: boolean) {
   const running: InfoStep[] = [];
   let progress: ReturnType<typeof spinner> | undefined;
+  let ended = 0;
 
   // clack's spinner draws a guide line above itself, which only the first one keeps so the step lines have no gaps.
   const spinFirst = () => {
@@ -185,16 +183,20 @@ function showSteps(live: boolean) {
 
       const line = failure?.split("\n")[0];
 
+      const spacing = ended === 0 ? undefined : 0;
+
+      ended += 1;
+
       if (line === undefined) {
         if (live) {
           progress?.stop(formatMessage(step.done));
         } else {
-          log.step(step.done);
+          log.step(step.done, { spacing });
         }
       } else if (live) {
         progress?.error(formatMessage(line));
       } else {
-        log.error(line);
+        log.error(line, { spacing });
       }
 
       spinFirst();
@@ -205,7 +207,7 @@ function showSteps(live: boolean) {
 /** The report for people on a live terminal: a section per kind of fact, wrapped to fit in a box. */
 function formatReport(info: AppInfo) {
   const report = SECTIONS.map(([title, describe]) =>
-    [style("bold", title), ...describe(info)].join("\n"),
+    [styleText("bold", title), ...describe(info)].join("\n"),
   ).join("\n\n");
 
   // The 9 columns of clack's box that are not text: the guide line and a space, a border and two
@@ -231,7 +233,7 @@ export default class Info extends BaseCommand<typeof Info> {
       }),
     );
 
-    const live = process.stdout.isTTY && !process.env.CI;
+    const live = isLiveTerminal();
 
     const info = await collectInfo(
       this.projectRoot,
@@ -250,7 +252,7 @@ export default class Info extends BaseCommand<typeof Info> {
         }
       }
 
-      if (hasText(info.project.appConfigFile)) {
+      if (info.project.appConfigFile) {
         log.info(
           `When you contact support, attach ${info.project.appConfigFile} along with this output.`,
         );

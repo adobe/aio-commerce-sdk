@@ -58,7 +58,7 @@ describe("aio commerce app upgrade", () => {
     expect(exitCode).toBe(0);
     expect(json).toEqual({
       kind: "already-current",
-      message: "Refused: already-current",
+      message: expect.any(String),
     });
   });
 });

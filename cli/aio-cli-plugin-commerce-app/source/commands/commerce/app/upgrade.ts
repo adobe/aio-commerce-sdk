@@ -14,7 +14,6 @@ import { Args } from "@oclif/core";
 
 import { readWorkspace } from "#aio/config";
 import { associatedInstanceFlag, followFlags } from "#base/flags";
-import { hasText } from "#base/text";
 import { requireAssociation } from "#cams/association";
 import {
   adoptRunInProgress,
@@ -51,7 +50,10 @@ export default class Upgrade extends LifecycleCommand<typeof Upgrade> {
       this.flags.instance,
     );
 
-    const outcome = await this.start(association, this.args["plan-id"]);
+    const { outcome, reportedPlan } = await this.start(
+      association,
+      this.args["plan-id"],
+    );
 
     switch (outcome.kind) {
       case "started":
@@ -64,6 +66,7 @@ export default class Upgrade extends LifecycleCommand<typeof Upgrade> {
 
         return await this.settleStartedRun({
           association,
+          afterPlan: reportedPlan,
           follow: this.flags.follow,
           kind: outcome.kind === "started" ? "started" : "in-progress",
           operation: "upgrade",
@@ -84,25 +87,37 @@ export default class Upgrade extends LifecycleCommand<typeof Upgrade> {
     }
   }
 
-  /** Starts the upgrade with the plan, else with the plan of a new preview. */
+  /**
+   * Starts the upgrade with the plan, else with the plan of a new preview.
+   * @returns The outcome, and whether it printed the plan of a new preview.
+   */
   private async start(association: Association, planId: string | undefined) {
     const { client, extensionId } = association;
 
-    if (hasText(planId)) {
-      return await client.startUpgrade({ extensionId, planId });
+    if (planId) {
+      return {
+        outcome: await client.startUpgrade({ extensionId, planId }),
+        reportedPlan: false,
+      };
     }
 
     const preview = await client.previewUpgrade({ extensionId });
 
     if (preview.kind !== "planned") {
-      return preview satisfies UpgradeStartOutcome;
+      return {
+        outcome: preview satisfies UpgradeStartOutcome,
+        reportedPlan: false,
+      };
     }
 
     this.reportPlan(preview.preview);
 
-    return await client.startUpgrade({
-      extensionId,
-      planId: preview.preview.plan.id,
-    });
+    return {
+      outcome: await client.startUpgrade({
+        extensionId,
+        planId: preview.preview.plan.id,
+      }),
+      reportedPlan: true,
+    };
   }
 }

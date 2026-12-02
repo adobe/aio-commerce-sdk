@@ -16,13 +16,50 @@ export const ExitCode = {
   Usage: 2,
   NotFound: 3,
   NotReady: 4,
+  Interrupted: 130,
 } as const;
 
 type ExitCodeValue = (typeof ExitCode)[keyof typeof ExitCode];
 
+/** The codes the plugin defines, which the table in the README documents. */
+type ErrorCode =
+  | "aio-command-failed"
+  | "association-incomplete"
+  | "bundle-failed"
+  | "cams-request-failed"
+  | "cancelled"
+  | "confirmation-required"
+  | "encryption-key-invalid"
+  | "encryption-key-not-set"
+  | "hook-conflict"
+  | "install-failed"
+  | "instance-mismatch"
+  | "invalid-app-config"
+  | "invalid-extension-point-entry"
+  | "invalid-instance-default"
+  | "invalid-project-file"
+  | "invalid-usage"
+  | "lib-app-not-installed"
+  | "lib-app-too-old"
+  | "missing-input"
+  | "not-associated"
+  | "not-in-project"
+  | "not-installable"
+  | "not-logged-in"
+  | "project-exists"
+  | "run-failed"
+  | "run-not-found"
+  | "template-download-failed"
+  | "template-incompatible"
+  | "template-not-found"
+  | "unexpected-error"
+  | "upgrade-not-followed"
+  | "workspace-not-selected"
+  | "would-overwrite";
+
 type CommandErrorOptions = {
-  /** Documented kebab-case code, printed as `error.code` under `--json`. */
-  code: string;
+  /** Printed as `error.code` under `--json`. A code that another service sent, such as a CAMS refusal's, passes through as `{ passthrough }`. */
+  code: ErrorCode | { passthrough: string };
   message: string;
   /** What the user can do next, printed on its own line. */
   hint?: string;
@@ -42,8 +79,13 @@ export class CommandError extends Error {
     super(message, options);
 
     this.name = "CommandError";
-    this.code = code;
+    this.code = typeof code === "string" ? code : code.passthrough;
     this.hint = hint;
     this.exitCode = exitCode;
   }
+}
+
+/** The `code` of an error that Node.js or a library threw, such as `ENOENT`. */
+export function errorCode(error: unknown) {
+  return error instanceof Error && "code" in error ? error.code : undefined;
 }

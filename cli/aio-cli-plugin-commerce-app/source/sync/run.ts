@@ -13,10 +13,11 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
+import { stringifyError } from "@adobe/aio-commerce-lib-core/error";
 import { build } from "esbuild";
 
 import { CommandError } from "#base/error";
-import { formatTree, value } from "#output/style";
+import { formatList, value } from "#output/style";
 import {
   ENCRYPTION_KEY_ENV_VAR,
   ensureEncryptionKey,
@@ -39,6 +40,7 @@ import type {
   AfterSync,
   PackageNeeds,
 } from "@adobe/aio-commerce-lib-app/project";
+import type { LogMessageOptions } from "@clack/prompts";
 import type { FileChange } from "#project/files";
 import type { ProjectPackageManager } from "#project/package-manager";
 import type { Reconciliation } from "#sync/reconcile";
@@ -47,6 +49,7 @@ import type { Reconciliation } from "#sync/reconcile";
 export type SyncReport = (
   message: string,
   level: "info" | "step" | "success" | "warn",
+  options?: LogMessageOptions,
 ) => void;
 
 /** The packages that `needs` names and the project doesn't resolve at the range `package.json` declares. */
@@ -93,7 +96,7 @@ async function bundleAppConfig(
       {
         code: "bundle-failed",
         hint: `Fix ${entry} so it compiles, then run the command again.`,
-        message: `${entry} can't be bundled into ${outfile}. ${error instanceof Error ? error.message : ""}`,
+        message: `${entry} can't be bundled into ${outfile}. ${stringifyError(error)}`,
       },
       { cause: error },
     );
@@ -145,7 +148,7 @@ function reportChanges(
 
     if (paths.length > 0) {
       report(
-        `${CHANGE_HEADLINES[kind](paths.length)}\n${formatTree(paths)}`,
+        `${CHANGE_HEADLINES[kind](paths.length)}\n${formatList(paths)}`,
         "success",
       );
     }
@@ -231,8 +234,15 @@ export async function syncProject(
     options.report(
       `Added a new ${value(ENCRYPTION_KEY_ENV_VAR)} to .env`,
       "success",
+      installed.length > 0 ? { spacing: 0 } : undefined,
     );
   }
 
-  return { changes, description, installed, webpack: reconciliation.webpack };
+  return {
+    changes,
+    createdKey,
+    description,
+    installed,
+    webpack: reconciliation.webpack,
+  };
 }

@@ -18,13 +18,18 @@ import {
 import { createTokenReader } from "#aio/auth";
 import { readCamsBaseUrl } from "#aio/config";
 import { CommandError } from "#base/error";
-import { hasText } from "#base/text";
 
 import type {
   CamsInstanceApiClient,
   CommerceInstance,
 } from "@aio-commerce-sdk/cams-client";
 import type { Workspace } from "#aio/config";
+
+/** The hint of an error that associating the workspace fixes. */
+export const ASSOCIATE_FIRST_HINT = "Run `aio commerce app associate` first.";
+
+/** The remediation of a check that associating the workspace fixes. */
+export const ASSOCIATE_REMEDIATION = "Run `aio commerce app associate`.";
 
 /** The association of the workspace with a Commerce instance, and a CAMS client for that instance. */
 export type Association = {
@@ -89,7 +94,7 @@ export async function findAssociation(
 
   const { commerceBaseUrl, commerceEnv } = extension.scope;
 
-  if (!hasText(commerceBaseUrl) || commerceEnv === null) {
+  if (!commerceBaseUrl || commerceEnv === null) {
     throw new CommandError({
       code: "association-incomplete",
       hint: "Unassociate the app and associate it again.",
@@ -115,7 +120,7 @@ export function assertAssociatedInstance(
   instanceFlag: string | undefined,
 ) {
   if (
-    hasText(instanceFlag) &&
+    instanceFlag &&
     !isSameInstance(instanceFlag, association.instance.baseUrl)
   ) {
     throw new CommandError({
@@ -139,7 +144,7 @@ export async function requireAssociation(
   if (!association) {
     throw new CommandError({
       code: "not-associated",
-      hint: "Run `aio commerce app associate` first.",
+      hint: ASSOCIATE_FIRST_HINT,
       message: "The workspace is not associated with a Commerce instance.",
     });
   }

@@ -16,7 +16,7 @@ import { dirname, join } from "node:path";
 import { format, getFileInfo, resolveConfig } from "prettier";
 import { parse as parseYaml } from "yaml";
 
-import { hasText } from "#base/text";
+import { errorCode } from "#base/error";
 
 /** A file whose content a sync changes. `undefined` content means the file doesn't exist. */
 export type FileChange = {
@@ -29,11 +29,12 @@ type Entry = FileChange & { format: boolean };
 
 const YAML_FILE = /\.ya?ml$/u;
 
-async function readOptional(path: string) {
+/** The content of the file at `path`, or `undefined` when it doesn't exist. */
+export async function readOptionalFile(path: string) {
   try {
     return await readFile(path, "utf-8");
   } catch (error) {
-    if (error instanceof Error && "code" in error && error.code === "ENOENT") {
+    if (errorCode(error) === "ENOENT") {
       return;
     }
 
@@ -45,7 +46,7 @@ async function readOptional(path: string) {
 export async function formatNewFile(path: string, content: string) {
   const { inferredParser } = await getFileInfo(path);
 
-  if (!hasText(inferredParser)) {
+  if (!inferredParser) {
     return content;
   }
 
@@ -91,7 +92,7 @@ export class ProjectFiles {
     let entry = this.#entries.get(path);
 
     if (!entry) {
-      const content = await readOptional(join(this.root, path));
+      const content = await readOptionalFile(join(this.root, path));
 
       entry = { after: content, before: content, format: false, path };
 

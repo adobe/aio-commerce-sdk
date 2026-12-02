@@ -10,11 +10,11 @@
  * governing permissions and limitations under the License.
  */
 
-import { readFile, writeFile } from "node:fs/promises";
+import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parseEnv } from "node:util";
 
-import { hasText } from "#base/text";
+import { readOptionalFile } from "#project/files";
 
 const UNQUOTED_VALUE = /^[^\s#"'`]*$/u;
 const REGEXP_SPECIAL_CHARACTERS = /[.*+?^${}()|[\]\\]/gu;
@@ -24,21 +24,9 @@ export function envFilePath(root: string) {
   return join(root, ".env");
 }
 
-async function readEnvFile(envPath: string) {
-  try {
-    return await readFile(envPath, "utf-8");
-  } catch (error) {
-    if (error instanceof Error && "code" in error && error.code === "ENOENT") {
-      return;
-    }
-
-    throw error;
-  }
-}
-
 /** The variables of the `.env` file at `envPath`, or `undefined` when there is no file. */
 export async function readEnvVariables(envPath: string) {
-  const contents = await readEnvFile(envPath);
+  const contents = await readOptionalFile(envPath);
 
   return contents === undefined ? undefined : parseEnv(contents);
 }
@@ -48,15 +36,13 @@ export async function readEnvVariables(envPath: string) {
  * Returns `undefined` when neither sets it.
  */
 export async function readEnvValue(envPath: string, name: string) {
-  if (hasText(process.env[name])) {
+  if (process.env[name]) {
     return process.env[name];
   }
 
   const variables = await readEnvVariables(envPath);
 
-  const value = variables?.[name];
-
-  return hasText(value) ? value : undefined;
+  return variables?.[name] || undefined;
 }
 
 /** Writes `name=value` to the `.env` file at `envPath`, in place of an existing line or at the end. Creates the file if needed. */
@@ -65,7 +51,7 @@ export async function writeEnvValue(
   name: string,
   value: string,
 ) {
-  const contents = (await readEnvFile(envPath)) ?? "";
+  const contents = (await readOptionalFile(envPath)) ?? "";
 
   const escapedName = name.replaceAll(REGEXP_SPECIAL_CHARACTERS, "\\$&");
   const existingLine = new RegExp(`^${escapedName}=.*$`, "mu");

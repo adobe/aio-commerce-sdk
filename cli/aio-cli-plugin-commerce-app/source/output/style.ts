@@ -18,14 +18,9 @@ import type { RunStatus } from "@aio-commerce-sdk/cams-client";
 
 type Style = Parameters<typeof styleText>[0];
 
-/** Styles text for people, as the deprecated lib-app binary did. The text stays plain when stdout is not a terminal or `NO_COLOR` is set. */
-export function style(format: Style, text: string) {
-  return styleText(format, text);
-}
-
 /** A value people may copy, such as an id, a version, an environment variable or a config key. */
 export function value(text: string) {
-  return style("cyan", text);
+  return styleText("cyan", text);
 }
 
 const STATUS_STYLES: Record<RunStatus["status"], Style> = {
@@ -37,7 +32,7 @@ const STATUS_STYLES: Record<RunStatus["status"], Style> = {
 
 /** The status of a run or step: yellow while it runs, green when it succeeded and red when it failed. */
 export function runStatus(status: RunStatus["status"], text: string = status) {
-  return style(STATUS_STYLES[status], text);
+  return styleText(STATUS_STYLES[status], text);
 }
 
 const CODE_SPAN = /`(?<code>[^`]+)`/gu;
@@ -51,15 +46,6 @@ export function formatMessage(message: string) {
     const styled = value(code);
     return styled === code ? span : styled;
   });
-}
-
-/** A list of items drawn as the branches of a tree, one per line. */
-export function formatTree(items: string[]) {
-  return items
-    .map(
-      (item, index) => `  ${index === items.length - 1 ? "└─" : "├─"} ${item}`,
-    )
-    .join("\n");
 }
 
 /** A list of items as indented bullets, one per line. */

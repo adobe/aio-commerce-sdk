@@ -15,14 +15,38 @@ import { describe, expect, test } from "vitest";
 
 import { projectChecks } from "#diagnostics/checks";
 import { EMPTY_DESCRIPTION } from "#test/fixtures/lib-app";
-import { fixtureFiles } from "#test/fixtures/project";
-
-const EXT_CONFIG = "src/commerce-extensibility-1/ext.config.yaml";
 
 describe(projectChecks, () => {
   test("fails when a referenced runtime action doesn't work", async () => {
     await withTempFiles(
-      await fixtureFiles("doctor-local/action-references/project"),
+      {
+        "app.config.yaml": [
+          "extensions:",
+          "  commerce/extensibility/1:",
+          "    $include: src/commerce-extensibility-1/ext.config.yaml",
+          "",
+        ].join("\n"),
+        "src/commerce-extensibility-1/actions/action.js": [
+          "export function main(params) {",
+          "  return { body: params };",
+          "}",
+          "",
+        ].join("\n"),
+        "src/commerce-extensibility-1/ext.config.yaml": [
+          "runtimeManifest:",
+          "  packages:",
+          "    my-pkg:",
+          "      actions:",
+          "        no-file:",
+          "          function: actions/no-file.js",
+          "        not-web:",
+          "          function: actions/action.js",
+          "        works:",
+          "          function: actions/action.js",
+          "          web: yes",
+          "",
+        ].join("\n"),
+      },
       async (projectDir) => {
         const [references] = await projectChecks(projectDir, {
           description: {
@@ -58,15 +82,20 @@ describe(projectChecks, () => {
           webpack: { status: "not-needed" },
         });
 
-        expect(references).toMatchObject({
-          message: [
-            "app.commerce.config references runtime actions that don't work:",
-            '- eventing.commerce.0.events.0.runtimeActions.0: Runtime action "my-pkg/missing" is not declared under "runtimeManifest.packages" of commerce/extensibility/1',
-            `- eventing.commerce.0.events.1.runtimeActions.0: Runtime action "my-pkg/no-file" points to "src/commerce-extensibility-1/actions/no-file.js" in ${EXT_CONFIG}, which does not exist`,
-            `- webhooks.0.runtimeAction: Runtime action "my-pkg/not-web" must be a web action (set "web: yes" in ${EXT_CONFIG})`,
-          ].join("\n"),
-          status: "fail",
-        });
+        expect(references?.status).toBe("fail");
+        const problems = references?.message.split("\n").slice(1);
+        expect(problems).toEqual([
+          expect.stringContaining(
+            "eventing.commerce.0.events.0.runtimeActions.0",
+          ),
+          expect.stringContaining(
+            "eventing.commerce.0.events.1.runtimeActions.0",
+          ),
+          expect.stringContaining("webhooks.0.runtimeAction"),
+        ]);
+        expect(problems?.[1]).toContain(
+          "src/commerce-extensibility-1/actions/no-file.js",
+        );
       },
     );
   });

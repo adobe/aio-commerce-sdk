@@ -15,6 +15,9 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, join, normalize } from "node:path";
 import { gunzipSync } from "node:zlib";
 
+import { stringifyError } from "@adobe/aio-commerce-lib-core/error";
+import { HTTP_NOT_FOUND } from "@adobe/aio-commerce-lib-core/responses";
+import { parseOrThrow } from "@aio-commerce-sdk/common-utils/valibot";
 import ky, { HTTPError } from "ky";
 import { generateCode, parseModule } from "magicast";
 import { getDefaultExportOptions } from "magicast/helpers";
@@ -22,6 +25,7 @@ import { unpackTar } from "modern-tar";
 import * as v from "valibot";
 
 import { CommandError, ExitCode } from "#base/error";
+import { formatList } from "#output/style";
 import {
   isLibAppTooOld,
   LIB_APP,
@@ -51,7 +55,6 @@ export const TEMPLATE_GROUPS = {
 } as const;
 
 const REPOSITORY = /^[\w.-]+\/[\w.-]+$/u;
-const HTTP_NOT_FOUND = 404;
 
 /** The prefix of a `--template` value that names a folder of a GitHub repository instead of a catalog entry, as giget writes it. */
 const GITHUB_PREFIX = "github:";
@@ -90,11 +93,19 @@ export async function loadTemplateCatalog(logger: Logger<ILogObj>) {
       .get(CATALOG_URL, { retry: 0, timeout: CATALOG_TIMEOUT_MS })
       .json();
 
-    return v.parse(CatalogSchema, remote).templates;
+    return parseOrThrow(
+      CatalogSchema,
+      remote,
+      "The template catalog on GitHub is invalid.",
+    ).templates;
   } catch (error) {
     logger.debug("Using the template catalog shipped with the plugin.", error);
 
-    return v.parse(CatalogSchema, shippedCatalog).templates;
+    return parseOrThrow(
+      CatalogSchema,
+      shippedCatalog,
+      "The template catalog of the plugin is invalid.",
+    ).templates;
   }
 }
 
@@ -102,7 +113,7 @@ export async function loadTemplateCatalog(logger: Logger<ILogObj>) {
  * Finds a template of the catalog by name.
  * @throws A {@link CommandError} If the catalog has no template of that name.
  */
-export function findTemplate(catalog: Template[], name: string) {
+function findTemplate(catalog: Template[], name: string) {
   const template = catalog.find((entry) => entry.name === name);
 
   if (!template) {
@@ -193,7 +204,7 @@ async function downloadRepository(template: TemplateSource) {
       {
         code: "template-download-failed",
         hint: "Check the connection to github.com, then try again.",
-        message: `The ${template.name} template could not be downloaded from ${templateUrl(template)}. ${error instanceof Error ? error.message : ""}`,
+        message: `The ${template.name} template could not be downloaded from ${templateUrl(template)}. ${stringifyError(error)}`,
       },
       { cause: error },
     );
@@ -252,7 +263,7 @@ export async function prepareTemplate(template: TemplateSource, root: string) {
   if (conflicts.length > 0) {
     throw new CommandError({
       code: "would-overwrite",
-      hint: `Run the command in an empty folder, or move these files away:\n${conflicts.map((path) => `- ${path}`).join("\n")}`,
+      hint: `Run the command in an empty folder, or move these files away:\n${formatList(conflicts)}`,
       message: `The ${template.name} template would overwrite files in ${root}.`,
     });
   }

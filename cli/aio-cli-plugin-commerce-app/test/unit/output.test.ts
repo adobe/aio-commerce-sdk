@@ -41,7 +41,7 @@ describe(wrapText, () => {
 });
 
 describe("log", () => {
-  test("draws no empty guide line between two messages of one line", () => {
+  test("draws clack's empty guide line above a message, and none with spacing 0", () => {
     const written: string[] = [];
     const output = new Writable({
       write(chunk, _encoding, done) {
@@ -51,10 +51,8 @@ describe("log", () => {
     });
 
     log.info("Read the config.", { output });
-    log.success("Synced.", { output });
+    log.success("Synced.", { output, spacing: 0 });
     log.message("Changed:\n  - package.json", { output });
-    log.step("Done.", { output });
-    log.warn("Check it.", { output });
 
     expect(stripVTControlCharacters(written.join("")).split("\n")).toEqual([
       "│",
@@ -63,9 +61,6 @@ describe("log", () => {
       "│",
       "│  Changed:",
       "│    - package.json",
-      "│",
-      "◇  Done.",
-      "▲  Check it.",
       "",
     ]);
   });

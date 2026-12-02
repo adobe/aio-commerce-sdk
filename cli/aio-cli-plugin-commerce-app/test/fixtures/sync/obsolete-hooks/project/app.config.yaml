@@ -1,3 +1,0 @@
-extensions:
-  commerce/configuration/1:
-    $include: src/commerce-configuration-1/ext.config.yaml

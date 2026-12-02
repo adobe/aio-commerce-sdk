@@ -38,8 +38,8 @@ export default class PreAppBuild extends BaseCommand<typeof PreAppBuild> {
     const scope = this.flags.extension;
 
     const { description, webpack } = await syncProject(root, {
-      report: (message, level) => {
-        log[level](message);
+      report: (message, level, options) => {
+        log[level](message, options);
       },
       scope,
     });
@@ -84,6 +84,7 @@ export default class PreAppBuild extends BaseCommand<typeof PreAppBuild> {
 
     log.warn(
       "Deprecated: if your actions use AIO_COMMERCE_AUTH_IMS_* inputs for OAuth Server-to-Server credentials, replace them with the `include-ims-credentials: true` action annotation. This hook still syncs legacy credentials for compatibility; that sync will be removed in a future major release.",
+      { spacing: 0 },
     );
 
     await syncImsCredentials(this.projectRoot);

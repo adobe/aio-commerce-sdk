@@ -10,9 +10,12 @@
  * governing permissions and limitations under the License.
  */
 
+import { Writable } from "node:stream";
+import { stripVTControlCharacters } from "node:util";
+
 import { describe, expect, test } from "vitest";
 
-import { describeStepChanges, renderStepTree } from "#cams/progress";
+import { createLineProgress, createLiveProgress } from "#cams/progress";
 
 import type { RunStatus } from "@aio-commerce-sdk/cams-client";
 
@@ -58,9 +61,27 @@ function runWithSteps(eventsStatus: "in-progress" | "succeeded"): RunStatus {
   };
 }
 
-describe(renderStepTree, () => {
-  test("prints one indented line per step, with the label or else the name", () => {
-    expect(renderStepTree(runWithSteps("succeeded"))).toEqual([
+describe(createLiveProgress, () => {
+  test("draws the title and one indented line per step, with the label or else the name", () => {
+    const written: string[] = [];
+    const stream = Object.assign(
+      new Writable({
+        write(chunk, _encoding, done) {
+          written.push(String(chunk));
+          done();
+        },
+      }),
+      { columns: 80 },
+    );
+
+    createLiveProgress(() => "Run run-1", stream).update(
+      runWithSteps("succeeded"),
+    );
+
+    expect(
+      stripVTControlCharacters(written.join("")).split("\n").slice(0, 5),
+    ).toEqual([
+      "Run run-1",
       "◐ Installation",
       "  ◐ Events",
       "    ✔ providers",
@@ -69,24 +90,24 @@ describe(renderStepTree, () => {
   });
 });
 
-describe(describeStepChanges, () => {
-  test("lists every step of the first poll", () => {
-    expect(describeStepChanges(undefined, runWithSteps("in-progress"))).toEqual(
-      [
-        "Installation: in-progress",
-        "Events: in-progress",
-        "providers: in-progress",
-        "webhooks: pending",
-      ],
+describe(createLineProgress, () => {
+  test("prints the title and every step on the first poll, then only the steps whose status changed", () => {
+    const lines: string[] = [];
+    const progress = createLineProgress(
+      (run) => `Run ${run.status}`,
+      (line) => lines.push(line),
     );
-  });
 
-  test("lists only the steps whose status changed", () => {
-    expect(
-      describeStepChanges(
-        runWithSteps("in-progress"),
-        runWithSteps("succeeded"),
-      ),
-    ).toEqual(["providers: succeeded"]);
+    progress.update(runWithSteps("in-progress"));
+    progress.update(runWithSteps("succeeded"));
+
+    expect(lines).toEqual([
+      "Run in-progress",
+      "Installation: in-progress",
+      "Events: in-progress",
+      "providers: in-progress",
+      "webhooks: pending",
+      "providers: succeeded",
+    ]);
   });
 });

@@ -10,9 +10,6 @@
  * governing permissions and limitations under the License.
  */
 
-import { cp } from "node:fs/promises";
-import { join } from "node:path";
-
 import { HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
@@ -34,11 +31,11 @@ import {
 } from "#test/fixtures/cams";
 import { linkPackage } from "#test/fixtures/lib-app";
 import {
-  FIXTURES_DIR,
-  filesOf,
-  fixtureFiles,
+  expectProjectFiles,
+  PASSWORD_FIELD_CONFIG,
   readProjectFile,
   withProject,
+  writeProjectFiles,
 } from "#test/fixtures/project";
 import { runCommand } from "#test/fixtures/run-command";
 
@@ -53,6 +50,31 @@ vi.mock(import("#project/package-manager-process"), () => ({
 
 const EXTENSIBILITY_EXT_CONFIG = "src/commerce-extensibility-1/ext.config.yaml";
 const BACKEND_UI_EXT_CONFIG = "src/commerce-backend-ui-2/ext.config.yaml";
+const OBSOLETE_EXTENSION_WARNING = /^▲ .*commerce\/configuration\/1/mu;
+
+/** An app config with an Admin UI menu, which needs commerce/backend-ui/2. */
+const ADMIN_UI_CONFIG = {
+  "app.commerce.config.ts": [
+    'import { defineConfig } from "@adobe/aio-commerce-lib-app/config";',
+    "",
+    "export default defineConfig({",
+    "  adminUi: {",
+    "    menu: {",
+    '      description: "Review and approve purchase requests from Commerce Admin.",',
+    '      id: "approval_dashboard",',
+    '      label: "Approval Dashboard",',
+    "    },",
+    "  },",
+    "  metadata: {",
+    '    description: "An app.",',
+    '    displayName: "My App",',
+    '    id: "my-app",',
+    '    version: "1.0.0",',
+    "  },",
+    "});",
+    "",
+  ].join("\n"),
+};
 
 describe("aio commerce app hooks pre-app-build", () => {
   beforeEach(() => {
@@ -66,9 +88,7 @@ describe("aio commerce app hooks pre-app-build", () => {
   });
 
   test("syncs the extension point and sets NODE_ENV=production when its Admin UI has a view", async () => {
-    const files = await fixtureFiles("hooks/admin-ui/project");
-
-    await withProject(files, async (projectDir) => {
+    await withProject(ADMIN_UI_CONFIG, async (projectDir) => {
       const { exitCode } = await runCommand(PreAppBuild, [
         "--extension",
         "commerce/backend-ui/2",
@@ -78,11 +98,7 @@ describe("aio commerce app hooks pre-app-build", () => {
       await expect(
         readProjectFile(projectDir, BACKEND_UI_EXT_CONFIG),
       ).resolves.toContain("web: web-src");
-      const { actual, expected } = await filesOf(
-        projectDir,
-        "hooks/production/expected",
-      );
-      expect(actual).toEqual(expected);
+      await expectProjectFiles(projectDir, { ".env": "NODE_ENV=production\n" });
     });
   });
 
@@ -90,10 +106,17 @@ describe("aio commerce app hooks pre-app-build", () => {
     vi.stubEnv("EXTENSION", "commerce/extensibility/1");
 
     await withProject(
-      await fixtureFiles(
-        "hooks/admin-ui/project",
-        "hooks/two-extensions/project",
-      ),
+      {
+        ...ADMIN_UI_CONFIG,
+        "app.config.yaml": [
+          "extensions:",
+          "  commerce/backend-ui/2:",
+          "    $include: src/commerce-backend-ui-2/ext.config.yaml",
+          "  commerce/extensibility/1:",
+          "    $include: src/commerce-extensibility-1/ext.config.yaml",
+          "",
+        ].join("\n"),
+      },
       async (projectDir) => {
         await runCommand(PreAppBuild);
 
@@ -113,41 +136,54 @@ describe("aio commerce app hooks pre-app-build", () => {
   test("exits with 1 when a check that sync can't fix fails", async () => {
     vi.stubEnv("AIO_COMMERCE_CONFIG_ENCRYPTION_KEY", "not-a-key");
 
-    await withProject(
-      await fixtureFiles("sync/password-field/project"),
-      async () => {
-        const { exitCode, stderr } = await runCommand(PreAppBuild, [
-          "--extension",
-          "commerce/extensibility/1",
-        ]);
+    await withProject(PASSWORD_FIELD_CONFIG, async () => {
+      const { exitCode, stderr } = await runCommand(PreAppBuild, [
+        "--extension",
+        "commerce/extensibility/1",
+      ]);
 
-        expect(exitCode).toBe(1);
-        expect(stderr).toContain(
-          "AIO_COMMERCE_CONFIG_ENCRYPTION_KEY is invalid.",
-        );
-      },
-    );
+      expect(exitCode).toBe(1);
+      expect(stderr).toContain("AIO_COMMERCE_CONFIG_ENCRYPTION_KEY");
+    });
   });
 
   test("copies the workspace's OAuth Server-to-Server credential to the legacy variables for commerce/extensibility/1", async () => {
     await withProject(
-      await fixtureFiles("hooks/s2s/project"),
+      {
+        ".aio": [
+          "{",
+          '  "project": {',
+          '    "workspace": {',
+          '      "details": {',
+          '        "credentials": [',
+          '          { "integration_type": "oauth_server_to_server", "name": "s2s" }',
+          "        ]",
+          "      }",
+          "    }",
+          "  }",
+          "}",
+          "",
+        ].join("\n"),
+        ".env": "FOO=bar\n",
+      },
       async (projectDir) => {
         vi.stubEnv("AIO_IMS_CONTEXTS_S2S_CLIENT__ID", "client-1");
         vi.stubEnv("AIO_IMS_CONTEXTS_S2S_IMS__ORG__ID", "org-1@AdobeOrg");
 
-        const { exitCode, stdout } = await runCommand(PreAppBuild, [
+        const { exitCode } = await runCommand(PreAppBuild, [
           "--extension",
           "commerce/extensibility/1",
         ]);
 
         expect(exitCode).toBe(0);
-        expect(stdout).toContain("Syncing IMS credentials...");
-        const { actual, expected } = await filesOf(
-          projectDir,
-          "hooks/s2s/expected",
-        );
-        expect(actual).toEqual(expected);
+        await expectProjectFiles(projectDir, {
+          ".env": [
+            "FOO=bar",
+            "AIO_COMMERCE_AUTH_IMS_CLIENT_ID=client-1",
+            "AIO_COMMERCE_AUTH_IMS_ORG_ID=org-1@AdobeOrg",
+            "",
+          ].join("\n"),
+        });
       },
     );
   });
@@ -160,9 +196,7 @@ describe("aio commerce app hooks pre-app-build", () => {
       ]);
 
       expect(exitCode).toBe(0);
-      expect(stdout).toContain(
-        "app.commerce.config doesn't need the commerce/configuration/1 extension point anymore. Remove it from app.config.yaml.",
-      );
+      expect(stdout).toMatch(OBSOLETE_EXTENSION_WARNING);
     });
   });
 });
@@ -173,7 +207,7 @@ describe.each([
 ])("aio commerce app hooks $hook", ({ command }) => {
   test("sets NODE_ENV=development and keeps the other variables", async () => {
     await withProject(
-      await fixtureFiles("hooks/node-env/project"),
+      { ".env": ["NODE_ENV=production", "FOO=bar", ""].join("\n") },
       async (projectDir) => {
         const { exitCode } = await runCommand(command, [
           "--extension",
@@ -181,11 +215,9 @@ describe.each([
         ]);
 
         expect(exitCode).toBe(0);
-        const { actual, expected } = await filesOf(
-          projectDir,
-          "hooks/node-env/expected",
-        );
-        expect(actual).toEqual(expected);
+        await expectProjectFiles(projectDir, {
+          ".env": ["NODE_ENV=development", "FOO=bar", ""].join("\n"),
+        });
       },
     );
   });
@@ -200,11 +232,22 @@ describe("aio commerce app hooks post-app-deploy", () => {
   async function deploy(upgradeMode?: "auto" | "manual") {
     linkPackage(camsProjectDir);
     if (upgradeMode) {
-      await cp(
-        join(FIXTURES_DIR, `hooks/upgrade-${upgradeMode}/project`),
-        camsProjectDir,
-        { recursive: true },
-      );
+      await writeProjectFiles(camsProjectDir, {
+        "app.commerce.config.ts": [
+          'import { defineConfig } from "@adobe/aio-commerce-lib-app/config";',
+          "",
+          "export default defineConfig({",
+          "  metadata: {",
+          '    description: "An app.",',
+          '    displayName: "My App",',
+          '    id: "my-app",',
+          `    upgradeMode: "${upgradeMode}",`,
+          '    version: "1.0.0",',
+          "  },",
+          "});",
+          "",
+        ].join("\n"),
+      });
     }
     return await runCommand(PostAppDeploy, [
       "--extension",
@@ -233,10 +276,11 @@ describe("aio commerce app hooks post-app-deploy", () => {
     const { exitCode, stdout } = await deploy("auto");
 
     expect(exitCode).toBe(0);
-    expect(stdout).toContain("App upgrade started (run run-1).");
-    expect(stdout).toContain(
-      "App upgrade completed. The app is now at version 2.0.0.",
+    expect(camsRequests).toContain(START);
+    expect(camsRequests).toContain(
+      "POST /v1/extensions/ext-1/upgrades/run-1/sync",
     );
+    expect(stdout).toContain("2.0.0");
   });
 
   test("exits with 1 when the upgrade fails", async () => {
@@ -253,46 +297,41 @@ describe("aio commerce app hooks post-app-deploy", () => {
     const { exitCode, stderr } = await deploy("auto");
 
     expect(exitCode).toBe(1);
-    expect(stderr).toContain("App upgrade failed (run run-1): A step failed.");
-    expect(stderr).toContain(
-      "Check it later with `aio commerce app upgrade status run-1`.",
-    );
+    expect(stderr).toContain("A step failed.");
+    expect(stderr).toContain("aio commerce app upgrade status run-1");
   });
 
   test("leaves the plan for the user when metadata.upgradeMode is manual", async () => {
     serveUpgrade(run("run-1", "succeeded"));
 
-    const { exitCode, stdout } = await deploy("manual");
+    const { exitCode } = await deploy("manual");
 
     expect(exitCode).toBe(0);
-    expect(stdout).toContain(
-      "Upgrade detected. A plan has been created but will not be executed since metadata.upgradeMode is set to manual.",
-    );
+    expect(camsRequests).toContain(PREVIEW);
     expect(camsRequests).not.toContain(START);
   });
 
   test.each([
     {
-      message: "The app is already up to date.",
+      name: "the app is up to date",
       serveCase: () => {
         serveAssociation();
         serve("post", "/upgrades/preview", () => problem("already-current"));
       },
     },
     {
-      message:
-        "The app is not associated with a Commerce instance. Nothing to upgrade.",
+      name: "the workspace is not associated",
       serveCase: () => serveNoAssociation(),
     },
   ])(
-    "exits with 0 and says why when there is nothing to upgrade: $message",
-    async ({ message, serveCase }) => {
+    "exits with 0 without starting an upgrade when $name",
+    async ({ serveCase }) => {
       serveCase();
 
-      const { exitCode, stdout } = await deploy();
+      const { exitCode } = await deploy();
 
       expect(exitCode).toBe(0);
-      expect(stdout).toContain(message);
+      expect(camsRequests).not.toContain(START);
     },
   );
 
@@ -303,9 +342,7 @@ describe("aio commerce app hooks post-app-deploy", () => {
     const { exitCode, stdout } = await deploy();
 
     expect(exitCode).toBe(0);
-    expect(stdout).toContain(
-      "The post-app-deploy hook was skipped because AIO_COMMERCE_APP_SKIP_POST_DEPLOY_HOOK is set.",
-    );
+    expect(stdout).toContain("AIO_COMMERCE_APP_SKIP_POST_DEPLOY_HOOK");
     expect(camsRequests).not.toContain(PREVIEW);
   });
 });

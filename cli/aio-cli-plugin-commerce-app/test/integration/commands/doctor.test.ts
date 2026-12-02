@@ -17,7 +17,6 @@ import Doctor from "#commands/commerce/app/doctor";
 import Sync from "#commands/commerce/app/sync";
 import {
   extension,
-  INSTANCE_URL,
   projectDir,
   serve,
   serveAssociation,
@@ -97,7 +96,7 @@ describe("aio commerce app doctor", () => {
     ]);
     expect(liveChecks(json)[2]).toHaveProperty(
       "remediation",
-      "Run `aio commerce app associate`.",
+      expect.stringContaining("aio commerce app associate"),
     );
   });
 
@@ -112,7 +111,7 @@ describe("aio commerce app doctor", () => {
 
     expect(exitCode).toBe(1);
     expect(liveChecks(json)[2]).toMatchObject({
-      message: `The workspace is associated with ${INSTANCE_URL}, not https://other.example.com.`,
+      message: expect.stringContaining("https://other.example.com"),
       status: "fail",
     });
   });

@@ -10,18 +10,74 @@
  * governing permissions and limitations under the License.
  */
 
-import { readdir, readFile } from "node:fs/promises";
-import { join, relative } from "node:path";
+import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { dirname, join, relative } from "node:path";
 
 import {
   withChdir,
   withTempFiles,
 } from "@aio-commerce-sdk/scripting-utils/filesystem";
+import { expect } from "vitest";
 
 import { linkPackage } from "#test/fixtures/lib-app";
 
 /** The `test/fixtures` folder. */
 export const FIXTURES_DIR = new URL(".", import.meta.url).pathname;
+
+/** The smallest app project: an empty package.json and an app config with only its metadata. */
+export const APP_PROJECT = {
+  "app.commerce.config.ts": [
+    'import { defineConfig } from "@adobe/aio-commerce-lib-app/config";',
+    "",
+    "export default defineConfig({",
+    "  metadata: {",
+    '    description: "An app.",',
+    '    displayName: "My App",',
+    '    id: "my-app",',
+    '    version: "1.0.0",',
+    "  },",
+    "});",
+    "",
+  ].join("\n"),
+  "package.json": "{}\n",
+};
+
+/** An app config with a password field, which needs the encryption key. */
+export const PASSWORD_FIELD_CONFIG = {
+  "app.commerce.config.ts": [
+    'import { defineConfig } from "@adobe/aio-commerce-lib-app/config";',
+    "",
+    "export default defineConfig({",
+    "  businessConfig: {",
+    "    schema: [",
+    '      { default: "", label: "Secret", name: "secret", type: "password" },',
+    "    ],",
+    "  },",
+    "  metadata: {",
+    '    description: "An app.",',
+    '    displayName: "My App",',
+    '    id: "my-app",',
+    '    version: "1.0.0",',
+    "  },",
+    "});",
+    "",
+  ].join("\n"),
+};
+
+/** The lock file of a project that npm manages. */
+export const NPM_LOCK = {
+  "package-lock.json": [
+    "{",
+    '  "lockfileVersion": 3,',
+    '  "packages": {},',
+    '  "requires": true',
+    "}",
+    "",
+  ].join("\n"),
+};
+
+/** The lock file of a project that pnpm manages. */
+export const PNPM_LOCK = { "pnpm-lock.yaml": "lockfileVersion: '9.0'\n" };
 
 /** Reads every file under `dir` but `node_modules` into a record of relative paths to contents. */
 export async function readFileTree(dir: string) {
@@ -52,19 +108,29 @@ export async function fixtureFiles(...folders: string[]) {
 }
 
 /**
- * Runs `callback` in a temporary app project, the `projects/app` fixture with `files` over it,
- * with the packed lib-app linked.
+ * Runs `callback` in a temporary app project, {@link APP_PROJECT} with `files` over it, with the
+ * packed lib-app linked.
  */
-export async function withProject<T>(
+export function withProject<T>(
   files: Record<string, string>,
   callback: (projectDir: string) => Promise<T>,
 ) {
-  return withTempFiles(
-    { ...(await fixtureFiles("projects/app")), ...files },
-    async (projectDir) => {
-      linkPackage(projectDir);
-      return await withChdir(projectDir, () => callback(projectDir));
-    },
+  return withTempFiles({ ...APP_PROJECT, ...files }, async (projectDir) => {
+    linkPackage(projectDir);
+    return await withChdir(projectDir, () => callback(projectDir));
+  });
+}
+
+/** Writes `files`, a record of relative paths to contents, into `dir`. */
+export async function writeProjectFiles(
+  dir: string,
+  files: Record<string, string>,
+) {
+  await Promise.all(
+    Object.entries(files).map(async ([path, content]) => {
+      await mkdir(dirname(join(dir, path)), { recursive: true });
+      await writeFile(join(dir, path), content);
+    }),
   );
 }
 
@@ -77,7 +143,7 @@ export function readProjectFile(
 }
 
 /** Reads the project's files at `paths`, `undefined` for a missing one. */
-export async function readProjectFiles(projectDir: string, paths: string[]) {
+async function readProjectFiles(projectDir: string, paths: string[]) {
   const contents = await Promise.all(
     paths.map((path) => readProjectFile(projectDir, path)),
   );
@@ -86,12 +152,12 @@ export async function readProjectFiles(projectDir: string, paths: string[]) {
   );
 }
 
-/**
- * Reads the files of the fixture folders as `expected` and the project's files at the same paths
- * as `actual`, to compare a project with what a command should leave in it.
- */
-export async function filesOf(projectDir: string, ...folders: string[]) {
-  const expected = await fixtureFiles(...folders);
-  const actual = await readProjectFiles(projectDir, Object.keys(expected));
-  return { actual, expected };
+/** Expects each file of the project at a path of `expected` to have its content, or to be missing for `undefined`. */
+export async function expectProjectFiles(
+  projectDir: string,
+  expected: Record<string, string | undefined>,
+) {
+  await expect(
+    readProjectFiles(projectDir, Object.keys(expected)),
+  ).resolves.toEqual(expected);
 }

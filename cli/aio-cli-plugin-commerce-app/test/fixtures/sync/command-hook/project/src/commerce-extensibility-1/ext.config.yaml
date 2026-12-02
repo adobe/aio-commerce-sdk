@@ -1,2 +1,0 @@
-hooks:
-  pre-app-build: node scripts/check.js

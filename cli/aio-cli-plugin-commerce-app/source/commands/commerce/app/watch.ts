@@ -19,7 +19,6 @@ import { Args } from "@oclif/core";
 import { createTokenReader } from "#aio/auth";
 import { readWorkspace } from "#aio/config";
 import { BaseCommand } from "#base/command";
-import { hasText } from "#base/text";
 import { findAssociation } from "#cams/association";
 import {
   describeRun,
@@ -68,7 +67,7 @@ export default class Watch extends BaseCommand<typeof Watch> {
     const operation = this.args.operation as Operation;
     const runId = this.args["run-id"];
 
-    if (hasText(process.env[OWNER_PID_ENV])) {
+    if (process.env[OWNER_PID_ENV]) {
       await waitForOwnerExit();
     }
 

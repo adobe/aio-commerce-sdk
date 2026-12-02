@@ -1,4 +1,0 @@
-extensions:
-  - extensionPointId: commerce/extensibility/1
-
-  - extensionPointId: commerce/backend-ui/2

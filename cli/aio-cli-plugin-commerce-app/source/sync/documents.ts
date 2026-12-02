@@ -10,10 +10,11 @@
  * governing permissions and limitations under the License.
  */
 
+import { stringifyError } from "@adobe/aio-commerce-lib-core/error";
+import { isPlainObject } from "es-toolkit";
 import { parseDocument, YAMLMap } from "yaml";
 
 import { CommandError } from "#base/error";
-import { isJsonObject } from "#base/json";
 
 import type { Document, ToStringOptions } from "yaml";
 import type { ProjectFiles } from "#project/files";
@@ -88,14 +89,10 @@ export async function editJson(
   try {
     value = content === undefined ? {} : JSON.parse(content);
   } catch (error) {
-    throw invalidFile(
-      path,
-      error instanceof Error ? error.message : String(error),
-      error,
-    );
+    throw invalidFile(path, stringifyError(error), error);
   }
 
-  if (!isJsonObject(value)) {
+  if (!isPlainObject(value)) {
     throw invalidFile(path, "it is not a JSON object.");
   }
 

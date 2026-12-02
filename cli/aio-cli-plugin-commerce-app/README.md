@@ -136,6 +136,7 @@ A failed command prints its message and a hint to stderr. A command with `--json
 | `run-not-found` | 3 | The app never ran the operation, so there is no newest run to show. |
 | `run-failed` | 1 | A run failed without an error key. A failed run with an error key uses that key as the code and its message as the hint. |
 | CAMS codes | 1, or 3 for a 404 | A refusal or failure of the Commerce App Management Service passes its code through, such as `stale-plan`, `plan-blocked`, `workspace-already-associated`, `commerce-access-denied` or `attempt-not-found`. |
+| `aio-command-failed` | none | Only in a fact of `app info`: `aio info` or `aio app info` failed or printed no JSON. `app info` still exits with 0. |
 | `cams-request-failed` | 1 | The service could not be reached, or answered without a code. |
 | `unexpected-error` | 1 | Anything else, such as a file the command can't read. `--verbose` shows the details. |
 

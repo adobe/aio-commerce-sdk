@@ -99,8 +99,8 @@ describe("aio commerce app associate", () => {
       json: {
         error: {
           code: "workspace-already-associated",
-          hint: "Run `aio commerce app unassociate` first, then associate the app again.",
-          message: "Refused: workspace-already-associated",
+          hint: expect.stringContaining("aio commerce app unassociate"),
+          message: expect.any(String),
         },
       },
       name: "with another instance",

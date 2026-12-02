@@ -14,7 +14,6 @@ import { Args, Flags } from "@oclif/core";
 
 import { readWorkspace } from "#aio/config";
 import { associatedInstanceFlag, followFlags } from "#base/flags";
-import { hasText } from "#base/text";
 import { assertAssociatedInstance, findAssociation } from "#cams/association";
 import {
   adoptRunInProgress,
@@ -162,7 +161,7 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
   private async start(association: Association, planId: string | undefined) {
     const { client, extensionId } = association;
 
-    if (hasText(planId)) {
+    if (planId) {
       return await client.startUninstallation({ extensionId, planId });
     }
 
@@ -225,11 +224,11 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
     watcherLog: string | undefined,
   ) {
     this.report(
-      hasText(watcherLog)
+      watcherLog
         ? `${describeRun("uninstall", started.run)}\nA background process removes the association once it succeeds. Its log is ${watcherLog}.`
         : `${describeRun("uninstall", started.run)}\nNothing removes the association in the background. ${AGAIN_HINT}`,
     );
 
-    return hasText(watcherLog) ? { ...started, watcherLog } : started;
+    return watcherLog ? { ...started, watcherLog } : started;
   }
 }

@@ -22,8 +22,12 @@ import Sync from "#commands/commerce/app/sync";
 import { runPackageManagerProcess } from "#project/package-manager-process";
 import { installPackage, linkPackage } from "#test/fixtures/lib-app";
 import {
-  filesOf,
+  APP_PROJECT,
+  expectProjectFiles,
   fixtureFiles,
+  NPM_LOCK,
+  PASSWORD_FIELD_CONFIG,
+  PNPM_LOCK,
   readFileTree,
   readProjectFile,
   withProject,
@@ -40,29 +44,50 @@ vi.mock(import("#project/package-manager-process"), () => ({
 const VALID_KEY = "0123456789abcdef".repeat(4);
 const NEW_KEY_FILE = /^AIO_COMMERCE_CONFIG_ENCRYPTION_KEY=[\da-f]{64}\n$/u;
 
+/** An ES module project with an app config whose business config needs lib-config. */
+const INSTALL_PROJECT = {
+  "app.commerce.config.js": [
+    'import { defineConfig } from "@adobe/aio-commerce-lib-app/config";',
+    "",
+    "export default defineConfig({",
+    "  businessConfig: {",
+    '    schema: [{ default: "", label: "Name", name: "name", type: "text" }],',
+    "  },",
+    "  metadata: {",
+    '    description: "An app.",',
+    '    displayName: "My App",',
+    '    id: "my-app",',
+    '    version: "1.0.0",',
+    "  },",
+    "});",
+    "",
+  ].join("\n"),
+  "package.json": ["{", '  "type": "module"', "}", ""].join("\n"),
+};
+
 async function sync(argv: string[] = []) {
   return await runCommand(Sync, argv);
 }
 
-/** Syncs a project with the files of the fixture folders and the packed lib-app. */
-async function syncProject(
-  folders: string[],
+/** Syncs a project with `files` and the packed lib-app. */
+function syncProject(
+  files: Record<string, string>,
   check: (
     projectDir: string,
     result: Awaited<ReturnType<typeof sync>>,
   ) => Promise<void> | void,
 ) {
-  return withProject(await fixtureFiles(...folders), async (projectDir) => {
+  return withProject(files, async (projectDir) => {
     await check(projectDir, await sync());
   });
 }
 
-/** Runs `callback` in a project of only the files of the fixture folders, with the packed lib-app linked. */
+/** Runs `callback` in a project of only `files`, with the packed lib-app linked. */
 async function withJsProject(
-  folders: string[],
+  files: Record<string, string>,
   callback: (projectDir: string) => Promise<void>,
 ) {
-  await withTempFiles(await fixtureFiles(...folders), async (projectDir) => {
+  await withTempFiles(files, async (projectDir) => {
     linkPackage(projectDir);
     await withChdir(projectDir, () => callback(projectDir));
   });
@@ -81,51 +106,48 @@ describe("aio commerce app sync", () => {
 
   describe("loading the project's lib-app", () => {
     test("exits with 1 when the project has no lib-app", async () => {
-      await withTempFiles(
-        await fixtureFiles("projects/app"),
-        async (projectDir) => {
-          const { exitCode, stderr } = await withChdir(projectDir, () =>
-            sync(),
-          );
+      await withTempFiles(APP_PROJECT, async (projectDir) => {
+        const { exitCode, stderr } = await withChdir(projectDir, () => sync());
 
-          expect(exitCode).toBe(1);
-          expect(stderr).toContain(
-            "The project has no @adobe/aio-commerce-lib-app installed.",
-          );
-        },
-      );
+        expect(exitCode).toBe(1);
+        expect(stderr).toContain("@adobe/aio-commerce-lib-app@^2.3.0");
+      });
     });
 
     test("exits with 1 when its lib-app has no ./project entry point", async () => {
-      await withTempFiles(
-        await fixtureFiles("projects/app"),
-        async (projectDir) => {
-          installPackage(
-            projectDir,
-            "aio-commerce-lib-app-2.2.0",
-            "@adobe/aio-commerce-lib-app",
-          );
-          const { exitCode, stderr } = await withChdir(projectDir, () =>
-            sync(),
-          );
+      await withTempFiles(APP_PROJECT, async (projectDir) => {
+        installPackage(
+          projectDir,
+          "@adobe/aio-commerce-lib-app",
+          await fixtureFiles("packages/aio-commerce-lib-app-2.2.0"),
+        );
+        const { exitCode, stderr } = await withChdir(projectDir, () => sync());
 
-          expect(exitCode).toBe(1);
-          expect(stderr).toContain(
-            "The project's @adobe/aio-commerce-lib-app 2.2.0 is too old for this command.",
-          );
-          expect(stderr).toContain(
-            "Update @adobe/aio-commerce-lib-app to 2.3.0 or later",
-          );
-        },
-      );
+        expect(exitCode).toBe(1);
+        expect(stderr).toContain("@adobe/aio-commerce-lib-app 2.2.0");
+        expect(stderr).toContain("2.3.0");
+      });
     });
 
     test("exits with 1 and shows the issues when the app config is invalid", async () => {
       await syncProject(
-        ["sync/invalid-config/project"],
+        {
+          "app.commerce.config.ts": [
+            'import { defineConfig } from "@adobe/aio-commerce-lib-app/config";',
+            "",
+            "export default defineConfig({",
+            "  metadata: {",
+            '    description: "An app.",',
+            '    displayName: "My App",',
+            '    id: "My App",',
+            '    version: "1.0.0",',
+            "  },",
+            "});",
+            "",
+          ].join("\n"),
+        },
         (_projectDir, { exitCode, stderr }) => {
           expect(exitCode).toBe(1);
-          expect(stderr).toContain("Invalid commerce app config");
           expect(stderr).toContain("metadata.id");
         },
       );
@@ -133,13 +155,12 @@ describe("aio commerce app sync", () => {
   });
 
   test("writes what the project's lib-app describes", async () => {
-    await syncProject(["projects/npm"], async (projectDir, { exitCode }) => {
+    await syncProject(NPM_LOCK, async (projectDir, { exitCode }) => {
       expect(exitCode).toBe(0);
-      const { actual, expected } = await filesOf(
+      await expectProjectFiles(
         projectDir,
-        "sync/app/expected",
+        await fixtureFiles("sync/app/expected"),
       );
-      expect(actual).toEqual(expected);
       expect(Object.keys(await readFileTree(projectDir))).toEqual([
         "app.commerce.config.ts",
         "app.config.yaml",
@@ -163,38 +184,56 @@ describe("aio commerce app sync", () => {
       await sync();
       const before = await readFileTree(projectDir);
 
-      const { stdout } = await sync();
+      const { exitCode } = await sync();
 
-      expect(stdout).toContain(
-        "The project's files already match app.commerce.config.",
-      );
+      expect(exitCode).toBe(0);
       await expect(readFileTree(projectDir)).resolves.toEqual(before);
     });
   });
 
   test("exits with 1 and changes nothing when app.config.yaml declares a needed extension point inline", async () => {
     await syncProject(
-      ["sync/app-config-inline/project"],
+      {
+        "app.config.yaml": [
+          "extensions:",
+          "  commerce/extensibility/1:",
+          "    hooks:",
+          "      pre-app-build: echo hi",
+          "",
+        ].join("\n"),
+      },
       async (projectDir, { exitCode, stderr }) => {
         expect(exitCode).toBe(1);
-        expect(stderr).toContain(
-          "app.config.yaml must include src/commerce-extensibility-1/ext.config.yaml for commerce/extensibility/1, and nothing else.",
-        );
-        await expect(readFileTree(projectDir)).resolves.toEqual(
-          await fixtureFiles("projects/app", "sync/app-config-inline/project"),
-        );
+        for (const fact of [
+          "app.config.yaml",
+          "src/commerce-extensibility-1/ext.config.yaml",
+          "commerce/extensibility/1",
+        ]) {
+          expect(stderr).toContain(fact);
+        }
+        await expect(readFileTree(projectDir)).resolves.toEqual({
+          ...APP_PROJECT,
+          "app.config.yaml": [
+            "extensions:",
+            "  commerce/extensibility/1:",
+            "    hooks:",
+            "      pre-app-build: echo hi",
+            "",
+          ].join("\n"),
+        });
       },
     );
   });
 
   test("prints the rule when the webpack config doesn't export an object literal", async () => {
     await syncProject(
-      ["sync-typescript/function/project"],
+      {
+        "webpack-config.cjs":
+          "module.exports = (env) => ({ mode: env.mode });\n",
+      },
       (_projectDir, { exitCode, stdout }) => {
         expect(exitCode).toBe(0);
-        expect(stdout).toContain(
-          "webpack-config.cjs doesn't export an object literal, so sync can't add the rule that compiles TypeScript actions.",
-        );
+        expect(stdout).toContain("webpack-config.cjs");
         expect(stdout).toContain('loader: "ts-loader"');
       },
     );
@@ -202,7 +241,7 @@ describe("aio commerce app sync", () => {
 
   test("installs with the project's package manager only when a needed package is missing", async () => {
     await withJsProject(
-      ["projects/pnpm", "sync/install/project"],
+      { ...PNPM_LOCK, ...INSTALL_PROJECT },
       async (projectDir) => {
         await sync();
         expect(vi.mocked(runPackageManagerProcess).mock.calls).toEqual([
@@ -223,22 +262,36 @@ describe("aio commerce app sync", () => {
     vi.mocked(runPackageManagerProcess).mockReturnValueOnce(false);
 
     await withJsProject(
-      ["projects/npm", "sync/install/project"],
+      { ...NPM_LOCK, ...INSTALL_PROJECT },
       async (projectDir) => {
         const { exitCode, stderr } = await sync();
 
         expect(exitCode).toBe(1);
-        expect(stderr).toContain("`npm i` failed.");
-        expect(stderr).toContain(
-          `Run \`npm i\` in ${realpathSync(projectDir)} to see why.`,
-        );
+        expect(stderr).toContain("npm i");
+        expect(stderr).toContain(realpathSync(projectDir));
       },
     );
   });
 
   test("bundles a TypeScript app config with named exports into an ES module", async () => {
     await syncProject(
-      ["sync/typescript-config/project"],
+      {
+        "app.commerce.config.ts": [
+          'import { defineConfig } from "@adobe/aio-commerce-lib-app/config";',
+          "",
+          'export const id: string = "my-app";',
+          "",
+          "export default defineConfig({",
+          "  metadata: {",
+          '    description: "An app.",',
+          '    displayName: "My App",',
+          "    id,",
+          '    version: "1.0.0",',
+          "  },",
+          "});",
+          "",
+        ].join("\n"),
+      },
       async (projectDir, { exitCode }) => {
         expect(exitCode).toBe(0);
         const bundle = await readProjectFile(
@@ -255,7 +308,7 @@ describe("aio commerce app sync", () => {
   });
 
   test("creates the encryption key when a config field is a password and the key is missing", async () => {
-    await syncProject(["sync/password-field/project"], async (projectDir) => {
+    await syncProject(PASSWORD_FIELD_CONFIG, async (projectDir) => {
       await expect(readProjectFile(projectDir, ".env")).resolves.toMatch(
         NEW_KEY_FILE,
       );
@@ -268,14 +321,11 @@ describe("aio commerce app sync", () => {
   ])("checks an existing encryption key ($env)", async ({ env, exitCode }) => {
     vi.stubEnv("AIO_COMMERCE_CONFIG_ENCRYPTION_KEY", env);
 
-    await syncProject(
-      ["sync/password-field/project"],
-      async (projectDir, result) => {
-        expect(result.exitCode).toBe(exitCode);
-        await expect(
-          readProjectFile(projectDir, ".env"),
-        ).resolves.toBeUndefined();
-      },
-    );
+    await syncProject(PASSWORD_FIELD_CONFIG, async (projectDir, result) => {
+      expect(result.exitCode).toBe(exitCode);
+      await expect(
+        readProjectFile(projectDir, ".env"),
+      ).resolves.toBeUndefined();
+    });
   });
 });

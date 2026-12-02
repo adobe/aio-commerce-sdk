@@ -10,7 +10,8 @@
  * governing permissions and limitations under the License.
  */
 
-import { isJsonObject } from "#base/json";
+import { isPlainObject } from "es-toolkit";
+
 import { appendCommand } from "#sync/command-chain";
 
 import type { PackageNeeds } from "@adobe/aio-commerce-lib-app/project";
@@ -24,7 +25,7 @@ type JsonObject = Record<string, unknown>;
 function objectAt(parent: JsonObject, key: string) {
   const current = parent[key];
 
-  if (isJsonObject(current)) {
+  if (isPlainObject(current)) {
     return current;
   }
 
@@ -86,7 +87,7 @@ function addPackages(
 ) {
   for (const [name, range] of Object.entries(packages)) {
     const declared = [pkg.dependencies, pkg.devDependencies].some(
-      (map) => isJsonObject(map) && name in map,
+      (map) => isPlainObject(map) && name in map,
     );
 
     if (!declared) {

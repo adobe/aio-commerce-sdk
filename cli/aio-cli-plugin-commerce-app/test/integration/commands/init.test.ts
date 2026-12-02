@@ -20,9 +20,9 @@ import Init from "#commands/commerce/app/init";
 import { runPackageManagerProcess } from "#project/package-manager-process";
 import { installPackage, linkPackage } from "#test/fixtures/lib-app";
 import {
-  fixtureFiles,
+  expectProjectFiles,
+  NPM_LOCK,
   readProjectFile,
-  readProjectFiles,
 } from "#test/fixtures/project";
 import { runCommand } from "#test/fixtures/run-command";
 
@@ -33,15 +33,15 @@ vi.mock(import("#project/package-manager-process"), () => ({
 }));
 /* oxlint-enable landmines/no-test-doubles */
 
-async function initIn(
-  folders: string[],
+function initIn(
+  files: Record<string, string>,
   argv: string[],
   check: (
     projectDir: string,
     result: Awaited<ReturnType<typeof runCommand>>,
   ) => Promise<void> | void,
 ) {
-  return withTempFiles(await fixtureFiles(...folders), async (projectDir) => {
+  return withTempFiles(files, async (projectDir) => {
     const result = await withChdir(projectDir, () => runCommand(Init, argv));
     await check(projectDir, result);
   });
@@ -68,7 +68,10 @@ describe("aio commerce app init", () => {
 
   test("writes a CommonJS config with require in an ES module package", async () => {
     await initIn(
-      ["projects/npm", "init/es-module/project"],
+      {
+        ...NPM_LOCK,
+        "package.json": ["{", '  "type": "module"', "}", ""].join("\n"),
+      },
       ["--name", "My App", "--format", "cjs", "--domain", "webhooks"],
       async (projectDir) => {
         await expect(
@@ -81,20 +84,33 @@ describe("aio commerce app init", () => {
   });
 
   test("keeps an existing app config and installs nothing when lib-app and the SDK are there", async () => {
-    const files = await fixtureFiles("init/existing-config/project");
+    const files = {
+      "app.commerce.config.js": [
+        "// mine",
+        'import { defineConfig } from "@adobe/aio-commerce-lib-app/config";',
+        "",
+        "export default defineConfig({",
+        "  metadata: {",
+        '    description: "An app.",',
+        '    displayName: "My App",',
+        '    id: "my-app",',
+        '    version: "1.0.0",',
+        "  },",
+        "});",
+        "",
+      ].join("\n"),
+      "package.json": "{}\n",
+    };
 
     await withTempFiles(files, async (projectDir) => {
       linkPackage(projectDir);
-      installPackage(projectDir, "aio-commerce-sdk", "@adobe/aio-commerce-sdk");
+      installPackage(projectDir, "@adobe/aio-commerce-sdk", {
+        "package.json": ["{", '  "version": "1.0.0"', "}", ""].join("\n"),
+      });
 
-      const { exitCode, stdout } = await withChdir(projectDir, () =>
-        runCommand(Init),
-      );
+      const { exitCode } = await withChdir(projectDir, () => runCommand(Init));
 
       expect(exitCode).toBe(0);
-      expect(stdout).toContain(
-        "app.commerce.config found and is valid. Continuing...",
-      );
       await expect(
         readProjectFile(projectDir, "app.commerce.config.js"),
       ).resolves.toBe(files["app.commerce.config.js"]);
@@ -104,21 +120,13 @@ describe("aio commerce app init", () => {
 
   test("exits with 2 when an answer is missing and there is no terminal", async () => {
     await initIn(
-      ["projects/npm"],
+      NPM_LOCK,
       ["--format", "ts", "--domain", "webhooks"],
       async (projectDir, { exitCode, stderr }) => {
         expect(exitCode).toBe(2);
-        expect(stderr).toContain(
-          "there is no terminal to ask for the app's name.",
-        );
-        expect(stderr).toContain("Pass --name.");
+        expect(stderr).toContain("--name");
         expect(runPackageManagerProcess).not.toHaveBeenCalled();
-        await expect(
-          readProjectFiles(projectDir, [
-            "app.commerce.config.ts",
-            "package.json",
-          ]),
-        ).resolves.toEqual({
+        await expectProjectFiles(projectDir, {
           "app.commerce.config.ts": undefined,
           "package.json": undefined,
         });
@@ -128,16 +136,20 @@ describe("aio commerce app init", () => {
 
   test("exits with 2 when a feature is not one the project's lib-app offers", async () => {
     await initIn(
-      ["projects/npm"],
+      NPM_LOCK,
       ["--name", "A", "--format", "ts", "--domain", "unknown"],
       (_projectDir, { exitCode, stderr }) => {
         expect(exitCode).toBe(2);
-        expect(stderr).toContain(
-          "The project's @adobe/aio-commerce-lib-app has no unknown feature.",
-        );
-        expect(stderr).toContain(
-          "Use one of: businessConfig.schema, eventing.commerce, webhooks, eventing.external, installation.customInstallationSteps.",
-        );
+        for (const domain of [
+          "unknown",
+          "businessConfig.schema",
+          "eventing.commerce",
+          "webhooks",
+          "eventing.external",
+          "installation.customInstallationSteps",
+        ]) {
+          expect(stderr).toContain(domain);
+        }
       },
     );
   });

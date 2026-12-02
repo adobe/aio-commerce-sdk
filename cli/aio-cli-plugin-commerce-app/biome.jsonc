@@ -5,16 +5,8 @@
   "extends": "//",
 
   "files": {
-    // Fixtures that Biome must leave as they are: outputs the commands write byte for byte, files
-    // that stand in for a developer's file, and files that are malformed or unformatted on purpose.
-    "includes": [
-      "**",
-      "!test/fixtures/**/expected",
-      "!test/fixtures/init/existing-config/project/app.commerce.config.js",
-      "!test/fixtures/sync-typescript/*/project/webpack-config.*",
-      "!test/fixtures/sync/invalid-yaml/project/app.config.yaml",
-      "!test/fixtures/sync/package-json/project/package.json"
-    ]
+    // Fixtures that Biome must leave as they are: outputs the commands write byte for byte.
+    "includes": ["**", "!test/fixtures/**/expected"]
   },
 
   "linter": {
@@ -25,8 +17,8 @@
           "options": {
             "paths": {
               "@clack/prompts": {
-                "allowImportNames": ["isCancel", "unicodeOr"],
-                "message": "Import log from #output/log, which styles and wraps each message, and the functions that draw from #output/draw, which give the next log message its spacing."
+                "importNames": ["log"],
+                "message": "Import log from #output/log, which styles and wraps each message."
               }
             }
           }
@@ -37,7 +29,7 @@
 
   "overrides": [
     {
-      "includes": ["source/output/draw.ts", "source/output/log.ts"],
+      "includes": ["source/output/log.ts"],
       "linter": {
         "rules": {
           "style": {

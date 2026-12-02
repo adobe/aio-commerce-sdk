@@ -12,9 +12,33 @@
 
 import { Flags } from "@oclif/core";
 
-import { parseDuration } from "#base/duration";
-
 const DEFAULT_TIMEOUT_MS = 5 * 60 * 1000;
+
+const DURATION = /^(?<amount>\d+)(?<unit>[smh])$/u;
+
+const UNIT_MS = new Map([
+  ["h", 3_600_000],
+  ["m", 60_000],
+  ["s", 1000],
+]);
+
+/**
+ * Parses a duration such as `90s`, `20m` or `1h` into milliseconds.
+ * @throws If the duration is not a positive whole number followed by `s`, `m` or `h`.
+ */
+function parseDuration(input: string) {
+  const groups = DURATION.exec(input.trim())?.groups;
+  const amount = Number(groups?.amount);
+  const unitMs = groups && UNIT_MS.get(groups.unit);
+
+  if (!(unitMs && amount > 0)) {
+    throw new Error(
+      `Expected a duration such as 90s, 20m or 1h, but got "${input}".`,
+    );
+  }
+
+  return amount * unitMs;
+}
 
 /** `--instance` of the commands that act on the workspace's associated instance. */
 export const associatedInstanceFlag = Flags.string({

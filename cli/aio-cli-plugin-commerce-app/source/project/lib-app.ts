@@ -14,10 +14,10 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join, relative } from "node:path";
 
+import { stringifyError } from "@adobe/aio-commerce-lib-core/error";
 import { satisfies } from "semver";
 
-import { CommandError } from "#base/error";
-import { hasText } from "#base/text";
+import { CommandError, errorCode } from "#base/error";
 import { findPackageDir } from "#project/package-manager";
 
 import type * as LibAppConfig from "@adobe/aio-commerce-lib-app/config";
@@ -76,10 +76,6 @@ export type AppConfig = ReturnType<
   LibAppConfigModule["validateCommerceAppConfig"]
 >;
 
-function errorCode(error: unknown) {
-  return error instanceof Error && "code" in error ? error.code : undefined;
-}
-
 const INSTALL_HINT = `Run \`aio commerce app init\`, or add ${LIB_APP}@${LIB_APP_INSTALL_RANGE} to the project with its package manager.`;
 
 /**
@@ -89,7 +85,7 @@ const INSTALL_HINT = `Run \`aio commerce app init\`, or add ${LIB_APP}@${LIB_APP
 function findLibApp(root: string) {
   const packageDir = findPackageDir(root, LIB_APP);
 
-  if (!hasText(packageDir)) {
+  if (!packageDir) {
     throw new CommandError({
       code: "lib-app-not-installed",
       hint: INSTALL_HINT,
@@ -180,7 +176,7 @@ export function appConfigError(error: unknown) {
     {
       code: "invalid-app-config",
       hint: display?.call(error, false),
-      message: error instanceof Error ? error.message : String(error),
+      message: stringifyError(error),
     },
     { cause: error },
   );
@@ -191,7 +187,7 @@ export async function readAppConfig(libApp: LibApp, root: string) {
   try {
     const path = await libApp.config.resolveCommerceAppConfig(root);
 
-    if (!hasText(path)) {
+    if (!path) {
       throw new Error("The project has no app.commerce.config file.");
     }
 

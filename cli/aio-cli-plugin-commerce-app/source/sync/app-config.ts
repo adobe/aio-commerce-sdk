@@ -19,7 +19,6 @@ import {
 import { isMap, isNode, isScalar } from "yaml";
 
 import { CommandError } from "#base/error";
-import { hasText } from "#base/text";
 import { removeObsoleteHookCommands } from "#sync/ext-config";
 
 import type { ExtensionNeeds } from "@adobe/aio-commerce-lib-app/project";
@@ -53,7 +52,7 @@ function sortExtensions(extensions: YAMLMap, ids: string[]) {
   const [first, second] = pairs;
 
   // The yaml library keeps the comment above the first entry on the map, so it would stay at the top instead of moving with its entry.
-  if (hasText(extensions.commentBefore) && isNode(first.key)) {
+  if (extensions.commentBefore && isNode(first.key)) {
     first.key.commentBefore = extensions.commentBefore;
 
     extensions.commentBefore = undefined;

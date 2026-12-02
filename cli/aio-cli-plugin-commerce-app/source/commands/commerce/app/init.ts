@@ -12,16 +12,16 @@
 
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { styleText } from "node:util";
 
+import { multiselect, note, select, text } from "@clack/prompts";
 import { Flags } from "@oclif/core";
 
 import { BaseCommand } from "#base/command";
 import { CommandError, ExitCode } from "#base/error";
-import { hasText } from "#base/text";
-import { multiselect, note, select, text } from "#output/draw";
 import { log } from "#output/log";
 import { answered, canPrompt } from "#output/prompts";
-import { formatList, style } from "#output/style";
+import { formatList } from "#output/style";
 import {
   envFilePath,
   readEnvVariables,
@@ -185,13 +185,18 @@ async function finishInit(root: string, config: AppConfig) {
 
   await setHookVariables(root);
 
-  await syncProject(root, {
-    report: (message, level) => {
-      log[level](message);
+  const { changes, createdKey, installed } = await syncProject(root, {
+    report: (message, level, options) => {
+      log[level](message, options);
     },
   });
 
-  log.success("Initialization complete!");
+  const afterChangeList =
+    changes.length > 0 && installed.length === 0 && !createdKey;
+
+  log.success("Initialization complete!", {
+    spacing: afterChangeList ? undefined : 0,
+  });
 
   note(
     formatList([
@@ -218,11 +223,11 @@ async function ensurePackageJson(root: string) {
     `${JSON.stringify(NEW_PACKAGE_JSON, null, 2)}\n`,
   );
 
-  log.warn("package.json not found. Creating one...");
+  log.warn("package.json not found. Creating one...", { spacing: 0 });
 
   await files.commit();
 
-  log.success("Wrote package.json");
+  log.success("Wrote package.json", { spacing: 0 });
 
   return true;
 }
@@ -323,7 +328,9 @@ export default class Init extends BaseCommand<typeof Init> {
     const { config } = await readAppConfig(libApp, root);
 
     if (configExists) {
-      log.success(`${CONFIG_NAME} found and is valid. Continuing...`);
+      log.success(`${CONFIG_NAME} found and is valid. Continuing...`, {
+        spacing: 0,
+      });
     }
 
     await finishInit(root, config);
@@ -342,8 +349,8 @@ export default class Init extends BaseCommand<typeof Init> {
 
     if (
       domain !== undefined ||
-      hasText(format) ||
-      hasText(findProjectRoot(process.cwd())) ||
+      format ||
+      findProjectRoot(process.cwd()) ||
       !canPrompt(false)
     ) {
       return;
@@ -392,7 +399,7 @@ export default class Init extends BaseCommand<typeof Init> {
     const root = process.cwd();
     const projectRoot = findProjectRoot(root);
 
-    if (hasText(projectRoot)) {
+    if (projectRoot) {
       throw new CommandError({
         code: "project-exists",
         hint: "Run `aio commerce app init` without --template to finish setting up that project, or run the command in a folder outside it.",
@@ -412,11 +419,14 @@ export default class Init extends BaseCommand<typeof Init> {
 
     const count = await writeTemplate();
 
-    log.success(`Copied ${count} file(s) from ${templateUrl(template)}`);
+    log.success(`Copied ${count} file(s) from ${templateUrl(template)}`, {
+      spacing: 0,
+    });
 
     if (!(await renameApp(root, name))) {
       log.warn(
         `Could not set the app's name in ${CONFIG_NAME}. Set metadata.displayName and metadata.id in it yourself.`,
+        { spacing: 0 },
       );
     }
 
@@ -424,11 +434,12 @@ export default class Init extends BaseCommand<typeof Init> {
 
     log.step(
       `Installing the template's dependencies with ${packageManager.name}...`,
+      { spacing: 0 },
     );
 
     installDeclared(packageManager, root);
 
-    log.success(INSTALLED_MESSAGE);
+    log.success(INSTALLED_MESSAGE, { spacing: 0 });
 
     const { config } = await readAppConfig(loadLibApp(root), root);
 
@@ -457,14 +468,14 @@ export default class Init extends BaseCommand<typeof Init> {
 
     const path = join(root, name);
 
-    log.info(`Creating ${name}...`);
+    log.info(`Creating ${name}...`, { spacing: 0 });
 
     await writeFile(
       path,
       await formatNewFile(path, renderConfig(config, answers.format)),
     );
 
-    log.success(`Created ${name}`);
+    log.success(`Created ${name}`, { spacing: 0 });
   }
 
   /**
@@ -535,7 +546,7 @@ export default class Init extends BaseCommand<typeof Init> {
       this.flags.domain ??
       answered(
         await multiselect({
-          message: `What features do you want to add to your app? ${style("gray", "Space to select/deselect, Enter to submit")}`,
+          message: `What features do you want to add to your app? ${styleText("gray", "Space to select/deselect, Enter to submit")}`,
           options: domainOptions,
           required: true,
         }),

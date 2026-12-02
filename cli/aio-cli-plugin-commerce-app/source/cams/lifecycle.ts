@@ -10,6 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
+import { HTTP_NOT_FOUND } from "@adobe/aio-commerce-lib-core/responses";
 import { CamsClientError } from "@aio-commerce-sdk/cams-client";
 import {
   getTempLogPath,
@@ -19,11 +20,11 @@ import { Errors } from "@oclif/core";
 
 import { BaseCommand } from "#base/command";
 import { CommandError, ExitCode } from "#base/error";
-import { hasText } from "#base/text";
+import { ASSOCIATE_FIRST_HINT } from "#cams/association";
 import { createLineProgress, createLiveProgress } from "#cams/progress";
 import { log } from "#output/log";
-import { INTERRUPTED_EXIT_CODE } from "#output/prompts";
-import { runStatus, value } from "#output/style";
+import { isLiveTerminal } from "#output/prompts";
+import { formatList, runStatus, value } from "#output/style";
 
 import type {
   Extension,
@@ -58,7 +59,6 @@ const OPERATIONS = {
 } as const;
 
 const TIMED_OUT = Symbol("timed-out");
-const HTTP_NOT_FOUND = 404;
 
 /** How many syncs in a row may fail before a command stops following a run. */
 const MAX_CONSECUTIVE_FAILURES = 10;
@@ -66,7 +66,7 @@ const MAX_CONSECUTIVE_FAILURES = 10;
 const INTERRUPTED = Symbol("interrupted");
 
 /** The command of the operation, such as `aio commerce app install`. */
-export function operationCommand(operation: Operation) {
+function operationCommand(operation: Operation) {
   return OPERATIONS[operation].command;
 }
 
@@ -85,11 +85,17 @@ export function describeRun(operation: Operation, run: RunStatus) {
 /** The error of a run that ended `failed`: its error key as the code and its error message as the hint. */
 export function runFailedError(operation: Operation, run: RunStatus) {
   return new CommandError({
-    code: run.error?.key ?? "run-failed",
+    code: run.error ? { passthrough: run.error.key } : "run-failed",
     hint: run.error?.message ?? undefined,
     message: describeRun(operation, run),
   });
 }
+
+/** The hint of a refusal that installing the app fixes. */
+const INSTALL_FIRST_HINT = "Run `aio commerce app install` first.";
+
+/** The remediation of a check that installing the app fixes. */
+export const INSTALL_REMEDIATION = "Run `aio commerce app install`.";
 
 const REFUSAL_HINTS = new Map<string, (operation: Operation) => string>([
   [
@@ -97,8 +103,8 @@ const REFUSAL_HINTS = new Map<string, (operation: Operation) => string>([
     (operation) =>
       `Another run is in progress. Wait for it to end, then run \`${operationCommand(operation)}\` again.`,
   ],
-  ["not-associated", () => "Run `aio commerce app associate` first."],
-  ["not-installed", () => "Run `aio commerce app install` first."],
+  ["not-associated", () => ASSOCIATE_FIRST_HINT],
+  ["not-installed", () => INSTALL_FIRST_HINT],
   [
     "stale-plan",
     (operation) =>
@@ -114,12 +120,14 @@ const REFUSAL_HINTS = new Map<string, (operation: Operation) => string>([
 /** The error of a CAMS refusal: its code passes through, with a hint about what to do next. */
 export function refusalError(operation: Operation, refusal: Refusal<string>) {
   // SAFETY: cams-client parsed the issues of a plan-blocked refusal with its PlanningIssueSchema.
-  const details =
+  const blocking =
     "issues" in refusal && Array.isArray(refusal.issues)
       ? (refusal.issues as { blocking: boolean; message: string }[])
           .filter((issue) => issue.blocking)
-          .map((issue) => `- ${issue.message}`)
+          .map((issue) => issue.message)
       : [];
+
+  const details = blocking.length > 0 ? [formatList(blocking)] : [];
 
   const fields =
     "fields" in refusal &&
@@ -135,7 +143,7 @@ export function refusalError(operation: Operation, refusal: Refusal<string>) {
   ].filter(Boolean);
 
   return new CommandError({
-    code: refusal.kind,
+    code: { passthrough: refusal.kind },
     hint: hint.length > 0 ? hint.join("\n") : undefined,
     message:
       refusal.message ||
@@ -198,7 +206,7 @@ export function newestRunIdInHistory(
   const { runningStatus } = OPERATIONS[operation];
 
   return statusHistory(extension).findLast(
-    (entry) => entry.status === runningStatus && hasText(entry.attemptId),
+    (entry) => entry.status === runningStatus && entry.attemptId,
   )?.attemptId;
 }
 
@@ -207,10 +215,7 @@ export function newestRunIdInHistory(
  * for installations and uninstallations the newest run in the extension's status history.
  * @returns The run, or `null` when there is none.
  */
-export async function findLatestRun(
-  association: Association,
-  operation: Operation,
-) {
+async function findLatestRun(association: Association, operation: Operation) {
   const { client, extensionId } = association;
 
   if (operation === "upgrade") {
@@ -221,7 +226,7 @@ export async function findLatestRun(
 
   const runId = newestRunIdInHistory(extension, operation);
 
-  return hasText(runId) ? await getRun(association, operation, runId) : null;
+  return runId ? await getRun(association, operation, runId) : null;
 }
 
 /**
@@ -233,7 +238,7 @@ export async function readRun(
   operation: Operation,
   runId: string | undefined,
 ) {
-  const run = hasText(runId)
+  const run = runId
     ? await getRun(association, operation, runId)
     : await findLatestRun(association, operation);
 
@@ -394,7 +399,7 @@ export async function followRun(options: {
         { output: process.stderr },
       );
 
-      Errors.exit(INTERRUPTED_EXIT_CODE);
+      Errors.exit(ExitCode.Interrupted);
     }
 
     throw error;
@@ -415,7 +420,7 @@ function runTitle(operation: Operation) {
  * when the output is not a terminal.
  */
 export function createProgress(operation: Operation) {
-  return process.stdout.isTTY && !hasText(process.env.CI)
+  return isLiveTerminal()
     ? createLiveProgress(runTitle(operation))
     : createLineProgress(runTitle(operation), (line) => {
         log.message(line, { spacing: 0 });
@@ -430,7 +435,7 @@ export function createProgress(operation: Operation) {
  * @returns The path of the watcher's log, or `undefined` when no watcher started.
  */
 export function startWatcher(operation: Operation, runId: string) {
-  if (hasText(process.env.CI)) {
+  if (process.env.CI) {
     return;
   }
 
@@ -506,6 +511,9 @@ export abstract class LifecycleCommand<
     const { association, follow, operation, timeoutMs } = options;
     let { kind, run } = options;
 
+    const afterProgressLines =
+      follow && !isRunFinished(run) && !this.jsonEnabled() && !isLiveTerminal();
+
     if (follow && !isRunFinished(run)) {
       const followed = await followRun({
         association,
@@ -533,7 +541,11 @@ export abstract class LifecycleCommand<
     }
 
     if (run.status === "succeeded") {
-      this.report(describeRun(operation, run), "success");
+      this.report(
+        describeRun(operation, run),
+        "success",
+        afterProgressLines ? { spacing: 0 } : undefined,
+      );
     } else {
       this.report(
         `${describeRun(operation, run)}\nFollow it with \`${operationCommand(operation)} status ${run.id} --follow\`.`,
@@ -548,9 +560,12 @@ export abstract class LifecycleCommand<
    * the watcher behind to follow the run after the command ends, and with `follow` it waits for
    * the end first.
    *
+   * @param afterPlan - Whether the command just printed the plan, which the line about the
+   * watcher continues.
    * @throws A {@link CommandError} If the run failed.
    */
   protected async settleStartedRun(options: {
+    afterPlan: boolean;
     association: Association;
     follow: boolean;
     kind: string;
@@ -564,21 +579,23 @@ export abstract class LifecycleCommand<
       ? undefined
       : startWatcher(operation, run.id);
 
-    if (hasText(watcherLog)) {
+    if (watcherLog) {
       this.logger.debug(`The watcher logs to ${watcherLog}`);
     }
 
     if (!(follow || isRunFinished(run))) {
       this.report(
-        hasText(watcherLog)
+        watcherLog
           ? `A background process follows the run. Its log is ${watcherLog}.`
           : "Nothing follows the run in the background. Add --follow to wait for it.",
+        "info",
+        { spacing: options.afterPlan ? 0 : undefined },
       );
     }
 
     const result = await this.settleRun(options);
 
-    return hasText(watcherLog) ? { ...result, watcherLog } : result;
+    return watcherLog ? { ...result, watcherLog } : result;
   }
 
   /** Prints a plan for review, unless `--json` is on. */
@@ -600,9 +617,9 @@ export abstract class LifecycleCommand<
       const line = `${issue.blocking ? "Blocking: " : ""}${issue.message}`;
 
       if (issue.blocking) {
-        log.error(line);
+        log.error(line, { spacing: 0 });
       } else {
-        log.warn(line);
+        log.warn(line, { spacing: 0 });
       }
     }
   }

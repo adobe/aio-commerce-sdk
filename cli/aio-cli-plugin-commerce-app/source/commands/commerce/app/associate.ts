@@ -10,13 +10,13 @@
  * governing permissions and limitations under the License.
  */
 
+import { COMMERCE_ENVS } from "@adobe/aio-commerce-lib-core/commerce";
 import { Flags } from "@oclif/core";
 
 import { readDefaultInstance, readWorkspace } from "#aio/config";
 import { BaseCommand } from "#base/command";
 import { CommandError, ExitCode } from "#base/error";
 import { dryRunFlag } from "#base/flags";
-import { hasText } from "#base/text";
 import { createCamsClients, normalizeBaseUrl } from "#cams/association";
 import { value } from "#output/style";
 
@@ -47,7 +47,7 @@ export default class Associate extends BaseCommand<typeof Associate> {
     "instance-env": Flags.option({
       dependsOn: ["instance"],
       description: "Deployment type of the instance that --instance names.",
-      options: ["paas", "saas"] as const,
+      options: COMMERCE_ENVS,
     })(),
   };
 
@@ -75,7 +75,7 @@ export default class Associate extends BaseCommand<typeof Associate> {
 
     if (outcome.kind === "workspace-already-associated") {
       throw new CommandError({
-        code: outcome.kind,
+        code: { passthrough: outcome.kind },
         hint: UNASSOCIATE_HINT,
         message:
           outcome.message ||
@@ -131,12 +131,12 @@ export default class Associate extends BaseCommand<typeof Associate> {
     }
 
     throw new CommandError({
-      code: preview.reasonCode,
+      code: { passthrough: preview.reasonCode },
       hint:
         preview.reasonCode === "workspace-already-associated"
           ? UNASSOCIATE_HINT
           : "Run `aio commerce app doctor` to check the app.",
-      message: hasText(preview.message)
+      message: preview.message
         ? preview.message
         : `The app can't be associated: ${preview.reasonCode}.`,
     });

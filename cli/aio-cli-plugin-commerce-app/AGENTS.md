@@ -9,11 +9,21 @@ The `aio commerce` plugins follow one written contract for flags, exit codes, er
 ## Commands
 
 - Every command extends the plugin's base command, which parses flags and arguments, adds `--verbose`, runs the command from the app project's root and turns a thrown error into the error output and exit code.
-- A command reports a failure by throwing the plugin's command error with a kebab-case `code`, a `message`, an optional `hint` and an exit code. Any other error becomes `unexpected-error` with exit code 1. Add every new code to the table in `README.md`.
+- A command reports a failure by throwing the plugin's command error with a kebab-case `code`, a `message`, an optional `hint` and an exit code. Any other error becomes `unexpected-error` with exit code 1. Add every new code to the `ErrorCode` union in `base/error.ts` and to the table in `README.md`. A code that CAMS sent, such as a refusal's, passes through as `{ passthrough: code }`.
 - A command gets `--json` (`static enableJsonFlag = true`) only when a script uses its result. `run()` returns that result.
-- Human output goes through `@clack/prompts`. Diagnostics go through the command's tslog logger, which writes to stderr only with `--verbose` or `DEBUG`. No `consola` and no `console.log`.
+- Human output goes through `@clack/prompts`, and log messages through `#output/log`, which styles code spans and wraps lines. A message gets clack's empty guide line above it; a call site that continues the message before it passes `{ spacing: 0 }`. Lists use `formatList`. Diagnostics go through the command's tslog logger, which writes to stderr only with `--verbose` or `DEBUG`. No `consola` and no `console.log`.
 - Command logic lives here. The SDK libraries expose programmatic functions only. When a command needs something a library doesn't export, the library gains a public function for it.
 - Each command is one file under `source/commands/`, because oclif finds commands by file path. Shared code lives next to it, in one folder per concern. Import a module by its own path, such as `#cams/lifecycle`, as lib-app does; the folders have no index files.
+
+## Code
+
+- No trivial helpers and no files with a single helper. Write the expression, or use es-toolkit for a real generic helper.
+- No type guards or shape checks over our own values. Validate external input (the network, the CLI, aio's config, environment variables, files, a child process's output) once where it enters, with valibot, then trust the types. Parse with `parseOrThrow` from `@aio-commerce-sdk/common-utils/valibot`, not `v.parse`, so the error lists the issues.
+- Search the SDK before you write anything, and reuse what it has: lib-core's `stringifyError`, `HTTP_NOT_FOUND`, `COMMERCE_ENVS` and `CommerceEnvSchema`; common-utils' `parseOrThrow`; scripting-utils' env, project and process helpers.
+- Name a module for what it does, not for who calls it. `base/` holds only what every command needs.
+- Every export has a JSDoc comment. Other comments only for a quirk of an external system, an invariant the code can't show, or a link to the issue behind a constraint.
+- No cast to please a linter, and no `// SAFETY` comment for one. Fix the type instead.
+- Fix the cause, not the symptom. No feature, option or case nobody asked for.
 
 ## Tests
 
@@ -26,6 +36,8 @@ The test rules of the `aio-commerce-cli` workspace (its `AGENTS.md`, section "Te
 - Unit tests only for code that needs no mocks at all.
 - No tautological tests, and one test per distinct behavior. Behavior shared by every command (the base command) or by every command that calls the service (login, association, error mapping, following a run) is tested once, not again for each command.
 - Take expected values from literals, not from the code under test.
+- Assert behavior, not prose: the exit code, the error `code`, the `--json` document, the files, the requests, which check passed, or a stable fact in the output such as an id, a path or a command. Never a sentence, so rewording a message fails no test.
+- Content big enough to be a file (a big YAML, a real config, a generated output) is a file under `test/fixtures/`. Small content, such as a short `package.json`, a `.env` or a small config, is inline in the test as an array of lines joined with `"\n"`. Content several test files share is one constant in `test/fixtures/project.ts`.
 
 ## Tooling
 

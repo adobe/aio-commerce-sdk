@@ -31,7 +31,11 @@ import {
 
 import Init from "#commands/commerce/app/init";
 import { serveCatalog, serveRepository } from "#test/fixtures/github";
-import { filesOf, fixtureFiles, readProjectFile } from "#test/fixtures/project";
+import {
+  expectProjectFiles,
+  NPM_LOCK,
+  readProjectFile,
+} from "#test/fixtures/project";
 import { packedPackages, startRegistry } from "#test/fixtures/registry";
 import { runCommand } from "#test/fixtures/run-command";
 
@@ -78,43 +82,42 @@ describe("aio commerce app init with npm", { timeout: 180_000 }, () => {
   });
 
   test("adds lib-app and the SDK to an empty folder, then the packages sync declares for TypeScript actions", async () => {
-    await withTempFiles(
-      await fixtureFiles("projects/npm"),
-      async (projectDir) => {
-        const { exitCode } = await withChdir(projectDir, () =>
-          runCommand(Init, [
-            "--name",
-            "My App",
-            "--format",
-            "ts",
-            "--domain",
-            "webhooks",
-          ]),
-        );
+    await withTempFiles(NPM_LOCK, async (projectDir) => {
+      const { exitCode } = await withChdir(projectDir, () =>
+        runCommand(Init, [
+          "--name",
+          "My App",
+          "--format",
+          "ts",
+          "--domain",
+          "webhooks",
+        ]),
+      );
 
-        expect(exitCode).toBe(0);
-        const { actual, expected } = await filesOf(
-          projectDir,
-          "init/from-flags/expected",
-        );
-        expect(actual).toEqual(expected);
-        await expect(readPackageJson(projectDir)).resolves.toMatchObject({
-          dependencies: {
-            "@adobe/aio-commerce-lib-app": "^2.3.0",
-            "@adobe/aio-commerce-sdk": expect.any(String),
-          },
-          devDependencies: { "ts-loader": "^9.6.2" },
-        });
-        const packages = [
-          "@adobe/aio-commerce-lib-app",
-          "@adobe/aio-commerce-sdk",
-          "ts-loader",
-          "typescript",
-          "webpack",
-        ];
-        expect(installed(projectDir, packages)).toEqual(packages);
-      },
-    );
+      expect(exitCode).toBe(0);
+      await expectProjectFiles(projectDir, {
+        ".env": [
+          "AIO_FAIL_ON_HOOK_ERROR=pre-app-build",
+          "AIO_RELOAD_CONFIG_ON_PRE_HOOKS=pre-app-build",
+          "",
+        ].join("\n"),
+      });
+      await expect(readPackageJson(projectDir)).resolves.toMatchObject({
+        dependencies: {
+          "@adobe/aio-commerce-lib-app": "^2.3.0",
+          "@adobe/aio-commerce-sdk": expect.any(String),
+        },
+        devDependencies: { "ts-loader": "^9.6.2" },
+      });
+      const packages = [
+        "@adobe/aio-commerce-lib-app",
+        "@adobe/aio-commerce-sdk",
+        "ts-loader",
+        "typescript",
+        "webpack",
+      ];
+      expect(installed(projectDir, packages)).toEqual(packages);
+    });
   });
 
   test("installs a template's dependencies with the package manager of its lock file", async () => {

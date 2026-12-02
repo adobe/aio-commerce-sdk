@@ -10,8 +10,9 @@
  * governing permissions and limitations under the License.
  */
 
+import { stringifyError } from "@adobe/aio-commerce-lib-core/error";
+
 import { CommandError } from "#base/error";
-import { hasText } from "#base/text";
 import { envFilePath, readEnvValue, writeEnvValue } from "#project/env-file";
 
 import type { LibConfigModule } from "#project/lib-app";
@@ -47,7 +48,7 @@ export async function requireValidEncryptionKey(
 ) {
   const key = await readEncryptionKey(root);
 
-  if (!hasText(key)) {
+  if (!key) {
     throw new CommandError({
       code: "encryption-key-not-set",
       hint: `Run \`${SETUP_COMMAND}\` to generate one.`,
@@ -62,7 +63,7 @@ export async function requireValidEncryptionKey(
       {
         code: "encryption-key-invalid",
         hint: `Fix the value, or remove it and run \`${SETUP_COMMAND}\` to generate a new one.`,
-        message: `${ENCRYPTION_KEY_ENV_VAR} is invalid. ${error instanceof Error ? error.message : ""}`,
+        message: `${ENCRYPTION_KEY_ENV_VAR} is invalid. ${stringifyError(error)}`,
       },
       { cause: error },
     );
@@ -78,7 +79,7 @@ export async function ensureEncryptionKey(
   root: string,
   libConfig: LibConfigModule,
 ) {
-  if (hasText(await readEncryptionKey(root))) {
+  if (await readEncryptionKey(root)) {
     await requireValidEncryptionKey(root, libConfig);
 
     return false;

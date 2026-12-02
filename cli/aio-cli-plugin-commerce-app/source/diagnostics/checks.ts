@@ -16,8 +16,8 @@ import { relative } from "node:path";
 import { listExtensionRuntimeActions } from "@aio-commerce-sdk/scripting-utils/aio/app-config";
 
 import { toCommandError } from "#base/command";
-import { hasText } from "#base/text";
 import { log } from "#output/log";
+import { formatList } from "#output/style";
 import {
   ENCRYPTION_KEY_ENV_VAR,
   requireValidEncryptionKey,
@@ -49,7 +49,7 @@ export type Check = {
 
 const SYNC_COMMAND = "aio commerce app sync";
 
-const REPORTERS: Record<CheckStatus, (message: string) => void> = {
+const REPORTERS: Record<CheckStatus, typeof log.info> = {
   fail: log.error,
   pass: log.success,
   skip: log.info,
@@ -58,12 +58,22 @@ const REPORTERS: Record<CheckStatus, (message: string) => void> = {
 
 /** Prints each check for people. */
 export function reportChecks(checks: Check[]) {
-  for (const check of checks) {
-    REPORTERS[check.status](
-      [`${check.name}: ${check.message}`, check.remediation]
-        .filter(Boolean)
-        .join("\n"),
-    );
+  const messages = checks.map((check) =>
+    [`${check.name}: ${check.message}`, check.remediation]
+      .filter(Boolean)
+      .join("\n"),
+  );
+
+  for (const [index, check] of checks.entries()) {
+    const previous = messages[index - 1];
+    const tight =
+      previous !== undefined &&
+      !previous.includes("\n") &&
+      !messages[index].includes("\n");
+
+    REPORTERS[check.status](messages[index], {
+      spacing: tight ? 0 : undefined,
+    });
   }
 }
 
@@ -109,7 +119,7 @@ function driftCheck(changes: FileChange[]) {
   }
 
   return {
-    message: `Sync would change ${paths.length} file(s):\n${paths.map((path) => `- ${path}`).join("\n")}`,
+    message: `Sync would change ${paths.length} file(s):\n${formatList(paths)}`,
     name: "drift",
     remediation: `Run \`${SYNC_COMMAND}\`.`,
     scope: "local",
@@ -132,7 +142,7 @@ function referenceProblem(
 
   const source = relative(root, action.source);
 
-  if (!hasText(action.function)) {
+  if (!action.function) {
     return `Runtime action "${reference.action}" has no "function" in ${source}`;
   }
 
@@ -181,7 +191,7 @@ async function actionReferencesCheck(
         new Map<string, DeclaredRuntimeAction>(),
     );
 
-    return hasText(problem) ? [`${reference.configPath}: ${problem}`] : [];
+    return problem ? [`${reference.configPath}: ${problem}`] : [];
   });
 
   if (problems.length === 0) {
@@ -194,7 +204,7 @@ async function actionReferencesCheck(
   }
 
   return {
-    message: `app.commerce.config references runtime actions that don't work:\n${problems.map((problem) => `- ${problem}`).join("\n")}`,
+    message: `app.commerce.config references runtime actions that don't work:\n${formatList(problems)}`,
     name,
     remediation: `Declare each action in the ext.config.yaml of its extension point, and write its file.${references.some((ref) => ref.configPath.startsWith(WEB_ACTION_SECTION)) ? " Webhook actions must be web actions." : ""}`,
     scope: "local",

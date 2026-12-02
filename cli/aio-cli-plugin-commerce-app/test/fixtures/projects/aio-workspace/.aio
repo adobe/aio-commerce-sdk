@@ -1,7 +1,0 @@
-{
-  "project": {
-    "id": "project-1",
-    "org": { "ims_org_id": "org-2@AdobeOrg" },
-    "workspace": { "id": "ws-1" }
-  }
-}

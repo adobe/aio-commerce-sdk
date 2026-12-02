@@ -1,4 +1,0 @@
-extensions:
-  commerce/extensibility/1:
-    hooks:
-      pre-app-build: echo hi

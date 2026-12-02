@@ -15,8 +15,6 @@ import { stripVTControlCharacters } from "node:util";
 
 import { unicodeOr } from "@clack/prompts";
 
-import { hasText } from "#base/text";
-import { resetLogSpacing } from "#output/log";
 import { runStatus } from "#output/style";
 
 import type { CamsClientError, RunStatus } from "@aio-commerce-sdk/cams-client";
@@ -42,9 +40,7 @@ const STATUS_SYMBOLS: Record<RunStep["status"], string> = {
 };
 
 function stepLabel(step: RunStep) {
-  const { label } = step.meta;
-
-  return hasText(label) ? label : step.name;
+  return step.meta.label || step.name;
 }
 
 function flattenSteps(step: RunStep, depth = 0) {
@@ -57,7 +53,7 @@ function flattenSteps(step: RunStep, depth = 0) {
 }
 
 /** The step tree of a run, one line per step: indented by depth, with a symbol for its status. */
-export function renderStepTree(run: RunStatus) {
+function renderStepTree(run: RunStatus) {
   return flattenSteps(run.step).map(
     ({ depth, step }) =>
       `${"  ".repeat(depth)}${runStatus(step.status, STATUS_SYMBOLS[step.status])} ${stepLabel(step)}`,
@@ -65,10 +61,7 @@ export function renderStepTree(run: RunStatus) {
 }
 
 /** One line per step whose status changed since the previous poll, or that is new. */
-export function describeStepChanges(
-  previous: RunStatus | undefined,
-  next: RunStatus,
-) {
+function describeStepChanges(previous: RunStatus | undefined, next: RunStatus) {
   const before = new Map(
     previous
       ? flattenSteps(previous.step).map(({ step }) => [step.id, step.status])
@@ -104,7 +97,7 @@ function clock(now: Date) {
  */
 export function createLiveProgress(
   title: (run: RunStatus) => string,
-  stream: NodeJS.WriteStream = process.stdout,
+  stream: NodeJS.WritableStream & { columns?: number } = process.stdout,
 ) {
   let run: RunStatus | undefined;
   let retryLine: string | undefined;
@@ -114,8 +107,6 @@ export function createLiveProgress(
     if (!run) {
       return;
     }
-
-    resetLogSpacing();
 
     const width = Math.max((stream.columns ?? 80) - 1, 20);
 

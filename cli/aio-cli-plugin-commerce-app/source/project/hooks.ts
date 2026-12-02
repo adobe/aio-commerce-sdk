@@ -13,8 +13,9 @@
 // @ts-expect-error - The library doesn't export types.
 import aioConfig from "@adobe/aio-lib-core-config";
 import aioIms from "@adobe/aio-lib-ims";
+import { parseOrThrow } from "@aio-commerce-sdk/common-utils/valibot";
+import * as v from "valibot";
 
-import { hasText } from "#base/text";
 import {
   envFilePath,
   readEnvVariables,
@@ -34,7 +35,20 @@ const IMS_CREDENTIAL_VARIABLES = {
   technical_account_id: "AIO_COMMERCE_AUTH_IMS_TECHNICAL_ACCOUNT_ID",
 } as const;
 
-type WorkspaceCredential = { integration_type?: string; name?: string };
+/** The credentials of the workspace in aio's config, as `aio app use` wrote them. */
+const WorkspaceCredentialsSchema = v.nullish(
+  v.array(
+    v.looseObject({
+      integration_type: v.nullish(v.string()),
+      name: v.nullish(v.string()),
+    }),
+  ),
+  [],
+);
+
+const ImsContextSchema = v.looseObject({
+  data: v.nullish(v.record(v.string(), v.unknown())),
+});
 
 /** Writes the `NODE_ENV` the web build bundles React for to the project's `.env` file. */
 export async function setNodeEnv(
@@ -54,20 +68,25 @@ export async function syncImsCredentials(root: string) {
 
   const variables = await readEnvVariables(envPath);
 
-  const credentials = (aioConfig.get("project.workspace.details.credentials") ??
-    []) as WorkspaceCredential[];
+  const credentials = parseOrThrow(
+    WorkspaceCredentialsSchema,
+    aioConfig.get("project.workspace.details.credentials"),
+    "The workspace credentials in aio's config are invalid.",
+  );
 
   const name = credentials.find(
     (credential) => credential.integration_type === "oauth_server_to_server",
   )?.name;
 
-  if (variables === undefined || !hasText(name)) {
+  if (variables === undefined || !name) {
     return;
   }
 
-  const context = (await aioIms.context.get(name)) as {
-    data?: Record<string, unknown>;
-  };
+  const context = parseOrThrow(
+    ImsContextSchema,
+    await aioIms.context.get(name),
+    `The ${name} IMS context in aio's config is invalid.`,
+  );
 
   for (const [field, variable] of Object.entries(IMS_CREDENTIAL_VARIABLES)) {
     const value = context.data?.[field];

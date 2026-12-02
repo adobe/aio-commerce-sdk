@@ -13,14 +13,14 @@
 import { readdir, readFile } from "node:fs/promises";
 import { extname, join } from "node:path";
 
+import { parseOrThrow } from "@aio-commerce-sdk/common-utils/valibot";
+import { isPlainObject } from "es-toolkit";
 import * as v from "valibot";
 
 import { readWorkspace } from "#aio/config";
 import { runAioProcess } from "#aio/process";
 import { toCommandError } from "#base/command";
-import { CommandError } from "#base/error";
-import { isJsonObject } from "#base/json";
-import { hasText } from "#base/text";
+import { CommandError, errorCode } from "#base/error";
 import { newestRunIdInHistory } from "#cams/lifecycle";
 import { localChecks } from "#diagnostics/checks";
 import { diagnoseLive } from "#diagnostics/live-checks";
@@ -63,18 +63,22 @@ async function readFact<T>(read: () => Promise<T> | T) {
 }
 
 /**
- * Runs an `aio` command with `--json` and parses what it prints.
+ * Runs an `aio` command with `--json` and parses what it prints with `schema`.
  * @throws A {@link CommandError} If the command fails or prints no JSON.
+ * @throws A `CommerceSdkValidationError` If the JSON doesn't match `schema`.
  */
-async function runAioJson(args: string[], root: string) {
+async function runAioJson<const TSchema extends v.GenericSchema>(
+  args: string[],
+  root: string,
+  schema: TSchema,
+) {
   const command = `aio ${[...args, "--json"].join(" ")}`;
   let stdout: string;
 
   try {
     stdout = await runAioProcess([...args, "--json"], root);
   } catch (error) {
-    const code =
-      error instanceof Error && "code" in error ? error.code : undefined;
+    const code = errorCode(error);
 
     throw new CommandError(
       {
@@ -85,10 +89,10 @@ async function runAioJson(args: string[], root: string) {
     );
   }
 
-  try {
-    const json: unknown = JSON.parse(stdout);
+  let json: unknown;
 
-    return json;
+  try {
+    json = JSON.parse(stdout);
   } catch (error) {
     throw new CommandError(
       {
@@ -98,6 +102,12 @@ async function runAioJson(args: string[], root: string) {
       { cause: error },
     );
   }
+
+  return parseOrThrow(
+    schema,
+    json,
+    `\`${command}\` printed JSON this plugin can't read.`,
+  );
 }
 
 const AioInfoSchema = v.looseObject({
@@ -118,7 +128,7 @@ const AioInfoSchema = v.looseObject({
 
 /** The OS, the aio version and its plugins, from `aio info`. */
 async function readAioInfo(root: string) {
-  const info = v.parse(AioInfoSchema, await runAioJson(["info"], root));
+  const info = await runAioJson(["info"], root, AioInfoSchema);
 
   const plugins = Object.values(info["CLI Plugins"] ?? {})
     .flat()
@@ -153,7 +163,7 @@ async function readLibraries(root: string) {
 
   return Object.fromEntries(
     names.flatMap((name, index) =>
-      hasText(versions[index]) ? [[name, versions[index]] as const] : [],
+      versions[index] ? [[name, versions[index]] as const] : [],
     ),
   );
 }
@@ -180,7 +190,7 @@ async function readProject(root: string) {
 
   return {
     appConfigFile: file,
-    format: hasText(file)
+    format: file
       ? await readFact(async () => await configFormat(root, file))
       : file,
     root,
@@ -197,7 +207,7 @@ function countItems(
   counts: Record<string, number>,
 ) {
   if (Array.isArray(value)) {
-    const items = value.filter(isJsonObject);
+    const items = value.filter(isPlainObject);
 
     if (items.length > 0) {
       counts[path] = (counts[path] ?? 0) + items.length;
@@ -210,7 +220,7 @@ function countItems(
     return;
   }
 
-  if (isJsonObject(value)) {
+  if (isPlainObject(value)) {
     for (const [key, child] of Object.entries(value)) {
       countItems(child, path ? `${path}.${key}` : key, counts);
     }
@@ -218,7 +228,7 @@ function countItems(
 }
 
 /** The domains the app config has and how many items each of its lists has, without any value. */
-export function summarizeAppConfig(config: Record<string, unknown>) {
+function summarizeAppConfig(config: Record<string, unknown>) {
   const domains = Object.keys(config)
     .filter((key) => key !== "metadata" && config[key] !== undefined)
     .toSorted();
@@ -263,9 +273,10 @@ const AppBuilderConfigSchema = v.looseObject({
 
 /** The extension points, packages and action names of the App Builder app, from `aio app info`, and whether each action is a web action. */
 async function readExtensionPoints(root: string) {
-  const { all } = v.parse(
+  const { all } = await runAioJson(
+    ["app", "info"],
+    root,
     AppBuilderConfigSchema,
-    await runAioJson(["app", "info"], root),
   );
 
   return Object.entries(all).map(([id, extension]) => ({

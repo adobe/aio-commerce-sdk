@@ -10,30 +10,25 @@
  * governing permissions and limitations under the License.
  */
 
-import { isCancel } from "@clack/prompts";
+import { confirm, isCancel } from "@clack/prompts";
 import { Errors } from "@oclif/core";
 
 import { CommandError, ExitCode } from "#base/error";
-import { hasText } from "#base/text";
-import { confirm } from "#output/draw";
 
-/** The exit code of a command the user interrupted with Ctrl-C. */
-export const INTERRUPTED_EXIT_CODE = 130;
+/** Whether someone watches the output: stdout is a terminal and `CI` is unset. */
+export function isLiveTerminal() {
+  return process.stdout.isTTY === true && !process.env.CI;
+}
 
-/** Whether the command may prompt: stdin and stdout are terminals, `--json` is off and `CI` is unset. */
+/** Whether the command may prompt: stdin is a terminal too, on a {@link isLiveTerminal live terminal}, and `--json` is off. */
 export function canPrompt(jsonEnabled: boolean) {
-  return (
-    process.stdin.isTTY === true &&
-    process.stdout.isTTY === true &&
-    !jsonEnabled &&
-    !hasText(process.env.CI)
-  );
+  return process.stdin.isTTY === true && isLiveTerminal() && !jsonEnabled;
 }
 
 /** Ends the command with exit code 130 when the user cancelled a prompt with Ctrl-C, else returns the answer. */
 export function answered<T>(answer: T) {
   if (isCancel(answer)) {
-    return Errors.exit(INTERRUPTED_EXIT_CODE);
+    return Errors.exit(ExitCode.Interrupted);
   }
 
   // SAFETY: a clack prompt returns its answer or the cancel symbol, which isCancel caught above.

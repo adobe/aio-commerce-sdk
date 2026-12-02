@@ -10,7 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
-import { cpSync, existsSync, mkdirSync, symlinkSync } from "node:fs";
+import { existsSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { inject } from "vitest";
@@ -18,8 +18,6 @@ import { inject } from "vitest";
 import { LIB_APP } from "#project/lib-app";
 
 import type { ProjectDescription } from "@adobe/aio-commerce-lib-app/project";
-
-const PACKAGES_DIR = new URL("packages/", import.meta.url).pathname;
 
 /** A project description with nothing to do. */
 export const EMPTY_DESCRIPTION: ProjectDescription = {
@@ -45,13 +43,16 @@ export function linkPackage(projectDir: string, name = LIB_APP) {
   }
 }
 
-/** Copies the package of `test/fixtures/packages/<name>` into the project's `node_modules/<target>`. */
+/** Writes a package of `files`, a record of relative paths to contents, to the project's `node_modules/<name>`. */
 export function installPackage(
   projectDir: string,
   name: string,
-  target = name,
+  files: Record<string, string>,
 ) {
-  cpSync(join(PACKAGES_DIR, name), join(projectDir, "node_modules", target), {
-    recursive: true,
-  });
+  for (const [path, content] of Object.entries(files)) {
+    const target = join(projectDir, "node_modules", name, path);
+
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, content);
+  }
 }

@@ -21,13 +21,6 @@ import type { LogMessageOptions } from "@clack/prompts";
 /** The columns of the symbol or guide and the two spaces that clack draws before each line of a message. */
 const PREFIX_WIDTH = 3;
 
-let previousSingleLine = false;
-
-/** Gives the next message clack's spacing again, for when something other than `log` draws, such as a prompt or a spinner. */
-export function resetLogSpacing() {
-  previousSingleLine = false;
-}
-
 function formatted(
   print: (message: string, options?: LogMessageOptions) => void,
 ) {
@@ -40,18 +33,15 @@ function formatted(
         ? wrapText(formatMessage(message), output.columns - PREFIX_WIDTH)
         : formatMessage(message);
 
-    const singleLine = !text.includes("\n");
-
-    print(text, {
-      spacing: previousSingleLine && singleLine ? 0 : undefined,
-      ...options,
-    });
-
-    previousSingleLine = singleLine;
+    print(text, options);
   };
 }
 
-/** clack's `log`, with `code` spans styled by {@link formatMessage}, messages wrapped to the terminal's width and no empty line between two messages of one line. */
+/**
+ * clack's `log`, with `code` spans styled by {@link formatMessage} and messages wrapped to the
+ * terminal's width. A message gets clack's empty guide line above it, unless `spacing: 0` draws it
+ * right below the previous one.
+ */
 export const log = {
   error: formatted(clackLog.error),
   info: formatted(clackLog.info),

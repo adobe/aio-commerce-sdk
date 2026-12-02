@@ -12,8 +12,12 @@
 
 import { createTokenReader } from "#aio/auth";
 import { readWorkspace } from "#aio/config";
-import { hasText } from "#base/text";
-import { findAssociation, isSameInstance } from "#cams/association";
+import {
+  ASSOCIATE_REMEDIATION,
+  findAssociation,
+  isSameInstance,
+} from "#cams/association";
+import { INSTALL_REMEDIATION } from "#cams/lifecycle";
 import { failedCheck, skippedCheck } from "#diagnostics/checks";
 
 import type { Extension } from "@aio-commerce-sdk/cams-client";
@@ -29,7 +33,7 @@ const LIFECYCLE_CHECKS: Record<
 > = {
   ASSOCIATED: {
     message: "The app is not installed.",
-    remediation: "Run `aio commerce app install`.",
+    remediation: INSTALL_REMEDIATION,
     status: "warn",
   },
   INSTALLED: { message: "The app is installed.", status: "pass" },
@@ -46,12 +50,12 @@ const LIFECYCLE_CHECKS: Record<
   },
   UNASSOCIATED: {
     message: "The association was removed.",
-    remediation: "Run `aio commerce app associate`.",
+    remediation: ASSOCIATE_REMEDIATION,
     status: "fail",
   },
   UNINSTALLED: {
     message: "The app is not installed.",
-    remediation: "Run `aio commerce app install`.",
+    remediation: INSTALL_REMEDIATION,
     status: "warn",
   },
   UNINSTALLING: {
@@ -128,7 +132,7 @@ function associationCheck(
 ) {
   const { baseUrl, env } = association.instance;
 
-  if (hasText(instance) && !isSameInstance(instance, baseUrl)) {
+  if (instance && !isSameInstance(instance, baseUrl)) {
     return {
       message: `The workspace is associated with ${baseUrl}, not ${instance}.`,
       name: "association",
@@ -217,7 +221,7 @@ export async function diagnoseLive(instanceFlag: string | undefined) {
         {
           message: "The workspace is not associated with a Commerce instance.",
           name: "association",
-          remediation: "Run `aio commerce app associate`.",
+          remediation: ASSOCIATE_REMEDIATION,
           scope: "live",
           status: "fail",
         },

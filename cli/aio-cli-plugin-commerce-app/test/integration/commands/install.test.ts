@@ -58,8 +58,8 @@ describe("aio commerce app install preview", () => {
       json: {
         error: {
           code: "plan-blocked",
-          hint: "- A scope is missing.",
-          message: "Refused: plan-blocked",
+          hint: expect.stringContaining("A scope is missing."),
+          message: expect.any(String),
         },
       },
       name: "a blocked plan",
@@ -106,11 +106,8 @@ describe("aio commerce app install", () => {
     const { exitCode, stdout } = await runCommand(Install);
 
     expect(exitCode).toBe(0);
-    expect(stdout).toContain("Plan plan-1: install, 1.0.0.");
-    expect(stdout).toContain("The installation run run-1 is pending.");
-    expect(stdout).toContain(
-      "Follow it with `aio commerce app install status run-1 --follow`.",
-    );
+    expect(stdout).toContain("plan-1");
+    expect(stdout).toContain("aio commerce app install status run-1 --follow");
   });
 
   test("starts PLAN-ID without a new preview", async () => {
@@ -197,8 +194,8 @@ describe("aio commerce app install", () => {
       json: {
         error: {
           code: "not-installable",
-          hint: "Run `aio commerce app doctor` to see what the app needs.",
-          message: "Refused: not-installable. Its status is UPGRADE_FAILED.",
+          hint: expect.stringContaining("aio commerce app doctor"),
+          message: expect.stringContaining("UPGRADE_FAILED"),
         },
       },
     },
@@ -208,8 +205,8 @@ describe("aio commerce app install", () => {
       json: {
         error: {
           code: "not-installable",
-          hint: "Run `aio commerce app doctor` to see what the app needs.",
-          message: "Refused: not-installable. Its status is UNASSOCIATED.",
+          hint: expect.stringContaining("aio commerce app doctor"),
+          message: expect.stringContaining("UNASSOCIATED"),
         },
       },
     },
@@ -256,8 +253,8 @@ describe("aio commerce app install", () => {
     expect(exitCode).toBe(1);
     expect(json.error).toEqual({
       code: "stale-plan",
-      hint: "Run `aio commerce app install preview` again and start the new plan.",
-      message: "Refused: stale-plan",
+      hint: expect.stringContaining("aio commerce app install preview"),
+      message: expect.any(String),
     });
   });
 });

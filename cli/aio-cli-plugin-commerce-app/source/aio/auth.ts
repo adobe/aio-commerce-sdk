@@ -10,12 +10,15 @@
  * governing permissions and limitations under the License.
  */
 
+import { stringifyError } from "@adobe/aio-commerce-lib-core/error";
 import aioIms from "@adobe/aio-lib-ims";
 
-import { CommandError } from "#base/error";
-import { hasText } from "#base/text";
+import { CommandError, errorCode } from "#base/error";
 
 const CLI_CONTEXT = "cli";
+
+/** The hint of an error that a new aio login fixes. */
+export const LOGIN_HINT = "Run `aio login`, then try again.";
 
 /** The context of aio's own config, which `@adobe/aio-lib-ims` uses outside I/O Runtime. */
 type CliContext = {
@@ -35,7 +38,7 @@ const CI_LOGIN_ERROR = "IMSOAUTHCLI_LOGIN_CI_ERROR";
 async function resolveContextName() {
   const current = await aioIms.context.getCurrent();
 
-  if (hasText(current) && current !== CLI_CONTEXT) {
+  if (current && current !== CLI_CONTEXT) {
     return current;
   }
 
@@ -49,11 +52,7 @@ async function resolveContextName() {
 }
 
 function toLoginError(error: unknown) {
-  if (
-    error instanceof Error &&
-    "code" in error &&
-    error.code === CI_LOGIN_ERROR
-  ) {
+  if (errorCode(error) === CI_LOGIN_ERROR) {
     return new CommandError(
       {
         code: "not-logged-in",
@@ -68,8 +67,8 @@ function toLoginError(error: unknown) {
   return new CommandError(
     {
       code: "not-logged-in",
-      hint: "Run `aio login`, then try again.",
-      message: `aio could not get an access token. ${error instanceof Error ? error.message : String(error)}`,
+      hint: LOGIN_HINT,
+      message: `aio could not get an access token. ${stringifyError(error)}`,
     },
     { cause: error },
   );

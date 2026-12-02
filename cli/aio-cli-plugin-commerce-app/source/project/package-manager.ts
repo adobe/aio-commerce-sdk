@@ -22,7 +22,6 @@ import { detect, getUserAgent } from "package-manager-detector/detect";
 import { satisfies, validRange } from "semver";
 
 import { CommandError } from "#base/error";
-import { hasText } from "#base/text";
 import { formatList } from "#output/style";
 import { runPackageManagerProcess } from "#project/package-manager-process";
 
@@ -133,7 +132,7 @@ export async function lockedVersion(
     ({ root } = await parseLock(
       lock,
       lockFile === "npm-shrinkwrap.json" ? "npm" : lockFile,
-      hasText(packageJson) ? JSON.parse(packageJson) : undefined,
+      packageJson ? JSON.parse(packageJson) : undefined,
     ));
   } catch {
     return;
@@ -166,7 +165,7 @@ export function findPackageDir(root: string, name: string) {
 export async function findInstalledVersion(root: string, name: string) {
   const packageDir = findPackageDir(root, name);
 
-  if (!hasText(packageDir)) {
+  if (!packageDir) {
     return;
   }
 

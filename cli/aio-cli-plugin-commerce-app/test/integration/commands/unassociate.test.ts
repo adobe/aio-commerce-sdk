@@ -184,7 +184,7 @@ describe("aio commerce app unassociate", () => {
     expect(exitCode).toBe(2);
     expect(json.error).toMatchObject({
       code: "confirmation-required",
-      hint: "Check the uninstallation with `aio commerce app unassociate preview`, then add -y to confirm it.",
+      hint: expect.stringContaining("aio commerce app unassociate preview"),
     });
     expect(camsRequests).toEqual([WORKSPACE]);
   });

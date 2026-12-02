@@ -10,13 +10,15 @@
  * governing permissions and limitations under the License.
  */
 
+import { styleText } from "node:util";
+
+import { stringifyError } from "@adobe/aio-commerce-lib-core/error";
 import { CamsClientError } from "@aio-commerce-sdk/cams-client";
 import { Errors } from "@oclif/core";
 
 import { readWorkspace } from "#aio/config";
 import { CommandError } from "#base/error";
 import { hookExtensionFlag } from "#base/flags";
-import { hasText } from "#base/text";
 import { findAssociation } from "#cams/association";
 import {
   followRun,
@@ -25,7 +27,7 @@ import {
   startWatcher,
 } from "#cams/lifecycle";
 import { log } from "#output/log";
-import { runStatus, style, value } from "#output/style";
+import { runStatus, value } from "#output/style";
 import { loadLibApp, readAppConfig } from "#project/lib-app";
 
 import type { Plan, RunStatus } from "@aio-commerce-sdk/cams-client";
@@ -66,7 +68,7 @@ function upgradeProgress() {
 
   return {
     retry: (error) => {
-      log.warn(`${error.message}. Trying again.`);
+      log.warn(`${error.message}. Trying again.`, { spacing: 0 });
     },
     update: (run) => {
       const settled = run.status === "succeeded" || run.status === "failed";
@@ -74,7 +76,7 @@ function upgradeProgress() {
       if (!settled && run.status !== previous) {
         previous = run.status;
 
-        log.step(`App upgrade is ${runStatus(run.status)}.`);
+        log.step(`App upgrade is ${runStatus(run.status)}.`, { spacing: 0 });
       }
     },
   } satisfies RunProgress;
@@ -84,14 +86,14 @@ function upgradeProgress() {
 function upgradeFailedError(run: RunStatus) {
   const execution = run.activations?.execution;
 
-  const activation = hasText(execution)
+  const activation = execution
     ? `, execution activation ${value(execution)}`
     : "";
 
   const reason = run.error?.message ?? run.error?.key ?? "No reason was given";
 
   return new CommandError({
-    code: run.error?.key ?? "run-failed",
+    code: run.error ? { passthrough: run.error.key } : "run-failed",
     hint: `Check it later with ${statusCommand(run.id)}.`,
     message: `App upgrade ${runStatus("failed")} (run ${value(run.id)}${activation}): ${reason}`,
   });
@@ -103,8 +105,8 @@ function followFailedError(runId: string, error: unknown) {
 
   const message =
     error instanceof CamsClientError && error.retryable
-      ? `Stopped following the app upgrade (${run}): the service did not answer ${style("yellow", String(MAX_CONSECUTIVE_FAILURES))} times in a row.`
-      : `Could not read the status of the app upgrade (${run}): ${error instanceof Error ? error.message : String(error)}.`;
+      ? `Stopped following the app upgrade (${run}): the service did not answer ${styleText("yellow", String(MAX_CONSECUTIVE_FAILURES))} times in a row.`
+      : `Could not read the status of the app upgrade (${run}): ${stringifyError(error)}.`;
 
   return new CommandError(
     {
@@ -130,10 +132,7 @@ export default class PostAppDeploy extends LifecycleCommand<
   public static override flags = { extension: hookExtensionFlag };
 
   public async run() {
-    if (
-      process.env.AIO_CLI_ENV === "stage" &&
-      hasText(process.env[SKIP_VARIABLE])
-    ) {
+    if (process.env.AIO_CLI_ENV === "stage" && process.env[SKIP_VARIABLE]) {
       log.warn(
         `The post-app-deploy hook was skipped because ${value(SKIP_VARIABLE)} is set.\n`,
       );
@@ -158,7 +157,7 @@ export default class PostAppDeploy extends LifecycleCommand<
       return;
     }
 
-    log.step("Checking if the app needs an upgrade...");
+    log.step("Checking if the app needs an upgrade...", { spacing: 0 });
 
     const plan = await this.planUpgrade(association);
 
@@ -219,7 +218,7 @@ export default class PostAppDeploy extends LifecycleCommand<
 
     const watcherLog = startWatcher("upgrade", started.run.id);
 
-    if (hasText(watcherLog)) {
+    if (watcherLog) {
       this.logger.debug(`The watcher logs to ${watcherLog}`);
     }
 
@@ -248,7 +247,7 @@ export default class PostAppDeploy extends LifecycleCommand<
     const version = run.result?.appVersion;
 
     log.success(
-      `App upgrade ${runStatus("succeeded", "completed")}.${hasText(version) ? ` The app is now at version ${value(version)}.` : ""}\n`,
+      `App upgrade ${runStatus("succeeded", "completed")}.${version ? ` The app is now at version ${value(version)}.` : ""}\n`,
     );
   }
 }

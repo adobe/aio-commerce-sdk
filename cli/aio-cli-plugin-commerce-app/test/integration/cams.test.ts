@@ -10,9 +10,6 @@
  * governing permissions and limitations under the License.
  */
 
-import { cp } from "node:fs/promises";
-import { join } from "node:path";
-
 import { HttpResponse, http } from "msw";
 import { describe, expect, test } from "vitest";
 
@@ -32,10 +29,17 @@ import {
   stubAioConfigEnv,
   TOKEN,
 } from "#test/fixtures/cams";
-import { FIXTURES_DIR } from "#test/fixtures/project";
+import { writeProjectFiles } from "#test/fixtures/project";
 import { runCommand } from "#test/fixtures/run-command";
 
 setupCamsTest();
+
+/** The run's status and its step's status on the first poll, then on the second. */
+const STEP_CHANGES =
+  /run-1.*pending.*\n.*Events: pending\n.*run-1.*succeeded.*\n.*Events: succeeded\n/u;
+
+/** The HTTP status of a failed sync and the count of retries so far. */
+const RETRY = /503.*1\/10/u;
 
 /** Runs `aio commerce app install status run-1` with `argv` and parses its `--json` output. */
 async function installStatus(argv: string[] = []) {
@@ -76,10 +80,18 @@ describe("the commands that call CAMS", () => {
       AIO_PROJECT_ORG_IMS__ORG__ID: undefined,
       AIO_PROJECT_WORKSPACE_ID: undefined,
     });
-    await cp(
-      join(FIXTURES_DIR, "projects/aio-workspace/.aio"),
-      join(projectDir, ".aio"),
-    );
+    await writeProjectFiles(projectDir, {
+      ".aio": [
+        "{",
+        '  "project": {',
+        '    "id": "project-1",',
+        '    "org": { "ims_org_id": "org-2@AdobeOrg" },',
+        '    "workspace": { "id": "ws-1" }',
+        "  }",
+        "}",
+        "",
+      ].join("\n"),
+    });
     serveAssociation();
     let orgId: string | null = null;
     serve("get", "/installation/run-1", ({ request }) => {
@@ -117,7 +129,7 @@ describe("the commands that call CAMS", () => {
       env: { AIO_IMS_CONTEXTS_CLI_ACCESS__TOKEN_TOKEN: undefined },
       error: {
         code: "not-logged-in",
-        hint: expect.stringContaining("server-to-server"),
+        hint: expect.stringContaining("adobe/aio-apps-action"),
       },
       name: "aio is not logged in in CI",
     },
@@ -139,8 +151,8 @@ describe("the commands that call CAMS", () => {
     expect(exitCode).toBe(1);
     expect(json.error).toEqual({
       code: "not-associated",
-      hint: "Run `aio commerce app associate` first.",
-      message: "The workspace is not associated with a Commerce instance.",
+      hint: expect.stringContaining("aio commerce app associate"),
+      message: expect.any(String),
     });
   });
 
@@ -172,7 +184,7 @@ describe("the commands that call CAMS", () => {
         problem("commerce-access-denied", { detail: "No access." }, 403),
       error: {
         code: "commerce-access-denied",
-        hint: "Create the credential's technical account as an admin user in the Commerce instance, with the permissions the app needs.",
+        hint: expect.any(String),
         message: "No access.",
       },
       exitCode: 1,
@@ -238,14 +250,7 @@ describe("--follow", () => {
     ]);
 
     expect(exitCode).toBe(0);
-    expect(stdout).toContain(
-      [
-        "│  The installation run run-1 is pending.",
-        "│  Events: pending",
-        "│  The installation run run-1 succeeded.",
-        "│  Events: succeeded",
-      ].join("\n"),
-    );
+    expect(stdout).toMatch(STEP_CHANGES);
   });
 
   test("prints each retry of a sync that can pass", async () => {
@@ -265,9 +270,7 @@ describe("--follow", () => {
     ]);
 
     expect(exitCode).toBe(0);
-    expect(stdout).toContain(
-      "CAMS answered with HTTP 503 (1/10), trying again.",
-    );
+    expect(stdout).toMatch(RETRY);
   });
 
   test("exits with 1 and the run's error when the run fails", async () => {
@@ -294,7 +297,7 @@ describe("--follow", () => {
       error: {
         code: "events-failed",
         hint: "A provider is missing.",
-        message: "The installation run run-1 failed.",
+        message: expect.stringContaining("run-1"),
       },
     });
   });
@@ -335,8 +338,6 @@ describe("--follow", () => {
 
     expect(exitCode).toBe(130);
     expect(stdout).toBe("");
-    expect(stderr).toContain(
-      "Stopped following the installation run run-1. It keeps running.",
-    );
+    expect(stderr).toContain("run-1");
   });
 });

@@ -13,7 +13,6 @@
 import { Flags } from "@oclif/core";
 
 import { BaseCommand } from "#base/command";
-import { hasText } from "#base/text";
 import { log } from "#output/log";
 import { value } from "#output/style";
 import {
@@ -46,7 +45,7 @@ export default class EncryptionSetup extends BaseCommand<
 
     const libConfig = loadLibConfig(this.projectRoot);
 
-    if (hasText(await readEncryptionKey(this.projectRoot))) {
+    if (await readEncryptionKey(this.projectRoot)) {
       log.info(`${value(ENCRYPTION_KEY_ENV_VAR)} is already set.`);
 
       return;

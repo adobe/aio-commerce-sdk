@@ -12,25 +12,27 @@
 
 import { stripVTControlCharacters } from "node:util";
 
+import { stringifyError } from "@adobe/aio-commerce-lib-core/error";
+import { HTTP_NOT_FOUND } from "@adobe/aio-commerce-lib-core/responses";
 import { CamsClientError } from "@aio-commerce-sdk/cams-client";
 import { Command, Errors, Flags } from "@oclif/core";
+import { Logger } from "tslog";
 
+import { LOGIN_HINT } from "#aio/auth";
 import { CommandError, ExitCode } from "#base/error";
-import { createLogger } from "#base/logger";
-import { hasText } from "#base/text";
-import { log, resetLogSpacing } from "#output/log";
+import { log } from "#output/log";
+import { ENCRYPTION_KEY_ENV_VAR } from "#project/encryption-key";
 import { enterProject } from "#project/root";
 
+import type { LogMessageOptions } from "@clack/prompts";
 import type { Interfaces } from "@oclif/core";
-import type { ILogObj, Logger } from "tslog";
+import type { ILogObj } from "tslog";
 
 type CommandFlags<T extends typeof Command> = Interfaces.InferredFlags<
   (typeof BaseCommand)["baseFlags"] & T["flags"]
 >;
 
 type CommandArgs<T extends typeof Command> = Interfaces.InferredArgs<T["args"]>;
-
-const HTTP_NOT_FOUND = 404;
 
 const COMMERCE_ACCESS_HINTS = new Map([
   [
@@ -48,7 +50,7 @@ const CAMS_HINTS = new Map([
     "commerce-access-denied",
     "On SaaS, add the Adobe Commerce as a Cloud Service API to the credential and assign it a profile for the instance. On PaaS, create its technical account as an admin user in the instance.",
   ],
-  ["invalid-token", "Run `aio login`, then try again."],
+  ["invalid-token", LOGIN_HINT],
   [
     "project-access-denied",
     "Add the I/O Management API to the workspace credential.",
@@ -69,7 +71,10 @@ function fromCamsError(error: CamsClientError) {
 
   return new CommandError(
     {
-      code: error.code ?? "cams-request-failed",
+      code:
+        error.code === undefined
+          ? "cams-request-failed"
+          : { passthrough: error.code },
       exitCode:
         error.status === HTTP_NOT_FOUND ? ExitCode.NotFound : ExitCode.Failed,
       hint,
@@ -77,6 +82,36 @@ function fromCamsError(error: CamsClientError) {
     },
     { cause: error },
   );
+}
+
+const SECRET_KEYS = [
+  "accessToken",
+  "apiKey",
+  "authorization",
+  "clientSecret",
+  "clientSecrets",
+  "password",
+  "token",
+  ENCRYPTION_KEY_ENV_VAR,
+];
+
+/** Creates the diagnostics logger. It writes to stderr, and only when `enabled`. */
+function createLogger(enabled: boolean) {
+  const logger = new Logger<ILogObj>({
+    mask: { caseInsensitive: true, keys: SECRET_KEYS },
+    type: "hidden",
+  });
+
+  if (enabled) {
+    logger.attachTransport({
+      format: "pretty",
+      write: (_record, line) => {
+        process.stderr.write(`${line}\n`);
+      },
+    });
+  }
+
+  return logger;
 }
 
 /** Finds a {@link CommandError} in the error and its causes, else turns the first {@link CamsClientError} into one. */
@@ -108,7 +143,7 @@ export function toCommandError(error: unknown) {
 
   return new CommandError({
     code: "unexpected-error",
-    message: error instanceof Error ? error.message : String(error),
+    message: stringifyError(error),
   });
 }
 
@@ -135,8 +170,6 @@ export abstract class BaseCommand<T extends typeof Command> extends Command {
   protected projectRoot!: string;
 
   public override async init() {
-    resetLogSpacing();
-
     // Read from argv, as oclif's `jsonEnabled` does, so `catch` can log a failed parse.
     this.logger = createLogger(
       this.argv.includes("--verbose") || Boolean(process.env.DEBUG),
@@ -163,7 +196,7 @@ export abstract class BaseCommand<T extends typeof Command> extends Command {
         {
           code: "invalid-usage",
           exitCode: ExitCode.Usage,
-          message: error instanceof Error ? error.message : String(error),
+          message: stringifyError(error),
         },
         { cause: error },
       );
@@ -199,9 +232,10 @@ export abstract class BaseCommand<T extends typeof Command> extends Command {
   protected report(
     message: string,
     level: "info" | "success" | "warn" = "info",
+    options?: LogMessageOptions,
   ) {
     if (!this.jsonEnabled()) {
-      log[level](message);
+      log[level](message, options);
     }
   }
 
@@ -227,7 +261,7 @@ export abstract class BaseCommand<T extends typeof Command> extends Command {
       error: {
         code,
         message: stripVTControlCharacters(message),
-        ...(hasText(hint) && { hint: stripVTControlCharacters(hint) }),
+        ...(hint && { hint: stripVTControlCharacters(hint) }),
       },
     };
   }

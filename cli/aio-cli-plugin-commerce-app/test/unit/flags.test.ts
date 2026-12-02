@@ -10,20 +10,27 @@
  * governing permissions and limitations under the License.
  */
 
+import { Parser } from "@oclif/core";
 import { describe, expect, test } from "vitest";
 
-import { parseDuration } from "#base/duration";
+import { followFlags } from "#base/flags";
 
-describe(parseDuration, () => {
+describe("--timeout", () => {
   test.each([
     ["90s", 90_000],
     ["20m", 1_200_000],
     ["1h", 3_600_000],
-  ])("parses %s as %d ms", (input, expected) => {
-    expect(parseDuration(input)).toBe(expected);
+  ])("parses %s as %d ms", async (input, expected) => {
+    const { flags } = await Parser.parse(["--timeout", input], {
+      flags: followFlags,
+    });
+
+    expect(flags.timeout).toBe(expected);
   });
 
-  test.each(["0s", "5", "1.5h", "10d", ""])("rejects %j", (input) => {
-    expect(() => parseDuration(input)).toThrow("Expected a duration");
+  test.each(["0s", "5", "1.5h", "10d", ""])("rejects %j", async (input) => {
+    await expect(
+      Parser.parse(["--timeout", input], { flags: followFlags }),
+    ).rejects.toThrow();
   });
 });

@@ -14,7 +14,6 @@ import { Args } from "@oclif/core";
 
 import { readWorkspace } from "#aio/config";
 import { associatedInstanceFlag, followFlags } from "#base/flags";
-import { hasText } from "#base/text";
 import { requireAssociation } from "#cams/association";
 import {
   adoptRunInProgress,
@@ -53,7 +52,10 @@ export default class Install extends LifecycleCommand<typeof Install> {
       this.flags.instance,
     );
 
-    const outcome = await this.start(association, this.args["plan-id"]);
+    const { outcome, reportedPlan } = await this.start(
+      association,
+      this.args["plan-id"],
+    );
 
     switch (outcome.kind) {
       case "started":
@@ -66,6 +68,7 @@ export default class Install extends LifecycleCommand<typeof Install> {
         return await this.settleStartedRun({
           association,
           follow: this.flags.follow,
+          afterPlan: reportedPlan,
           kind: outcome.kind,
           operation: "install",
           run,
@@ -99,12 +102,18 @@ export default class Install extends LifecycleCommand<typeof Install> {
     }
   }
 
-  /** Starts the installation with the plan, else with the plan of a new preview, else without one. */
+  /**
+   * Starts the installation with the plan, else with the plan of a new preview, else without one.
+   * @returns The outcome, and whether it printed the plan of a new preview.
+   */
   private async start(association: Association, planId: string | undefined) {
     const { client, extensionId } = association;
 
-    if (hasText(planId)) {
-      return await client.startInstallation({ extensionId, planId });
+    if (planId) {
+      return {
+        outcome: await client.startInstallation({ extensionId, planId }),
+        reportedPlan: false,
+      };
     }
 
     const preview = await client.previewInstallation({ extensionId });
@@ -113,19 +122,28 @@ export default class Install extends LifecycleCommand<typeof Install> {
       case "planned": {
         this.reportPlan(preview.preview);
 
-        return await client.startInstallation({
-          extensionId,
-          planId: preview.preview.plan.id,
-        });
+        return {
+          outcome: await client.startInstallation({
+            extensionId,
+            planId: preview.preview.plan.id,
+          }),
+          reportedPlan: true,
+        };
       }
 
       case "validated":
       case "no-plan": {
-        return await client.startInstallation({ extensionId });
+        return {
+          outcome: await client.startInstallation({ extensionId }),
+          reportedPlan: false,
+        };
       }
 
       default: {
-        return preview satisfies InstallationStartOutcome;
+        return {
+          outcome: preview satisfies InstallationStartOutcome,
+          reportedPlan: false,
+        };
       }
     }
   }

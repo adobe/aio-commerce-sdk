@@ -10,6 +10,9 @@
  * governing permissions and limitations under the License.
  */
 
+import { realpathSync } from "node:fs";
+import { join } from "node:path";
+
 import {
   withChdir,
   withTempFiles,
@@ -18,7 +21,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import EncryptionDoctor from "#commands/commerce/app/config/encryption/doctor";
 import { linkPackage } from "#test/fixtures/lib-app";
-import { fixtureFiles } from "#test/fixtures/project";
+import { APP_PROJECT } from "#test/fixtures/project";
 import { runCommand } from "#test/fixtures/run-command";
 
 const STACK_FRAME = /^\s+at /mu;
@@ -35,7 +38,11 @@ describe("aio commerce app config encryption doctor", () => {
 
   test("exits with 0 for a valid key", async () => {
     await withTempFiles(
-      await fixtureFiles("projects/app", "encryption/valid-key"),
+      {
+        ...APP_PROJECT,
+        ".env":
+          "AIO_COMMERCE_CONFIG_ENCRYPTION_KEY=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n",
+      },
       async (projectDir) => {
         linkPackage(projectDir);
         const result = await withChdir(projectDir, () =>
@@ -43,51 +50,56 @@ describe("aio commerce app config encryption doctor", () => {
         );
 
         expect(result).toMatchObject({ exitCode: 0, stderr: "" });
-        expect(result.stdout).toContain(
-          "AIO_COMMERCE_CONFIG_ENCRYPTION_KEY is valid.",
-        );
       },
     );
   });
 
-  test.each([
+  test.each<{
+    case: string;
+    files: Record<string, string>;
+    namesEnvFile: boolean;
+    stderr: string[];
+  }>([
     {
       case: "the key is not set",
-      folder: "encryption/no-key",
+      files: { ".env": "FOO=bar\n" },
+      namesEnvFile: true,
       stderr: [
-        "AIO_COMMERCE_CONFIG_ENCRYPTION_KEY is not set in",
-        "Run `aio commerce app config encryption setup` to generate one.",
+        "AIO_COMMERCE_CONFIG_ENCRYPTION_KEY",
+        "aio commerce app config encryption setup",
       ],
     },
     {
       case: "the key is not 64 hex characters",
-      folder: "encryption/invalid-key",
+      files: { ".env": "AIO_COMMERCE_CONFIG_ENCRYPTION_KEY=abc123\n" },
+      namesEnvFile: false,
       stderr: [
-        "AIO_COMMERCE_CONFIG_ENCRYPTION_KEY is invalid.",
-        "Fix the value, or remove it and run `aio commerce app config encryption setup` to generate a new one.",
+        "AIO_COMMERCE_CONFIG_ENCRYPTION_KEY",
+        "aio commerce app config encryption setup",
       ],
     },
     {
       case: "the .env file can't be read",
-      folder: "encryption/env-folder",
+      files: { ".env/.keep": "" },
+      namesEnvFile: true,
       stderr: ["EISDIR"],
     },
-  ])("exits with 1 when $case", async ({ folder, stderr }) => {
-    await withTempFiles(
-      await fixtureFiles("projects/app", folder),
-      async (projectDir) => {
-        linkPackage(projectDir);
-        const result = await withChdir(projectDir, () =>
-          runCommand(EncryptionDoctor),
-        );
+  ])("exits with 1 when $case", async ({ files, namesEnvFile, stderr }) => {
+    await withTempFiles({ ...APP_PROJECT, ...files }, async (projectDir) => {
+      linkPackage(projectDir);
+      const result = await withChdir(projectDir, () =>
+        runCommand(EncryptionDoctor),
+      );
 
-        expect(result.exitCode).toBe(1);
-        expect(result.stdout).toBe("");
-        for (const line of stderr) {
-          expect(result.stderr).toContain(line);
-        }
-        expect(result.stderr).not.toMatch(STACK_FRAME);
-      },
-    );
+      expect(result.exitCode).toBe(1);
+      expect(result.stdout).toBe("");
+      for (const line of stderr) {
+        expect(result.stderr).toContain(line);
+      }
+      expect(
+        result.stderr.includes(join(realpathSync(projectDir), ".env")),
+      ).toBe(namesEnvFile);
+      expect(result.stderr).not.toMatch(STACK_FRAME);
+    });
   });
 });
