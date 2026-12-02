@@ -49,7 +49,6 @@ export async function findAssociation(
   getToken?: ReturnType<typeof createTokenReader>,
 ) {
   const clients = createCamsClients(workspace, getToken);
-
   const extension = await clients.workspace.getWorkspaceExtension({
     workspaceId: workspace.workspaceId,
   });
