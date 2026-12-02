@@ -14,14 +14,23 @@ import { existsSync } from "node:fs";
 import { relative } from "node:path";
 
 import { listExtensionRuntimeActions } from "@aio-commerce-sdk/scripting-utils/aio/app-config";
+import { parse as parseYaml } from "yaml";
 
+import { createTokenReader } from "#aio/auth";
+import { readWorkspace } from "#aio/config";
+import { instanceMismatch } from "#aio/instance";
 import { toCommandError } from "#base/command";
+import {
+  ASSOCIATE_HINT,
+  findAssociation,
+  NOT_ASSOCIATED_MESSAGE,
+} from "#cams/association";
+import { INSTALL_HINT } from "#cams/lifecycle";
 import { formatTree } from "#output/style";
 import {
   ENCRYPTION_KEY_ENV_VAR,
   requireValidEncryptionKey,
 } from "#project/encryption-key";
-import { changesMeaning } from "#project/files";
 import { describeProject } from "#project/lib-app";
 import { reconcileProject } from "#sync/sync";
 import { TYPESCRIPT_WEBPACK_CONFIG } from "#sync/webpack";
@@ -31,14 +40,12 @@ import type {
   ProjectDescription,
 } from "@adobe/aio-commerce-lib-app/project";
 import type { CommerceEnv } from "@adobe/aio-commerce-lib-core/commerce";
+import type { Extension, ExtensionStatus } from "@aio-commerce-sdk/cams-client";
 import type { DeclaredRuntimeAction } from "@aio-commerce-sdk/scripting-utils/aio/app-config";
+import type { Association } from "#cams/association";
 import type { Log } from "#output/log";
 import type { FileChange } from "#sync/files";
-import type { Reconciliation } from "#sync/sync";
 import type { WebpackTypeScript } from "#sync/webpack";
-
-/** How a check ended. */
-export type CheckStatus = "fail" | "pass" | "skip" | "warn";
 
 /**
  * One check of a diagnosis. `remediation` says what to do when it did not pass, and `fixable`
@@ -50,12 +57,25 @@ export type Check = {
   name: string;
   remediation?: string;
   scope: "live" | "local";
-  status: CheckStatus;
+  status: "fail" | "pass" | "skip" | "warn";
+};
+
+/** The live checks, with what they read from CAMS. */
+export type LiveDiagnosis = {
+  checks: Check[];
+
+  /** The association and its extension, or the error that kept a check from reading them. */
+  cams:
+    | { kind: "associated"; association: Association; extension: Extension }
+    | { kind: "not-associated" }
+    | { kind: "unreadable"; error: unknown };
 };
 
 const SYNC_COMMAND = "aio commerce app sync";
+const YAML_FILE = /\.ya?ml$/u;
+const SKIPPED = "Skipped because an earlier check failed.";
 
-/** The local checks of `aio commerce app doctor`, in the order it runs them. */
+/** The local checks after `lib-app`, in the order they run. */
 const LOCAL_CHECKS = [
   "drift",
   "action-references",
@@ -63,9 +83,49 @@ const LOCAL_CHECKS = [
   "webpack",
 ];
 
+/** The live checks, in the order they run. */
+const LIVE_CHECKS = ["workspace", "login", "association", "lifecycle"];
+
+function check(
+  scope: Check["scope"],
+  name: string,
+  status: Check["status"],
+  message: string,
+  more: { fixable?: boolean; remediation?: string } = {},
+) {
+  return {
+    fixable: more.fixable ?? false,
+    message,
+    name,
+    remediation: more.remediation,
+    scope,
+    status,
+  };
+}
+
+/**
+ * A failed check, with the error's message and hint.
+ *
+ * @param commerceEnv - The deployment type of the Commerce instance the check reads, which picks
+ * the hint of a CAMS error about access to it.
+ */
+function failedCheck(
+  scope: Check["scope"],
+  name: string,
+  error: unknown,
+  commerceEnv?: CommerceEnv,
+) {
+  const { hint, message } = toCommandError(error, commerceEnv);
+  return check(scope, name, "fail", message, { remediation: hint });
+}
+
+function skippedChecks(scope: Check["scope"], names: string[]) {
+  return names.map((name) => check(scope, name, "skip", SKIPPED));
+}
+
 /** Prints each check for people on `log`, then the checks that sync fixes. */
 export function reportChecks(checks: Check[], log: Log) {
-  const print: Record<CheckStatus, (message: string) => void> = {
+  const print: Record<Check["status"], (message: string) => void> = {
     fail: log.error.tight,
     pass: log.success.tight,
     skip: log.info.tight,
@@ -80,8 +140,8 @@ export function reportChecks(checks: Check[], log: Log) {
   }
 
   const fixable = checks
-    .filter((check) => check.fixable)
-    .map((check) => check.name);
+    .filter((item) => item.fixable)
+    .map((item) => item.name);
 
   if (fixable.length > 0) {
     log.info(
@@ -90,82 +150,26 @@ export function reportChecks(checks: Check[], log: Log) {
   }
 }
 
-/**
- * A check that passed.
- *
- * @param name - The name of the check.
- * @param scope - Whether it checks the project's files or the app's state in CAMS.
- * @param message - What it found.
- */
-export function passedCheck(
-  name: string,
-  scope: Check["scope"],
-  message: string,
-) {
-  return {
-    fixable: false,
-    message,
-    name,
-    scope,
-    status: "pass",
-  } satisfies Check;
+/** What a file's content means: its parsed value for JSON and YAML, its text for anything else. */
+function meaning(path: string, content: string) {
+  if (path.endsWith(".json")) {
+    return JSON.stringify(JSON.parse(content));
+  }
+
+  return YAML_FILE.test(path) ? JSON.stringify(parseYaml(content)) : content;
 }
 
-/**
- * A check that found a problem.
- *
- * @param name - The name of the check.
- * @param scope - Whether it checks the project's files or the app's state in CAMS.
- * @param status - `fail`, or `warn` for a problem that may not break the app.
- * @param message - What it found.
- * @param options.fixable - Whether `aio commerce app sync` fixes it.
- * @param options.remediation - What to do about it.
- */
-export function problemCheck(
-  name: string,
-  scope: Check["scope"],
-  status: "fail" | "warn",
-  message: string,
-  options: { fixable?: boolean; remediation?: string } = {},
-) {
-  return {
-    fixable: options.fixable ?? false,
-    message,
-    name,
-    remediation: options.remediation,
-    scope,
-    status,
-  } satisfies Check;
-}
+/** Whether a change alters the file's meaning. Content that doesn't parse compares as text. */
+function changesMeaning({ after, before, path }: FileChange) {
+  if (before === undefined || after === undefined) {
+    return before !== after;
+  }
 
-/**
- * A failed check, with the error's message and hint.
- *
- * @param name - The name of the check.
- * @param scope - Whether it checks the project's files or the app's state in CAMS.
- * @param error - The error that failed it.
- * @param commerceEnv - The deployment type of the Commerce instance the check reads, which picks
- * the hint of a CAMS error about access to it.
- */
-export function failedCheck(
-  name: string,
-  scope: Check["scope"],
-  error: unknown,
-  commerceEnv?: CommerceEnv,
-) {
-  const { hint, message } = toCommandError(error, commerceEnv);
-  return problemCheck(name, scope, "fail", message, { remediation: hint });
-}
-
-/** A check that didn't run because an earlier one failed. */
-export function skippedCheck(name: string, scope: Check["scope"]) {
-  return {
-    fixable: false,
-    message: "Skipped because an earlier check failed.",
-    name,
-    scope,
-    status: "skip",
-  } satisfies Check;
+  try {
+    return meaning(path, before) !== meaning(path, after);
+  } catch {
+    return before !== after;
+  }
 }
 
 function driftCheck(changes: FileChange[]) {
@@ -174,16 +178,17 @@ function driftCheck(changes: FileChange[]) {
     .map((change) => change.path);
 
   if (paths.length === 0) {
-    return passedCheck(
-      "drift",
+    return check(
       "local",
+      "drift",
+      "pass",
       "The project's files match what app.commerce.config needs.",
     );
   }
 
-  return problemCheck(
-    "drift",
+  return check(
     "local",
+    "drift",
     "fail",
     `Sync would change ${paths.length} file(s):\n${formatTree(paths)}`,
     { fixable: true },
@@ -221,9 +226,10 @@ async function actionReferencesCheck(
   const name = "action-references";
 
   if (references.length === 0) {
-    return passedCheck(
-      name,
+    return check(
       "local",
+      name,
+      "pass",
       "app.commerce.config references no runtime actions.",
     );
   }
@@ -240,7 +246,7 @@ async function actionReferencesCheck(
       ),
     );
   } catch (error) {
-    return failedCheck(name, "local", error);
+    return failedCheck("local", name, error);
   }
 
   const problems: string[] = [];
@@ -255,9 +261,10 @@ async function actionReferencesCheck(
   }
 
   if (problems.length === 0) {
-    return passedCheck(
-      name,
+    return check(
       "local",
+      name,
+      "pass",
       `The ${references.length} runtime action(s) app.commerce.config references exist.`,
     );
   }
@@ -268,9 +275,9 @@ async function actionReferencesCheck(
   const remediation =
     "Declare each action in the ext.config.yaml of its extension point, and write its file.";
 
-  return problemCheck(
-    name,
+  return check(
     "local",
+    name,
     "fail",
     `app.commerce.config references runtime actions that don't work:\n${formatTree(problems)}`,
     {
@@ -285,9 +292,10 @@ async function encryptionKeyCheck(root: string, needed: boolean) {
   const name = "encryption-key";
 
   if (!needed) {
-    return passedCheck(
-      name,
+    return check(
       "local",
+      name,
+      "pass",
       "No config field is a password, so no encryption key is needed.",
     );
   }
@@ -295,32 +303,35 @@ async function encryptionKeyCheck(root: string, needed: boolean) {
   try {
     await requireValidEncryptionKey(root);
   } catch (error) {
-    return {
-      ...failedCheck(name, "local", error),
-      fixable: toCommandError(error).code === "encryption-key-not-set",
-    } satisfies Check;
+    const { code, hint, message } = toCommandError(error);
+    return check("local", name, "fail", message, {
+      fixable: code === "encryption-key-not-set",
+      remediation: hint,
+    });
   }
 
-  return passedCheck(
-    name,
+  return check(
     "local",
+    name,
+    "pass",
     `${ENCRYPTION_KEY_ENV_VAR}, which the actions with password fields read, is valid.`,
   );
 }
 
-function webpackCheck(webpack: WebpackTypeScript, synced: boolean) {
+function webpackCheck(webpack: WebpackTypeScript) {
   if (webpack.status === "not-needed") {
-    return passedCheck(
-      "webpack",
+    return check(
       "local",
+      "webpack",
+      "pass",
       "The actions are JavaScript, so webpack needs no TypeScript rule.",
     );
   }
 
   if (webpack.status === "missing") {
-    return problemCheck(
-      "webpack",
+    return check(
       "local",
+      "webpack",
       "warn",
       `${webpack.path} has no rule that compiles TypeScript actions that the plugin can find.`,
       {
@@ -329,85 +340,232 @@ function webpackCheck(webpack: WebpackTypeScript, synced: boolean) {
     );
   }
 
-  // Without a sync, `created` means the sync would create the config.
-  if (webpack.status === "created" && !synced) {
-    return problemCheck(
-      "webpack",
+  if (webpack.status === "created") {
+    return check(
       "local",
+      "webpack",
       "fail",
       `The project has no webpack config that compiles TypeScript actions. Sync creates ${webpack.path}.`,
       { fixable: true },
     );
   }
 
-  return passedCheck(
-    "webpack",
+  return check(
     "local",
+    "webpack",
+    "pass",
     `${webpack.path} compiles TypeScript actions.`,
   );
 }
 
 /**
- * The checks of the project's files that a sync can't fix: the runtime actions the user writes,
- * the encryption key and the webpack rule for TypeScript actions.
+ * The problems that sync can't fix in a project it just wrote: runtime actions that
+ * app.commerce.config references and that don't work. Only the checks that did not pass. Never
+ * throws.
  *
  * @param root - The project root.
- * @param options.description - What the project needs, from its lib-app.
- * @param options.scope - The extension point whose action references to check.
- * @param options.synced - Whether a sync just wrote the files, so what it wrote is in place.
- * @param options.webpack - How the webpack build compiles TypeScript actions.
+ * @param description - What the project needs, from its lib-app.
+ * @param options.scope - The extension point whose action references to check, as a hook runs it.
  */
-export async function projectChecks(
+export async function problemsAfterSync(
   root: string,
-  options: {
-    description: ProjectDescription;
-    scope?: string;
-    synced: boolean;
-    webpack: WebpackTypeScript;
-  },
+  description: ProjectDescription,
+  options: { scope?: string } = {},
 ) {
-  const { description, scope } = options;
+  const { scope } = options;
   const references = description.actionReferences.filter(
     (reference) => scope === undefined || reference.extensionPointId === scope,
   );
-
-  return [
-    await actionReferencesCheck(root, references),
-    await encryptionKeyCheck(root, description.after.encryptionKey),
-    webpackCheck(options.webpack, options.synced),
-  ];
+  const problem = await actionReferencesCheck(root, references);
+  return problem.status === "pass" ? [] : [problem];
 }
 
-/** The local checks of `aio commerce app doctor`: whether sync would change a file, and the {@link projectChecks}. */
+/**
+ * The local checks of `aio commerce app doctor`, in order: lib-app, drift, action-references,
+ * encryption-key, webpack. A project lib-app can't describe fails `lib-app` and skips the rest;
+ * files sync can't read fail `drift` and skip `webpack`. Never throws.
+ */
 export async function localChecks(root: string) {
   let description: ProjectDescription;
   try {
     description = await describeProject(root);
   } catch (error) {
     return [
-      failedCheck("lib-app", "local", error),
-      ...LOCAL_CHECKS.map((name) => skippedCheck(name, "local")),
+      failedCheck("local", "lib-app", error),
+      ...skippedChecks("local", LOCAL_CHECKS),
     ];
   }
 
-  let reconciliation: Reconciliation;
+  let drift: Check;
+  let webpack: Check;
   try {
-    reconciliation = await reconcileProject(root, description);
+    const reconciliation = await reconcileProject(root, description);
+    drift = driftCheck(reconciliation.changes);
+    webpack = webpackCheck(reconciliation.webpack);
   } catch (error) {
-    return [
-      failedCheck("drift", "local", error),
-      await actionReferencesCheck(root, description.actionReferences),
-      await encryptionKeyCheck(root, description.after.encryptionKey),
-      skippedCheck("webpack", "local"),
-    ];
+    drift = failedCheck("local", "drift", error);
+    [webpack] = skippedChecks("local", ["webpack"]);
   }
 
   return [
-    driftCheck(reconciliation.changes),
-    ...(await projectChecks(root, {
-      description,
-      synced: false,
-      webpack: reconciliation.webpack,
-    })),
+    drift,
+    await actionReferencesCheck(root, description.actionReferences),
+    await encryptionKeyCheck(root, description.after.encryptionKey),
+    webpack,
   ];
+}
+
+const NOT_INSTALLED = {
+  message: "The app is not installed.",
+  remediation: INSTALL_HINT,
+  status: "warn",
+} as const;
+const INSTALLED = { message: "The app is installed.", status: "pass" } as const;
+
+/** How the lifecycle check reports each status of the app's extension. */
+const LIFECYCLE: Record<
+  ExtensionStatus,
+  { message: string; remediation?: string; status: Check["status"] }
+> = {
+  ASSOCIATED: NOT_INSTALLED,
+  INSTALLED,
+  INSTALLING: {
+    message: "An installation is in progress.",
+    remediation: "Run `aio commerce app install status --follow`.",
+    status: "warn",
+  },
+  PARTIALLY_INSTALLED: {
+    message: "The last installation or uninstallation failed.",
+    remediation:
+      "Run `aio commerce app install` or `aio commerce app unassociate` to try again.",
+    status: "fail",
+  },
+  UNASSOCIATED: {
+    message: "The association was removed.",
+    remediation: ASSOCIATE_HINT,
+    status: "fail",
+  },
+  UNINSTALLED: NOT_INSTALLED,
+  UNINSTALLING: {
+    message: "An uninstallation is in progress.",
+    remediation: "Run `aio commerce app unassociate status --follow`.",
+    status: "warn",
+  },
+  UPGRADE_AVAILABLE: {
+    message: "The app is installed, and an upgrade is available.",
+    remediation:
+      "Run `aio commerce app upgrade preview`, then `aio commerce app upgrade`.",
+    status: "warn",
+  },
+  UPGRADE_FAILED: {
+    message: "The last upgrade failed.",
+    remediation: "Run `aio commerce app upgrade` to try again.",
+    status: "fail",
+  },
+  UPGRADE_SUCCEEDED: INSTALLED,
+  UPGRADING: {
+    message: "An upgrade is in progress.",
+    remediation: "Run `aio commerce app upgrade status --follow`.",
+    status: "warn",
+  },
+};
+
+function lifecycleCheck({ currentStatus, currentVersion }: Extension) {
+  if (!currentStatus) {
+    return check(
+      "live",
+      "lifecycle",
+      "warn",
+      "The Commerce App Management Service reports no status.",
+    );
+  }
+
+  const { message, remediation, status } = LIFECYCLE[currentStatus];
+  return check(
+    "live",
+    "lifecycle",
+    status,
+    `${message} Version ${currentVersion}.`,
+    { remediation },
+  );
+}
+
+function associationCheck(association: Association, instance?: URL) {
+  const mismatch = instanceMismatch(association.instance, instance);
+
+  if (mismatch) {
+    return check("live", "association", "fail", mismatch.message, {
+      remediation: mismatch.hint,
+    });
+  }
+
+  const { baseUrl, env } = association.instance;
+  return check(
+    "live",
+    "association",
+    "pass",
+    `Associated with ${baseUrl} (${env}).`,
+  );
+}
+
+/**
+ * The live checks of `aio commerce app doctor`, in order: a workspace is selected, aio is logged
+ * in, the workspace is associated, with `instance` when given, and the app is installed. A check
+ * that fails skips the ones after it, but a mismatched `instance` still reads the lifecycle.
+ * Never throws.
+ *
+ * @param instance - The instance that `--instance` names, which the association must match.
+ */
+export async function liveChecks(instance?: URL) {
+  const checks: Check[] = [];
+  let cams: LiveDiagnosis["cams"];
+  let step = "workspace";
+  let association: Association | null = null;
+  try {
+    const workspace = readWorkspace();
+    checks.push(
+      check(
+        "live",
+        "workspace",
+        "pass",
+        `Workspace ${workspace.workspaceName ?? workspace.workspaceId} of project ${workspace.projectId}.`,
+      ),
+    );
+
+    step = "login";
+    const getToken = createTokenReader();
+    await getToken();
+    checks.push(check("live", "login", "pass", "aio is logged in."));
+
+    step = "association";
+    association = await findAssociation(workspace, getToken);
+
+    if (association) {
+      checks.push(associationCheck(association, instance));
+      step = "lifecycle";
+      const extension = await association.client.getExtensionById({
+        extensionId: association.extensionId,
+      });
+      checks.push(lifecycleCheck(extension));
+      cams = { association, extension, kind: "associated" };
+    } else {
+      checks.push(
+        check("live", "association", "fail", NOT_ASSOCIATED_MESSAGE, {
+          remediation: ASSOCIATE_HINT,
+        }),
+      );
+      cams = { kind: "not-associated" };
+    }
+  } catch (error) {
+    checks.push(failedCheck("live", step, error, association?.instance.env));
+    cams = { error, kind: "unreadable" };
+  }
+
+  return {
+    cams,
+    checks: [
+      ...checks,
+      ...skippedChecks("live", LIVE_CHECKS.slice(checks.length)),
+    ],
+  };
 }

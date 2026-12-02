@@ -13,10 +13,10 @@
 import { withTempFiles } from "@aio-commerce-sdk/scripting-utils/filesystem";
 import { describe, expect, test } from "vitest";
 
-import { projectChecks } from "#diagnostics/checks";
+import { problemsAfterSync } from "#diagnostics/checks";
 import { EMPTY_DESCRIPTION } from "#test/fixtures/lib-app";
 
-describe(projectChecks, () => {
+describe(problemsAfterSync, () => {
   test("fails when a referenced runtime action doesn't work", async () => {
     await withTempFiles(
       {
@@ -48,38 +48,34 @@ describe(projectChecks, () => {
         ].join("\n"),
       },
       async (projectDir) => {
-        const [references] = await projectChecks(projectDir, {
-          description: {
-            ...EMPTY_DESCRIPTION,
-            actionReferences: [
-              {
-                action: "my-pkg/missing",
-                configPath: "eventing.commerce.0.events.0.runtimeActions.0",
-                extensionPointId: "commerce/extensibility/1",
-                web: false,
-              },
-              {
-                action: "my-pkg/no-file",
-                configPath: "eventing.commerce.0.events.1.runtimeActions.0",
-                extensionPointId: "commerce/extensibility/1",
-                web: false,
-              },
-              {
-                action: "my-pkg/not-web",
-                configPath: "webhooks.0.runtimeAction",
-                extensionPointId: "commerce/extensibility/1",
-                web: true,
-              },
-              {
-                action: "my-pkg/works",
-                configPath: "webhooks.1.runtimeAction",
-                extensionPointId: "commerce/extensibility/1",
-                web: true,
-              },
-            ],
-          },
-          synced: false,
-          webpack: { status: "not-needed" },
+        const [references] = await problemsAfterSync(projectDir, {
+          ...EMPTY_DESCRIPTION,
+          actionReferences: [
+            {
+              action: "my-pkg/missing",
+              configPath: "eventing.commerce.0.events.0.runtimeActions.0",
+              extensionPointId: "commerce/extensibility/1",
+              web: false,
+            },
+            {
+              action: "my-pkg/no-file",
+              configPath: "eventing.commerce.0.events.1.runtimeActions.0",
+              extensionPointId: "commerce/extensibility/1",
+              web: false,
+            },
+            {
+              action: "my-pkg/not-web",
+              configPath: "webhooks.0.runtimeAction",
+              extensionPointId: "commerce/extensibility/1",
+              web: true,
+            },
+            {
+              action: "my-pkg/works",
+              configPath: "webhooks.1.runtimeAction",
+              extensionPointId: "commerce/extensibility/1",
+              web: true,
+            },
+          ],
         });
 
         expect(references?.status).toBe("fail");

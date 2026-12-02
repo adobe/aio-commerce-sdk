@@ -16,11 +16,7 @@ import { parseOrThrow } from "@aio-commerce-sdk/common-utils/valibot";
 import { readOptionalFile } from "@aio-commerce-sdk/scripting-utils/filesystem/helpers";
 import { format, getFileInfo, resolveConfig } from "prettier";
 import * as v from "valibot";
-import { parse as parseYaml } from "yaml";
 
-import type { FileChange } from "#sync/files";
-
-const YAML_FILE = /\.ya?ml$/u;
 const DependenciesSchema = v.optional(v.record(v.string(), v.string()), {});
 
 /** The fields of a `package.json` that the plugin reads. */
@@ -60,26 +56,4 @@ export async function formatNewFile(path: string, content: string) {
     ...(await resolveConfig(path)),
     filepath: path,
   });
-}
-
-/** What a file's content means: its parsed value for JSON and YAML, its text for anything else. */
-function meaning(path: string, content: string) {
-  if (path.endsWith(".json")) {
-    return JSON.stringify(JSON.parse(content));
-  }
-
-  return YAML_FILE.test(path) ? JSON.stringify(parseYaml(content)) : content;
-}
-
-/** Whether a change alters the file's meaning: its parsed value for JSON and YAML, its text for anything else. */
-export function changesMeaning({ after, before, path }: FileChange) {
-  if (before === undefined || after === undefined) {
-    return before !== after;
-  }
-
-  try {
-    return meaning(path, before) !== meaning(path, after);
-  } catch {
-    return before !== after;
-  }
 }

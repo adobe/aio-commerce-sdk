@@ -275,8 +275,7 @@ function reportChanges(
  * @param root - The project root.
  * @param options.scope - The extension point a hook runs for. See {@link reconcileProject}.
  * @param options.log - Where it prints each step for people.
- * @returns The changed files, the project's description, and how the webpack build compiles
- * TypeScript actions.
+ * @returns The changed files and the project's description.
  */
 export async function syncProject(
   root: string,
@@ -311,9 +310,5 @@ export async function syncProject(
     log.success(`Added a new ${value(ENCRYPTION_KEY_ENV_VAR)} to .env`);
   }
 
-  return {
-    changes: reconciliation.changes,
-    description,
-    webpack: reconciliation.webpack,
-  };
+  return { changes: reconciliation.changes, description };
 }

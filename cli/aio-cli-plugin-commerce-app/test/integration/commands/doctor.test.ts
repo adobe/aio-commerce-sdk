@@ -22,6 +22,7 @@ import {
   serveAssociation,
   serveNoAssociation,
   setupCamsTest,
+  stubAioConfigEnv,
 } from "#test/fixtures/cams";
 import { linkPackage } from "#test/fixtures/lib-app";
 import { useFakePackageManager } from "#test/fixtures/package-manager";
@@ -76,23 +77,49 @@ describe("aio commerce app doctor", () => {
     },
   );
 
-  test("exits with 1 and skips the later checks when the workspace has no association", async () => {
-    serveNoAssociation();
+  test.each([
+    {
+      arrange: serveNoAssociation,
+      case: "the workspace has no association",
+      remediation: "aio commerce app associate",
+      statuses: [
+        "workspace: pass",
+        "login: pass",
+        "association: fail",
+        "lifecycle: skip",
+      ],
+    },
+    {
+      arrange: () =>
+        stubAioConfigEnv({
+          AIO_PROJECT_ID: undefined,
+          AIO_PROJECT_ORG_IMS__ORG__ID: undefined,
+          AIO_PROJECT_WORKSPACE_ID: undefined,
+          AIO_PROJECT_WORKSPACE_NAME: undefined,
+        }),
+      case: "no workspace is selected",
+      remediation: "aio app use",
+      statuses: [
+        "workspace: fail",
+        "login: skip",
+        "association: skip",
+        "lifecycle: skip",
+      ],
+    },
+  ])(
+    "exits with 1 and skips the later checks when $case",
+    async ({ arrange, remediation, statuses: expected }) => {
+      arrange();
 
-    const { exitCode, json } = await doctor();
+      const { exitCode, json } = await doctor();
 
-    expect(exitCode).toBe(1);
-    expect(statuses(json)).toEqual([
-      "workspace: pass",
-      "login: pass",
-      "association: fail",
-      "lifecycle: skip",
-    ]);
-    expect(liveChecks(json)[2]).toHaveProperty(
-      "remediation",
-      expect.stringContaining("aio commerce app associate"),
-    );
-  });
+      expect(exitCode).toBe(1);
+      expect(statuses(json)).toEqual(expected);
+      expect(
+        liveChecks(json).find(({ status }) => status === "fail"),
+      ).toHaveProperty("remediation", expect.stringContaining(remediation));
+    },
+  );
 
   test("fails the association check when --instance names another instance", async () => {
     serveAssociation();

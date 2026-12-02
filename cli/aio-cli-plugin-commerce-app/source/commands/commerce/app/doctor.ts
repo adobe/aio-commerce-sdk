@@ -15,8 +15,7 @@ import { Flags } from "@oclif/core";
 import { associatedInstanceFlag } from "#aio/instance";
 import { BaseCommand } from "#base/command";
 import { ExitCode } from "#base/error";
-import { localChecks, reportChecks } from "#diagnostics/checks";
-import { diagnoseLive } from "#diagnostics/live-checks";
+import { liveChecks, localChecks, reportChecks } from "#diagnostics/checks";
 
 import type { Check } from "#diagnostics/checks";
 
@@ -40,7 +39,7 @@ export default class Doctor extends BaseCommand<typeof Doctor> {
     const checks: Check[] = await localChecks(this.projectRoot);
 
     if (!this.flags.local) {
-      const live = await diagnoseLive(this.flags.instance);
+      const live = await liveChecks(this.flags.instance);
       checks.push(...live.checks);
     }
 

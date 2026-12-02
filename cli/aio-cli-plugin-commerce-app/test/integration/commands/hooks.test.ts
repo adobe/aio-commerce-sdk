@@ -33,7 +33,6 @@ import { linkPackage } from "#test/fixtures/lib-app";
 import { useFakePackageManager } from "#test/fixtures/package-manager";
 import {
   expectProjectFiles,
-  PASSWORD_FIELD_CONFIG,
   readProjectFile,
   withProject,
   writeProjectFiles,
@@ -127,18 +126,69 @@ describe("aio commerce app hooks pre-app-build", () => {
     );
   });
 
-  test("exits with 1 when a check that sync can't fix fails", async () => {
-    vi.stubEnv("AIO_COMMERCE_CONFIG_ENCRYPTION_KEY", "not-a-key");
+  test("exits with 1 when app.commerce.config references a runtime action that doesn't exist", async () => {
+    await withProject(
+      {
+        "app.commerce.config.ts": [
+          'import { defineConfig } from "@adobe/aio-commerce-lib-app/config";',
+          "",
+          "export default defineConfig({",
+          "  eventing: {",
+          "    commerce: [",
+          "      {",
+          "        events: [",
+          "          {",
+          '            description: "A customer logged in",',
+          '            fields: [{ name: "id" }],',
+          '            label: "Customer login",',
+          '            name: "observer.customer_login",',
+          '            runtimeActions: ["my-pkg/missing"],',
+          "          },",
+          "        ],",
+          '        provider: { description: "Events of the app", label: "Provider" },',
+          "      },",
+          "    ],",
+          "  },",
+          "  metadata: {",
+          '    description: "An app.",',
+          '    displayName: "My App",',
+          '    id: "my-app",',
+          '    version: "1.0.0",',
+          "  },",
+          "});",
+          "",
+        ].join("\n"),
+      },
+      async () => {
+        const { exitCode, stdout } = await runCommand(PreAppBuild, [
+          "--extension",
+          "commerce/extensibility/1",
+        ]);
 
-    await withProject(PASSWORD_FIELD_CONFIG, async () => {
-      const { exitCode, stderr } = await runCommand(PreAppBuild, [
-        "--extension",
-        "commerce/extensibility/1",
-      ]);
+        expect(exitCode).toBe(1);
+        expect(stdout).toContain(
+          "eventing.commerce.0.events.0.runtimeActions.0",
+        );
+      },
+    );
+  });
 
-      expect(exitCode).toBe(1);
-      expect(stderr).toContain("AIO_COMMERCE_CONFIG_ENCRYPTION_KEY");
-    });
+  test("prints the TypeScript webpack rule once when the webpack config has none", async () => {
+    await withProject(
+      {
+        "webpack-config.cjs":
+          "module.exports = (env) => ({ mode: env.mode });\n",
+      },
+      async () => {
+        const { exitCode, stdout } = await runCommand(PreAppBuild, [
+          "--extension",
+          "commerce/extensibility/1",
+        ]);
+
+        expect(exitCode).toBe(0);
+        expect(stdout.match(/loader: "ts-loader"/gu)).toHaveLength(1);
+      },
+    );
   });
 
   test("copies the workspace's OAuth Server-to-Server credential to the legacy variables for commerce/extensibility/1", async () => {
