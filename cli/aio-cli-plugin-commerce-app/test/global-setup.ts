@@ -10,11 +10,13 @@
  * governing permissions and limitations under the License.
  */
 
-import { spawn } from "node:child_process";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { getPackageInfo } from "local-pkg";
+
+import { run } from "#process";
 import { LIB_APP } from "#project/lib-app";
 import { packedPackages, startRegistry } from "#test/fixtures/registry";
 
@@ -31,49 +33,51 @@ declare module "vitest" {
   }
 }
 
-function npmInstall(cwd: string, env: Record<string, string>) {
-  return new Promise<void>((resolve, reject) => {
-    const npm = spawn("npm", ["install", "--ignore-scripts"], {
-      cwd,
-      env: { ...process.env, ...env },
-      stdio: ["ignore", "ignore", "inherit"],
-    });
-
-    npm.once("error", reject);
-    npm.once("exit", (code) =>
-      code === 0
-        ? resolve()
-        : reject(new Error(`npm install exited with ${code}.`)),
-    );
-  });
-}
-
-/** Installs the packed lib-app once for the whole run, with npm from a local registry. */
+/**
+ * Installs the packed lib-app, at the version of the repository's lib-app, once for the whole run,
+ * with npm from a local registry.
+ *
+ * @throws If `.local-testing/` has no tarball of that version.
+ */
 export default async function setup(project: TestProject) {
-  const { libApp, packages } = await packedPackages();
+  const packages = await packedPackages();
+  const version = (await getPackageInfo(LIB_APP))?.version;
+  const libApp = packages.find(
+    ({ manifest }) => manifest.name === LIB_APP && manifest.version === version,
+  );
+
+  if (!libApp) {
+    throw new Error(
+      `.local-testing/ has no ${LIB_APP} ${version} tarball. Run \`pnpm turbo run build pack\` at the repository root.`,
+    );
+  }
 
   const dir = await mkdtemp(join(tmpdir(), "aio-commerce-lib-app-"));
   await writeFile(
     join(dir, "package.json"),
     JSON.stringify({
-      dependencies: { [LIB_APP]: libApp.version },
+      dependencies: { [LIB_APP]: libApp.manifest.version },
       private: true,
     }),
   );
 
   const registry = await startRegistry(packages);
+  // `run` gives npm this process's environment.
+  const { env } = process;
+  process.env = { ...env, ...registry.env };
 
   try {
-    await npmInstall(dir, registry.env);
+    await run("npm", ["install", "--ignore-scripts"], dir);
   } catch (error) {
     await rm(dir, { force: true, recursive: true });
     throw error;
   } finally {
+    process.env = env;
     await registry.close();
   }
 
   project.provide("installDir", join(dir, "node_modules"));
-  project.provide("libAppVersion", libApp.version);
+  project.provide("libAppVersion", libApp.manifest.version);
 
   return async () => {
     await rm(dir, { force: true, recursive: true });

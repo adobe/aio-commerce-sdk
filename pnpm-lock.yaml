@@ -414,21 +414,6 @@ importers:
       '@aio-commerce-sdk/scripts':
         specifier: workspace:*
         version: link:../../scripts
-      '@changesets/assemble-release-plan':
-        specifier: ^7.1.0
-        version: 7.1.0
-      '@changesets/config':
-        specifier: ^4.1.0
-        version: 4.1.0
-      '@changesets/pre':
-        specifier: ^3.0.1
-        version: 3.0.1
-      '@changesets/read':
-        specifier: ^1.1.0
-        version: 1.1.0
-      '@manypkg/get-packages':
-        specifier: ^3.1.0
-        version: 3.1.0
       '@types/semver':
         specifier: ^7.8.0
         version: 7.8.0

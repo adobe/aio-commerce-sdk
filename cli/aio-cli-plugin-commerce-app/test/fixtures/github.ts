@@ -12,12 +12,13 @@
 
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 
 import { packTar } from "modern-tar";
 import { HttpResponse, http } from "msw";
 
-const TEMPLATES_DIR = new URL("templates/", import.meta.url).pathname;
+const TEMPLATES_DIR = fileURLToPath(new URL("templates/", import.meta.url));
 
 /** The URL the plugin reads the template catalog from. */
 export const CATALOG_URL =
@@ -27,30 +28,32 @@ export const CATALOG_URL =
 export const ESCAPED_FILE = "aio-commerce-template-escaped.txt";
 
 /** Entries a tarball can hold that must not be written: a path out of the folder, an absolute path and a symlink. */
-const UNSAFE_ENTRIES = (prefix: string) => [
-  {
-    body: "escaped",
-    header: {
-      name: `${prefix}/apps/payment-method/../../../${ESCAPED_FILE}`,
-      size: 7,
+function entriesOutside(prefix: string) {
+  return [
+    {
+      body: "escaped",
+      header: {
+        name: `${prefix}/apps/payment-method/../../../${ESCAPED_FILE}`,
+        size: 7,
+      },
     },
-  },
-  {
-    body: "escaped",
-    header: {
-      name: `${prefix}/apps/payment-method//tmp/${ESCAPED_FILE}`,
-      size: 7,
+    {
+      body: "escaped",
+      header: {
+        name: `${prefix}/apps/payment-method//tmp/${ESCAPED_FILE}`,
+        size: 7,
+      },
     },
-  },
-  {
-    header: {
-      linkname: `../../../${ESCAPED_FILE}`,
-      name: `${prefix}/apps/payment-method/link.txt`,
-      size: 0,
-      type: "symlink" as const,
+    {
+      header: {
+        linkname: `../../../${ESCAPED_FILE}`,
+        name: `${prefix}/apps/payment-method/link.txt`,
+        size: 0,
+        type: "symlink" as const,
+      },
     },
-  },
-];
+  ];
+}
 
 /** Serves the test catalog, `templates/catalog.json`, as the catalog on GitHub. */
 export async function serveCatalog() {
@@ -63,8 +66,14 @@ export async function serveCatalog() {
 /**
  * Serves the archive of `repository` at `ref`, as GitHub builds it: every file of
  * `templates/repository` under a folder named after the repository and the ref.
+ *
+ * @param options.unsafeEntries - Whether the archive also holds entries that point outside the
+ * template's folder.
  */
-export async function serveRepository(repository: string, ref = "HEAD") {
+export async function serveRepository(
+  repository: string,
+  { ref = "HEAD", unsafeEntries = false } = {},
+) {
   const root = join(TEMPLATES_DIR, "repository");
   const paths = await readdir(root, { recursive: true, withFileTypes: true });
   const prefix = `${repository.split("/")[1]}-${ref.replaceAll("/", "-")}`;
@@ -86,7 +95,9 @@ export async function serveRepository(repository: string, ref = "HEAD") {
   );
 
   const archive = gzipSync(
-    await packTar([...entries, ...UNSAFE_ENTRIES(prefix)]),
+    await packTar(
+      unsafeEntries ? [...entries, ...entriesOutside(prefix)] : entries,
+    ),
   );
   return http.get(
     `https://codeload.github.com/${repository}/tar.gz/${ref}`,

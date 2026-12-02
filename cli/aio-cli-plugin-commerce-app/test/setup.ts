@@ -12,13 +12,19 @@
 
 // @ts-expect-error - The library doesn't export types.
 import aioConfig from "@adobe/aio-lib-core-config";
-import { afterEach } from "vitest";
+import { afterEach, beforeEach, vi } from "vitest";
 
 const { env } = process;
 
+// DEBUG turns on the diagnostics of every command, so no test inherits it from the shell.
+beforeEach(() => {
+  vi.stubEnv("DEBUG", undefined);
+});
+
 // Commands reload aio's config in the project, which copies the project's `.env` into a new
-// `process.env` object that `vi.stubEnv` doesn't reach. Put the original object back, and reload
-// aio's config outside any project so it forgets the variables it copied.
+// `process.env` object that `vi.stubEnv` doesn't reach. Put the original object back, where
+// `unstubEnvs` undoes the stubs before the next test, and reload aio's config outside any project
+// so it forgets the variables it copied.
 afterEach(() => {
   process.env = env;
   aioConfig.reload();

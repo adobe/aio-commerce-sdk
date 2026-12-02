@@ -19,16 +19,7 @@ import {
 } from "@aio-commerce-sdk/scripting-utils/filesystem";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
-import {
-  afterAll,
-  afterEach,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  test,
-  vi,
-} from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
 
 import Init from "#commands/commerce/app/init";
 import {
@@ -37,100 +28,81 @@ import {
   serveCatalog,
   serveRepository,
 } from "#test/fixtures/github";
-import { linkPackage } from "#test/fixtures/lib-app";
-import {
-  packageManagerRuns,
-  useFakePackageManager,
-} from "#test/fixtures/package-manager";
+import { useFakePackageManager } from "#test/fixtures/package-manager";
 import {
   APP_PROJECT,
   readFileTree,
   readProjectFile,
+  withProject,
 } from "#test/fixtures/project";
 import { runCommand } from "#test/fixtures/run-command";
 
-useFakePackageManager({ install: true });
+const packageManager = useFakePackageManager({ install: true });
 
 const REPOSITORY = "adobe/commerce-checkout-starter-kit";
 
 const github = setupServer();
 
-function initIn(
-  files: Record<string, string>,
-  argv: string[],
-  check: (
-    projectDir: string,
-    result: Awaited<ReturnType<typeof runCommand>>,
-  ) => Promise<void> | void,
-) {
-  return withTempFiles(files, async (projectDir) => {
-    const result = await withChdir(projectDir, () => runCommand(Init, argv));
-    await check(projectDir, result);
-  });
-}
-
 describe("aio commerce app init --template", () => {
   beforeAll(() => github.listen({ onUnhandledFrame: "error" }));
 
-  beforeEach(() => {
-    vi.stubEnv("DEBUG", undefined);
-  });
-
   afterEach(() => {
     github.resetHandlers();
-    vi.unstubAllEnvs();
   });
 
   afterAll(() => github.close());
 
   test("copies the template's folder without the entries that point outside it and finishes the init", async () => {
-    github.use(await serveCatalog(), await serveRepository(REPOSITORY));
-
-    await initIn(
-      {},
-      ["--template", "remote-only", "--name", "My App"],
-      async (projectDir, { exitCode }) => {
-        expect(exitCode).toBe(0);
-        const paths = Object.keys(await readFileTree(projectDir));
-        expect(paths).toEqual(
-          expect.arrayContaining([
-            ".env",
-            "app.commerce.config.ts",
-            "app.config.yaml",
-            "package-lock.json",
-            "package.json",
-            "src/validate-payment.js",
-          ]),
-        );
-        expect(paths.filter((path) => path.includes(ESCAPED_FILE))).toEqual([]);
-        expect(existsSync(join(projectDir, "../../..", ESCAPED_FILE))).toBe(
-          false,
-        );
-      },
+    github.use(
+      await serveCatalog(),
+      await serveRepository(REPOSITORY, { unsafeEntries: true }),
     );
+
+    await withTempFiles({}, async (projectDir) => {
+      const { exitCode } = await withChdir(projectDir, () =>
+        runCommand(Init, ["--template", "remote-only", "--name", "My App"]),
+      );
+
+      expect(exitCode).toBe(0);
+      const paths = Object.keys(await readFileTree(projectDir));
+      expect(paths).toEqual(
+        expect.arrayContaining([
+          ".env",
+          "app.commerce.config.ts",
+          "app.config.yaml",
+          "package-lock.json",
+          "package.json",
+          "src/validate-payment.js",
+        ]),
+      );
+      expect(paths.filter((path) => path.includes(ESCAPED_FILE))).toEqual([]);
+      expect(existsSync(join(projectDir, "../../..", ESCAPED_FILE))).toBe(
+        false,
+      );
+    });
   });
 
   test("names the app in the template's config and package.json", async () => {
     github.use(await serveCatalog(), await serveRepository(REPOSITORY));
 
-    await initIn(
-      {},
-      ["--template", "remote-only", "--name", "My App"],
-      async (projectDir) => {
-        const files = await readFileTree(projectDir);
-        const config = files["app.commerce.config.ts"];
+    await withTempFiles({}, async (projectDir) => {
+      await withChdir(projectDir, () =>
+        runCommand(Init, ["--template", "remote-only", "--name", "My App"]),
+      );
 
-        expect(config).toContain('displayName: "My App",');
-        expect(config).toContain('id: "my-app",');
-        expect(config).toContain(
-          'description: "Validates payments at checkout.",',
-        );
-        expect(config.endsWith("});\n")).toBe(true);
-        expect(JSON.parse(files["package.json"])).toMatchObject({
-          name: "my-app",
-        });
-      },
-    );
+      const files = await readFileTree(projectDir);
+      const config = files["app.commerce.config.ts"];
+
+      expect(config).toContain('displayName: "My App",');
+      expect(config).toContain('id: "my-app",');
+      expect(config).toContain(
+        'description: "Validates payments at checkout.",',
+      );
+      expect(config.endsWith("});\n")).toBe(true);
+      expect(JSON.parse(files["package.json"])).toMatchObject({
+        name: "my-app",
+      });
+    });
   });
 
   test("uses the catalog shipped with the plugin when GitHub doesn't serve one", async () => {
@@ -139,48 +111,48 @@ describe("aio commerce app init --template", () => {
       await serveRepository(REPOSITORY),
     );
 
-    await initIn(
-      {},
-      ["--template", "payment-method", "--name", "My App"],
-      async (projectDir, { exitCode }) => {
-        expect(exitCode).toBe(0);
-        await expect(
-          readProjectFile(projectDir, "src/validate-payment.js"),
-        ).resolves.toContain("export function main()");
-      },
-    );
+    await withTempFiles({}, async (projectDir) => {
+      const { exitCode } = await withChdir(projectDir, () =>
+        runCommand(Init, ["--template", "payment-method", "--name", "My App"]),
+      );
+
+      expect(exitCode).toBe(0);
+      await expect(
+        readProjectFile(projectDir, "src/validate-payment.js"),
+      ).resolves.toContain("export function main()");
+    });
   });
 
   test("exits with 1 and writes nothing when a file of the template exists", async () => {
     github.use(await serveCatalog(), await serveRepository(REPOSITORY));
 
-    await initIn(
-      { "package.json": "{}\n" },
-      ["--template", "remote-only", "--name", "My App"],
-      async (projectDir, { exitCode, stderr }) => {
-        expect(exitCode).toBe(1);
-        expect(stderr).toContain("package.json");
-        await expect(
-          readProjectFile(projectDir, "app.commerce.config.ts"),
-        ).resolves.toBeUndefined();
-        await expect(packageManagerRuns()).resolves.toEqual([]);
-      },
-    );
+    await withTempFiles({ "package.json": "{}\n" }, async (projectDir) => {
+      const { exitCode, stderr } = await withChdir(projectDir, () =>
+        runCommand(Init, ["--template", "remote-only", "--name", "My App"]),
+      );
+
+      expect(exitCode).toBe(1);
+      expect(stderr).toContain("package.json");
+      await expect(
+        readProjectFile(projectDir, "app.commerce.config.ts"),
+      ).resolves.toBeUndefined();
+      await expect(packageManager.runs()).resolves.toEqual([]);
+    });
   });
 
   test("exits with 3 when the repository has no folder for the template", async () => {
     github.use(await serveCatalog(), await serveRepository(REPOSITORY));
 
-    await initIn(
-      {},
-      ["--template", "missing", "--name", "My App"],
-      (_projectDir, { exitCode, stderr }) => {
-        expect(exitCode).toBe(3);
-        expect(stderr).toContain(
-          "https://github.com/adobe/commerce-checkout-starter-kit/tree/HEAD/apps/missing",
-        );
-      },
-    );
+    await withTempFiles({}, async (projectDir) => {
+      const { exitCode, stderr } = await withChdir(projectDir, () =>
+        runCommand(Init, ["--template", "missing", "--name", "My App"]),
+      );
+
+      expect(exitCode).toBe(3);
+      expect(stderr).toContain(
+        "https://github.com/adobe/commerce-checkout-starter-kit/tree/HEAD/apps/missing",
+      );
+    });
   });
 
   test("exits with 1 when the template can't be downloaded", async () => {
@@ -192,113 +164,117 @@ describe("aio commerce app init --template", () => {
       ),
     );
 
-    await initIn(
-      {},
-      ["--template", "remote-only", "--name", "My App"],
-      (_projectDir, { exitCode, stderr }) => {
-        expect(exitCode).toBe(1);
-        expect(stderr).toContain(
-          "https://github.com/adobe/commerce-checkout-starter-kit",
-        );
-      },
-    );
+    await withTempFiles({}, async (projectDir) => {
+      const { exitCode, stderr } = await withChdir(projectDir, () =>
+        runCommand(Init, ["--template", "remote-only", "--name", "My App"]),
+      );
+
+      expect(exitCode).toBe(1);
+      expect(stderr).toContain(
+        "https://github.com/adobe/commerce-checkout-starter-kit",
+      );
+    });
   });
 
   test("exits with 3 when no template has the name", async () => {
     github.use(await serveCatalog());
 
-    await initIn(
-      {},
-      ["--template", "unknown", "--name", "My App"],
-      (_projectDir, { exitCode, stderr }) => {
-        expect(exitCode).toBe(3);
-        for (const fact of [
-          "unknown",
-          "remote-only",
-          "missing",
-          "outdated",
-          "github:<owner>/<repo>/<path>",
-        ]) {
-          expect(stderr).toContain(fact);
-        }
-      },
-    );
+    await withTempFiles({}, async (projectDir) => {
+      const { exitCode, stderr } = await withChdir(projectDir, () =>
+        runCommand(Init, ["--template", "unknown", "--name", "My App"]),
+      );
+
+      expect(exitCode).toBe(3);
+      for (const fact of [
+        "unknown",
+        "remote-only",
+        "missing",
+        "outdated",
+        "github:<owner>/<repo>/<path>",
+      ]) {
+        expect(stderr).toContain(fact);
+      }
+    });
   });
 
   test("downloads a template of the catalog at the ref after #", async () => {
     github.use(
       await serveCatalog(),
-      await serveRepository(REPOSITORY, "feature/new-step"),
+      await serveRepository(REPOSITORY, { ref: "feature/new-step" }),
     );
 
-    await initIn(
-      {},
-      ["--template", "remote-only#feature/new-step", "--name", "My App"],
-      async (projectDir, { exitCode }) => {
-        expect(exitCode).toBe(0);
-        await expect(
-          readProjectFile(projectDir, "src/validate-payment.js"),
-        ).resolves.toContain("export function main()");
-      },
-    );
+    await withTempFiles({}, async (projectDir) => {
+      const { exitCode } = await withChdir(projectDir, () =>
+        runCommand(Init, [
+          "--template",
+          "remote-only#feature/new-step",
+          "--name",
+          "My App",
+        ]),
+      );
+
+      expect(exitCode).toBe(0);
+      await expect(
+        readProjectFile(projectDir, "src/validate-payment.js"),
+      ).resolves.toContain("export function main()");
+    });
   });
 
   test("downloads a folder of any GitHub repository after github:, without reading the catalog", async () => {
-    github.use(await serveRepository("my-org/my-fork", "v1.2.0"));
+    github.use(await serveRepository("my-org/my-fork", { ref: "v1.2.0" }));
 
-    await initIn(
-      {},
-      [
-        "--template",
-        "github:my-org/my-fork/apps/payment-method#v1.2.0",
-        "--name",
-        "My App",
-      ],
-      async (projectDir, { exitCode }) => {
-        expect(exitCode).toBe(0);
-        await expect(
-          readProjectFile(projectDir, "src/validate-payment.js"),
-        ).resolves.toContain("export function main()");
-      },
-    );
+    await withTempFiles({}, async (projectDir) => {
+      const { exitCode } = await withChdir(projectDir, () =>
+        runCommand(Init, [
+          "--template",
+          "github:my-org/my-fork/apps/payment-method#v1.2.0",
+          "--name",
+          "My App",
+        ]),
+      );
+
+      expect(exitCode).toBe(0);
+      await expect(
+        readProjectFile(projectDir, "src/validate-payment.js"),
+      ).resolves.toContain("export function main()");
+    });
   });
 
   test("exits with 2 before downloading when the name is missing and there is no terminal", async () => {
     github.use(await serveCatalog());
 
-    await initIn(
-      {},
-      ["--template", "remote-only"],
-      (_projectDir, { exitCode, stderr }) => {
-        expect(exitCode).toBe(2);
-        expect(stderr).toContain("--name");
-      },
-    );
+    await withTempFiles({}, async (projectDir) => {
+      const { exitCode, stderr } = await withChdir(projectDir, () =>
+        runCommand(Init, ["--template", "remote-only"]),
+      );
+
+      expect(exitCode).toBe(2);
+      expect(stderr).toContain("--name");
+    });
   });
 
   test("exits with 1 and writes nothing when the lock file of the template's package manager pins a lib-app the plugin can't read", async () => {
     github.use(await serveCatalog(), await serveRepository(REPOSITORY));
 
-    await initIn(
-      {},
-      ["--template", "outdated", "--name", "My App"],
-      async (projectDir, { exitCode, stderr }) => {
-        expect(exitCode).toBe(1);
-        expect(stderr).toContain("@adobe/aio-commerce-lib-app 2.0.0");
-        expect(stderr).toContain("2.3.0");
-        await expect(readFileTree(projectDir)).resolves.toEqual({});
-        await expect(packageManagerRuns()).resolves.toEqual([]);
-      },
-    );
+    await withTempFiles({}, async (projectDir) => {
+      const { exitCode, stderr } = await withChdir(projectDir, () =>
+        runCommand(Init, ["--template", "outdated", "--name", "My App"]),
+      );
+
+      expect(exitCode).toBe(1);
+      expect(stderr).toContain("@adobe/aio-commerce-lib-app 2.0.0");
+      expect(stderr).toContain("2.3.0");
+      await expect(readFileTree(projectDir)).resolves.toEqual({});
+      await expect(packageManager.runs()).resolves.toEqual([]);
+    });
   });
 
   test("exits with 1 before downloading in a folder of an app project", async () => {
     github.use(await serveCatalog());
 
-    await withTempFiles(
+    await withProject(
       { ...APP_PROJECT, "src/index.js": 'export const name = "app";\n' },
       async (projectDir) => {
-        linkPackage(projectDir);
         const { exitCode, stderr } = await withChdir(
           join(projectDir, "src"),
           () => runCommand(Init, ["--template", "remote-only", "--name", "A"]),
@@ -314,21 +290,19 @@ describe("aio commerce app init --template", () => {
   test("finishes a project from a template again without changing anything", async () => {
     github.use(await serveCatalog(), await serveRepository(REPOSITORY));
 
-    await initIn(
-      {},
-      ["--template", "remote-only", "--name", "My App"],
-      async (projectDir) => {
-        const files = await readFileTree(projectDir);
-        const runs = await packageManagerRuns();
+    await withTempFiles({}, async (projectDir) => {
+      await withChdir(projectDir, () =>
+        runCommand(Init, ["--template", "remote-only", "--name", "My App"]),
+      );
 
-        const { exitCode } = await withChdir(projectDir, () =>
-          runCommand(Init),
-        );
+      const files = await readFileTree(projectDir);
+      const runs = await packageManager.runs();
 
-        expect(exitCode).toBe(0);
-        await expect(readFileTree(projectDir)).resolves.toEqual(files);
-        await expect(packageManagerRuns()).resolves.toEqual(runs);
-      },
-    );
+      const { exitCode } = await withChdir(projectDir, () => runCommand(Init));
+
+      expect(exitCode).toBe(0);
+      await expect(readFileTree(projectDir)).resolves.toEqual(files);
+      await expect(packageManager.runs()).resolves.toEqual(runs);
+    });
   });
 });

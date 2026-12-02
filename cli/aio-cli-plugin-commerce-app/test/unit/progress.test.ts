@@ -10,12 +10,13 @@
  * governing permissions and limitations under the License.
  */
 
-import { Writable } from "node:stream";
 import { stripVTControlCharacters } from "node:util";
 
+import { CamsClientError } from "@aio-commerce-sdk/cams-client";
 import { describe, expect, test } from "vitest";
 
 import { createLineProgress, createLiveProgress } from "#cams/progress";
+import { collect } from "#test/fixtures/run-command";
 
 import type { RunStatus } from "@aio-commerce-sdk/cams-client";
 
@@ -63,22 +64,14 @@ function runWithSteps(eventsStatus: "in-progress" | "succeeded"): RunStatus {
 
 describe(createLiveProgress, () => {
   test("draws the title and one indented line per step, with the label or else the name", () => {
-    const written: string[] = [];
-    const stream = Object.assign(
-      new Writable({
-        write(chunk, _encoding, done) {
-          written.push(String(chunk));
-          done();
-        },
-      }),
-      { columns: 80 },
-    );
+    const output = collect();
 
-    createLiveProgress("install", stream).update(runWithSteps("succeeded"));
+    createLiveProgress(
+      "install",
+      Object.assign(output.stream, { columns: 80 }),
+    ).update(runWithSteps("succeeded"));
 
-    const [title, ...steps] = stripVTControlCharacters(written.join(""))
-      .split("\n")
-      .slice(0, 5);
+    const [title, ...steps] = output.read().split("\n").slice(0, 5);
 
     expect(title).toContain("run-1");
     expect(steps).toEqual([
@@ -108,5 +101,26 @@ describe(createLineProgress, () => {
       "webhooks: pending",
       "providers: succeeded",
     ]);
+  });
+
+  test.each([
+    [
+      new CamsClientError("Unavailable", { retryable: true, status: 503 }),
+      "CAMS answered with HTTP 503 (1/10), trying again.",
+    ],
+    [
+      new CamsClientError("No answer", { retryable: true }),
+      "CAMS did not answer (1/10), trying again.",
+    ],
+  ])("prints a line for each retry with its count (%s)", (error, line) => {
+    const lines: string[] = [];
+
+    createLineProgress("install", (printed) => lines.push(printed)).retry(
+      error,
+      1,
+      10,
+    );
+
+    expect(lines).toEqual([line]);
   });
 });

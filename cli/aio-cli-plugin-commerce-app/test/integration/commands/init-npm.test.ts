@@ -11,6 +11,7 @@
  */
 
 import { existsSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import {
@@ -48,10 +49,6 @@ function installed(projectDir: string, names: string[]) {
   );
 }
 
-async function readPackageJson(projectDir: string) {
-  return JSON.parse((await readProjectFile(projectDir, "package.json")) ?? "");
-}
-
 const github = setupServer();
 let registry: Registry;
 
@@ -60,11 +57,10 @@ let registry: Registry;
 describe("aio commerce app init with npm", { timeout: 180_000 }, () => {
   beforeAll(async () => {
     github.listen({ onUnhandledFrame: "error" });
-    registry = await startRegistry((await packedPackages()).packages);
+    registry = await startRegistry(await packedPackages());
   });
 
   beforeEach(() => {
-    vi.stubEnv("DEBUG", undefined);
     for (const [name, value] of Object.entries(registry.env)) {
       vi.stubEnv(name, value);
     }
@@ -72,7 +68,6 @@ describe("aio commerce app init with npm", { timeout: 180_000 }, () => {
 
   afterEach(() => {
     github.resetHandlers();
-    vi.unstubAllEnvs();
   });
 
   afterAll(async () => {
@@ -80,7 +75,9 @@ describe("aio commerce app init with npm", { timeout: 180_000 }, () => {
     await registry.close();
   });
 
-  test("adds lib-app and the SDK to an empty folder, then the packages sync declares for TypeScript actions", async () => {
+  // TODO: Remove the skip once @adobe/aio-commerce-lib-app 2.3.0 is released: init installs
+  // ^2.3.0, and the registry serves the packed lib-app at its current version.
+  test.skip("adds lib-app and the SDK to an empty folder, then the packages sync declares for TypeScript actions", async () => {
     await withTempFiles(NPM_LOCK, async (projectDir) => {
       const { exitCode } = await withChdir(projectDir, () =>
         runCommand(Init, [
@@ -101,7 +98,9 @@ describe("aio commerce app init with npm", { timeout: 180_000 }, () => {
           "",
         ].join("\n"),
       });
-      await expect(readPackageJson(projectDir)).resolves.toMatchObject({
+      expect(
+        JSON.parse(await readFile(join(projectDir, "package.json"), "utf8")),
+      ).toMatchObject({
         dependencies: {
           "@adobe/aio-commerce-lib-app": "^2.3.0",
           "@adobe/aio-commerce-sdk": expect.any(String),

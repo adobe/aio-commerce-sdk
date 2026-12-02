@@ -21,6 +21,7 @@ export default mergeConfig(
       env: { CI: "true" },
       globalSetup: ["./test/global-setup.ts"],
       setupFiles: ["./test/setup.ts"],
+      unstubEnvs: true,
     },
   }),
 );

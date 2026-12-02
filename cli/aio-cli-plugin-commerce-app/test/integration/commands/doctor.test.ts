@@ -17,42 +17,22 @@ import Doctor from "#commands/commerce/app/doctor";
 import Sync from "#commands/commerce/app/sync";
 import {
   extension,
-  projectDir,
   serve,
   serveAssociation,
   serveNoAssociation,
   setupCamsTest,
   stubAioConfigEnv,
 } from "#test/fixtures/cams";
-import { linkPackage } from "#test/fixtures/lib-app";
 import { useFakePackageManager } from "#test/fixtures/package-manager";
-import { runCommand } from "#test/fixtures/run-command";
+import { runCommand, runJson } from "#test/fixtures/run-command";
 
 useFakePackageManager();
 
 setupCamsTest();
 
-async function doctor(argv: string[] = []) {
-  const result = await runCommand(Doctor, ["--json", ...argv]);
-  return { ...result, json: JSON.parse(result.stdout) };
-}
-
-type Check = { name: string; scope: string; status: string };
-
-/** The checks that call the service. */
-function liveChecks(json: { checks: Check[] }) {
-  return json.checks.filter(({ scope }) => scope === "live");
-}
-
-/** The name and status of each check that calls the service. */
-function statuses(json: { checks: Check[] }) {
-  return liveChecks(json).map(({ name, status }) => `${name}: ${status}`);
-}
-
 describe("aio commerce app doctor", () => {
   // The local checks pass in a project that sync just wrote.
   beforeEach(async () => {
-    linkPackage(projectDir);
     await runCommand(Sync);
   });
 
@@ -63,16 +43,22 @@ describe("aio commerce app doctor", () => {
     "exits with 0 when no check fails ($currentStatus)",
     async ({ currentStatus, lifecycle }) => {
       serveAssociation();
-      serve("get", "", () => HttpResponse.json(extension(currentStatus)));
+      serve("get", "/v1/extensions/ext-1", () =>
+        HttpResponse.json(extension(currentStatus)),
+      );
 
-      const { exitCode, json } = await doctor();
+      const { exitCode, json } = await runJson(Doctor);
 
       expect(exitCode).toBe(0);
-      expect(statuses(json)).toEqual([
-        "workspace: pass",
-        "login: pass",
-        "association: pass",
-        `lifecycle: ${lifecycle}`,
+      expect(
+        json.checks.filter(
+          (check: { scope: string }) => check.scope === "live",
+        ),
+      ).toMatchObject([
+        { name: "workspace", status: "pass" },
+        { name: "login", status: "pass" },
+        { name: "association", status: "pass" },
+        { name: "lifecycle", status: lifecycle },
       ]);
     },
   );
@@ -81,12 +67,15 @@ describe("aio commerce app doctor", () => {
     {
       arrange: serveNoAssociation,
       case: "the workspace has no association",
-      remediation: "aio commerce app associate",
-      statuses: [
-        "workspace: pass",
-        "login: pass",
-        "association: fail",
-        "lifecycle: skip",
+      checks: [
+        { name: "workspace", status: "pass" },
+        { name: "login", status: "pass" },
+        {
+          name: "association",
+          remediation: expect.stringContaining("aio commerce app associate"),
+          status: "fail",
+        },
+        { name: "lifecycle", status: "skip" },
       ],
     },
     {
@@ -98,42 +87,51 @@ describe("aio commerce app doctor", () => {
           AIO_PROJECT_WORKSPACE_NAME: undefined,
         }),
       case: "no workspace is selected",
-      remediation: "aio app use",
-      statuses: [
-        "workspace: fail",
-        "login: skip",
-        "association: skip",
-        "lifecycle: skip",
+      checks: [
+        {
+          name: "workspace",
+          remediation: expect.stringContaining("aio app use"),
+          status: "fail",
+        },
+        { name: "login", status: "skip" },
+        { name: "association", status: "skip" },
+        { name: "lifecycle", status: "skip" },
       ],
     },
   ])(
     "exits with 1 and skips the later checks when $case",
-    async ({ arrange, remediation, statuses: expected }) => {
+    async ({ arrange, checks }) => {
       arrange();
 
-      const { exitCode, json } = await doctor();
+      const { exitCode, json } = await runJson(Doctor);
 
       expect(exitCode).toBe(1);
-      expect(statuses(json)).toEqual(expected);
       expect(
-        liveChecks(json).find(({ status }) => status === "fail"),
-      ).toHaveProperty("remediation", expect.stringContaining(remediation));
+        json.checks.filter(
+          (check: { scope: string }) => check.scope === "live",
+        ),
+      ).toMatchObject(checks);
     },
   );
 
   test("fails the association check when --instance names another instance", async () => {
     serveAssociation();
-    serve("get", "", () => HttpResponse.json(extension("INSTALLED")));
+    serve("get", "/v1/extensions/ext-1", () =>
+      HttpResponse.json(extension("INSTALLED")),
+    );
 
-    const { exitCode, json } = await doctor([
+    const { exitCode, json } = await runJson(Doctor, [
       "--instance",
       "https://other.example.com",
     ]);
 
     expect(exitCode).toBe(1);
-    expect(liveChecks(json)[2]).toMatchObject({
-      message: expect.stringContaining("https://other.example.com"),
-      status: "fail",
-    });
+    expect(json.checks).toContainEqual(
+      expect.objectContaining({
+        message: expect.stringContaining("https://other.example.com"),
+        name: "association",
+        status: "fail",
+      }),
+    );
   });
 });

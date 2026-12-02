@@ -17,7 +17,7 @@ import {
   withChdir,
   withTempFiles,
 } from "@aio-commerce-sdk/scripting-utils/filesystem";
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 
 import Doctor from "#commands/commerce/app/doctor";
 import Sync from "#commands/commerce/app/sync";
@@ -29,53 +29,43 @@ import {
   PASSWORD_FIELD_CONFIG,
   withProject,
 } from "#test/fixtures/project";
-import { runCommand } from "#test/fixtures/run-command";
+import { runCommand, runJson } from "#test/fixtures/run-command";
 
 useFakePackageManager();
-
-type Check = {
-  fixable: boolean;
-  message: string;
-  name: string;
-  remediation?: string;
-  status: string;
-};
-
-async function doctorLocal() {
-  const result = await runCommand(Doctor, ["--local", "--json"]);
-  const { checks } = JSON.parse(result.stdout) as { checks: Check[] };
-  return { checks, exitCode: result.exitCode };
-}
-
-function check(checks: Check[], name: string) {
-  return checks.find((item) => item.name === name);
-}
 
 describe("aio commerce app doctor --local", () => {
   beforeEach(() => {
     vi.stubEnv("AIO_COMMERCE_CONFIG_ENCRYPTION_KEY", undefined);
-    vi.stubEnv("DEBUG", undefined);
   });
 
-  afterEach(() => {
-    vi.unstubAllEnvs();
+  test("fails the drift check with the files sync would change", async () => {
+    await withProject({ ...APP_PROJECT, ...NPM_LOCK }, async () => {
+      const { exitCode, json } = await runJson(Doctor, ["--local"]);
+
+      expect(exitCode).toBe(1);
+      expect(json.checks).toContainEqual(
+        expect.objectContaining({
+          fixable: true,
+          message: expect.stringContaining(
+            "src/commerce-extensibility-1/ext.config.yaml",
+          ),
+          name: "drift",
+          status: "fail",
+        }),
+      );
+    });
   });
 
-  test("fails the drift check with the files sync would change, and passes it after a sync whatever the JSON formatting", async () => {
-    await withProject(NPM_LOCK, async (projectDir) => {
-      const before = await doctorLocal();
-      expect(before.exitCode).toBe(1);
-      expect(check(before.checks, "drift")).toMatchObject({
-        fixable: true,
-        message: expect.stringContaining(
-          "src/commerce-extensibility-1/ext.config.yaml",
-        ),
-        status: "fail",
-      });
-
+  test("names the sync command once in the human output", async () => {
+    await withProject({ ...APP_PROJECT, ...NPM_LOCK }, async () => {
       const { stdout } = await runCommand(Doctor, ["--local"]);
-      expect(stdout.split("aio commerce app sync")).toHaveLength(2);
 
+      expect(stdout.match(/aio commerce app sync/gu)).toHaveLength(1);
+    });
+  });
+
+  test("passes every check after a sync, whatever the JSON formatting of the generated files", async () => {
+    await withProject({ ...APP_PROJECT, ...NPM_LOCK }, async (projectDir) => {
       await runCommand(Sync);
       const manifest = join(
         projectDir,
@@ -85,49 +75,56 @@ describe("aio commerce app doctor --local", () => {
         manifest,
         JSON.stringify(JSON.parse(await readFile(manifest, "utf8"))),
       );
-      const after = await doctorLocal();
 
-      expect(after.exitCode).toBe(0);
-      expect(
-        after.checks.map(({ name, status }) => `${name}: ${status}`),
-      ).toEqual([
-        "drift: pass",
-        "action-references: pass",
-        "encryption-key: pass",
-        "webpack: pass",
+      const { exitCode, json } = await runJson(Doctor, ["--local"]);
+
+      expect(exitCode).toBe(0);
+      expect(json.checks).toMatchObject([
+        { name: "drift", status: "pass" },
+        { name: "action-references", status: "pass" },
+        { name: "encryption-key", status: "pass" },
+        { name: "webpack", status: "pass" },
       ]);
     });
   });
 
   test("fails when a config field is a password and the encryption key is missing", async () => {
-    await withProject(PASSWORD_FIELD_CONFIG, async () => {
-      const { checks } = await doctorLocal();
+    await withProject(
+      { ...APP_PROJECT, ...PASSWORD_FIELD_CONFIG },
+      async () => {
+        const { json } = await runJson(Doctor, ["--local"]);
 
-      expect(check(checks, "encryption-key")).toMatchObject({
-        fixable: true,
-        remediation: expect.stringContaining(
-          "aio commerce app config encryption setup",
-        ),
-        status: "fail",
-      });
-    });
+        expect(json.checks).toContainEqual(
+          expect.objectContaining({
+            fixable: true,
+            name: "encryption-key",
+            remediation: expect.stringContaining(
+              "aio commerce app config encryption setup",
+            ),
+            status: "fail",
+          }),
+        );
+      },
+    );
   });
 
   test("warns when the webpack config has no TypeScript rule that the plugin can find", async () => {
     await withProject(
       {
+        ...APP_PROJECT,
         "webpack-config.cjs":
           "module.exports = (env) => ({ mode: env.mode });\n",
       },
       async () => {
-        const { checks } = await doctorLocal();
+        const { json } = await runJson(Doctor, ["--local"]);
 
-        expect(check(checks, "webpack")).toMatchObject({
-          fixable: false,
-          status: "warn",
-        });
-        expect(check(checks, "webpack")?.remediation).toContain(
-          'loader: "ts-loader"',
+        expect(json.checks).toContainEqual(
+          expect.objectContaining({
+            fixable: false,
+            name: "webpack",
+            remediation: expect.stringContaining('loader: "ts-loader"'),
+            status: "warn",
+          }),
         );
       },
     );
@@ -135,18 +132,18 @@ describe("aio commerce app doctor --local", () => {
 
   test("fails the lib-app check and skips the others when the project's lib-app has no ./project entry point", async () => {
     await withTempFiles(APP_PROJECT, async (projectDir) => {
-      installLibAppWithoutProject(projectDir);
-      const { checks, exitCode } = await withChdir(projectDir, () =>
-        doctorLocal(),
+      await installLibAppWithoutProject(projectDir);
+      const { exitCode, json } = await withChdir(projectDir, () =>
+        runJson(Doctor, ["--local"]),
       );
 
       expect(exitCode).toBe(1);
-      expect(checks.map(({ name, status }) => `${name}: ${status}`)).toEqual([
-        "lib-app: fail",
-        "drift: skip",
-        "action-references: skip",
-        "encryption-key: skip",
-        "webpack: skip",
+      expect(json.checks).toMatchObject([
+        { name: "lib-app", status: "fail" },
+        { name: "drift", status: "skip" },
+        { name: "action-references", status: "skip" },
+        { name: "encryption-key", status: "skip" },
+        { name: "webpack", status: "skip" },
       ]);
     });
   });

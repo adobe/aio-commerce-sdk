@@ -16,24 +16,18 @@ import {
   withChdir,
   withTempFiles,
 } from "@aio-commerce-sdk/scripting-utils/filesystem";
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 
 import EncryptionDoctor from "#commands/commerce/app/config/encryption/doctor";
 import { FailingJsonCommand } from "#test/fixtures/failing-json-command";
-import { linkPackage } from "#test/fixtures/lib-app";
-import { APP_PROJECT } from "#test/fixtures/project";
-import { runCommand } from "#test/fixtures/run-command";
+import { APP_PROJECT, withProject } from "#test/fixtures/project";
+import { runCommand, runJson } from "#test/fixtures/run-command";
 
 const VALID_KEY = "0123456789abcdef".repeat(4);
 
 describe("BaseCommand", () => {
   beforeEach(() => {
     vi.stubEnv("AIO_COMMERCE_CONFIG_ENCRYPTION_KEY", VALID_KEY);
-    vi.stubEnv("DEBUG", undefined);
-  });
-
-  afterEach(() => {
-    vi.unstubAllEnvs();
   });
 
   test("exits with 2 on an unknown flag", async () => {
@@ -75,14 +69,11 @@ describe("BaseCommand", () => {
   ])(
     "prints only the error document on stdout with --json ($fail)",
     async ({ document, exitCode, fail }) => {
-      await withTempFiles(APP_PROJECT, async (projectDir) => {
-        linkPackage(projectDir);
-        const result = await withChdir(projectDir, () =>
-          runCommand(FailingJsonCommand, ["--json", `--fail=${fail}`]),
-        );
+      await withProject(APP_PROJECT, async () => {
+        const result = await runJson(FailingJsonCommand, [`--fail=${fail}`]);
 
         expect(result.exitCode).toBe(exitCode);
-        expect(JSON.parse(result.stdout)).toEqual(document);
+        expect(result.json).toEqual(document);
         expect(result.stderr).toBe("");
       });
     },
@@ -93,11 +84,11 @@ describe("BaseCommand", () => {
       { "src/index.js": 'export const name = "app";\n' },
       async (folder) => {
         const result = await withChdir(join(folder, "src"), () =>
-          runCommand(FailingJsonCommand, ["--json", "--fail=command-error"]),
+          runJson(FailingJsonCommand, ["--fail=command-error"]),
         );
 
         expect(result.exitCode).toBe(1);
-        expect(JSON.parse(result.stdout).error.code).toBe("not-in-project");
+        expect(result.json.error.code).toBe("not-in-project");
       },
     );
   });
@@ -111,11 +102,8 @@ describe("BaseCommand", () => {
     async ({ argv, debug, diagnostics }) => {
       vi.stubEnv("DEBUG", debug);
 
-      await withTempFiles(APP_PROJECT, async (projectDir) => {
-        linkPackage(projectDir);
-        const result = await withChdir(projectDir, () =>
-          runCommand(EncryptionDoctor, argv),
-        );
+      await withProject(APP_PROJECT, async () => {
+        const result = await runCommand(EncryptionDoctor, argv);
 
         expect(result.exitCode).toBe(0);
         expect(result.stdout).not.toContain("DEBUG");

@@ -32,7 +32,7 @@ setupCamsTest();
 const DELETE = "DELETE /v1/extensions/ext-1";
 
 function serveNewestStatus(status: ExtensionStatus, attemptId: string) {
-  serve("get", "", () =>
+  serve("get", "/v1/extensions/ext-1", () =>
     HttpResponse.json(
       extension(status, [
         { attemptId: "run-1", seq: 1, status: "UNINSTALLING" },
@@ -43,10 +43,10 @@ function serveNewestStatus(status: ExtensionStatus, attemptId: string) {
 }
 
 function serveUninstallRun(final: "failed" | "succeeded") {
-  serve("get", "/uninstallation/run-1", () =>
+  serve("get", "/v1/extensions/ext-1/uninstallation/run-1", () =>
     HttpResponse.json(run("run-1", "pending")),
   );
-  serve("post", "/uninstallation/run-1/sync", () =>
+  serve("post", "/v1/extensions/ext-1/uninstallation/run-1/sync", () =>
     HttpResponse.json(run("run-1", final)),
   );
 }
@@ -71,7 +71,7 @@ describe("aio commerce app watch", () => {
       serveAssociation();
       serveUninstallRun("succeeded");
       serveNewestStatus("UNINSTALLED", "run-1");
-      serve("delete", "", answer);
+      serve("delete", "/v1/extensions/ext-1", answer);
 
       const { exitCode } = await runCommand(Watch, ["uninstall", "run-1"]);
 

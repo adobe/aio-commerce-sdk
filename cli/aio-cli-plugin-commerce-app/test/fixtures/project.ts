@@ -10,19 +10,27 @@
  * governing permissions and limitations under the License.
  */
 
-import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
-import { dirname, join, relative } from "node:path";
-
+import { existsSync } from "node:fs";
 import {
-  withChdir,
-  withTempFiles,
-} from "@aio-commerce-sdk/scripting-utils/filesystem";
-import { expect } from "vitest";
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
 
-import { linkPackage } from "#test/fixtures/lib-app";
+import { withChdir } from "@aio-commerce-sdk/scripting-utils/filesystem";
+import { expect, inject } from "vitest";
+
+import { LIB_APP } from "#project/lib-app";
 
 /** The `test/fixtures` folder. */
-export const FIXTURES_DIR = new URL(".", import.meta.url).pathname;
+export const FIXTURES_DIR = fileURLToPath(new URL(".", import.meta.url));
 
 /** The smallest app project: an empty package.json and an app config with only its metadata. */
 export const APP_PROJECT = {
@@ -88,37 +96,60 @@ export async function readFileTree(dir: string) {
     .filter((path) => !path.startsWith("node_modules"))
     .sort();
 
-  const contents = await Promise.all(
-    paths.map((path) => readFile(join(dir, path), "utf8")),
-  );
   return Object.fromEntries(
-    paths.map((path, index) => [path, contents[index]]),
-  ) as Record<string, string>;
+    await Promise.all(
+      paths.map(
+        async (path) =>
+          [path, await readFile(join(dir, path), "utf8")] as const,
+      ),
+    ),
+  );
 }
 
 /**
  * Reads the files of the fixture folders under `test/fixtures` into one record of relative paths to
- * contents, for `withTempFiles`. A later folder wins over an earlier one.
+ * contents. A later folder wins over an earlier one.
  */
 export async function fixtureFiles(...folders: string[]) {
   const trees = await Promise.all(
     folders.map((folder) => readFileTree(join(FIXTURES_DIR, folder))),
   );
-  return Object.assign({}, ...trees) as Record<string, string>;
+  return Object.fromEntries(trees.flatMap((tree) => Object.entries(tree)));
 }
 
 /**
- * Runs `callback` in a temporary app project, {@link APP_PROJECT} with `files` over it, with the
- * packed lib-app linked.
+ * Links a package that the global setup installed, the packed lib-app or one of its dependencies,
+ * into the project's `node_modules`, unless the project has it already.
  */
-export function withProject<T>(
+export async function linkPackage(projectDir: string, name = LIB_APP) {
+  const link = join(projectDir, "node_modules", name);
+
+  if (!existsSync(link)) {
+    await mkdir(dirname(link), { recursive: true });
+    await symlink(join(inject("installDir"), name), link, "junction");
+  }
+}
+
+/** Creates an app project of `files` in a new temporary folder, with the packed lib-app linked. */
+export async function createProject(files: Record<string, string>) {
+  const projectDir = await mkdtemp(join(tmpdir(), "app-"));
+  await writeProjectFiles(projectDir, files);
+  await linkPackage(projectDir);
+  return projectDir;
+}
+
+/** Runs `callback` in a project that {@link createProject} creates of `files`, and removes it after. */
+export async function withProject<T>(
   files: Record<string, string>,
   callback: (projectDir: string) => Promise<T>,
 ) {
-  return withTempFiles({ ...APP_PROJECT, ...files }, async (projectDir) => {
-    linkPackage(projectDir);
+  const projectDir = await createProject(files);
+
+  try {
     return await withChdir(projectDir, () => callback(projectDir));
-  });
+  } finally {
+    await rm(projectDir, { force: true, recursive: true });
+  }
 }
 
 /** Writes `files`, a record of relative paths to contents, into `dir`. */
@@ -142,22 +173,19 @@ export function readProjectFile(
   return readFile(join(projectDir, path), "utf8").catch(() => undefined);
 }
 
-/** Reads the project's files at `paths`, `undefined` for a missing one. */
-async function readProjectFiles(projectDir: string, paths: string[]) {
-  const contents = await Promise.all(
-    paths.map((path) => readProjectFile(projectDir, path)),
-  );
-  return Object.fromEntries(
-    paths.map((path, index) => [path, contents[index]]),
-  );
-}
-
 /** Expects each file of the project at a path of `expected` to have its content, or to be missing for `undefined`. */
 export async function expectProjectFiles(
   projectDir: string,
   expected: Record<string, string | undefined>,
 ) {
-  await expect(
-    readProjectFiles(projectDir, Object.keys(expected)),
-  ).resolves.toEqual(expected);
+  const files = Object.fromEntries(
+    await Promise.all(
+      Object.keys(expected).map(
+        async (path) =>
+          [path, await readProjectFile(projectDir, path)] as const,
+      ),
+    ),
+  );
+
+  expect(files).toEqual(expected);
 }

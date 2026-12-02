@@ -11,7 +11,7 @@
  */
 
 import { randomUUID } from "node:crypto";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -21,8 +21,7 @@ import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, beforeEach, vi } from "vitest";
 
-import { linkPackage } from "#test/fixtures/lib-app";
-import { APP_PROJECT, writeProjectFiles } from "#test/fixtures/project";
+import { APP_PROJECT, createProject } from "#test/fixtures/project";
 
 import type { ExtensionStatus } from "@aio-commerce-sdk/cams-client";
 import type { HttpResponseResolver } from "msw";
@@ -32,25 +31,24 @@ export const INSTANCE_URL = "https://commerce.example.com";
 export const ORG_ID = "org-1@AdobeOrg";
 export const TOKEN = "user-token";
 
-const EXTENSION_PATH = "/v1/extensions/ext-1";
-
 export const camsServer = setupServer();
 
 /** The `method path` of every request CAMS got, in order. */
 export const camsRequests: string[] = [];
 
-/** The app project of the running test. Each test runs in its `src` folder. */
-export let projectDir = "";
-
 /**
- * Runs every test of the file against an msw server for CAMS, from the `src` folder of a new app
- * project with the packed lib-app linked, with aio's config set through environment variables: a workspace, a valid login and no
- * global default instance.
+ * Runs every test of the file against an msw server for CAMS, in the `src` folder of a new
+ * {@link APP_PROJECT} with the packed lib-app linked.
+ *
+ * aio's config comes from environment variables: a workspace, a valid login and no global default
+ * instance.
+ *
+ * @returns The folder of the running test's project, in `projectDir`.
  */
 export function setupCamsTest() {
-  let configFile = "";
   const startDir = process.cwd();
-  const { env } = process;
+  let configFile = "";
+  let projectDir = "";
 
   beforeAll(() => {
     camsServer.listen({ onUnhandledFrame: "error" });
@@ -62,10 +60,7 @@ export function setupCamsTest() {
   beforeEach(async () => {
     configFile = join(tmpdir(), `aio-config-${randomUUID()}`);
     camsRequests.length = 0;
-
-    projectDir = await mkdtemp(join(tmpdir(), "app-"));
-    await writeProjectFiles(projectDir, APP_PROJECT);
-    linkPackage(projectDir);
+    projectDir = await createProject(APP_PROJECT);
     await mkdir(join(projectDir, "src"));
     process.chdir(join(projectDir, "src"));
 
@@ -83,21 +78,23 @@ export function setupCamsTest() {
     vi.stubEnv("AIO_COMMERCE_INSTANCE_ENV", undefined);
     vi.stubEnv("AIO_COMMERCE_APP_MANAGEMENT_SERVICE_URL", undefined);
     vi.stubEnv("AIO_CLI_ENV", undefined);
-    vi.stubEnv("DEBUG", undefined);
     aioConfig.reload();
   });
 
   afterEach(async () => {
     camsServer.resetHandlers();
-    // A command replaces `process.env`, so the stubs are undone on the object they were set on.
-    process.env = env;
-    vi.unstubAllEnvs();
     process.chdir(startDir);
     await rm(configFile, { force: true });
     await rm(projectDir, { force: true, recursive: true });
   });
 
   afterAll(() => camsServer.close());
+
+  return {
+    get projectDir() {
+      return projectDir;
+    },
+  };
 }
 
 /**
@@ -114,14 +111,14 @@ export function stubAioConfigEnv(
   aioConfig.reload();
 }
 
-/** Serves `resolver` for the CAMS route, relative to the extension when it starts with `/`. */
+/** Serves `resolver` for the CAMS route at `path`. */
 export function serve(
   method: "delete" | "get" | "post",
   path: string,
   resolver: HttpResponseResolver,
+  options?: { once: boolean },
 ) {
-  const fullPath = path.startsWith("/v1/") ? path : `${EXTENSION_PATH}${path}`;
-  camsServer.use(http[method](`${CAMS_URL}${fullPath}`, resolver));
+  camsServer.use(http[method](`${CAMS_URL}${path}`, resolver, options));
 }
 
 /** Answers like CAMS refusing a request: a problem with the code and the details. */
@@ -170,12 +167,12 @@ export function run(
   };
 }
 
-/** A plan for review, without issues unless given. */
-export function planPreview(id: string, issues: unknown[] = []) {
+/** A plan for review, without issues. */
+export function planPreview(id: string) {
   return {
     plan: {
       id,
-      issues,
+      issues: [],
       operation: "install",
       sourceVersion: null,
       targetVersion: "1.0.0",

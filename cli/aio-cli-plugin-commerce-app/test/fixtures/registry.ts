@@ -10,167 +10,91 @@
  * governing permissions and limitations under the License.
  */
 
-import { existsSync } from "node:fs";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { once } from "node:events";
+import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Worker } from "node:worker_threads";
-import { gunzipSync, gzipSync } from "node:zlib";
+import { fileURLToPath } from "node:url";
+import { gunzipSync } from "node:zlib";
 
-import { assembleReleasePlan } from "@changesets/assemble-release-plan";
-import { readConfig } from "@changesets/config";
-import { readPreState } from "@changesets/pre";
-import { readChangesets } from "@changesets/read";
-import { getPackages } from "@manypkg/get-packages";
-import { packTar, unpackTar } from "modern-tar";
+import { parseOrThrow } from "@aio-commerce-sdk/common-utils/valibot";
+import { unpackTar } from "modern-tar";
 import * as v from "valibot";
 
-import { LIB_APP } from "#project/lib-app";
-
-/** The root of the SDK repository. */
-const SDK_ROOT = new URL("../../../../", import.meta.url).pathname;
+import type { AddressInfo } from "node:net";
 
 /** Where `pnpm turbo run build pack` puts each package's tarball, as `.github/DEVELOPMENT.md` documents. */
-const LOCAL_TESTING_DIR = join(SDK_ROOT, ".local-testing");
+const LOCAL_TESTING_DIR = fileURLToPath(
+  new URL("../../../../.local-testing/", import.meta.url),
+);
 
-const DEPENDENCY_FIELDS = [
-  "dependencies",
-  "devDependencies",
-  "optionalDependencies",
-  "peerDependencies",
-] as const;
+const NPM_REGISTRY = "https://registry.npmjs.org";
 
-const DependenciesSchema = v.optional(v.record(v.string(), v.string()));
-
-/** The `package.json` of a tarball, with the fields the registry and the versioning read. */
-const ManifestSchema = v.looseObject({
-  dependencies: DependenciesSchema,
-  devDependencies: DependenciesSchema,
-  name: v.string(),
-  optionalDependencies: DependenciesSchema,
-  peerDependencies: DependenciesSchema,
-  version: v.string(),
-});
+/** The fields of a tarball's `package.json` that the registry reads. */
+const ManifestSchema = v.looseObject({ name: v.string(), version: v.string() });
 
 /** A package of the repository, packed as npm downloads it. */
 export type PackedPackage = {
+  file: string;
   manifest: v.InferOutput<typeof ManifestSchema>;
   tarball: Buffer;
 };
 
-/** The version of each workspace package once its pending changesets are released, as `changeset version` sets it. */
-async function releaseVersions() {
-  const packages = await getPackages(SDK_ROOT);
-  const { config, errors } = await readConfig(SDK_ROOT, packages);
-
-  if (errors) {
-    throw new Error(`The changesets config is invalid: ${errors.join(", ")}`);
-  }
-
-  const plan = assembleReleasePlan(
-    await readChangesets(SDK_ROOT),
-    packages,
-    config,
-    await readPreState(SDK_ROOT),
-  );
-
-  return packages.packages.map(({ packageJson }) => ({
-    name: packageJson.name,
-    released:
-      plan.releases.find((release) => release.name === packageJson.name)
-        ?.newVersion ?? packageJson.version,
-    source: packageJson,
-  }));
-}
-
-/** The range that `pnpm pack` writes for a `workspace:` range, with the version the package will have. */
-function packedRange(workspaceRange: string, version: string) {
-  const range = workspaceRange.slice("workspace:".length);
-
-  if (range === "*") {
-    return version;
-  }
-
-  return range === "^" || range === "~" ? `${range}${version}` : range;
-}
-
 /**
- * Reads the tarballs of `.local-testing/` that `pnpm turbo run build pack` wrote for the current
- * workspace versions, and gives each the version its pending changesets release it at. The ranges
- * of their `workspace:` dependencies follow, as `pnpm pack` writes them after `changeset version`.
+ * Reads the tarballs in `.local-testing/`, as `pnpm turbo run build pack` wrote them.
  *
- * @returns The packages, and the `package.json` of lib-app among them.
- * @throws If `.local-testing/` has no tarball of `@adobe/aio-commerce-lib-app`.
+ * @throws If a tarball has no `package/package.json`.
  */
-export async function packedPackages() {
-  const versions = await releaseVersions();
-  const releasedVersion = new Map(
-    versions.map(({ name, released }) => [name, released]),
-  );
+export async function packedPackages(): Promise<PackedPackage[]> {
+  const files = await readdir(LOCAL_TESTING_DIR);
 
-  const packed = await Promise.all(
-    versions.map(async ({ name, released, source }) => {
-      const file = join(
-        LOCAL_TESTING_DIR,
-        `${name.replace("@", "").replace("/", "-")}-${source.version}.tgz`,
-      );
+  return await Promise.all(
+    files
+      .filter((file) => file.endsWith(".tgz"))
+      .map(async (file) => {
+        const tarball = await readFile(join(LOCAL_TESTING_DIR, file));
+        const entries = await unpackTar(gunzipSync(tarball));
+        const manifest = entries.find(
+          ({ header }) => header.name === "package/package.json",
+        );
 
-      if (!existsSync(file)) {
-        return [];
-      }
-
-      const entries = await unpackTar(gunzipSync(await readFile(file)));
-      const entry = entries.find(
-        ({ header }) => header.name === "package/package.json",
-      );
-      const manifest = v.parse(
-        ManifestSchema,
-        JSON.parse(new TextDecoder().decode(entry?.data)),
-      );
-
-      manifest.version = released;
-
-      for (const field of DEPENDENCY_FIELDS) {
-        for (const [dependency, range] of Object.entries(source[field] ?? {})) {
-          const version = releasedVersion.get(dependency);
-
-          const ranges = manifest[field];
-
-          if (
-            ranges?.[dependency] &&
-            version &&
-            range.startsWith("workspace:")
-          ) {
-            ranges[dependency] = packedRange(range, version);
-          }
+        if (!manifest?.data) {
+          throw new Error(`${file} has no package/package.json.`);
         }
-      }
 
-      const data = new TextEncoder().encode(JSON.stringify(manifest, null, 2));
-      const tarball = gzipSync(
-        await packTar(
-          entries.map((item) =>
-            item === entry
-              ? { data, header: { ...item.header, size: data.byteLength } }
-              : item,
+        return {
+          file,
+          manifest: parseOrThrow(
+            ManifestSchema,
+            JSON.parse(new TextDecoder().decode(manifest.data)),
           ),
-        ),
-      );
-
-      return [{ manifest, tarball } satisfies PackedPackage];
-    }),
+          tarball,
+        };
+      }),
   );
+}
 
-  const packages = packed.flat();
-  const libApp = packages.find(({ manifest }) => manifest.name === LIB_APP);
-
-  if (!libApp) {
-    throw new Error(
-      `${LOCAL_TESTING_DIR} has no ${LIB_APP} tarball. Run \`pnpm turbo run build pack\` at the repository root.`,
-    );
-  }
-
-  return { libApp: libApp.manifest, packages };
+/** The npm metadata document of the packed versions of the package `name`. */
+function packument(name: string, versions: PackedPackage[], url: string) {
+  return {
+    "dist-tags": { latest: versions.at(-1)?.manifest.version },
+    name,
+    versions: Object.fromEntries(
+      versions.map(({ file, manifest, tarball }) => [
+        manifest.version,
+        {
+          ...manifest,
+          dist: {
+            integrity: `sha512-${createHash("sha512").update(tarball).digest("base64")}`,
+            shasum: createHash("sha1").update(tarball).digest("hex"),
+            tarball: `${url}/${manifest.name}/-/${file}`,
+          },
+        },
+      ]),
+    ),
+  };
 }
 
 /** A local npm registry, and the environment that points npm at it. */
@@ -182,20 +106,38 @@ export type Registry = {
 };
 
 /**
- * Starts an npm registry on a local port, in a worker thread, that serves `packages` and redirects
- * every other request to registry.npmjs.org.
+ * Starts an npm registry on a local port that serves `packages` and redirects every other request
+ * to registry.npmjs.org.
  */
 export async function startRegistry(
   packages: PackedPackage[],
 ): Promise<Registry> {
-  const worker = new Worker(new URL("registry/server.mjs", import.meta.url), {
-    workerData: { packages },
+  const server = createServer((request, response) => {
+    const [name, file] = decodeURIComponent(request.url ?? "/")
+      .slice(1)
+      .split("/-/");
+    const versions = packages.filter(({ manifest }) => manifest.name === name);
+    const match = versions.find((version) => version.file === file);
+
+    if (match) {
+      response.writeHead(200, { "content-type": "application/octet-stream" });
+      response.end(match.tarball);
+    } else if (versions.length > 0 && file === undefined) {
+      response.writeHead(200, { "content-type": "application/json" });
+      response.end(
+        JSON.stringify(
+          packument(name, versions, `http://${request.headers.host}`),
+        ),
+      );
+    } else {
+      response.writeHead(302, { location: `${NPM_REGISTRY}${request.url}` });
+      response.end();
+    }
   });
 
-  const url = await new Promise<string>((resolve, reject) => {
-    worker.once("message", resolve);
-    worker.once("error", reject);
-  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 
   const configDir = await mkdtemp(join(tmpdir(), "npmrc-"));
   const userConfig = join(configDir, ".npmrc");
@@ -203,9 +145,9 @@ export async function startRegistry(
 
   return {
     close: async () => {
-      const exited = new Promise((resolve) => worker.once("exit", resolve));
-      worker.postMessage("close");
-      await exited;
+      server.closeAllConnections();
+      server.close();
+      await once(server, "close");
       await rm(configDir, { force: true, recursive: true });
     },
     env: {

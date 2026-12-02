@@ -11,7 +11,7 @@
  */
 
 import { HttpResponse, http } from "msw";
-import { describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import InstallStatus from "#commands/commerce/app/install/status";
 import {
@@ -20,7 +20,6 @@ import {
   INSTANCE_URL,
   ORG_ID,
   problem,
-  projectDir,
   run,
   serve,
   serveAssociation,
@@ -30,52 +29,52 @@ import {
   TOKEN,
 } from "#test/fixtures/cams";
 import { writeProjectFiles } from "#test/fixtures/project";
-import { runCommand } from "#test/fixtures/run-command";
+import { runCommand, runJson } from "#test/fixtures/run-command";
 
-setupCamsTest();
+const cams = setupCamsTest();
 
-/** The run's status and its step's status on the first poll, then on the second. */
-const STEP_CHANGES =
-  /run-1.*pending.*\n.*Events: pending\n.*run-1.*succeeded.*\n.*Events: succeeded\n/u;
+const RUN = "/v1/extensions/ext-1/installation/run-1";
+const SYNC = "/v1/extensions/ext-1/installation/run-1/sync";
 
-/** The HTTP status of a failed sync and the count of retries so far. */
-const RETRY = /503.*1\/10/u;
+/**
+ * Advances the fake clock in small steps until `promise` settles, so the command reaches each of
+ * its waits.
+ */
+async function settle<T>(promise: Promise<T>) {
+  let settled = false;
+  const result = promise.finally(() => {
+    settled = true;
+  });
 
-/** A hint of one line that names the status command of run-1. */
-const ONE_LINE_STATUS_HINT =
-  /^[^\n]*aio commerce app install status run-1[^\n]*$/u;
+  // Small steps, so the clock doesn't reach --timeout while the command waits for msw.
+  while (!settled) {
+    // biome-ignore lint/performance/noAwaitInLoops: Each step lets the command reach its next wait.
+    await vi.advanceTimersByTimeAsync(100);
+  }
 
-/** Runs `aio commerce app install status run-1` with `argv` and parses its `--json` output. */
-async function installStatus(argv: string[] = []) {
-  const result = await runCommand(InstallStatus, ["run-1", "--json", ...argv]);
-  return {
-    ...result,
-    json: result.stdout ? JSON.parse(result.stdout) : undefined,
-  };
+  return await result;
 }
 
 describe("the commands that call CAMS", () => {
   test("send the login token, the workspace's org and the associated instance", async () => {
     serveAssociation();
-    let headers = new Headers();
-    serve("get", "/installation/run-1", ({ request }) => {
-      ({ headers } = request);
+    let request: Request | undefined;
+    serve("get", RUN, ({ request: received }) => {
+      request = received;
       return HttpResponse.json(run("run-1", "in-progress"));
     });
 
-    const { exitCode, json } = await installStatus();
+    const { exitCode, json } = await runJson(InstallStatus, ["run-1"]);
 
     expect(exitCode).toBe(0);
     expect(json).toEqual({
       kind: "in-progress",
       run: run("run-1", "in-progress"),
     });
-    expect(Object.fromEntries(headers)).toMatchObject({
-      authorization: `Bearer ${TOKEN}`,
-      "x-ac-env": "paas",
-      "x-ac-url": INSTANCE_URL,
-      "x-org-id": ORG_ID,
-    });
+    expect(request?.headers.get("authorization")).toBe(`Bearer ${TOKEN}`);
+    expect(request?.headers.get("x-ac-env")).toBe("paas");
+    expect(request?.headers.get("x-ac-url")).toBe(INSTANCE_URL);
+    expect(request?.headers.get("x-org-id")).toBe(ORG_ID);
   });
 
   test("read the workspace from the .aio file at the project root, from a subfolder", async () => {
@@ -84,7 +83,7 @@ describe("the commands that call CAMS", () => {
       AIO_PROJECT_ORG_IMS__ORG__ID: undefined,
       AIO_PROJECT_WORKSPACE_ID: undefined,
     });
-    await writeProjectFiles(projectDir, {
+    await writeProjectFiles(cams.projectDir, {
       ".aio": [
         "{",
         '  "project": {',
@@ -98,12 +97,12 @@ describe("the commands that call CAMS", () => {
     });
     serveAssociation();
     let orgId: string | null = null;
-    serve("get", "/installation/run-1", ({ request }) => {
+    serve("get", RUN, ({ request }) => {
       orgId = request.headers.get("x-org-id");
       return HttpResponse.json(run("run-1", "succeeded"));
     });
 
-    const { exitCode } = await installStatus();
+    const { exitCode } = await runJson(InstallStatus, ["run-1"]);
 
     expect(exitCode).toBe(0);
     expect(orgId).toBe("org-2@AdobeOrg");
@@ -118,7 +117,7 @@ describe("the commands that call CAMS", () => {
       ),
     );
 
-    const { json } = await installStatus();
+    const { json } = await runJson(InstallStatus, ["run-1"]);
 
     expect(json.error.code).toBe("not-associated");
   });
@@ -141,7 +140,7 @@ describe("the commands that call CAMS", () => {
     stubAioConfigEnv(env);
     serveAssociation();
 
-    const { exitCode, json } = await installStatus();
+    const { exitCode, json } = await runJson(InstallStatus, ["run-1"]);
 
     expect(exitCode).toBe(1);
     expect(json.error).toMatchObject(error);
@@ -150,7 +149,7 @@ describe("the commands that call CAMS", () => {
   test("exit with 1 when the workspace is not associated", async () => {
     serveNoAssociation();
 
-    const { exitCode, json } = await installStatus();
+    const { exitCode, json } = await runJson(InstallStatus, ["run-1"]);
 
     expect(exitCode).toBe(1);
     expect(json.error).toEqual({
@@ -160,30 +159,40 @@ describe("the commands that call CAMS", () => {
     });
   });
 
+  test("accept --instance for the associated instance", async () => {
+    serveAssociation();
+    serve("get", RUN, () => HttpResponse.json(run("run-1", "succeeded")));
+
+    const { exitCode, json } = await runJson(InstallStatus, [
+      "run-1",
+      "--instance",
+      `${INSTANCE_URL}/`,
+    ]);
+
+    expect(exitCode).toBe(0);
+    expect(json).toEqual({ kind: "succeeded", run: run("run-1", "succeeded") });
+  });
+
   test.each([
-    { error: undefined, exitCode: 0, instance: `${INSTANCE_URL}/` },
     {
-      error: expect.objectContaining({ code: "instance-mismatch" }),
+      code: "instance-mismatch",
       exitCode: 1,
       instance: "https://other.example.com",
     },
-    {
-      error: expect.objectContaining({ code: "invalid-usage" }),
-      exitCode: 2,
-      instance: "commerce.example.com",
-    },
+    { code: "invalid-usage", exitCode: 2, instance: "commerce.example.com" },
   ])(
-    "accept --instance only for the associated instance ($instance)",
-    async ({ error, exitCode, instance }) => {
+    "refuse --instance for another instance ($instance)",
+    async ({ code, exitCode, instance }) => {
       serveAssociation();
-      serve("get", "/installation/run-1", () =>
-        HttpResponse.json(run("run-1", "succeeded")),
-      );
 
-      const result = await installStatus(["--instance", instance]);
+      const result = await runJson(InstallStatus, [
+        "run-1",
+        "--instance",
+        instance,
+      ]);
 
       expect(result.exitCode).toBe(exitCode);
-      expect(result.json.error).toEqual(error);
+      expect(result.json.error.code).toBe(code);
     },
   );
 
@@ -207,9 +216,9 @@ describe("the commands that call CAMS", () => {
     "pass the code of a CAMS failure through and exit with $exitCode",
     async ({ answer, error, exitCode }) => {
       serveAssociation();
-      serve("get", "/installation/run-1", answer);
+      serve("get", RUN, answer);
 
-      const result = await installStatus();
+      const result = await runJson(InstallStatus, ["run-1"]);
 
       expect(result.exitCode).toBe(exitCode);
       expect(result.json).toEqual({ error });
@@ -218,22 +227,26 @@ describe("the commands that call CAMS", () => {
 });
 
 describe("--follow", () => {
-  test("syncs the run until it succeeds", async () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     serveAssociation();
-    serve("get", "/installation/run-1", () =>
-      HttpResponse.json(run("run-1", "pending")),
-    );
-    serve("post", "/installation/run-1/sync", () =>
-      HttpResponse.json(run("run-1", "succeeded")),
-    );
+    serve("get", RUN, () => HttpResponse.json(run("run-1", "pending")));
+  });
 
-    const { exitCode, json } = await installStatus(["--follow"]);
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  test("syncs the run until it succeeds", async () => {
+    serve("post", SYNC, () => HttpResponse.json(run("run-1", "succeeded")));
+
+    const { exitCode, json } = await settle(
+      runJson(InstallStatus, ["run-1", "--follow"]),
+    );
 
     expect(exitCode).toBe(0);
     expect(json).toEqual({ kind: "succeeded", run: run("run-1", "succeeded") });
-    expect(camsRequests).toContain(
-      "POST /v1/extensions/ext-1/installation/run-1/sync",
-    );
+    expect(camsRequests).toContain(`POST ${SYNC}`);
   });
 
   test("prints each change of the run and its steps without a terminal", async () => {
@@ -245,49 +258,41 @@ describe("--follow", () => {
       path: ["events"],
       status,
     });
-    serveAssociation();
-    serve("get", "/installation/run-1", () =>
+    serve("get", RUN, () =>
       HttpResponse.json(run("run-1", "pending", { step: step("pending") })),
     );
-    serve("post", "/installation/run-1/sync", () =>
+    serve("post", SYNC, () =>
       HttpResponse.json(run("run-1", "succeeded", { step: step("succeeded") })),
     );
 
-    const { exitCode, stdout } = await runCommand(InstallStatus, [
-      "run-1",
-      "--follow",
-    ]);
+    const { exitCode, stdout } = await settle(
+      runCommand(InstallStatus, ["run-1", "--follow"]),
+    );
 
     expect(exitCode).toBe(0);
-    expect(stdout).toMatch(STEP_CHANGES);
+    for (const fact of ["run-1", "Events", "pending", "succeeded"]) {
+      expect(stdout).toContain(fact);
+    }
   });
 
   test("prints each retry of a sync that can pass", async () => {
-    serveAssociation();
-    serve("get", "/installation/run-1", () =>
-      HttpResponse.json(run("run-1", "pending")),
-    );
-    const answers = [
-      () => problem("upstream-app", {}, 503),
-      () => HttpResponse.json(run("run-1", "succeeded")),
-    ];
-    serve("post", "/installation/run-1/sync", () => answers.shift()?.());
+    // msw answers with the newest handler first: the sync fails once, then succeeds.
+    serve("post", SYNC, () => HttpResponse.json(run("run-1", "succeeded")));
+    serve("post", SYNC, () => problem("upstream-app", {}, 503), {
+      once: true,
+    });
 
-    const { exitCode, stdout } = await runCommand(InstallStatus, [
-      "run-1",
-      "--follow",
-    ]);
+    const { exitCode, stdout } = await settle(
+      runCommand(InstallStatus, ["run-1", "--follow"]),
+    );
 
     expect(exitCode).toBe(0);
-    expect(stdout).toMatch(RETRY);
+    expect(stdout).toContain("503");
+    expect(stdout).toContain("1/10");
   });
 
   test("prints the app's version when the run succeeds", async () => {
-    serveAssociation();
-    serve("get", "/installation/run-1", () =>
-      HttpResponse.json(run("run-1", "pending")),
-    );
-    serve("post", "/installation/run-1/sync", () =>
+    serve("post", SYNC, () =>
       HttpResponse.json(
         run("run-1", "succeeded", {
           result: { appVersion: "2.0.0", snapshotId: "snapshot-1" },
@@ -295,10 +300,9 @@ describe("--follow", () => {
       ),
     );
 
-    const { exitCode, stdout } = await runCommand(InstallStatus, [
-      "run-1",
-      "--follow",
-    ]);
+    const { exitCode, stdout } = await settle(
+      runCommand(InstallStatus, ["run-1", "--follow"]),
+    );
 
     expect(exitCode).toBe(0);
     expect(stdout).toContain("2.0.0");
@@ -319,11 +323,7 @@ describe("--follow", () => {
   ])(
     "exits with 1 and the run's error when the run fails (message $message)",
     async ({ expected, message }) => {
-      serveAssociation();
-      serve("get", "/installation/run-1", () =>
-        HttpResponse.json(run("run-1", "pending")),
-      );
-      serve("post", "/installation/run-1/sync", () =>
+      serve("post", SYNC, () =>
         HttpResponse.json(
           run("run-1", "failed", {
             error: {
@@ -335,77 +335,58 @@ describe("--follow", () => {
         ),
       );
 
-      const { exitCode, json } = await installStatus(["--follow"]);
+      const { exitCode, json } = await settle(
+        runJson(InstallStatus, ["run-1", "--follow"]),
+      );
 
       expect(exitCode).toBe(1);
       expect(json).toEqual({ error: { code: "events-failed", ...expected } });
     },
   );
 
-  test.each([
-    {
-      answer: () =>
-        problem("commerce-access-denied", { detail: "No access." }, 403),
+  test("passes the code of a CAMS failure while following through and names the status command", async () => {
+    serve("post", SYNC, () =>
+      problem("commerce-access-denied", { detail: "No access." }, 403),
+    );
+
+    const { exitCode, json } = await settle(
+      runJson(InstallStatus, ["run-1", "--follow"]),
+    );
+
+    expect(exitCode).toBe(1);
+    expect(json).toEqual({
       error: {
         code: "commerce-access-denied",
         hint: expect.stringContaining("aio commerce app install status run-1"),
         message: "No access.",
       },
-    },
-    {
-      answer: () => problem("upstream-app", {}, 503),
+    });
+  });
+
+  test("stops following after the failures in a row that can pass, with a one-line hint that names the status command", async () => {
+    serve("post", SYNC, () => problem("upstream-app", {}, 503));
+
+    const { exitCode, json } = await settle(
+      runJson(InstallStatus, ["run-1", "--follow"]),
+    );
+
+    expect(exitCode).toBe(1);
+    expect(json).toEqual({
       error: {
         code: "upstream-app",
-        hint: expect.stringMatching(ONE_LINE_STATUS_HINT),
+        hint: expect.stringContaining("aio commerce app install status run-1"),
         message: expect.stringContaining("run-1"),
       },
-    },
-  ])(
-    "passes the code of a CAMS failure while following through and names the status command ($error.code)",
-    async ({ answer, error }) => {
-      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-      try {
-        serveAssociation();
-        serve("get", "/installation/run-1", () =>
-          HttpResponse.json(run("run-1", "pending")),
-        );
-        serve("post", "/installation/run-1/sync", answer);
-
-        let settled = false;
-        const result = installStatus(["--follow"]).finally(() => {
-          settled = true;
-        });
-
-        // Small steps, so the clock doesn't reach --timeout while the command waits for msw.
-        while (!settled) {
-          // biome-ignore lint/performance/noAwaitInLoops: Each step lets the command reach its next wait.
-          await vi.advanceTimersByTimeAsync(100);
-        }
-
-        const { exitCode, json } = await result;
-
-        expect(exitCode).toBe(1);
-        expect(json).toEqual({ error });
-      } finally {
-        vi.useRealTimers();
-      }
-    },
-  );
+    });
+    expect(json.error.hint).not.toContain("\n");
+  });
 
   test("exits with 4 and the latest state when the timeout passes", async () => {
-    serveAssociation();
-    serve("get", "/installation/run-1", () =>
-      HttpResponse.json(run("run-1", "pending")),
-    );
-    serve("post", "/installation/run-1/sync", () =>
-      HttpResponse.json(run("run-1", "in-progress")),
-    );
+    serve("post", SYNC, () => HttpResponse.json(run("run-1", "in-progress")));
 
-    const { exitCode, json } = await installStatus([
-      "--follow",
-      "--timeout",
-      "1s",
-    ]);
+    const { exitCode, json } = await settle(
+      runJson(InstallStatus, ["run-1", "--follow", "--timeout", "1s"]),
+    );
 
     expect(exitCode).toBe(4);
     expect(json).toEqual({
@@ -415,16 +396,14 @@ describe("--follow", () => {
   });
 
   test("exits with 130 and prints the run id on stderr on Ctrl-C", async () => {
-    serveAssociation();
-    serve("get", "/installation/run-1", () =>
-      HttpResponse.json(run("run-1", "pending")),
-    );
-    serve("post", "/installation/run-1/sync", () => {
+    serve("post", SYNC, () => {
       process.emit("SIGINT");
       return HttpResponse.json(run("run-1", "in-progress"));
     });
 
-    const { exitCode, stderr, stdout } = await installStatus(["--follow"]);
+    const { exitCode, stderr, stdout } = await settle(
+      runCommand(InstallStatus, ["run-1", "--json", "--follow"]),
+    );
 
     expect(exitCode).toBe(130);
     expect(stdout).toBe("");

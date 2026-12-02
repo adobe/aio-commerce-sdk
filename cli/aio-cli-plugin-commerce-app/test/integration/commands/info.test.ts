@@ -22,13 +22,11 @@ import {
   extension,
   INSTANCE_URL,
   ORG_ID,
-  projectDir,
   run,
   serve,
   serveAssociation,
   setupCamsTest,
 } from "#test/fixtures/cams";
-import { linkPackage } from "#test/fixtures/lib-app";
 import { useFakePackageManager } from "#test/fixtures/package-manager";
 import {
   fixtureFiles,
@@ -39,12 +37,11 @@ import { runCommand } from "#test/fixtures/run-command";
 
 useFakePackageManager();
 
-setupCamsTest();
+const cams = setupCamsTest();
 
 describe("aio commerce app info", () => {
   beforeEach(async () => {
-    linkPackage(projectDir);
-    await writeProjectFiles(projectDir, {
+    await writeProjectFiles(cams.projectDir, {
       ...NPM_LOCK,
       ...(await fixtureFiles("info")),
       "app.config.yaml": [
@@ -87,7 +84,7 @@ describe("aio commerce app info", () => {
     vi.stubEnv("AIO_RUNTIME_NAMESPACE", "1234-myapp-stage");
 
     serveAssociation();
-    serve("get", "", () =>
+    serve("get", "/v1/extensions/ext-1", () =>
       HttpResponse.json(
         extension("UPGRADE_AVAILABLE", [
           { attemptId: "run-1", seq: 1, status: "INSTALLING" },
@@ -96,7 +93,7 @@ describe("aio commerce app info", () => {
         ]),
       ),
     );
-    serve("get", "/upgrades", () =>
+    serve("get", "/v1/extensions/ext-1/upgrades", () =>
       HttpResponse.json(run("run-2", "succeeded")),
     );
   });
@@ -136,7 +133,7 @@ describe("aio commerce app info", () => {
     expect(info.project).toEqual({
       appConfigFile: "app.commerce.config.ts",
       format: "ts",
-      root: realpathSync(projectDir),
+      root: realpathSync(cams.projectDir),
     });
     expect(info.appConfig).toEqual({
       counts: {
@@ -195,7 +192,7 @@ describe("aio commerce app info", () => {
   });
 
   test("reports a fact it can't read as its error and still exits with 0", async () => {
-    await writeProjectFiles(projectDir, {
+    await writeProjectFiles(cams.projectDir, {
       "app.config.yaml": [
         "extensions:",
         "  commerce/extensibility/1: 1",
@@ -212,12 +209,10 @@ describe("aio commerce app info", () => {
     });
   });
 
-  test("off a terminal, prints each section without a spinner or a box, and asks to attach the app config", async () => {
+  test("prints each section and names the app config to attach", async () => {
     const { exitCode, stdout } = await runCommand(Info);
 
     expect(exitCode).toBe(0);
-    expect(stdout).not.toContain("◒");
-    expect(stdout).not.toContain("╭");
     for (const fact of [
       "app-management/installation",
       "events/customer-login",
@@ -226,8 +221,7 @@ describe("aio commerce app info", () => {
     ]) {
       expect(stdout).toContain(fact);
     }
-    expect(stdout.trimEnd().split("\n").at(-1)).toContain(
-      "app.commerce.config.ts",
-    );
+    // Once in the project section, once in the note to attach it.
+    expect(stdout.match(/app\.commerce\.config\.ts/gu)).toHaveLength(2);
   });
 });

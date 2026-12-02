@@ -10,12 +10,11 @@
  * governing permissions and limitations under the License.
  */
 
-import { mkdtemp, readFile, watch } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { HttpResponse } from "msw";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 
 import Unassociate from "#commands/commerce/app/unassociate";
 import UnassociateStatus from "#commands/commerce/app/unassociate/status";
@@ -32,17 +31,20 @@ import {
   stubAioConfigEnv,
 } from "#test/fixtures/cams";
 import { FIXTURES_DIR } from "#test/fixtures/project";
-import { runCommand } from "#test/fixtures/run-command";
+import { runJson } from "#test/fixtures/run-command";
 
-import type { Command } from "@oclif/core";
+const cams = setupCamsTest();
 
-setupCamsTest();
+const EXTENSION_PATH = "/v1/extensions/ext-1";
+const PREVIEW_PATH = "/v1/extensions/ext-1/uninstallation/preview";
+const START_PATH = "/v1/extensions/ext-1/uninstallation";
+const SYNC_PATH = "/v1/extensions/ext-1/uninstallation/run-1/sync";
 
 const WORKSPACE = "GET /v1/workspaces/ws-1/extensions";
-const PREVIEW = "POST /v1/extensions/ext-1/uninstallation/preview";
-const START = "POST /v1/extensions/ext-1/uninstallation";
-const SYNC = "POST /v1/extensions/ext-1/uninstallation/run-1/sync";
-const DELETE = "DELETE /v1/extensions/ext-1";
+const PREVIEW = `POST ${PREVIEW_PATH}`;
+const START = `POST ${START_PATH}`;
+const SYNC = `POST ${SYNC_PATH}`;
+const DELETE = `DELETE ${EXTENSION_PATH}`;
 const WATCHER_LOG = /aio-commerce-app-uninstall-run-1\.log$/u;
 
 const UNASSOCIATED = {
@@ -50,39 +52,21 @@ const UNASSOCIATED = {
   extension: extension("UNASSOCIATED"),
 };
 
-async function runJson(command: typeof Command, argv: string[] = []) {
-  const result = await runCommand(command, ["--json", ...argv]);
-  return { ...result, json: JSON.parse(result.stdout) };
-}
-
 /** The script that stands in for the plugin's binary when the command starts the watcher. */
 const RECORD_LAUNCH = join(FIXTURES_DIR, "watcher/record-launch.mjs");
 
-/** Resolves with the contents of `dir/name` once a process creates it. */
-async function waitForFile(dir: string, name: string) {
-  for await (const { filename } of watch(dir)) {
-    if (filename === name) {
-      return await readFile(join(dir, name), "utf8");
-    }
-  }
-
-  throw new Error(`${dir} is no longer watched.`);
-}
-
 function serveDeletion() {
-  serve("delete", "", () => HttpResponse.json(UNASSOCIATED));
+  serve("delete", EXTENSION_PATH, () => HttpResponse.json(UNASSOCIATED));
 }
 
 describe("aio commerce app unassociate", () => {
   test("uninstalls with the previewed plan, follows the run, then removes the association", async () => {
     serveAssociation();
-    serve("post", "/uninstallation/preview", () =>
-      HttpResponse.json(planPreview("plan-1")),
-    );
-    serve("post", "/uninstallation", () =>
+    serve("post", PREVIEW_PATH, () => HttpResponse.json(planPreview("plan-1")));
+    serve("post", START_PATH, () =>
       HttpResponse.json(run("run-1", "pending"), { status: 202 }),
     );
-    serve("post", "/uninstallation/run-1/sync", () =>
+    serve("post", SYNC_PATH, () =>
       HttpResponse.json(run("run-1", "succeeded")),
     );
     serveDeletion();
@@ -104,35 +88,40 @@ describe("aio commerce app unassociate", () => {
       name: "the preview has no plan",
       previewAnswer: () => new HttpResponse(null, { status: 204 }),
       requests: [WORKSPACE, PREVIEW, START, DELETE],
-      startAnswers: [
-        () => HttpResponse.json({ extension: extension("UNINSTALLED") }),
-      ],
+      serveStart: () => {
+        serve("post", START_PATH, () =>
+          HttpResponse.json({ extension: extension("UNINSTALLED") }),
+        );
+      },
     },
     {
       name: "the start with a plan finds nothing to uninstall",
       previewAnswer: () => HttpResponse.json(planPreview("plan-1")),
       requests: [WORKSPACE, PREVIEW, START, START, DELETE],
-      startAnswers: [
-        () => problem("nothing-to-uninstall"),
-        () => HttpResponse.json({ extension: extension("UNINSTALLED") }),
-      ],
+      serveStart: () => {
+        // msw answers with the newest handler first: the start with the plan is refused once.
+        serve("post", START_PATH, () =>
+          HttpResponse.json({ extension: extension("UNINSTALLED") }),
+        );
+        serve("post", START_PATH, () => problem("nothing-to-uninstall"), {
+          once: true,
+        });
+      },
     },
     {
       name: "the app is not installed",
       previewAnswer: () => new HttpResponse(null, { status: 204 }),
       requests: [WORKSPACE, PREVIEW, START, DELETE],
-      startAnswers: [() => problem("not-installed")],
+      serveStart: () => {
+        serve("post", START_PATH, () => problem("not-installed"));
+      },
     },
   ])(
     "uninstalls without a plan and removes the association when $name",
-    async ({ previewAnswer, requests, startAnswers }) => {
+    async ({ previewAnswer, requests, serveStart }) => {
       serveAssociation();
-      serve("post", "/uninstallation/preview", previewAnswer);
-      const answers = [...startAnswers];
-      serve("post", "/uninstallation", () => {
-        const answer = answers.shift();
-        return answer?.();
-      });
+      serve("post", PREVIEW_PATH, previewAnswer);
+      serveStart();
       serveDeletion();
 
       const { exitCode, json } = await runJson(Unassociate, ["-y"]);
@@ -145,13 +134,11 @@ describe("aio commerce app unassociate", () => {
 
   test("exits with 1 and keeps the association when the uninstallation fails", async () => {
     serveAssociation();
-    serve("post", "/uninstallation/preview", () =>
-      HttpResponse.json(planPreview("plan-1")),
-    );
-    serve("post", "/uninstallation", () =>
+    serve("post", PREVIEW_PATH, () => HttpResponse.json(planPreview("plan-1")));
+    serve("post", START_PATH, () =>
       HttpResponse.json(run("run-1", "pending"), { status: 202 }),
     );
-    serve("post", "/uninstallation/run-1/sync", () =>
+    serve("post", SYNC_PATH, () =>
       HttpResponse.json(
         run("run-1", "failed", {
           error: { key: "cleanup-failed", path: ["installation"] },
@@ -190,22 +177,20 @@ describe("aio commerce app unassociate", () => {
   });
 
   test("--no-follow leaves the run and the association to the watcher", async () => {
-    const recordDir = await mkdtemp(join(tmpdir(), "watcher-"));
+    const record = join(cams.projectDir, "watcher-launch.json");
     stubAioConfigEnv({
       AIO_LOG_LEVEL: "debug",
       CI: undefined,
       DEBUG: "1",
-      WATCHER_RECORD: join(recordDir, "launch.json"),
+      WATCHER_RECORD: record,
     });
     serveAssociation();
-    serve("post", "/uninstallation/preview", () =>
-      HttpResponse.json(planPreview("plan-1")),
-    );
-    serve("post", "/uninstallation", () =>
+    serve("post", PREVIEW_PATH, () => HttpResponse.json(planPreview("plan-1")));
+    serve("post", START_PATH, () =>
       HttpResponse.json(run("run-1", "pending"), { status: 202 }),
     );
-    const launched = waitForFile(recordDir, "launch.json");
 
+    // The plugin starts the watcher with its own binary, which it reads from `process.argv`.
     const [, binary] = process.argv;
     process.argv[1] = RECORD_LAUNCH;
     const { exitCode, json } = await runJson(Unassociate, [
@@ -222,14 +207,13 @@ describe("aio commerce app unassociate", () => {
       watcherLog: expect.stringMatching(WATCHER_LOG),
     });
     expect(camsRequests).toEqual([WORKSPACE, PREVIEW, START]);
-    const { args, env } = JSON.parse(await launched);
-    expect({
-      args,
-      env: { AIO_LOG_LEVEL: env.AIO_LOG_LEVEL, CI: env.CI, DEBUG: env.DEBUG },
-    }).toEqual({
-      args: ["commerce", "app", "watch", "uninstall", "run-1"],
-      env: { AIO_LOG_LEVEL: undefined, CI: "true", DEBUG: undefined },
-    });
+    const { args, env } = JSON.parse(
+      await vi.waitFor(() => readFile(record, "utf8"), { timeout: 5000 }),
+    );
+    expect(args).toEqual(["commerce", "app", "watch", "uninstall", "run-1"]);
+    expect(env).toMatchObject({ CI: "true" });
+    expect(env).not.toHaveProperty("AIO_LOG_LEVEL");
+    expect(env).not.toHaveProperty("DEBUG");
   });
 });
 

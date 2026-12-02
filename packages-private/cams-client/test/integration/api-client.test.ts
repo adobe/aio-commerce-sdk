@@ -32,10 +32,7 @@ const client = createInstanceClient();
 const PARAMS = { extensionId: "ext-1" };
 const encoder = new TextEncoder();
 
-/**
- * An answer whose body breaks off, as when the connection drops. msw fails the read only when
- * `Content-Length` promises more bytes and the stream errors after the headers went out.
- */
+/** An answer whose body breaks off, as when the connection drops. */
 function cutOff(init: ResponseInit = {}) {
   const body = new ReadableStream({
     start(controller) {
@@ -44,21 +41,12 @@ function cutOff(init: ResponseInit = {}) {
     },
   });
 
+  // msw fails the read only when `Content-Length` promises more bytes and the stream errors after
+  // the headers went out.
   return new HttpResponse(body, {
     ...init,
     headers: { "Content-Length": "100", "Content-Type": "application/json" },
   });
-}
-
-/** The error a call rejects with. */
-async function failureOf(call: Promise<unknown>) {
-  try {
-    await call;
-  } catch (error) {
-    return error as CamsClientError;
-  }
-
-  throw new Error("Expected the call to fail");
 }
 
 describe("a call of the API client", () => {
@@ -91,10 +79,10 @@ describe("a call of the API client", () => {
       appError(409, { code: "unreadable-state", message: "Unreadable" }),
     );
 
-    const error = await failureOf(client.previewUpgrade(PARAMS));
+    const call = client.previewUpgrade(PARAMS);
 
-    expect(error).toBeInstanceOf(CamsClientError);
-    expect(error).toMatchObject({
+    await expect(call).rejects.toBeInstanceOf(CamsClientError);
+    await expect(call).rejects.toMatchObject({
       code: "unreadable-state",
       status: 409,
       message: "Unreadable",
@@ -110,10 +98,10 @@ describe("a call of the API client", () => {
       }),
     );
 
-    const error = await failureOf(client.previewUpgrade(PARAMS));
+    const call = client.previewUpgrade(PARAMS);
 
-    expect(error).toBeInstanceOf(CamsClientError);
-    expect(error).toMatchObject({
+    await expect(call).rejects.toBeInstanceOf(CamsClientError);
+    await expect(call).rejects.toMatchObject({
       code: "commerce-access-denied",
       message: "No access to the instance.",
       origin: "service",
@@ -131,17 +119,19 @@ describe("a call of the API client", () => {
       HttpResponse.json({}, { status: 503, statusText: "Service Unavailable" }),
     );
 
-    const error = await failureOf(client.previewUpgrade(PARAMS));
-
-    expect(error.message).toContain("503 Service Unavailable");
+    await expect(client.previewUpgrade(PARAMS)).rejects.toThrow(
+      "503 Service Unavailable",
+    );
   });
 
   test("rejects an answer that does not have the expected shape", async () => {
     serveJson({ ...PLAN_PREVIEW, plan: { operation: "upgrade" } });
 
-    await expect(client.previewUpgrade(PARAMS)).rejects.toMatchObject({
+    const call = client.previewUpgrade(PARAMS);
+
+    await expect(call).rejects.toBeInstanceOf(CamsClientError);
+    await expect(call).rejects.toMatchObject({
       cause: expect.any(CommerceSdkValidationError),
-      constructor: CamsClientError,
       retryable: false,
     });
   });
@@ -149,9 +139,11 @@ describe("a call of the API client", () => {
   test("rejects an answer that is not JSON", async () => {
     serve(() => new HttpResponse("<html>"));
 
-    await expect(client.previewUpgrade(PARAMS)).rejects.toMatchObject({
+    const call = client.previewUpgrade(PARAMS);
+
+    await expect(call).rejects.toBeInstanceOf(CamsClientError);
+    await expect(call).rejects.toMatchObject({
       cause: expect.any(SyntaxError),
-      constructor: CamsClientError,
       retryable: false,
     });
   });
@@ -159,8 +151,10 @@ describe("a call of the API client", () => {
   test("rejects a cut-off answer as retryable", async () => {
     serve(() => cutOff());
 
-    await expect(client.getExtensionById(PARAMS)).rejects.toMatchObject({
-      constructor: CamsClientError,
+    const call = client.getExtensionById(PARAMS);
+
+    await expect(call).rejects.toBeInstanceOf(CamsClientError);
+    await expect(call).rejects.toMatchObject({
       retryable: true,
       status: undefined,
     });
@@ -169,8 +163,10 @@ describe("a call of the API client", () => {
   test("words an error answer whose body cannot be read with its status", async () => {
     serve(() => cutOff({ status: 503, statusText: "Service Unavailable" }));
 
-    await expect(client.previewUpgrade(PARAMS)).rejects.toMatchObject({
-      constructor: CamsClientError,
+    const call = client.previewUpgrade(PARAMS);
+
+    await expect(call).rejects.toBeInstanceOf(CamsClientError);
+    await expect(call).rejects.toMatchObject({
       message: expect.stringContaining("503 Service Unavailable"),
       retryable: true,
       status: 503,
@@ -195,10 +191,10 @@ describe("a call of the API client", () => {
   test("fails with a retryable error when CAMS cannot be reached", async () => {
     serve(() => HttpResponse.error());
 
-    const error = await failureOf(client.previewUpgrade(PARAMS));
+    const call = client.previewUpgrade(PARAMS);
 
-    expect(error).toBeInstanceOf(CamsClientError);
-    expect(error).toMatchObject({
+    await expect(call).rejects.toBeInstanceOf(CamsClientError);
+    await expect(call).rejects.toMatchObject({
       cause: expect.any(TypeError),
       retryable: true,
     });
@@ -211,18 +207,18 @@ describe("a call of the API client", () => {
         await delay("infinite");
         return HttpResponse.json(PLAN_PREVIEW);
       });
-      let failure: CamsClientError | undefined;
-      const call = failureOf(client.previewUpgrade(PARAMS)).then((error) => {
-        failure = error;
+      const call = client.previewUpgrade(PARAMS);
+      let failed = false;
+      call.catch(() => {
+        failed = true;
       });
 
       await vi.advanceTimersByTimeAsync(59_999);
-      expect(failure).toBeUndefined();
+      expect(failed).toBe(false);
       await vi.advanceTimersByTimeAsync(1);
-      await call;
 
-      expect(failure).toBeInstanceOf(CamsClientError);
-      expect(failure).toMatchObject({
+      await expect(call).rejects.toBeInstanceOf(CamsClientError);
+      await expect(call).rejects.toMatchObject({
         cause: expect.any(TimeoutError),
         retryable: true,
       });

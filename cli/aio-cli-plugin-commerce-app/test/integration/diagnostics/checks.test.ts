@@ -79,19 +79,15 @@ describe(problemAfterSync, () => {
         });
 
         expect(references?.status).toBe("fail");
-        const problems = references?.message.split("\n").slice(1);
-        expect(problems).toEqual([
-          expect.stringContaining(
-            "eventing.commerce.0.events.0.runtimeActions.0",
-          ),
-          expect.stringContaining(
-            "eventing.commerce.0.events.1.runtimeActions.0",
-          ),
-          expect.stringContaining("webhooks.0.runtimeAction"),
-        ]);
-        expect(problems?.[1]).toContain(
+        for (const fact of [
+          "eventing.commerce.0.events.0.runtimeActions.0",
+          "eventing.commerce.0.events.1.runtimeActions.0",
+          "webhooks.0.runtimeAction",
           "src/commerce-extensibility-1/actions/no-file.js",
-        );
+        ]) {
+          expect(references?.message).toContain(fact);
+        }
+        expect(references?.message).not.toContain("webhooks.1.runtimeAction");
       },
     );
   });

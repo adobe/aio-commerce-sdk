@@ -10,6 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
+import { CommerceSdkValidationError } from "@adobe/aio-commerce-lib-core/error";
 import { HttpResponse } from "msw";
 import { describe, expect, test, vi } from "vitest";
 
@@ -19,11 +20,11 @@ import {
   createInstanceClient,
   problem,
   serve,
-  serveInOrder,
   serveJson,
   serveNoContent,
 } from "#test/fixtures/clients";
 import {
+  BLOCKING_ISSUE,
   EXTENSION,
   PLAN_PREVIEW,
   RUN,
@@ -35,7 +36,6 @@ setupApiTestLifecycle();
 
 const client = createInstanceClient();
 const RUN_IDS = { extensionId: "ext-1", runId: "run-1" };
-const SYNC_PATH = "/v1/extensions/ext-1/upgrades/run-1/sync";
 const SUCCEEDED = {
   ...RUN,
   completedAt: "2026-01-01T00:01:00Z",
@@ -85,16 +85,13 @@ describe("the lifecycle calls", () => {
   ] as const)(
     "the $name calls go to $path",
     async ({ follow, get, path, preview, start, sync }) => {
-      const received = serve(({ request }) => {
-        const { pathname } = new URL(request.url);
-        if (pathname.endsWith("/preview")) {
-          return HttpResponse.json(PLAN_PREVIEW);
-        }
-
-        return pathname.endsWith("/sync")
-          ? HttpResponse.json(SUCCEEDED)
-          : HttpResponse.json(RUN, { status: 202 });
-      });
+      const received = serve(
+        () => HttpResponse.json(PLAN_PREVIEW),
+        () => HttpResponse.json(RUN, { status: 202 }),
+        () => HttpResponse.json(SUCCEEDED),
+        () => HttpResponse.json(SUCCEEDED),
+        () => HttpResponse.json(RUN),
+      );
       const ids = { extensionId: "e/1", runId: "r/1" };
 
       await expect(preview({ extensionId: "e/1" })).resolves.toEqual({
@@ -208,6 +205,56 @@ describe("the lifecycle calls", () => {
       await expect(call()).resolves.toEqual(expected);
     },
   );
+});
+
+describe("a refusal with details", () => {
+  const start = () =>
+    client.startInstallation({ extensionId: "ext-1", planId: "plan-1" });
+
+  test.each([
+    {
+      details: { attempt: RUN },
+      expected: { kind: "in-progress", run: RUN },
+      name: "in-progress with the run the app names",
+    },
+    {
+      details: {},
+      expected: { kind: "in-progress", run: null },
+      name: "in-progress without a run",
+    },
+    {
+      details: { attempt: { id: 1 } },
+      expected: { kind: "in-progress", run: null },
+      name: "in-progress with a run it cannot read",
+    },
+    {
+      details: { issues: [BLOCKING_ISSUE] },
+      expected: { issues: [BLOCKING_ISSUE], kind: "plan-blocked" },
+      name: "plan-blocked with its issues",
+    },
+  ])("reads $name", async ({ details, expected }) => {
+    serve(() =>
+      appError(409, { code: expected.kind, message: "Refused", ...details }),
+    );
+
+    await expect(start()).resolves.toEqual({ message: "Refused", ...expected });
+  });
+
+  test.each([
+    { code: "plan-blocked", name: "plan-blocked without its issues" },
+    {
+      code: "missing-required-configuration",
+      name: "missing-required-configuration without its fields",
+    },
+  ])("throws for $name", async ({ code }) => {
+    serve(() => appError(409, { code, message: "Refused" }));
+    const call = start();
+
+    await expect(call).rejects.toBeInstanceOf(CamsClientError);
+    await expect(call).rejects.toMatchObject({
+      cause: expect.any(CommerceSdkValidationError),
+    });
+  });
 });
 
 describe("previewInstallation", () => {
@@ -328,9 +375,11 @@ describe("syncing a run", () => {
       }),
     );
 
-    await expect(client.syncUpgradeRun(RUN_IDS)).rejects.toMatchObject({
+    const call = client.syncUpgradeRun(RUN_IDS);
+
+    await expect(call).rejects.toBeInstanceOf(CamsClientError);
+    await expect(call).rejects.toMatchObject({
       code: "attempt-not-open",
-      constructor: CamsClientError,
       status: 409,
     });
   });
@@ -350,17 +399,17 @@ describe("syncing a run", () => {
 
 describe("following a run", () => {
   test("yields each run until it finishes", async () => {
-    const calls = serveInOrder("post", SYNC_PATH, [
+    const received = serve(
       () => HttpResponse.json({ ...RUN, status: "pending" }),
       () => HttpResponse.json(RUN),
       () => HttpResponse.json(SUCCEEDED),
       () => HttpResponse.json(RUN),
-    ]);
+    );
 
     await expect(
       collect(client.followUpgradeRun(RUN_IDS, { pollInterval: 0 })),
     ).resolves.toEqual([{ ...RUN, status: "pending" }, RUN, SUCCEEDED]);
-    expect(calls.count).toBe(3);
+    expect(received).toHaveLength(3);
   });
 
   test("waits 2 seconds between two syncs by default", async () => {
@@ -369,10 +418,10 @@ describe("following a run", () => {
       toFake: ["Date", "setTimeout", "clearTimeout"],
     });
     try {
-      serveInOrder("post", SYNC_PATH, [
+      serve(
         () => HttpResponse.json(RUN),
         () => HttpResponse.json(SUCCEEDED),
-      ]);
+      );
       const syncedAt: number[] = [];
       const runs = client
         .followUpgradeRun(RUN_IDS, {
@@ -392,7 +441,7 @@ describe("following a run", () => {
   });
 
   test("syncs again after a failure that can pass", async () => {
-    const calls = serveInOrder("post", SYNC_PATH, [
+    const received = serve(
       () =>
         problem(502, {
           code: "upstream-app",
@@ -400,37 +449,39 @@ describe("following a run", () => {
           retryable: true,
         }),
       () => HttpResponse.json(SUCCEEDED),
-    ]);
+    );
 
     await expect(
       collect(client.followUpgradeRun(RUN_IDS, { pollInterval: 0 })),
     ).resolves.toEqual([SUCCEEDED]);
-    expect(calls.count).toBe(2);
+    expect(received).toHaveLength(2);
   });
 
   test("throws the tenth failure in a row that can pass", async () => {
-    const calls = serveInOrder("post", SYNC_PATH, [
-      () => HttpResponse.json({}, { status: 502 }),
-    ]);
-    const onRetry = vi.fn<(error: CamsClientError) => void>();
+    const received = serve(() => HttpResponse.json({}, { status: 502 }));
+    const onRetry = vi.fn<(error: CamsClientError, failures: number) => void>();
 
-    await expect(
-      collect(client.followUpgradeRun(RUN_IDS, { onRetry, pollInterval: 0 })),
-    ).rejects.toMatchObject({ constructor: CamsClientError, status: 502 });
-    expect(calls.count).toBe(10);
+    const runs = collect(
+      client.followUpgradeRun(RUN_IDS, { onRetry, pollInterval: 0 }),
+    );
+
+    await expect(runs).rejects.toBeInstanceOf(CamsClientError);
+    await expect(runs).rejects.toMatchObject({ status: 502 });
+    expect(received).toHaveLength(10);
     expect(onRetry).toHaveBeenCalledTimes(9);
+    expect(onRetry).toHaveBeenLastCalledWith(expect.any(CamsClientError), 9);
   });
 
   test("counts the failures in a row again from zero after each sync that succeeds", async () => {
     const badGateway = () => HttpResponse.json({}, { status: 502 });
-    serveInOrder("post", SYNC_PATH, [
+    serve(
       badGateway,
       badGateway,
       () => HttpResponse.json(RUN),
       badGateway,
       badGateway,
       () => HttpResponse.json(SUCCEEDED),
-    ]);
+    );
 
     await expect(
       collect(
@@ -444,7 +495,7 @@ describe("following a run", () => {
 
   test("ends with the finished run that a 409 attempt-not-open carries", async () => {
     const failed = { ...RUN, status: "failed" };
-    serveInOrder("post", SYNC_PATH, [
+    serve(
       () => HttpResponse.json(RUN),
       () =>
         problem(409, {
@@ -453,7 +504,7 @@ describe("following a run", () => {
           detail: "Not open",
           retryable: false,
         }),
-    ]);
+    );
 
     await expect(
       collect(client.followUpgradeRun(RUN_IDS, { pollInterval: 0 })),
@@ -461,33 +512,33 @@ describe("following a run", () => {
   });
 
   test("throws a failure that repeating cannot fix", async () => {
-    serveInOrder("post", SYNC_PATH, [
+    serve(
       () => HttpResponse.json(RUN),
       () =>
         problem(403, {
           code: "commerce-access-denied",
           detail: "No access to the instance.",
         }),
-    ]);
+    );
     const seen: unknown[] = [];
 
-    await expect(async () => {
+    const following = (async () => {
       for await (const run of client.followUpgradeRun(RUN_IDS, {
         pollInterval: 0,
       })) {
         seen.push(run);
       }
-    }).rejects.toMatchObject({
+    })();
+
+    await expect(following).rejects.toBeInstanceOf(CamsClientError);
+    await expect(following).rejects.toMatchObject({
       code: "commerce-access-denied",
-      constructor: CamsClientError,
     });
     expect(seen).toEqual([RUN]);
   });
 
   test("stops with the reason of the signal while it waits", async () => {
-    const calls = serveInOrder("post", SYNC_PATH, [
-      () => HttpResponse.json(RUN),
-    ]);
+    const received = serve(() => HttpResponse.json(RUN));
     const controller = new AbortController();
     const reason = new Error("Stopped");
 
@@ -499,6 +550,6 @@ describe("following a run", () => {
         setTimeout(() => controller.abort(reason), 0);
       }
     }).rejects.toBe(reason);
-    expect(calls.count).toBe(1);
+    expect(received).toHaveLength(1);
   });
 });

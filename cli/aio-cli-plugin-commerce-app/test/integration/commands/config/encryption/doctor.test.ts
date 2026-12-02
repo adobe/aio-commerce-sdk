@@ -13,15 +13,10 @@
 import { realpathSync } from "node:fs";
 import { join } from "node:path";
 
-import {
-  withChdir,
-  withTempFiles,
-} from "@aio-commerce-sdk/scripting-utils/filesystem";
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 
 import EncryptionDoctor from "#commands/commerce/app/config/encryption/doctor";
-import { linkPackage } from "#test/fixtures/lib-app";
-import { APP_PROJECT } from "#test/fixtures/project";
+import { APP_PROJECT, withProject } from "#test/fixtures/project";
 import { runCommand } from "#test/fixtures/run-command";
 
 const STACK_FRAME = /^\s+at /mu;
@@ -29,25 +24,17 @@ const STACK_FRAME = /^\s+at /mu;
 describe("aio commerce app config encryption doctor", () => {
   beforeEach(() => {
     vi.stubEnv("AIO_COMMERCE_CONFIG_ENCRYPTION_KEY", undefined);
-    vi.stubEnv("DEBUG", undefined);
-  });
-
-  afterEach(() => {
-    vi.unstubAllEnvs();
   });
 
   test("exits with 0 for a valid key", async () => {
-    await withTempFiles(
+    await withProject(
       {
         ...APP_PROJECT,
         ".env":
           "AIO_COMMERCE_CONFIG_ENCRYPTION_KEY=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n",
       },
-      async (projectDir) => {
-        linkPackage(projectDir);
-        const result = await withChdir(projectDir, () =>
-          runCommand(EncryptionDoctor),
-        );
+      async () => {
+        const result = await runCommand(EncryptionDoctor);
 
         expect(result).toMatchObject({ exitCode: 0, stderr: "" });
       },
@@ -85,11 +72,8 @@ describe("aio commerce app config encryption doctor", () => {
       stderr: ["EISDIR"],
     },
   ])("exits with 1 when $case", async ({ files, namesEnvFile, stderr }) => {
-    await withTempFiles({ ...APP_PROJECT, ...files }, async (projectDir) => {
-      linkPackage(projectDir);
-      const result = await withChdir(projectDir, () =>
-        runCommand(EncryptionDoctor),
-      );
+    await withProject({ ...APP_PROJECT, ...files }, async (projectDir) => {
+      const result = await runCommand(EncryptionDoctor);
 
       expect(result.exitCode).toBe(1);
       expect(result.stdout).toBe("");

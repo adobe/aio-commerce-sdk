@@ -10,18 +10,12 @@
  * governing permissions and limitations under the License.
  */
 
-import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  symlinkSync,
-  writeFileSync,
-} from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 
 import { inject } from "vitest";
 
 import { LIB_APP } from "#project/lib-app";
+import { writeProjectFiles } from "#test/fixtures/project";
 
 import type { ProjectDescription } from "@adobe/aio-commerce-lib-app/project";
 
@@ -37,47 +31,28 @@ export const EMPTY_DESCRIPTION: ProjectDescription = {
 };
 
 /**
- * Links a package that the global setup installed, the packed lib-app or one of its dependencies,
- * into the project's `node_modules`, synchronously as the package manager process it stands in for.
+ * Installs lib-app 2.2.0, the last version without the `./project` entry point, into the project's
+ * `node_modules`. Its `./config` is the packed lib-app's.
  */
-export function linkPackage(projectDir: string, name = LIB_APP) {
-  const link = join(projectDir, "node_modules", name);
-
-  if (!existsSync(link)) {
-    mkdirSync(dirname(link), { recursive: true });
-    symlinkSync(join(inject("installDir"), name), link, "junction");
-  }
-}
-
-/** Writes a package of `files`, a record of relative paths to contents, to the project's `node_modules/<name>`. */
-export function installPackage(
-  projectDir: string,
-  name: string,
-  files: Record<string, string>,
-) {
-  for (const [path, content] of Object.entries(files)) {
-    const target = join(projectDir, "node_modules", name, path);
-
-    mkdirSync(dirname(target), { recursive: true });
-    writeFileSync(target, content);
-  }
-}
-
-const CONFIG_ENTRY = "dist/cjs/config/index.node.cjs";
-
-/**
- * Installs lib-app 2.2.0, the last version without the `./project` entry point: its published
- * `package.json`, with the packed lib-app's `./config` standing in for its own, which has the same
- * `resolveCommerceAppConfig`.
- */
-export function installLibAppWithoutProject(projectDir: string) {
-  const packageJson = new URL(
-    "packages/aio-commerce-lib-app-2.2.0/package.json",
-    import.meta.url,
+export async function installLibAppWithoutProject(projectDir: string) {
+  const config = join(
+    inject("installDir"),
+    LIB_APP,
+    "dist/cjs/config/index.node.cjs",
   );
 
-  installPackage(projectDir, LIB_APP, {
-    [CONFIG_ENTRY]: `module.exports = require(${JSON.stringify(join(inject("installDir"), LIB_APP, CONFIG_ENTRY))});\n`,
-    "package.json": readFileSync(packageJson, "utf-8"),
+  await writeProjectFiles(join(projectDir, "node_modules", LIB_APP), {
+    "config.cjs": `module.exports = require(${JSON.stringify(config)});\n`,
+    "package.json": [
+      "{",
+      '  "name": "@adobe/aio-commerce-lib-app",',
+      '  "version": "2.2.0",',
+      '  "exports": {',
+      '    "./config": "./config.cjs",',
+      '    "./package.json": "./package.json"',
+      "  }",
+      "}",
+      "",
+    ].join("\n"),
   });
 }

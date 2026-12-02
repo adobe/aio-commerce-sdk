@@ -7,8 +7,7 @@
         "transit",
         "@adobe/aio-commerce-lib-app#pack",
         "@adobe/aio-commerce-sdk#pack"
-      ],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/.changeset/**"]
+      ]
     }
   }
 }

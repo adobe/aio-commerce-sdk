@@ -26,16 +26,9 @@ import {
   serveAssociation,
   setupCamsTest,
 } from "#test/fixtures/cams";
-import { runCommand } from "#test/fixtures/run-command";
-
-import type { Command } from "@oclif/core";
+import { runCommand, runJson } from "#test/fixtures/run-command";
 
 setupCamsTest();
-
-async function runJson(command: typeof Command, argv: string[] = []) {
-  const result = await runCommand(command, ["--json", ...argv]);
-  return { ...result, json: JSON.parse(result.stdout) };
-}
 
 const BLOCKING_ISSUE = {
   blocking: true,
@@ -66,7 +59,7 @@ describe("aio commerce app install preview", () => {
     },
   ])("exits with $exitCode for $name", async ({ answer, exitCode, json }) => {
     serveAssociation();
-    serve("post", "/installation/preview", answer);
+    serve("post", "/v1/extensions/ext-1/installation/preview", answer);
 
     const result = await runJson(InstallPreview);
 
@@ -78,11 +71,11 @@ describe("aio commerce app install preview", () => {
 describe("aio commerce app install", () => {
   test("starts the plan of a new preview", async () => {
     serveAssociation();
-    serve("post", "/installation/preview", () =>
+    serve("post", "/v1/extensions/ext-1/installation/preview", () =>
       HttpResponse.json(planPreview("plan-1")),
     );
     let body: unknown;
-    serve("post", "/installation", async ({ request }) => {
+    serve("post", "/v1/extensions/ext-1/installation", async ({ request }) => {
       body = await request.json();
       return HttpResponse.json(run("run-1", "pending"), { status: 202 });
     });
@@ -96,10 +89,10 @@ describe("aio commerce app install", () => {
 
   test("prints the plan, the started run and how to follow it", async () => {
     serveAssociation();
-    serve("post", "/installation/preview", () =>
+    serve("post", "/v1/extensions/ext-1/installation/preview", () =>
       HttpResponse.json(planPreview("plan-1")),
     );
-    serve("post", "/installation", () =>
+    serve("post", "/v1/extensions/ext-1/installation", () =>
       HttpResponse.json(run("run-1", "pending"), { status: 202 }),
     );
 
@@ -112,7 +105,7 @@ describe("aio commerce app install", () => {
 
   test("starts PLAN-ID without a new preview", async () => {
     serveAssociation();
-    serve("post", "/installation", () =>
+    serve("post", "/v1/extensions/ext-1/installation", () =>
       HttpResponse.json(run("run-1", "pending"), { status: 202 }),
     );
 
@@ -128,11 +121,11 @@ describe("aio commerce app install", () => {
     serveAssociation();
     serve(
       "post",
-      "/installation/preview",
+      "/v1/extensions/ext-1/installation/preview",
       () => new HttpResponse(null, { status: 204 }),
     );
     let body = "";
-    serve("post", "/installation", async ({ request }) => {
+    serve("post", "/v1/extensions/ext-1/installation", async ({ request }) => {
       body = await request.text();
       return HttpResponse.json(
         { installation: run("run-1", "pending") },
@@ -159,8 +152,8 @@ describe("aio commerce app install", () => {
     },
   ])("adopts $name when an installation is in progress", async ({ answer }) => {
     serveAssociation();
-    serve("post", "/installation/preview", answer);
-    serve("get", "", () =>
+    serve("post", "/v1/extensions/ext-1/installation/preview", answer);
+    serve("get", "/v1/extensions/ext-1", () =>
       HttpResponse.json(
         extension("INSTALLING", [
           { attemptId: "run-1", seq: 1, status: "INSTALLING" },
@@ -169,7 +162,7 @@ describe("aio commerce app install", () => {
         ]),
       ),
     );
-    serve("get", "/installation/run-2", () =>
+    serve("get", "/v1/extensions/ext-1/installation/run-2", () =>
       HttpResponse.json(run("run-2", "in-progress")),
     );
 
@@ -214,8 +207,12 @@ describe("aio commerce app install", () => {
     "exits with $exitCode when CAMS refuses with not-installable and the app is $currentStatus",
     async ({ currentStatus, exitCode, json }) => {
       serveAssociation();
-      serve("post", "/installation", () => problem("not-installable"));
-      serve("get", "", () => HttpResponse.json(extension(currentStatus)));
+      serve("post", "/v1/extensions/ext-1/installation", () =>
+        problem("not-installable"),
+      );
+      serve("get", "/v1/extensions/ext-1", () =>
+        HttpResponse.json(extension(currentStatus)),
+      );
 
       const result = await runJson(Install, ["plan-1"]);
 
@@ -226,7 +223,7 @@ describe("aio commerce app install", () => {
 
   test("exits with 1 and names the run when another operation is in progress", async () => {
     serveAssociation();
-    serve("post", "/installation/preview", () =>
+    serve("post", "/v1/extensions/ext-1/installation/preview", () =>
       problem("in-progress", {
         attempt: run("run-7", "pending", { operation: "upgrade" }),
       }),
@@ -241,15 +238,17 @@ describe("aio commerce app install", () => {
 
   test("exits with 1 when the run in progress is gone from an older app", async () => {
     serveAssociation();
-    serve("post", "/installation/preview", () => problem("in-progress"));
-    serve("get", "", () =>
+    serve("post", "/v1/extensions/ext-1/installation/preview", () =>
+      problem("in-progress"),
+    );
+    serve("get", "/v1/extensions/ext-1", () =>
       HttpResponse.json(
         extension("INSTALLING", [
           { attemptId: "run-2", seq: 1, status: "INSTALLING" },
         ]),
       ),
     );
-    serve("get", "/installation/run-2", () =>
+    serve("get", "/v1/extensions/ext-1/installation/run-2", () =>
       problem("attempt-not-found", {}, 404),
     );
 
@@ -261,7 +260,9 @@ describe("aio commerce app install", () => {
 
   test("exits with 1 and says to preview again when the plan is stale", async () => {
     serveAssociation();
-    serve("post", "/installation", () => problem("stale-plan"));
+    serve("post", "/v1/extensions/ext-1/installation", () =>
+      problem("stale-plan"),
+    );
 
     const { exitCode, json } = await runJson(Install, ["plan-1"]);
 
@@ -277,7 +278,9 @@ describe("aio commerce app install", () => {
 describe("aio commerce app install status", () => {
   test("exits with 3 when the app never ran an installation", async () => {
     serveAssociation();
-    serve("get", "", () => HttpResponse.json(extension("ASSOCIATED")));
+    serve("get", "/v1/extensions/ext-1", () =>
+      HttpResponse.json(extension("ASSOCIATED")),
+    );
 
     const { exitCode, json } = await runJson(InstallStatus);
 

@@ -21,29 +21,24 @@ import {
   serveAssociation,
   setupCamsTest,
 } from "#test/fixtures/cams";
-import { runCommand } from "#test/fixtures/run-command";
+import { runJson } from "#test/fixtures/run-command";
 
 setupCamsTest();
-
-async function upgradeStart(argv: string[] = []) {
-  const result = await runCommand(Upgrade, ["--json", ...argv]);
-  return { ...result, json: JSON.parse(result.stdout) };
-}
 
 describe("aio commerce app upgrade", () => {
   test("follows the latest upgrade run when another upgrade is running", async () => {
     serveAssociation();
-    serve("post", "/upgrades/preview", () =>
+    serve("post", "/v1/extensions/ext-1/upgrades/preview", () =>
       problem("upgrade-conflict", { retryable: true }),
     );
-    serve("get", "/upgrades", () =>
+    serve("get", "/v1/extensions/ext-1/upgrades", () =>
       HttpResponse.json(run("run-9", "in-progress")),
     );
-    serve("post", "/upgrades/run-9/sync", () =>
+    serve("post", "/v1/extensions/ext-1/upgrades/run-9/sync", () =>
       HttpResponse.json(run("run-9", "succeeded")),
     );
 
-    const { exitCode, json } = await upgradeStart(["--follow"]);
+    const { exitCode, json } = await runJson(Upgrade, ["--follow"]);
 
     expect(exitCode).toBe(0);
     expect(json).toEqual({ kind: "succeeded", run: run("run-9", "succeeded") });
@@ -51,9 +46,11 @@ describe("aio commerce app upgrade", () => {
 
   test("exits with 0 when the app is already up to date", async () => {
     serveAssociation();
-    serve("post", "/upgrades/preview", () => problem("already-current"));
+    serve("post", "/v1/extensions/ext-1/upgrades/preview", () =>
+      problem("already-current"),
+    );
 
-    const { exitCode, json } = await upgradeStart();
+    const { exitCode, json } = await runJson(Upgrade);
 
     expect(exitCode).toBe(0);
     expect(json).toEqual({

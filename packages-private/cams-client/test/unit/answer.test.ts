@@ -115,4 +115,19 @@ describe(readErrorAnswer, () => {
 
     await expect(readErrorAnswer(response)).resolves.toEqual(expected);
   });
+
+  // The statuses come from `ApiException.RETRYABLE_APP_STATUSES` of the CAMS service.
+  test.each([
+    [503, undefined, true],
+    [501, undefined, false],
+    [404, undefined, false],
+    [400, true, true],
+    [503, false, false],
+  ])(
+    "reads a %i answer with the flag %o as retryable: %s",
+    async (status, flag, expected) => {
+      const response = Response.json({ retryable: flag }, { status });
+      expect((await readErrorAnswer(response)).retryable).toBe(expected);
+    },
+  );
 });

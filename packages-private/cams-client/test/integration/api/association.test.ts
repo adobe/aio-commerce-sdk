@@ -10,8 +10,10 @@
  * governing permissions and limitations under the License.
  */
 
+import { CommerceSdkValidationError } from "@adobe/aio-commerce-lib-core/error";
 import { describe, expect, test } from "vitest";
 
+import { CamsClientError } from "#lib/errors";
 import {
   createInstanceClient,
   problem,
@@ -102,6 +104,48 @@ describe("createAssociation", () => {
         path: "/v1/extensions/association",
       },
     ]);
+  });
+
+  test.each([
+    {
+      details: { divergent: true, existingId: "ext-1" },
+      name: "with the association that exists",
+    },
+    {
+      details: { divergent: true },
+      name: "from a concurrent create, without the association",
+    },
+  ])("returns duplicate-association $name", async ({ details }) => {
+    serve(() =>
+      problem(409, {
+        code: "duplicate-association",
+        detail: "Already associated.",
+        ...details,
+      }),
+    );
+
+    await expect(client.createAssociation(WORKSPACE)).resolves.toEqual({
+      kind: "duplicate-association",
+      message: "Already associated.",
+      ...details,
+    });
+  });
+
+  test("throws for a duplicate-association without the divergent flag", async () => {
+    serve(() =>
+      problem(409, {
+        code: "duplicate-association",
+        detail: "Already associated.",
+        existingId: "ext-1",
+      }),
+    );
+
+    const call = client.createAssociation(WORKSPACE);
+
+    await expect(call).rejects.toBeInstanceOf(CamsClientError);
+    await expect(call).rejects.toMatchObject({
+      cause: expect.any(CommerceSdkValidationError),
+    });
   });
 
   test("returns workspace-already-associated with the association on another instance", async () => {

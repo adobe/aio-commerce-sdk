@@ -24,7 +24,7 @@ import {
   setupCamsTest,
   stubAioConfigEnv,
 } from "#test/fixtures/cams";
-import { runCommand } from "#test/fixtures/run-command";
+import { runJson } from "#test/fixtures/run-command";
 
 setupCamsTest();
 
@@ -33,11 +33,6 @@ const DEFAULT_INSTANCE = {
   AIO_COMMERCE_INSTANCE_ENV: "paas",
   AIO_COMMERCE_INSTANCE_URL: INSTANCE_URL,
 };
-
-async function associate(argv: string[] = []) {
-  const result = await runCommand(Associate, ["--json", ...argv]);
-  return { ...result, json: JSON.parse(result.stdout) };
-}
 
 describe("aio commerce app associate", () => {
   test.each([
@@ -66,7 +61,7 @@ describe("aio commerce app associate", () => {
       return HttpResponse.json(ASSOCIATION, { status: 201 });
     });
 
-    const { exitCode, json } = await associate(argv);
+    const { exitCode, json } = await runJson(Associate, argv);
 
     expect(exitCode).toBe(0);
     expect(json).toEqual({ association: ASSOCIATION, kind: "associated" });
@@ -111,7 +106,7 @@ describe("aio commerce app associate", () => {
       stubAioConfigEnv(DEFAULT_INSTANCE);
       serve("post", "/v1/extensions/association", answer);
 
-      const result = await associate();
+      const result = await runJson(Associate);
 
       expect(result.exitCode).toBe(exitCode);
       expect(result.json).toEqual(json);
@@ -119,7 +114,7 @@ describe("aio commerce app associate", () => {
   );
 
   test("exits with 2 when there is no instance to associate with", async () => {
-    const { exitCode, json } = await associate();
+    const { exitCode, json } = await runJson(Associate);
 
     expect(exitCode).toBe(2);
     expect(json.error.code).toBe("missing-input");
@@ -144,7 +139,7 @@ describe("aio commerce app associate", () => {
       }),
     );
 
-    const { exitCode, json } = await associate(["--dry-run"]);
+    const { exitCode, json } = await runJson(Associate, ["--dry-run"]);
 
     expect(exitCode).toBe(0);
     expect(json).toEqual({
@@ -165,7 +160,7 @@ describe("aio commerce app associate", () => {
       }),
     );
 
-    const { exitCode, json } = await associate(["--dry-run"]);
+    const { exitCode, json } = await runJson(Associate, ["--dry-run"]);
 
     expect(exitCode).toBe(1);
     expect(json.error).toMatchObject({

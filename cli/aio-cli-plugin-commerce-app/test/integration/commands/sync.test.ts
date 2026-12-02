@@ -16,21 +16,16 @@ import {
   withChdir,
   withTempFiles,
 } from "@aio-commerce-sdk/scripting-utils/filesystem";
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 
 import Sync from "#commands/commerce/app/sync";
-import {
-  installLibAppWithoutProject,
-  linkPackage,
-} from "#test/fixtures/lib-app";
-import {
-  packageManagerRuns,
-  useFakePackageManager,
-} from "#test/fixtures/package-manager";
+import { installLibAppWithoutProject } from "#test/fixtures/lib-app";
+import { useFakePackageManager } from "#test/fixtures/package-manager";
 import {
   APP_PROJECT,
   expectProjectFiles,
   fixtureFiles,
+  linkPackage,
   NPM_LOCK,
   PASSWORD_FIELD_CONFIG,
   PNPM_LOCK,
@@ -40,7 +35,7 @@ import {
 } from "#test/fixtures/project";
 import { runCommand } from "#test/fixtures/run-command";
 
-useFakePackageManager();
+const packageManager = useFakePackageManager();
 
 const VALID_KEY = "0123456789abcdef".repeat(4);
 const NEW_KEY_FILE = /^AIO_COMMERCE_CONFIG_ENCRYPTION_KEY=[\da-f]{64}\n$/u;
@@ -66,48 +61,17 @@ const INSTALL_PROJECT = {
   "package.json": ["{", '  "type": "module"', "}", ""].join("\n"),
 };
 
-async function sync(argv: string[] = []) {
-  return await runCommand(Sync, argv);
-}
-
-/** Syncs a project with `files` and the packed lib-app. */
-function syncProject(
-  files: Record<string, string>,
-  check: (
-    projectDir: string,
-    result: Awaited<ReturnType<typeof sync>>,
-  ) => Promise<void> | void,
-) {
-  return withProject(files, async (projectDir) => {
-    await check(projectDir, await sync());
-  });
-}
-
-/** Runs `callback` in a project of only `files`, with the packed lib-app linked. */
-async function withJsProject(
-  files: Record<string, string>,
-  callback: (projectDir: string) => Promise<void>,
-) {
-  await withTempFiles(files, async (projectDir) => {
-    linkPackage(projectDir);
-    await withChdir(projectDir, () => callback(projectDir));
-  });
-}
-
 describe("aio commerce app sync", () => {
   beforeEach(() => {
     vi.stubEnv("AIO_COMMERCE_CONFIG_ENCRYPTION_KEY", undefined);
-    vi.stubEnv("DEBUG", undefined);
-  });
-
-  afterEach(() => {
-    vi.unstubAllEnvs();
   });
 
   describe("loading the project's lib-app", () => {
     test("exits with 1 when the project has no lib-app", async () => {
       await withTempFiles(APP_PROJECT, async (projectDir) => {
-        const { exitCode, stderr } = await withChdir(projectDir, () => sync());
+        const { exitCode, stderr } = await withChdir(projectDir, () =>
+          runCommand(Sync),
+        );
 
         expect(exitCode).toBe(1);
         expect(stderr).toContain("@adobe/aio-commerce-lib-app@^2.3.0");
@@ -116,8 +80,10 @@ describe("aio commerce app sync", () => {
 
     test("exits with 1 when its lib-app has no ./project entry point", async () => {
       await withTempFiles(APP_PROJECT, async (projectDir) => {
-        installLibAppWithoutProject(projectDir);
-        const { exitCode, stderr } = await withChdir(projectDir, () => sync());
+        await installLibAppWithoutProject(projectDir);
+        const { exitCode, stderr } = await withChdir(projectDir, () =>
+          runCommand(Sync),
+        );
 
         expect(exitCode).toBe(1);
         expect(stderr).toContain("@adobe/aio-commerce-lib-app 2.2.0");
@@ -126,8 +92,9 @@ describe("aio commerce app sync", () => {
     });
 
     test("exits with 1 and shows the issues when the app config is invalid", async () => {
-      await syncProject(
+      await withProject(
         {
+          ...APP_PROJECT,
           "app.commerce.config.ts": [
             'import { defineConfig } from "@adobe/aio-commerce-lib-app/config";',
             "",
@@ -142,7 +109,9 @@ describe("aio commerce app sync", () => {
             "",
           ].join("\n"),
         },
-        (_projectDir, { exitCode, stderr }) => {
+        async () => {
+          const { exitCode, stderr } = await runCommand(Sync);
+
           expect(exitCode).toBe(1);
           expect(stderr).toContain("metadata.id");
         },
@@ -151,7 +120,9 @@ describe("aio commerce app sync", () => {
   });
 
   test("writes what the project's lib-app describes", async () => {
-    await syncProject(NPM_LOCK, async (projectDir, { exitCode }) => {
+    await withProject({ ...APP_PROJECT, ...NPM_LOCK }, async (projectDir) => {
+      const { exitCode } = await runCommand(Sync);
+
       expect(exitCode).toBe(0);
       await expectProjectFiles(
         projectDir,
@@ -176,11 +147,11 @@ describe("aio commerce app sync", () => {
   });
 
   test("changes nothing when run again", async () => {
-    await withProject({}, async (projectDir) => {
-      await sync();
+    await withProject(APP_PROJECT, async (projectDir) => {
+      await runCommand(Sync);
       const before = await readFileTree(projectDir);
 
-      const { exitCode } = await sync();
+      const { exitCode } = await runCommand(Sync);
 
       expect(exitCode).toBe(0);
       await expect(readFileTree(projectDir)).resolves.toEqual(before);
@@ -188,8 +159,9 @@ describe("aio commerce app sync", () => {
   });
 
   test("exits with 1 and changes nothing when app.config.yaml declares a needed extension point inline", async () => {
-    await syncProject(
+    await withProject(
       {
+        ...APP_PROJECT,
         "app.config.yaml": [
           "extensions:",
           "  commerce/extensibility/1:",
@@ -198,7 +170,9 @@ describe("aio commerce app sync", () => {
           "",
         ].join("\n"),
       },
-      async (projectDir, { exitCode, stderr }) => {
+      async (projectDir) => {
+        const { exitCode, stderr } = await runCommand(Sync);
+
         expect(exitCode).toBe(1);
         for (const fact of [
           "app.config.yaml",
@@ -222,12 +196,15 @@ describe("aio commerce app sync", () => {
   });
 
   test("prints the rule when the webpack config has none that sync can find", async () => {
-    await syncProject(
+    await withProject(
       {
+        ...APP_PROJECT,
         "webpack-config.cjs":
           "module.exports = (env) => ({ mode: env.mode });\n",
       },
-      (_projectDir, { exitCode, stdout }) => {
+      async () => {
+        const { exitCode, stdout } = await runCommand(Sync);
+
         expect(exitCode).toBe(0);
         expect(stdout).toContain("webpack-config.cjs");
         expect(stdout).toContain('loader: "ts-loader"');
@@ -236,14 +213,14 @@ describe("aio commerce app sync", () => {
   });
 
   test("installs with the project's package manager only when a needed package is missing", async () => {
-    await withJsProject(
+    await withProject(
       { ...PNPM_LOCK, ...INSTALL_PROJECT },
       async (projectDir) => {
-        await sync();
-        linkPackage(projectDir, "@adobe/aio-commerce-lib-config");
-        await sync();
+        await runCommand(Sync);
+        await linkPackage(projectDir, "@adobe/aio-commerce-lib-config");
+        await runCommand(Sync);
 
-        await expect(packageManagerRuns()).resolves.toEqual([
+        await expect(packageManager.runs()).resolves.toEqual([
           { args: ["i"], command: "pnpm", cwd: realpathSync(projectDir) },
         ]);
       },
@@ -253,10 +230,10 @@ describe("aio commerce app sync", () => {
   test("exits with 1 when the install fails", async () => {
     vi.stubEnv("PACKAGE_MANAGER_EXIT_CODE", "1");
 
-    await withJsProject(
+    await withProject(
       { ...NPM_LOCK, ...INSTALL_PROJECT },
       async (projectDir) => {
-        const { exitCode, stderr } = await sync();
+        const { exitCode, stderr } = await runCommand(Sync);
 
         expect(exitCode).toBe(1);
         expect(stderr).toContain("npm i");
@@ -266,8 +243,9 @@ describe("aio commerce app sync", () => {
   });
 
   test("bundles a TypeScript app config with named exports into an ES module", async () => {
-    await syncProject(
+    await withProject(
       {
+        ...APP_PROJECT,
         "app.commerce.config.ts": [
           'import { defineConfig } from "@adobe/aio-commerce-lib-app/config";',
           "",
@@ -284,7 +262,9 @@ describe("aio commerce app sync", () => {
           "",
         ].join("\n"),
       },
-      async (projectDir, { exitCode }) => {
+      async (projectDir) => {
+        const { exitCode } = await runCommand(Sync);
+
         expect(exitCode).toBe(0);
         const bundle = await readProjectFile(
           projectDir,
@@ -300,11 +280,16 @@ describe("aio commerce app sync", () => {
   });
 
   test("creates the encryption key when a config field is a password and the key is missing", async () => {
-    await syncProject(PASSWORD_FIELD_CONFIG, async (projectDir) => {
-      await expect(readProjectFile(projectDir, ".env")).resolves.toMatch(
-        NEW_KEY_FILE,
-      );
-    });
+    await withProject(
+      { ...APP_PROJECT, ...PASSWORD_FIELD_CONFIG },
+      async (projectDir) => {
+        await runCommand(Sync);
+
+        await expect(readProjectFile(projectDir, ".env")).resolves.toMatch(
+          NEW_KEY_FILE,
+        );
+      },
+    );
   });
 
   test.each([
@@ -313,11 +298,16 @@ describe("aio commerce app sync", () => {
   ])("checks an existing encryption key ($env)", async ({ env, exitCode }) => {
     vi.stubEnv("AIO_COMMERCE_CONFIG_ENCRYPTION_KEY", env);
 
-    await syncProject(PASSWORD_FIELD_CONFIG, async (projectDir, result) => {
-      expect(result.exitCode).toBe(exitCode);
-      await expect(
-        readProjectFile(projectDir, ".env"),
-      ).resolves.toBeUndefined();
-    });
+    await withProject(
+      { ...APP_PROJECT, ...PASSWORD_FIELD_CONFIG },
+      async (projectDir) => {
+        const result = await runCommand(Sync);
+
+        expect(result.exitCode).toBe(exitCode);
+        await expect(
+          readProjectFile(projectDir, ".env"),
+        ).resolves.toBeUndefined();
+      },
+    );
   });
 });

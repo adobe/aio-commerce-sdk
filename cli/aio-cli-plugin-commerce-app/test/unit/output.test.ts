@@ -10,13 +10,11 @@
  * governing permissions and limitations under the License.
  */
 
-import { Writable } from "node:stream";
-import { stripVTControlCharacters } from "node:util";
-
 import { describe, expect, test } from "vitest";
 
 import { createLog } from "#output/log";
 import { wrapText } from "#output/style";
+import { collect } from "#test/fixtures/run-command";
 
 describe(wrapText, () => {
   test("wraps each line, keeps the indent and the trunk of a tree and cuts only a word longer than the line", () => {
@@ -47,21 +45,14 @@ describe(wrapText, () => {
 
 describe(createLog, () => {
   test("draws clack's empty guide line above a message, and none with the tight variant", () => {
-    const written: string[] = [];
-    const output = new Writable({
-      write(chunk, _encoding, done) {
-        written.push(String(chunk));
-        done();
-      },
-    });
-
-    const log = createLog(output);
+    const output = collect();
+    const log = createLog(output.stream);
 
     log.info("Read the config.");
     log.success.tight("Synced.");
     log.message("Changed:\n  └── package.json");
 
-    expect(stripVTControlCharacters(written.join("")).split("\n")).toEqual([
+    expect(output.read().split("\n")).toEqual([
       "│",
       "●  Read the config.",
       "◆  Synced.",

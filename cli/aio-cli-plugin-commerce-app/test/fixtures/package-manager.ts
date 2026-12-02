@@ -34,9 +34,12 @@ export type PackageManagerRun = {
  * @param options.install - Whether a run installs: it links the packed lib-app into the project
  * and writes a `package.json` at the lowest version of its range for every other package the
  * project declares.
+ * @returns `runs`, which reads the command lines that the package manager ran in the running test,
+ * in order.
  */
 export function useFakePackageManager({ install = false } = {}) {
   let recordDir = "";
+  let record = "";
 
   beforeAll(async () => {
     recordDir = await mkdtemp(join(tmpdir(), "package-manager-"));
@@ -47,30 +50,27 @@ export function useFakePackageManager({ install = false } = {}) {
   });
 
   beforeEach(() => {
+    record = join(recordDir, `${randomUUID()}.jsonl`);
     vi.stubEnv(
       "PATH",
       `${join(FIXTURES_DIR, "package-manager/bin")}${delimiter}${process.env.PATH}`,
     );
-    vi.stubEnv(
-      "PACKAGE_MANAGER_RECORD",
-      join(recordDir, `${randomUUID()}.jsonl`),
-    );
+    vi.stubEnv("PACKAGE_MANAGER_RECORD", record);
     vi.stubEnv(
       "PACKAGE_MANAGER_INSTALL_DIR",
       install ? inject("installDir") : undefined,
     );
   });
-}
 
-/** The command lines that the package manager ran in the running test, in order. */
-export async function packageManagerRuns(): Promise<PackageManagerRun[]> {
-  const record = await readFile(
-    process.env.PACKAGE_MANAGER_RECORD ?? "",
-    "utf8",
-  ).catch(() => "");
+  return {
+    async runs(): Promise<PackageManagerRun[]> {
+      // No file means no run.
+      const lines = await readFile(record, "utf8").catch(() => "");
 
-  return record
-    .split("\n")
-    .filter(Boolean)
-    .map((line) => JSON.parse(line));
+      return lines
+        .split("\n")
+        .filter(Boolean)
+        .map((line) => JSON.parse(line));
+    },
+  };
 }

@@ -13,15 +13,11 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import {
-  withChdir,
-  withTempFiles,
-} from "@aio-commerce-sdk/scripting-utils/filesystem";
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { withChdir } from "@aio-commerce-sdk/scripting-utils/filesystem";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 
 import EncryptionSetup from "#commands/commerce/app/config/encryption/setup";
-import { linkPackage } from "#test/fixtures/lib-app";
-import { APP_PROJECT, readFileTree } from "#test/fixtures/project";
+import { APP_PROJECT, readFileTree, withProject } from "#test/fixtures/project";
 import { runCommand } from "#test/fixtures/run-command";
 
 const NEW_KEY_LINE = /^AIO_COMMERCE_CONFIG_ENCRYPTION_KEY=[\da-f]{64}$/u;
@@ -29,18 +25,12 @@ const NEW_KEY_LINE = /^AIO_COMMERCE_CONFIG_ENCRYPTION_KEY=[\da-f]{64}$/u;
 describe("aio commerce app config encryption setup", () => {
   beforeEach(() => {
     vi.stubEnv("AIO_COMMERCE_CONFIG_ENCRYPTION_KEY", undefined);
-    vi.stubEnv("DEBUG", undefined);
-  });
-
-  afterEach(() => {
-    vi.unstubAllEnvs();
   });
 
   test("writes a new key to the .env file at the project root", async () => {
-    await withTempFiles(
+    await withProject(
       { ...APP_PROJECT, "src/index.js": 'export const name = "app";\n' },
       async (projectDir) => {
-        linkPackage(projectDir);
         const result = await withChdir(join(projectDir, "src"), () =>
           runCommand(EncryptionSetup),
         );
@@ -55,7 +45,7 @@ describe("aio commerce app config encryption setup", () => {
   });
 
   test("fills in an empty key line and keeps the other lines", async () => {
-    await withTempFiles(
+    await withProject(
       {
         ...APP_PROJECT,
         ".env": [
@@ -66,8 +56,7 @@ describe("aio commerce app config encryption setup", () => {
         ].join("\n"),
       },
       async (projectDir) => {
-        linkPackage(projectDir);
-        await withChdir(projectDir, () => runCommand(EncryptionSetup));
+        await runCommand(EncryptionSetup);
 
         const lines = (await readFile(join(projectDir, ".env"), "utf8")).split(
           "\n",
@@ -100,11 +89,8 @@ describe("aio commerce app config encryption setup", () => {
   ])("changes nothing when $where sets the key", async ({ env, files }) => {
     vi.stubEnv("AIO_COMMERCE_CONFIG_ENCRYPTION_KEY", env);
 
-    await withTempFiles(files, async (projectDir) => {
-      linkPackage(projectDir);
-      const result = await withChdir(projectDir, () =>
-        runCommand(EncryptionSetup),
-      );
+    await withProject(files, async (projectDir) => {
+      const result = await runCommand(EncryptionSetup);
 
       expect(result.exitCode).toBe(0);
       await expect(readFileTree(projectDir)).resolves.toEqual(files);
@@ -112,11 +98,8 @@ describe("aio commerce app config encryption setup", () => {
   });
 
   test("--dry-run says what it would write and writes nothing", async () => {
-    await withTempFiles(APP_PROJECT, async (projectDir) => {
-      linkPackage(projectDir);
-      const result = await withChdir(projectDir, () =>
-        runCommand(EncryptionSetup, ["--dry-run"]),
-      );
+    await withProject(APP_PROJECT, async (projectDir) => {
+      const result = await runCommand(EncryptionSetup, ["--dry-run"]);
 
       expect(result.exitCode).toBe(0);
       expect(result.stdout).toContain("AIO_COMMERCE_CONFIG_ENCRYPTION_KEY");

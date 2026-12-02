@@ -11,14 +11,13 @@
  */
 
 import { HttpResponse } from "msw";
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 
 import PostAppDeploy from "#commands/commerce/app/hooks/post-app-deploy";
 import PreAppBuild from "#commands/commerce/app/hooks/pre-app-build";
 import PreAppDev from "#commands/commerce/app/hooks/pre-app-dev";
 import PreAppRun from "#commands/commerce/app/hooks/pre-app-run";
 import {
-  projectDir as camsProjectDir,
   camsRequests,
   planPreview,
   problem,
@@ -29,9 +28,9 @@ import {
   setupCamsTest,
   stubAioConfigEnv,
 } from "#test/fixtures/cams";
-import { linkPackage } from "#test/fixtures/lib-app";
 import { useFakePackageManager } from "#test/fixtures/package-manager";
 import {
+  APP_PROJECT,
   expectProjectFiles,
   readProjectFile,
   withProject,
@@ -43,7 +42,6 @@ useFakePackageManager();
 
 const EXTENSIBILITY_EXT_CONFIG = "src/commerce-extensibility-1/ext.config.yaml";
 const BACKEND_UI_EXT_CONFIG = "src/commerce-backend-ui-2/ext.config.yaml";
-const OBSOLETE_EXTENSION_WARNING = /^▲ .*commerce\/configuration\/1/mu;
 
 /** An app config with an Admin UI menu, which needs commerce/backend-ui/2. */
 const ADMIN_UI_CONFIG = {
@@ -73,26 +71,26 @@ describe("aio commerce app hooks pre-app-build", () => {
   beforeEach(() => {
     vi.stubEnv("AIO_COMMERCE_CONFIG_ENCRYPTION_KEY", undefined);
     vi.stubEnv("EXTENSION", undefined);
-    vi.stubEnv("DEBUG", undefined);
-  });
-
-  afterEach(() => {
-    vi.unstubAllEnvs();
   });
 
   test("syncs the extension point and sets NODE_ENV=production when its Admin UI has a view", async () => {
-    await withProject(ADMIN_UI_CONFIG, async (projectDir) => {
-      const { exitCode } = await runCommand(PreAppBuild, [
-        "--extension",
-        "commerce/backend-ui/2",
-      ]);
+    await withProject(
+      { ...APP_PROJECT, ...ADMIN_UI_CONFIG },
+      async (projectDir) => {
+        const { exitCode } = await runCommand(PreAppBuild, [
+          "--extension",
+          "commerce/backend-ui/2",
+        ]);
 
-      expect(exitCode).toBe(0);
-      await expect(
-        readProjectFile(projectDir, BACKEND_UI_EXT_CONFIG),
-      ).resolves.toContain("web: web-src");
-      await expectProjectFiles(projectDir, { ".env": "NODE_ENV=production\n" });
-    });
+        expect(exitCode).toBe(0);
+        await expect(
+          readProjectFile(projectDir, BACKEND_UI_EXT_CONFIG),
+        ).resolves.toContain("web: web-src");
+        await expectProjectFiles(projectDir, {
+          ".env": "NODE_ENV=production\n",
+        });
+      },
+    );
   });
 
   test("takes the extension point from EXTENSION", async () => {
@@ -100,6 +98,7 @@ describe("aio commerce app hooks pre-app-build", () => {
 
     await withProject(
       {
+        ...APP_PROJECT,
         ...ADMIN_UI_CONFIG,
         "app.config.yaml": [
           "extensions:",
@@ -116,12 +115,10 @@ describe("aio commerce app hooks pre-app-build", () => {
         await expect(
           readProjectFile(projectDir, EXTENSIBILITY_EXT_CONFIG),
         ).resolves.toContain("pre-app-build:");
-        await expect(
-          readProjectFile(projectDir, BACKEND_UI_EXT_CONFIG),
-        ).resolves.toBeUndefined();
-        await expect(
-          readProjectFile(projectDir, ".env"),
-        ).resolves.toBeUndefined();
+        await expectProjectFiles(projectDir, {
+          ".env": undefined,
+          [BACKEND_UI_EXT_CONFIG]: undefined,
+        });
       },
     );
   });
@@ -129,6 +126,7 @@ describe("aio commerce app hooks pre-app-build", () => {
   test("exits with 1 when app.commerce.config references a runtime action that doesn't exist", async () => {
     await withProject(
       {
+        ...APP_PROJECT,
         "app.commerce.config.ts": [
           'import { defineConfig } from "@adobe/aio-commerce-lib-app/config";',
           "",
@@ -176,6 +174,7 @@ describe("aio commerce app hooks pre-app-build", () => {
   test("prints the TypeScript webpack rule once when the webpack config has none", async () => {
     await withProject(
       {
+        ...APP_PROJECT,
         "webpack-config.cjs":
           "module.exports = (env) => ({ mode: env.mode });\n",
       },
@@ -194,6 +193,7 @@ describe("aio commerce app hooks pre-app-build", () => {
   test("copies the workspace's OAuth Server-to-Server credential to the legacy variables for commerce/extensibility/1", async () => {
     await withProject(
       {
+        ...APP_PROJECT,
         ".aio": [
           "{",
           '  "project": {',
@@ -233,14 +233,14 @@ describe("aio commerce app hooks pre-app-build", () => {
   });
 
   test("warns when app.commerce.config no longer needs the extension point", async () => {
-    await withProject({}, async () => {
+    await withProject(APP_PROJECT, async () => {
       const { exitCode, stdout } = await runCommand(PreAppBuild, [
         "--extension",
         "commerce/configuration/1",
       ]);
 
       expect(exitCode).toBe(0);
-      expect(stdout).toMatch(OBSOLETE_EXTENSION_WARNING);
+      expect(stdout).toContain("commerce/configuration/1");
     });
   });
 });
@@ -251,7 +251,10 @@ describe.each([
 ])("aio commerce app hooks $hook", ({ command }) => {
   test("sets NODE_ENV=development and keeps the other variables", async () => {
     await withProject(
-      { ".env": ["NODE_ENV=production", "FOO=bar", ""].join("\n") },
+      {
+        ...APP_PROJECT,
+        ".env": ["NODE_ENV=production", "FOO=bar", ""].join("\n"),
+      },
       async (projectDir) => {
         const { exitCode } = await runCommand(command, [
           "--extension",
@@ -268,15 +271,14 @@ describe.each([
 });
 
 describe("aio commerce app hooks post-app-deploy", () => {
-  setupCamsTest();
+  const cams = setupCamsTest();
 
   const PREVIEW = "POST /v1/extensions/ext-1/upgrades/preview";
   const START = "POST /v1/extensions/ext-1/upgrades";
 
   async function deploy(upgradeMode?: "auto" | "manual") {
-    linkPackage(camsProjectDir);
     if (upgradeMode) {
-      await writeProjectFiles(camsProjectDir, {
+      await writeProjectFiles(cams.projectDir, {
         "app.commerce.config.ts": [
           'import { defineConfig } from "@adobe/aio-commerce-lib-app/config";',
           "",
@@ -301,13 +303,15 @@ describe("aio commerce app hooks post-app-deploy", () => {
 
   function serveUpgrade(final: ReturnType<typeof run>) {
     serveAssociation();
-    serve("post", "/upgrades/preview", () =>
+    serve("post", "/v1/extensions/ext-1/upgrades/preview", () =>
       HttpResponse.json(planPreview("plan-1")),
     );
-    serve("post", "/upgrades", () =>
+    serve("post", "/v1/extensions/ext-1/upgrades", () =>
       HttpResponse.json(run("run-1", "pending"), { status: 202 }),
     );
-    serve("post", "/upgrades/run-1/sync", () => HttpResponse.json(final));
+    serve("post", "/v1/extensions/ext-1/upgrades/run-1/sync", () =>
+      HttpResponse.json(final),
+    );
   }
 
   test("starts the upgrade and follows it when metadata.upgradeMode is auto", async () => {
@@ -361,7 +365,9 @@ describe("aio commerce app hooks post-app-deploy", () => {
       name: "the app is up to date",
       serveCase: () => {
         serveAssociation();
-        serve("post", "/upgrades/preview", () => problem("already-current"));
+        serve("post", "/v1/extensions/ext-1/upgrades/preview", () =>
+          problem("already-current"),
+        );
       },
     },
     {

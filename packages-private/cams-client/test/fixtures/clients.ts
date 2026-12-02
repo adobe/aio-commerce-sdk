@@ -19,7 +19,7 @@ import {
 import { apiServer } from "#test/setup/api";
 
 import type { Options } from "ky";
-import type { HttpResponseResolver } from "msw";
+import type { HttpResponseResolver, JsonBodyType } from "msw";
 
 export const BASE_URL = "https://service.example.com";
 
@@ -43,7 +43,6 @@ export function createInstanceClient(fetchOptions?: Options) {
   });
 }
 
-/** Creates a workspace client. */
 export function createWorkspaceClient() {
   return createCamsWorkspaceApiClient({
     auth: AUTH,
@@ -60,32 +59,40 @@ type ReceivedRequest = {
 };
 
 /**
- * Answers every request with the resolver and records each request in order.
- * @param respond - Builds the answer.
+ * Answers the requests with `answers` in order, each once, and every request after them with the
+ * last one. Records each request in order.
+ *
+ * @param answers - The resolvers that build the answers.
  */
-export function serve(respond: HttpResponseResolver) {
+export function serve(...answers: HttpResponseResolver[]) {
   const received: ReceivedRequest[] = [];
   apiServer.use(
-    http.all(`${BASE_URL}/*`, async (info) => {
-      const { request } = info;
-      const url = new URL(request.url);
-      received.push({
-        body: await request.clone().text(),
-        headers: request.headers,
-        method: request.method,
-        path: url.pathname + url.search,
-      });
+    ...answers.map((respond, index) =>
+      http.all(
+        `${BASE_URL}/*`,
+        async (info) => {
+          const { request } = info;
+          const url = new URL(request.url);
+          received.push({
+            body: await request.clone().text(),
+            headers: request.headers,
+            method: request.method,
+            path: url.pathname + url.search,
+          });
 
-      return respond(info);
-    }),
+          return respond(info);
+        },
+        { once: index < answers.length - 1 },
+      ),
+    ),
   );
 
   return received;
 }
 
 /** Answers every request with the JSON body and status, and records each request. */
-export function serveJson(body: unknown, status = 200) {
-  return serve(() => HttpResponse.json(body as object, { status }));
+export function serveJson(body: JsonBodyType, status = 200) {
+  return serve(() => HttpResponse.json(body, { status }));
 }
 
 /** Answers every request with an empty 204, and records each request. */
@@ -107,25 +114,4 @@ export function problem(status: number, body: Record<string, unknown>) {
 /** An error of the app that CAMS passes through as `application/json`, with its `code` and `message`. */
 export function appError(status: number, body: Record<string, unknown>) {
   return HttpResponse.json(body, { status });
-}
-
-/**
- * Answers the requests to one route with the answers in order, repeating the last one, and records
- * how many requests it got.
- */
-export function serveInOrder(
-  method: "get" | "post" | "delete",
-  path: string,
-  answers: (() => Response)[],
-) {
-  const calls = { count: 0 };
-  apiServer.use(
-    http[method](`${BASE_URL}${path}`, () => {
-      const answer = answers[Math.min(calls.count, answers.length - 1)];
-      calls.count += 1;
-      return answer();
-    }),
-  );
-
-  return calls;
 }

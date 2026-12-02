@@ -11,22 +11,32 @@
  */
 
 import { Writable } from "node:stream";
+import { fileURLToPath } from "node:url";
 import { format, stripVTControlCharacters } from "node:util";
 
-import { Errors, settings } from "@oclif/core";
+import { Config, Errors, settings } from "@oclif/core";
 import { expect, vi } from "vitest";
 
 import type { Command } from "@oclif/core";
 import type { OutputStreams } from "#output/streams";
 
-const PLUGIN_ROOT = new URL("../..", import.meta.url).pathname;
+const PLUGIN_ROOT = fileURLToPath(new URL("../..", import.meta.url));
 
 // The tests load the command classes from source, so oclif must not look for a source path to transpile.
 settings.enableAutoTranspile = false;
 
-function collect() {
-  const chunks: string[] = [];
+// `run` is abstract on oclif's `Command`: the intersection says the class implements it, so a test
+// class can extend it.
+/** A command of the plugin, which the base command builds with the streams it writes to. */
+type CommandClass = new (
+  argv: string[],
+  config: Config,
+  streams: OutputStreams,
+) => Command & { run: () => Promise<unknown> };
 
+/** A stream that keeps what is written to it, and `read` gives it back without ANSI codes. */
+export function collect() {
+  const chunks: string[] = [];
   const stream = new Writable({
     decodeStrings: false,
     write(chunk, _encoding, done) {
@@ -40,25 +50,23 @@ function collect() {
 
 /**
  * Runs `command` with `argv` on streams of its own, and returns its exit code and what it wrote to
- * stdout and stderr, without ANSI codes. Fails the test when the plugin itself writes to the
- * process's streams or the console instead. Child processes, such as npm, write to the
- * file descriptors directly, so the check doesn't see them.
+ * stdout and stderr, without ANSI codes.
+ *
+ * Fails the test when the plugin itself writes to the process's streams or the console instead.
+ * Child processes, such as npm, write to the file descriptors directly, so the check doesn't see
+ * them.
  */
-export async function runCommand(command: typeof Command, argv: string[] = []) {
+export async function runCommand(command: CommandClass, argv: string[] = []) {
   const stdout = collect();
   const stderr = collect();
-  const streams: OutputStreams = {
-    stderr: stderr.stream,
-    stdout: stdout.stream,
-  };
+  const config = await Config.load(PLUGIN_ROOT);
 
-  // oclif's static `run` creates the command with `new this(argv, config)`, which gets no streams.
-  const withStreams: {
-    run: (argv: string[], root: string) => Promise<unknown>;
-  } = new Proxy(command, {
-    construct: (target, [commandArgv, config]) =>
-      Reflect.construct(target, [commandArgv, config, streams]),
-  });
+  // `_run` runs a command as oclif does (`init`, `run`, `catch` and `finally`), and it is protected.
+  class TestCommand extends command {
+    public runInTest() {
+      return this._run();
+    }
+  }
 
   // The spies only watch: the process's streams still get what is written to them.
   // Vitest's console doesn't write through the process's streams, so it is watched too.
@@ -74,7 +82,10 @@ export async function runCommand(command: typeof Command, argv: string[] = []) {
   let leaked: string[] = [];
 
   try {
-    await withStreams.run(argv, PLUGIN_ROOT);
+    await new TestCommand(argv, config, {
+      stderr: stderr.stream,
+      stdout: stdout.stream,
+    }).runInTest();
   } catch (error) {
     if (!(error instanceof Errors.ExitError)) {
       throw error;
@@ -94,4 +105,10 @@ export async function runCommand(command: typeof Command, argv: string[] = []) {
   expect(leaked, "written to the process's streams or the console").toEqual([]);
 
   return { exitCode, stderr: stderr.read(), stdout: stdout.read() };
+}
+
+/** Runs `command` as {@link runCommand} does, with `--json`, and parses the document it printed. */
+export async function runJson(command: CommandClass, argv: string[] = []) {
+  const result = await runCommand(command, ["--json", ...argv]);
+  return { ...result, json: JSON.parse(result.stdout) };
 }

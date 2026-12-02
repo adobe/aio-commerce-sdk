@@ -88,34 +88,17 @@ async function reconcile(
   files: Record<string, string>,
   description: Partial<ProjectDescription>,
   check: (projectDir: string, reconciliation: Reconciliation) => Promise<void>,
-  options: { scope?: string } = {},
 ) {
   await withTempFiles({ ...APP_PROJECT, ...files }, async (projectDir) => {
-    const reconciliation = await reconcileProject(
-      projectDir,
-      { ...EMPTY_DESCRIPTION, ...description },
-      options,
-    );
+    const reconciliation = await reconcileProject(projectDir, {
+      ...EMPTY_DESCRIPTION,
+      ...description,
+    });
 
     await writeChanges(projectDir, reconciliation.changes);
 
     await check(projectDir, reconciliation);
   });
-}
-
-/** Reconciles as {@link reconcile} does, and returns the error it throws. */
-async function reconcileError(
-  files: Record<string, string>,
-  description: Partial<ProjectDescription>,
-) {
-  return await withTempFiles(
-    { ...APP_PROJECT, ...files },
-    async (projectDir) =>
-      await reconcileProject(projectDir, {
-        ...EMPTY_DESCRIPTION,
-        ...description,
-      }).catch((error: unknown) => error),
-  );
 }
 
 describe("reconcileProject", () => {
@@ -289,11 +272,14 @@ describe("reconcileProject", () => {
       },
     },
   ])("fails with $code when $case", async ({ code, files }) => {
-    const error = await reconcileError(files, {
-      extensions: [EXTENSIBILITY],
+    await withTempFiles({ ...APP_PROJECT, ...files }, async (projectDir) => {
+      await expect(
+        reconcileProject(projectDir, {
+          ...EMPTY_DESCRIPTION,
+          extensions: [EXTENSIBILITY],
+        }),
+      ).rejects.toMatchObject({ code });
     });
-
-    expect(error).toMatchObject({ code });
   });
 
   test("includes the extension points in app.config.yaml in the required order and lists them in install.yaml", async () => {
@@ -417,19 +403,21 @@ describe("reconcileProject", () => {
       ].join("\n"),
     };
 
-    await reconcile(
-      files,
-      { extensions: [BACKEND_UI, EXTENSIBILITY] },
-      async (projectDir) => {
-        await expect(readProjectFile(projectDir, EXT_CONFIG)).resolves.toBe(
-          files[EXT_CONFIG],
-        );
-        await expect(
-          readProjectFile(projectDir, BACKEND_UI.extConfigPath),
-        ).resolves.toContain("web: web-src");
-      },
-      { scope: "commerce/backend-ui/2" },
-    );
+    await withTempFiles({ ...APP_PROJECT, ...files }, async (projectDir) => {
+      const { changes } = await reconcileProject(
+        projectDir,
+        { ...EMPTY_DESCRIPTION, extensions: [BACKEND_UI, EXTENSIBILITY] },
+        { scope: "commerce/backend-ui/2" },
+      );
+      await writeChanges(projectDir, changes);
+
+      await expect(readProjectFile(projectDir, EXT_CONFIG)).resolves.toBe(
+        files[EXT_CONFIG],
+      );
+      await expect(
+        readProjectFile(projectDir, BACKEND_UI.extConfigPath),
+      ).resolves.toContain("web: web-src");
+    });
   });
 
   test("updates package.json and keeps its indentation", async () => {

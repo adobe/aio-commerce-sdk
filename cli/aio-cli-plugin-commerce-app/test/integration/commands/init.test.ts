@@ -14,22 +14,19 @@ import {
   withChdir,
   withTempFiles,
 } from "@aio-commerce-sdk/scripting-utils/filesystem";
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { describe, expect, test } from "vitest";
 
 import Init from "#commands/commerce/app/init";
-import { installPackage, linkPackage } from "#test/fixtures/lib-app";
-import {
-  packageManagerRuns,
-  useFakePackageManager,
-} from "#test/fixtures/package-manager";
+import { useFakePackageManager } from "#test/fixtures/package-manager";
 import {
   expectProjectFiles,
   NPM_LOCK,
   readProjectFile,
+  withProject,
 } from "#test/fixtures/project";
 import { runCommand } from "#test/fixtures/run-command";
 
-useFakePackageManager({ install: true });
+const packageManager = useFakePackageManager({ install: true });
 
 /** A project with an app config of its own. */
 const EXISTING_CONFIG = {
@@ -50,37 +47,25 @@ const EXISTING_CONFIG = {
   "package.json": "{}\n",
 };
 
-function initIn(
-  files: Record<string, string>,
-  argv: string[],
-  check: (
-    projectDir: string,
-    result: Awaited<ReturnType<typeof runCommand>>,
-  ) => Promise<void> | void,
-) {
-  return withTempFiles(files, async (projectDir) => {
-    const result = await withChdir(projectDir, () => runCommand(Init, argv));
-    await check(projectDir, result);
-  });
-}
-
 describe("aio commerce app init", () => {
-  beforeEach(() => {
-    vi.stubEnv("DEBUG", undefined);
-  });
-
-  afterEach(() => {
-    vi.unstubAllEnvs();
-  });
-
   test("writes a CommonJS config with require in an ES module package", async () => {
-    await initIn(
+    await withTempFiles(
       {
         ...NPM_LOCK,
         "package.json": ["{", '  "type": "module"', "}", ""].join("\n"),
       },
-      ["--name", "My App", "--format", "cjs", "--domain", "webhooks"],
       async (projectDir) => {
+        await withChdir(projectDir, () =>
+          runCommand(Init, [
+            "--name",
+            "My App",
+            "--format",
+            "cjs",
+            "--domain",
+            "webhooks",
+          ]),
+        );
+
         await expect(
           readProjectFile(projectDir, "app.commerce.config.cjs"),
         ).resolves.toContain(
@@ -91,24 +76,31 @@ describe("aio commerce app init", () => {
   });
 
   test("keeps an existing app config and installs nothing when lib-app and the SDK are there", async () => {
-    await withTempFiles(EXISTING_CONFIG, async (projectDir) => {
-      linkPackage(projectDir);
-      installPackage(projectDir, "@adobe/aio-commerce-sdk", {
-        "package.json": ["{", '  "version": "1.0.0"', "}", ""].join("\n"),
-      });
+    const files = {
+      ...EXISTING_CONFIG,
+      "node_modules/@adobe/aio-commerce-sdk/package.json": [
+        "{",
+        '  "version": "1.0.0"',
+        "}",
+        "",
+      ].join("\n"),
+    };
 
-      const { exitCode } = await withChdir(projectDir, () => runCommand(Init));
+    await withProject(files, async (projectDir) => {
+      const { exitCode } = await runCommand(Init);
 
       expect(exitCode).toBe(0);
       await expect(
         readProjectFile(projectDir, "app.commerce.config.js"),
       ).resolves.toBe(EXISTING_CONFIG["app.commerce.config.js"]);
-      await expect(packageManagerRuns()).resolves.toEqual([]);
+      await expect(packageManager.runs()).resolves.toEqual([]);
     });
   });
 
   test("keeps an existing app config without a terminal when lib-app isn't installed yet", async () => {
-    await initIn(EXISTING_CONFIG, [], async (projectDir, { exitCode }) => {
+    await withTempFiles(EXISTING_CONFIG, async (projectDir) => {
+      const { exitCode } = await withChdir(projectDir, () => runCommand(Init));
+
       expect(exitCode).toBe(0);
       await expect(
         readProjectFile(projectDir, "app.commerce.config.js"),
@@ -117,36 +109,43 @@ describe("aio commerce app init", () => {
   });
 
   test("exits with 2 when an answer is missing and there is no terminal", async () => {
-    await initIn(
-      NPM_LOCK,
-      ["--format", "ts", "--domain", "webhooks"],
-      async (projectDir, { exitCode, stderr }) => {
-        expect(exitCode).toBe(2);
-        expect(stderr).toContain("--name");
-        await expectProjectFiles(projectDir, {
-          "app.commerce.config.ts": undefined,
-        });
-      },
-    );
+    await withTempFiles(NPM_LOCK, async (projectDir) => {
+      const { exitCode, stderr } = await withChdir(projectDir, () =>
+        runCommand(Init, ["--format", "ts", "--domain", "webhooks"]),
+      );
+
+      expect(exitCode).toBe(2);
+      expect(stderr).toContain("--name");
+      await expectProjectFiles(projectDir, {
+        "app.commerce.config.ts": undefined,
+      });
+    });
   });
 
   test("exits with 2 when a feature is not one the project's lib-app offers", async () => {
-    await initIn(
-      NPM_LOCK,
-      ["--name", "A", "--format", "ts", "--domain", "unknown"],
-      (_projectDir, { exitCode, stderr }) => {
-        expect(exitCode).toBe(2);
-        for (const domain of [
+    await withTempFiles(NPM_LOCK, async (projectDir) => {
+      const { exitCode, stderr } = await withChdir(projectDir, () =>
+        runCommand(Init, [
+          "--name",
+          "A",
+          "--format",
+          "ts",
+          "--domain",
           "unknown",
-          "businessConfig.schema",
-          "eventing.commerce",
-          "webhooks",
-          "eventing.external",
-          "installation.customInstallationSteps",
-        ]) {
-          expect(stderr).toContain(domain);
-        }
-      },
-    );
+        ]),
+      );
+
+      expect(exitCode).toBe(2);
+      for (const domain of [
+        "unknown",
+        "businessConfig.schema",
+        "eventing.commerce",
+        "webhooks",
+        "eventing.external",
+        "installation.customInstallationSteps",
+      ]) {
+        expect(stderr).toContain(domain);
+      }
+    });
   });
 });
