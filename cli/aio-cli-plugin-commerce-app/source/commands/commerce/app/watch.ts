@@ -14,7 +14,6 @@ import {
   OWNER_PID_ENV,
   waitForOwnerExit,
 } from "@aio-commerce-sdk/scripting-utils/process";
-import { log as clackLog } from "@clack/prompts";
 import { Args } from "@oclif/core";
 
 import { createTokenReader } from "#aio/auth";
@@ -32,6 +31,7 @@ import {
   runFailedError,
 } from "#cams/lifecycle";
 import { createLineProgress } from "#cams/progress";
+import { log as outputLog } from "#output/log";
 
 import type { Operation } from "#cams/lifecycle";
 
@@ -43,7 +43,7 @@ const MAX_CONSECUTIVE_FAILURES = 1800;
 
 /** Writes a line with a timestamp to the watcher's log, which is its standard output. */
 function log(line: string) {
-  clackLog.message(`${new Date().toISOString()} ${line}`, { spacing: 0 });
+  outputLog.message(`${new Date().toISOString()} ${line}`, { spacing: 0 });
 }
 
 export default class Watch extends BaseCommand<typeof Watch> {

@@ -10,13 +10,15 @@
  * governing permissions and limitations under the License.
  */
 
+import { stripVTControlCharacters } from "node:util";
+
 import { CamsClientError } from "@aio-commerce-sdk/cams-client";
-import { log } from "@clack/prompts";
 import { Command, Errors, Flags } from "@oclif/core";
 
 import { CommandError, ExitCode } from "#base/error";
 import { createLogger } from "#base/logger";
 import { hasText } from "#base/text";
+import { log } from "#output/log";
 import { enterProject } from "#project/root";
 
 import type { Interfaces } from "@oclif/core";
@@ -219,6 +221,12 @@ export abstract class BaseCommand<T extends typeof Command> extends Command {
   protected override toErrorJson(error: unknown) {
     const { code, message, hint } = toCommandError(error);
 
-    return { error: { code, message, ...(hasText(hint) && { hint }) } };
+    return {
+      error: {
+        code,
+        message: stripVTControlCharacters(message),
+        ...(hasText(hint) && { hint: stripVTControlCharacters(hint) }),
+      },
+    };
   }
 }

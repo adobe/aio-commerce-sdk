@@ -10,10 +10,9 @@
  * governing permissions and limitations under the License.
  */
 
-import { log } from "@clack/prompts";
-
 import { BaseCommand } from "#base/command";
 import { extensionFlag } from "#base/flags";
+import { log } from "#output/log";
 import { syncProject } from "#sync/run";
 
 export default class Sync extends BaseCommand<typeof Sync> {

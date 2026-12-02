@@ -11,10 +11,12 @@
  */
 
 import { clearScreenDown, moveCursor } from "node:readline";
+import { stripVTControlCharacters } from "node:util";
 
 import { unicodeOr } from "@clack/prompts";
 
 import { hasText } from "#base/text";
+import { runStatus } from "#output/style";
 
 import type { CamsClientError, RunStatus } from "@aio-commerce-sdk/cams-client";
 
@@ -58,7 +60,7 @@ export function renderStepTree(run: RunStatus) {
   return run.step
     ? flattenSteps(run.step).map(
         ({ depth, step }) =>
-          `${"  ".repeat(depth)}${STATUS_SYMBOLS[step.status]} ${stepLabel(step)}`,
+          `${"  ".repeat(depth)}${runStatus(step.status, STATUS_SYMBOLS[step.status])} ${stepLabel(step)}`,
       )
     : [];
 }
@@ -77,7 +79,7 @@ export function describeStepChanges(
   return next.step
     ? flattenSteps(next.step)
         .filter(({ step }) => before.get(step.id) !== step.status)
-        .map(({ step }) => `${stepLabel(step)}: ${step.status}`)
+        .map(({ step }) => `${stepLabel(step)}: ${runStatus(step.status)}`)
     : [];
 }
 
@@ -88,6 +90,11 @@ function describeRetry(error: CamsClientError, attempt: number, limit: number) {
       : "CAMS did not answer";
 
   return `${failure} (${attempt}/${limit}), trying again.`;
+}
+
+function truncate(line: string, width: number) {
+  const text = stripVTControlCharacters(line);
+  return text.length > width ? text.slice(0, width) : line;
 }
 
 function clock(now: Date) {
@@ -117,7 +124,7 @@ export function createLiveProgress(
       title(run),
       ...renderStepTree(run),
       retryLine ?? `Last checked at ${clock(new Date())}.`,
-    ].map((line) => line.slice(0, width));
+    ].map((line) => truncate(line, width));
 
     moveCursor(stream, 0, -drawnLines);
 
@@ -168,7 +175,7 @@ export function createLineProgress(
   const heartbeat = () => {
     if (run && Date.now() - printedAt >= HEARTBEAT_MS) {
       printLines([
-        `Still ${run.status}, last checked at ${clock(new Date())}.`,
+        `Still ${runStatus(run.status)}, last checked at ${clock(new Date())}.`,
       ]);
     }
   };

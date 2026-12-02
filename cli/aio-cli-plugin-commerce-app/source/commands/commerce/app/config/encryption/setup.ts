@@ -10,11 +10,12 @@
  * governing permissions and limitations under the License.
  */
 
-import { log } from "@clack/prompts";
 import { Flags } from "@oclif/core";
 
 import { BaseCommand } from "#base/command";
 import { hasText } from "#base/text";
+import { log } from "#output/log";
+import { value } from "#output/style";
 import {
   ENCRYPTION_KEY_ENV_VAR,
   readEncryptionKey,
@@ -46,19 +47,21 @@ export default class EncryptionSetup extends BaseCommand<
     const libConfig = loadLibConfig(this.projectRoot);
 
     if (hasText(await readEncryptionKey(this.projectRoot))) {
-      log.info(`${ENCRYPTION_KEY_ENV_VAR} is already set.`);
+      log.info(`${value(ENCRYPTION_KEY_ENV_VAR)} is already set.`);
 
       return;
     }
 
     if (this.flags["dry-run"]) {
-      log.info(`Would add a new ${ENCRYPTION_KEY_ENV_VAR} to ${envPath}.`);
+      log.info(
+        `Would add a new ${value(ENCRYPTION_KEY_ENV_VAR)} to ${envPath}.`,
+      );
 
       return;
     }
 
     await writeNewEncryptionKey(this.projectRoot, libConfig);
 
-    log.success(`Added a new ${ENCRYPTION_KEY_ENV_VAR} to ${envPath}.`);
+    log.success(`Added a new ${value(ENCRYPTION_KEY_ENV_VAR)} to ${envPath}.`);
   }
 }

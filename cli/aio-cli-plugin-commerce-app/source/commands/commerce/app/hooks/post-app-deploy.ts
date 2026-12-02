@@ -11,7 +11,6 @@
  */
 
 import { CamsClientError } from "@aio-commerce-sdk/cams-client";
-import { log } from "@clack/prompts";
 import { Errors } from "@oclif/core";
 
 import { readWorkspace } from "#aio/config";
@@ -25,7 +24,8 @@ import {
   refusalError,
   startWatcher,
 } from "#cams/lifecycle";
-import { style } from "#output/style";
+import { log } from "#output/log";
+import { runStatus, style, value } from "#output/style";
 import { loadLibApp, readAppConfig } from "#project/lib-app";
 
 import type { Plan, RunStatus } from "@aio-commerce-sdk/cams-client";
@@ -53,14 +53,11 @@ const SKIP_MESSAGES = new Map([
 const SKIP_VARIABLE = "AIO_COMMERCE_APP_SKIP_POST_DEPLOY_HOOK";
 const MAX_CONSECUTIVE_FAILURES = 10;
 
-const UPGRADE_MODE = style("cyan", "metadata.upgradeMode");
+const UPGRADE_MODE = value("metadata.upgradeMode");
 
-/** The command that shows the run, highlighted. */
+/** The command that shows the run, as a `code` span. */
 function statusCommand(runId: string) {
-  return style(
-    "yellow",
-    `aio commerce app upgrade status ${style("cyan", runId)}`,
-  );
+  return `\`aio commerce app upgrade status ${runId}\``;
 }
 
 /** Prints the status of the run each time it changes, and each poll that is tried again. */
@@ -77,7 +74,7 @@ function upgradeProgress() {
       if (!settled && run.status !== previous) {
         previous = run.status;
 
-        log.step(`App upgrade is ${style("yellow", run.status)}.`);
+        log.step(`App upgrade is ${runStatus(run.status)}.`);
       }
     },
   } satisfies RunProgress;
@@ -88,7 +85,7 @@ function upgradeFailedError(run: RunStatus) {
   const execution = run.activations?.execution;
 
   const activation = hasText(execution)
-    ? `, execution activation ${style("cyan", execution)}`
+    ? `, execution activation ${value(execution)}`
     : "";
 
   const reason = run.error?.message ?? run.error?.key ?? "No reason was given";
@@ -96,13 +93,13 @@ function upgradeFailedError(run: RunStatus) {
   return new CommandError({
     code: run.error?.key ?? "run-failed",
     hint: `Check it later with ${statusCommand(run.id)}.`,
-    message: `App upgrade ${style("redBright", "failed")} (run ${style("cyan", run.id)}${activation}): ${reason}`,
+    message: `App upgrade ${runStatus("failed")} (run ${value(run.id)}${activation}): ${reason}`,
   });
 }
 
 /** The error of a run the hook stopped following because the service failed to answer it. */
 function followFailedError(runId: string, error: unknown) {
-  const run = `run ${style("cyan", runId)}`;
+  const run = `run ${value(runId)}`;
 
   const message =
     error instanceof CamsClientError && error.retryable
@@ -138,7 +135,7 @@ export default class PostAppDeploy extends LifecycleCommand<
       hasText(process.env[SKIP_VARIABLE])
     ) {
       log.warn(
-        `The post-app-deploy hook was skipped because ${style("cyan", SKIP_VARIABLE)} is set.\n`,
+        `The post-app-deploy hook was skipped because ${value(SKIP_VARIABLE)} is set.\n`,
       );
 
       return;
@@ -171,19 +168,19 @@ export default class PostAppDeploy extends LifecycleCommand<
 
     if (config.metadata.upgradeMode === "manual") {
       log.success(
-        `Upgrade detected. A plan has been created but will not be executed since ${UPGRADE_MODE} is set to ${style("cyan", "manual")}.\n`,
+        `Upgrade detected. A plan has been created but will not be executed since ${UPGRADE_MODE} is set to ${value("manual")}.\n`,
       );
 
       return;
     }
 
     log.success(
-      `Upgrade detected. A plan has been created and execution will begin shortly since ${UPGRADE_MODE} is set to ${style("cyan", "auto")}.\n`,
+      `Upgrade detected. A plan has been created and execution will begin shortly since ${UPGRADE_MODE} is set to ${value("auto")}.\n`,
     );
 
     if (plan.issues.some((issue) => !issue.blocking)) {
       log.warn(
-        `In ${style("cyan", "auto")} mode, all the non-blocking issues of the plan are acknowledged automatically.`,
+        `In ${value("auto")} mode, all the non-blocking issues of the plan are acknowledged automatically.`,
       );
     }
 
@@ -218,7 +215,7 @@ export default class PostAppDeploy extends LifecycleCommand<
       throw refusalError("upgrade", started);
     }
 
-    log.info(`App upgrade started (run ${style("cyan", started.run.id)}).`);
+    log.info(`App upgrade started (run ${value(started.run.id)}).`);
 
     const watcherLog = startWatcher("upgrade", started.run.id);
 
@@ -251,7 +248,7 @@ export default class PostAppDeploy extends LifecycleCommand<
     const version = run.result?.appVersion;
 
     log.success(
-      `App upgrade ${style("greenBright", "completed")}.${hasText(version) ? ` The app is now at version ${style("cyan", version)}.` : ""}\n`,
+      `App upgrade ${runStatus("succeeded", "completed")}.${hasText(version) ? ` The app is now at version ${value(version)}.` : ""}\n`,
     );
   }
 }

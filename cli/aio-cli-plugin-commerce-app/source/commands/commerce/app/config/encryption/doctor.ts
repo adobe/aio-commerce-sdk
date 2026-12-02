@@ -10,9 +10,9 @@
  * governing permissions and limitations under the License.
  */
 
-import { log } from "@clack/prompts";
-
 import { BaseCommand } from "#base/command";
+import { log } from "#output/log";
+import { value } from "#output/style";
 import {
   ENCRYPTION_KEY_ENV_VAR,
   requireValidEncryptionKey,
@@ -37,6 +37,6 @@ export default class EncryptionDoctor extends BaseCommand<
       loadLibConfig(this.projectRoot),
     );
 
-    log.success(`${ENCRYPTION_KEY_ENV_VAR} is valid.`);
+    log.success(`${value(ENCRYPTION_KEY_ENV_VAR)} is valid.`);
   }
 }

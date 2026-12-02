@@ -12,11 +12,43 @@
 
 import { styleText } from "node:util";
 
+import type { RunStatus } from "@aio-commerce-sdk/cams-client";
+
 type Style = Parameters<typeof styleText>[0];
 
 /** Styles text for people, as the deprecated lib-app binary did. The text stays plain when stdout is not a terminal or `NO_COLOR` is set. */
 export function style(format: Style, text: string) {
   return styleText(format, text);
+}
+
+/** A value people may copy, such as an id, a version, an environment variable or a config key. */
+export function value(text: string) {
+  return style("cyan", text);
+}
+
+const STATUS_STYLES: Record<RunStatus["status"], Style> = {
+  failed: "redBright",
+  "in-progress": "yellow",
+  pending: "yellow",
+  succeeded: "greenBright",
+};
+
+/** The status of a run or step: yellow while it runs, green when it succeeded and red when it failed. */
+export function runStatus(status: RunStatus["status"], text: string = status) {
+  return style(STATUS_STYLES[status], text);
+}
+
+const CODE_SPAN = /`(?<code>[^`]+)`/gu;
+
+/**
+ * Shows each `code` span of a message, such as a command, in cyan without its backticks, as consola
+ * did for the deprecated binaries. Without colors the backticks stay, so the span still stands out.
+ */
+export function formatMessage(message: string) {
+  return message.replace(CODE_SPAN, (span, code: string) => {
+    const styled = value(code);
+    return styled === code ? span : styled;
+  });
 }
 
 /** A list of items drawn as the branches of a tree, one per line. */

@@ -88,6 +88,7 @@ The `aio commerce` plugins share one set of conventions for flags, exit codes, e
 - Every start, with or without `--follow`, leaves a background process that follows the run after the command ends, and logs to a file in the temp folder. After an uninstallation it removes the association. It doesn't start in CI, where nothing outlives the job: use `--follow` there.
 - `status` reads the run without changing anything. `--follow` syncs the run, which records its outcome in the service. Runs are polled every 2 seconds, and following stops after 10 failed polls in a row. On a terminal, the run's steps are redrawn on every poll with the time of the last check; without one, a line is printed when a step changes and every 30 seconds.
 - `aio config set cli.env stage`, or `AIO_CLI_ENV=stage`, calls the stage service. `AIO_COMMERCE_APP_MANAGEMENT_SERVICE_URL` overrides the service's URL.
+- Human output keeps the colors of the deprecated lib-app and lib-config binaries. Ids, versions, environment variables and config keys are cyan, and so is a `code` span such as a command, without its backticks. A run's status is yellow while it runs, green when it succeeded and red when it failed. File paths stay plain. Without colors, the backticks stay.
 
 ## Exit codes and errors
 

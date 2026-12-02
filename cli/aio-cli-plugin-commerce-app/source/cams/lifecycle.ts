@@ -15,14 +15,15 @@ import {
   getTempLogPath,
   spawnDetached,
 } from "@aio-commerce-sdk/scripting-utils/process";
-import { log } from "@clack/prompts";
 import { Errors } from "@oclif/core";
 
 import { BaseCommand } from "#base/command";
 import { CommandError, ExitCode } from "#base/error";
 import { hasText } from "#base/text";
 import { createLineProgress, createLiveProgress } from "#cams/progress";
+import { log } from "#output/log";
 import { INTERRUPTED_EXIT_CODE } from "#output/prompts";
+import { runStatus, value } from "#output/style";
 
 import type {
   Extension,
@@ -78,7 +79,7 @@ export function isRunFinished(run: RunStatus) {
 export function describeRun(operation: Operation, run: RunStatus) {
   const verb = isRunFinished(run) ? "" : "is ";
 
-  return `The ${OPERATIONS[operation].noun} run ${run.id} ${verb}${run.status}.`;
+  return `The ${OPERATIONS[operation].noun} run ${value(run.id)} ${verb}${runStatus(run.status)}.`;
 }
 
 /** The error of a run that ended `failed`: its error key as the code and its error message as the hint. */
@@ -389,7 +390,7 @@ export async function followRun(options: {
 
     if (controller.signal.reason === INTERRUPTED) {
       log.warn(
-        `Stopped following the ${OPERATIONS[operation].noun} run ${latest.id}. It keeps running.`,
+        `Stopped following the ${OPERATIONS[operation].noun} run ${value(latest.id)}. It keeps running.`,
         { output: process.stderr },
       );
 
@@ -434,8 +435,14 @@ export function startWatcher(operation: Operation, runId: string) {
   }
 
   const logPath = getTempLogPath(`aio-commerce-app-${operation}-${runId}`);
-  // Without DEBUG and AIO_LOG_LEVEL, because aio's libraries then log tokens.
-  const { AIO_LOG_LEVEL: _logLevel, DEBUG: _debug, ...env } = process.env;
+  // Without DEBUG and AIO_LOG_LEVEL, because aio's libraries then log tokens, and without
+  // FORCE_COLOR, so the log file gets no ANSI codes.
+  const {
+    AIO_LOG_LEVEL: _logLevel,
+    DEBUG: _debug,
+    FORCE_COLOR: _forceColor,
+    ...env
+  } = process.env;
 
   const watcher = spawnDetached({
     args: ["commerce", "app", "watch", operation, runId],
@@ -581,9 +588,13 @@ export abstract class LifecycleCommand<
     }
 
     const { plan } = preview;
-    const versions = [plan.sourceVersion, plan.targetVersion].filter(Boolean);
+    const versions = [plan.sourceVersion, plan.targetVersion]
+      .filter(Boolean)
+      .map((version) => value(String(version)));
 
-    log.info(`Plan ${plan.id}: ${[plan.operation, ...versions].join(", ")}.`);
+    log.info(
+      `Plan ${value(plan.id)}: ${[plan.operation, ...versions].join(", ")}.`,
+    );
 
     for (const issue of plan.issues) {
       const line = `${issue.blocking ? "Blocking: " : ""}${issue.message}`;

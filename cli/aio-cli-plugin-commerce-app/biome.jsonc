@@ -2,5 +2,36 @@
   "$schema": "https://biomejs.dev/schemas/2.6.9/schema.json",
 
   "root": false,
-  "extends": "//"
+  "extends": "//",
+
+  "linter": {
+    "rules": {
+      "style": {
+        "noRestrictedImports": {
+          "level": "error",
+          "options": {
+            "paths": {
+              "@clack/prompts": {
+                "importNames": ["log"],
+                "message": "Import log from #output/log, which styles each message as the rest of the plugin's output."
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+
+  "overrides": [
+    {
+      "includes": ["source/output/log.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": "off"
+          }
+        }
+      }
+    }
+  ]
 }

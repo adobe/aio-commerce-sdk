@@ -10,12 +10,11 @@
  * governing permissions and limitations under the License.
  */
 
-import { log } from "@clack/prompts";
-
 import { BaseCommand } from "#base/command";
 import { ExitCode } from "#base/error";
 import { hookExtensionFlag } from "#base/flags";
 import { projectChecks, reportChecks } from "#diagnostics/checks";
+import { log } from "#output/log";
 import {
   EXTENSIBILITY_EXTENSION_POINT_ID,
   setNodeEnv,

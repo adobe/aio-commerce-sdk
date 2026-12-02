@@ -18,6 +18,7 @@ import { CommandError, ExitCode } from "#base/error";
 import { dryRunFlag } from "#base/flags";
 import { hasText } from "#base/text";
 import { createCamsClients, normalizeBaseUrl } from "#cams/association";
+import { value } from "#output/style";
 
 import type {
   AssociationPreview,
@@ -87,7 +88,7 @@ export default class Associate extends BaseCommand<typeof Associate> {
     }
 
     this.report(
-      `Associated the workspace with ${instance.baseUrl}. The association is ${outcome.association.id}.`,
+      `Associated the workspace with ${instance.baseUrl}. The association is ${value(outcome.association.id)}.`,
       "success",
     );
 
@@ -144,7 +145,7 @@ export default class Associate extends BaseCommand<typeof Associate> {
   /** Prints what the association would change and returns the `--json` document of a dry-run. */
   private reportDryRun(orgId: string, instance: CommerceInstance) {
     this.report(
-      `Org ${orgId}\nInstance ${instance.baseUrl} (${instance.env})\nWould associate the workspace with this instance.`,
+      `Org ${value(orgId)}\nInstance ${instance.baseUrl} (${instance.env})\nWould associate the workspace with this instance.`,
     );
 
     return {

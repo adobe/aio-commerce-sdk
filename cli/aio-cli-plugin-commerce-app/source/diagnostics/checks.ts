@@ -14,10 +14,10 @@ import { existsSync } from "node:fs";
 import { relative } from "node:path";
 
 import { listExtensionRuntimeActions } from "@aio-commerce-sdk/scripting-utils/aio/app-config";
-import { log } from "@clack/prompts";
 
 import { toCommandError } from "#base/command";
 import { hasText } from "#base/text";
+import { log } from "#output/log";
 import {
   ENCRYPTION_KEY_ENV_VAR,
   requireValidEncryptionKey,

@@ -10,12 +10,13 @@
  * governing permissions and limitations under the License.
  */
 
-import { log, spinner } from "@clack/prompts";
+import { spinner } from "@clack/prompts";
 
 import { BaseCommand } from "#base/command";
 import { hasText } from "#base/text";
 import { collectInfo, isUnknown } from "#diagnostics/info";
-import { formatList } from "#output/style";
+import { log } from "#output/log";
+import { formatList, value } from "#output/style";
 
 import type { AppInfo, Fact } from "#diagnostics/info";
 
@@ -33,16 +34,18 @@ function versionLines({ versions }: AppInfo) {
   const { aio, libraries, node, packageManager, plugins } = versions;
 
   return [
-    ...Object.entries(plugins).map(([name, version]) => `${name} ${version}`),
-    `Node ${node}`,
+    ...Object.entries(plugins).map(
+      ([name, version]) => `${name} ${value(version)}`,
+    ),
+    `Node ${value(node)}`,
     `Package manager: ${packageManager}`,
     ...lines(aio, ({ os, plugins: aioPlugins, version }) => [
-      `aio ${version ?? "(version unknown)"} on ${os ?? "an unknown OS"}`,
+      `aio ${version ? value(version) : "(version unknown)"} on ${os ?? "an unknown OS"}`,
       "aio plugins:",
       formatList(
         aioPlugins.map(
           ({ name, type, version: pluginVersion }) =>
-            `${name} ${pluginVersion}${hasText(type) ? ` (${type})` : ""}`,
+            `${name} ${value(pluginVersion)}${hasText(type) ? ` (${type})` : ""}`,
         ),
       ),
     ]),
@@ -50,7 +53,7 @@ function versionLines({ versions }: AppInfo) {
     ...lines(libraries, (installed) => [
       formatList(
         Object.entries(installed).map(
-          ([name, version]) => `${name} ${version}`,
+          ([name, version]) => `${name} ${value(version)}`,
         ),
       ),
     ]),
@@ -76,7 +79,7 @@ function projectLines({ appConfig, project }: AppInfo) {
 function appBuilderLines({ appBuilder }: AppInfo) {
   return [
     ...lines(appBuilder.workspace, ({ orgId, projectId, workspaceId }) => [
-      `Org ${orgId}, project ${projectId}, workspace ${workspaceId}`,
+      `Org ${value(orgId)}, project ${value(projectId)}, workspace ${value(workspaceId)}`,
     ]),
     ...lines(appBuilder.extensionPoints, (extensionPoints) =>
       extensionPoints.flatMap(({ id, packages }) => [
@@ -107,12 +110,12 @@ function camsLines({ cams }: AppInfo) {
         return [`${operation} unknown (${id.error.message})`];
       }
 
-      return hasText(id) ? [`${operation} ${id}`] : [];
+      return hasText(id) ? [`${operation} ${value(id)}`] : [];
     });
 
     return [
-      `Extension ${extensionId}, associated with ${instance.baseUrl} (${instance.env})`,
-      `Status ${status ?? "unknown"}${hasText(version) ? `, version ${version}` : ""}`,
+      `Extension ${value(extensionId)}, associated with ${instance.baseUrl} (${instance.env})`,
+      `Status ${status ?? "unknown"}${hasText(version) ? `, version ${value(version)}` : ""}`,
       `Latest runs: ${runs.join(", ") || "none"}`,
     ];
   });

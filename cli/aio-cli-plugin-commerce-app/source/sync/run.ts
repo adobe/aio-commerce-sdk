@@ -16,7 +16,7 @@ import { join } from "node:path";
 import { build } from "esbuild";
 
 import { CommandError } from "#base/error";
-import { formatTree, style } from "#output/style";
+import { formatTree, value } from "#output/style";
 import {
   ENCRYPTION_KEY_ENV_VAR,
   ensureEncryptionKey,
@@ -153,7 +153,7 @@ function reportChanges(
 
   if (webpack.status === "manual") {
     report(
-      `${style("cyan", webpack.path)} doesn't export an object literal, so sync can't add the rule that compiles TypeScript actions. Make sure it compiles .ts files, as this config does:\n\n${TYPESCRIPT_WEBPACK_CONFIG}`,
+      `${webpack.path} doesn't export an object literal, so sync can't add the rule that compiles TypeScript actions. Make sure it compiles .ts files, as this config does:\n\n${TYPESCRIPT_WEBPACK_CONFIG}`,
       "warn",
     );
   }
@@ -229,7 +229,7 @@ export async function syncProject(
 
   if (createdKey) {
     options.report(
-      `Added a new ${style("cyan", ENCRYPTION_KEY_ENV_VAR)} to .env`,
+      `Added a new ${value(ENCRYPTION_KEY_ENV_VAR)} to .env`,
       "success",
     );
   }

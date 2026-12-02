@@ -268,7 +268,7 @@ describe("aio commerce app hooks post-app-deploy", () => {
     expect(exitCode).toBe(1);
     expect(stderr).toContain("App upgrade failed (run run-1): A step failed.");
     expect(stderr).toContain(
-      "Check it later with aio commerce app upgrade status run-1.",
+      "Check it later with `aio commerce app upgrade status run-1`.",
     );
   });
 

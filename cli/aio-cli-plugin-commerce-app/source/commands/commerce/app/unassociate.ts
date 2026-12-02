@@ -29,6 +29,7 @@ import {
   startWatcher,
 } from "#cams/lifecycle";
 import { confirmStep } from "#output/prompts";
+import { value } from "#output/style";
 
 import type {
   RunStatus,
@@ -88,7 +89,7 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
     await confirmStep({
       hint: "Check the uninstallation with `aio commerce app unassociate preview`, then add -y to confirm it.",
       jsonEnabled: this.jsonEnabled(),
-      message: `Uninstall the app from ${instance.baseUrl} (org ${workspace.orgId}) and remove the association ${extensionId}?`,
+      message: `Uninstall the app from ${instance.baseUrl} (org ${value(workspace.orgId)}) and remove the association ${value(extensionId)}?`,
       yes: this.flags.yes,
     });
 
