@@ -114,6 +114,8 @@
     "@aio-commerce-sdk/scripting-utils": "workspace:*",
     "@aio-commerce-sdk/scripts": "workspace:*",
     "@aio-commerce-sdk/test-utils": "workspace:*",
+    "@babel/core": "catalog:react",
+    "@babel/preset-react": "catalog:react",
     "@pnpm/lockfile.fs": "^1100.1.7",
     "@react-spectrum/s2": "catalog:react",
     "@types/react": "catalog:react",

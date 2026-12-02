@@ -22,7 +22,6 @@ describe(isRetryableAnswer, () => {
     [404, undefined, false],
     [400, true, true],
     [503, false, false],
-    [503, "false", true],
   ])(
     "a %i answer with the flag %o is retryable: %s",
     (status, flag, expected) => {

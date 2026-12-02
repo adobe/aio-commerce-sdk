@@ -10,8 +10,8 @@
  * governing permissions and limitations under the License.
  */
 
+import { parseOrThrow } from "@aio-commerce-sdk/common-utils/valibot";
 import { HTTPError } from "ky";
-import * as v from "valibot";
 
 import { readErrorAnswer } from "#lib/answer";
 import {
@@ -21,6 +21,7 @@ import {
 } from "#lib/errors";
 
 import type { ResponsePromise } from "ky";
+import type * as v from "valibot";
 import type { ErrorAnswer } from "#lib/answer";
 
 /**
@@ -31,16 +32,14 @@ export function parseBody<TSchema extends v.GenericSchema>(
   schema: TSchema,
   body: unknown,
 ): v.InferOutput<TSchema> {
-  const parsed = v.safeParse(schema, body);
-
-  if (!parsed.success) {
+  try {
+    return parseOrThrow(schema, body);
+  } catch (error) {
     throw new CamsClientError(
       "The Commerce App Management Service sent an unexpected answer",
-      { cause: new v.ValiError(parsed.issues) },
+      { cause: error },
     );
   }
-
-  return parsed.output;
 }
 
 /**

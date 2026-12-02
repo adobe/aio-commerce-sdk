@@ -1,6 +1,0 @@
-{
-  "scripts": {
-    "build": "tsc",
-    "postinstall": "npx aio-commerce-lib-app hooks postinstall"
-  }
-}

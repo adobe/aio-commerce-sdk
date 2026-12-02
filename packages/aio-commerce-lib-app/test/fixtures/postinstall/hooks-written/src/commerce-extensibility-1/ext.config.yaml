@@ -1,2 +1,0 @@
-hooks:
-  pre-app-build: aio commerce app hooks pre-app-build --extension commerce/extensibility/1

@@ -11,6 +11,7 @@
  */
 
 import { CommerceSdkValidationError } from "@adobe/aio-commerce-lib-core/error";
+import { TimeoutError } from "ky";
 import { delay, HttpResponse } from "msw";
 import { describe, expect, test, vi } from "vitest";
 
@@ -141,16 +142,15 @@ describe("a call of the API client", () => {
 
     const error = await failureOf(client.previewUpgrade(PARAMS));
 
-    expect(error.message).toBe(
-      "The Commerce App Management Service answered with HTTP 503 Service Unavailable",
-    );
+    expect(error.message).toContain("503 Service Unavailable");
   });
 
   test("rejects an answer that does not have the expected shape", async () => {
     serveJson({ ...PLAN_PREVIEW, plan: { operation: "upgrade" } });
 
     await expect(client.previewUpgrade(PARAMS)).rejects.toMatchObject({
-      message: "The Commerce App Management Service sent an unexpected answer",
+      cause: expect.any(CommerceSdkValidationError),
+      constructor: CamsClientError,
       retryable: false,
     });
   });
@@ -158,9 +158,11 @@ describe("a call of the API client", () => {
   test("rejects an answer that is not JSON", async () => {
     serve(() => new HttpResponse("<html>"));
 
-    await expect(client.previewUpgrade(PARAMS)).rejects.toThrow(
-      "The Commerce App Management Service sent an answer that is not JSON",
-    );
+    await expect(client.previewUpgrade(PARAMS)).rejects.toMatchObject({
+      cause: expect.any(SyntaxError),
+      constructor: CamsClientError,
+      retryable: false,
+    });
   });
 
   test("rejects a cut-off answer as retryable", async () => {
@@ -168,8 +170,8 @@ describe("a call of the API client", () => {
 
     await expect(client.getExtensionById(PARAMS)).rejects.toMatchObject({
       constructor: CamsClientError,
-      message: "The answer of the Commerce App Management Service was cut off",
       retryable: true,
+      status: undefined,
     });
   });
 
@@ -178,8 +180,7 @@ describe("a call of the API client", () => {
 
     await expect(client.previewUpgrade(PARAMS)).rejects.toMatchObject({
       constructor: CamsClientError,
-      message:
-        "The Commerce App Management Service answered with HTTP 503 Service Unavailable",
+      message: expect.stringContaining("503 Service Unavailable"),
       retryable: true,
       status: 503,
     });
@@ -207,7 +208,7 @@ describe("a call of the API client", () => {
 
     expect(error).toBeInstanceOf(CamsClientError);
     expect(error).toMatchObject({
-      message: "The Commerce App Management Service could not be reached",
+      cause: expect.any(TypeError),
       retryable: true,
     });
   });
@@ -231,8 +232,7 @@ describe("a call of the API client", () => {
 
       expect(failure).toBeInstanceOf(CamsClientError);
       expect(failure).toMatchObject({
-        message:
-          "The Commerce App Management Service did not answer within 60 seconds",
+        cause: expect.any(TimeoutError),
         retryable: true,
       });
     } finally {

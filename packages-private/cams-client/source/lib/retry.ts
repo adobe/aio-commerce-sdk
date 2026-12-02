@@ -20,8 +20,9 @@ export const RETRYABLE_STATUSES = [408, 425, 429, 500, 502, 503, 504];
  * Tells whether the same request can succeed later: the `retryable` flag of the answer when it has
  * one, otherwise whether its status is one of {@link RETRYABLE_STATUSES}.
  */
-export function isRetryableAnswer(status: number, retryable: unknown) {
-  return typeof retryable === "boolean"
-    ? retryable
-    : RETRYABLE_STATUSES.includes(status);
+export function isRetryableAnswer(
+  status: number,
+  retryable: boolean | undefined,
+) {
+  return retryable ?? RETRYABLE_STATUSES.includes(status);
 }

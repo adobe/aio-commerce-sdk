@@ -40,6 +40,12 @@ const PreviewAppSchema = v.object({
   workspaceName: v.string(),
 });
 
+/** The fields of every verdict that refuses the association. */
+const RefusedPreviewSchema = v.object({
+  canAssociate: v.literal(false),
+  message: v.string(),
+});
+
 /** What associating a workspace with a Commerce instance would produce. */
 export const AssociationPreviewSchema = v.variant("canAssociate", [
   v.object({
@@ -49,21 +55,18 @@ export const AssociationPreviewSchema = v.variant("canAssociate", [
   }),
   v.variant("reasonCode", [
     v.object({
-      canAssociate: v.literal(false),
-      message: v.string(),
+      ...RefusedPreviewSchema.entries,
       reasonCode: v.picklist(["app-not-associable", "invalid-app-config"]),
     }),
     v.object({
-      canAssociate: v.literal(false),
+      ...RefusedPreviewSchema.entries,
       existingAssociationId: v.string(),
-      message: v.string(),
       reasonCode: v.literal("duplicate-association"),
     }),
     v.object({
-      canAssociate: v.literal(false),
+      ...RefusedPreviewSchema.entries,
       existingAssociationId: v.string(),
       existingCommerceId: v.string(),
-      message: v.string(),
       reasonCode: v.literal("workspace-already-associated"),
     }),
   ]),

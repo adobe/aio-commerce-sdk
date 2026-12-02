@@ -80,6 +80,20 @@ describe(readErrorAnswer, () => {
       },
     ],
     [
+      "JSON whose fields have other types",
+      503,
+      PROBLEM,
+      '{"code":7,"detail":"Busy","retryable":"false"}',
+      {
+        body: { detail: "Busy" },
+        code: undefined,
+        message: "Busy",
+        origin: "service",
+        retryable: true,
+        status: 503,
+      },
+    ],
+    [
       "a body that is not JSON",
       504,
       "text/plain",

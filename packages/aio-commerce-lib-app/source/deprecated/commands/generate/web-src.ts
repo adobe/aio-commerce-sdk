@@ -66,11 +66,11 @@ export const WEB_SOURCE_DEPENDENCIES = [
 const WEB_SOURCE_BABEL_DEV_DEPENDENCIES = [
   {
     name: "@babel/core",
-    version: "^7.29.7",
+    version: __BABEL_CORE_VERSION__,
   },
   {
     name: "@babel/preset-react",
-    version: "^7.29.7",
+    version: __BABEL_PRESET_REACT_VERSION__,
   },
 ] as const;
 

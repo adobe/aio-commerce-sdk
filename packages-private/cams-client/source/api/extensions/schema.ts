@@ -10,6 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
+import { CommerceEnvSchema } from "@adobe/aio-commerce-lib-core/commerce";
 import * as v from "valibot";
 
 import { ExtensionParamsSchema } from "#lib/schema";
@@ -32,7 +33,7 @@ export const EXTENSION_STATUSES = [
 /** The workspace and the Commerce instance an extension is associated with. */
 const ExtensionScopeSchema = v.object({
   commerceBaseUrl: v.nullable(v.string()),
-  commerceEnv: v.nullable(v.picklist(["paas", "saas"])),
+  commerceEnv: v.nullable(CommerceEnvSchema),
   commerceId: v.string(),
   workspaceId: v.string(),
   workspaceName: v.string(),

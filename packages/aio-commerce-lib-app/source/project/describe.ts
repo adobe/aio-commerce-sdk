@@ -83,25 +83,21 @@ export function describeProject(
   const typeScript = isTypeScriptConfig(source.path);
   const businessConfigSchema = hasBusinessConfigSchema(config);
 
-  const hasPasswordFields =
-    businessConfigSchema &&
-    config.businessConfig.schema.some((field) => field.type === "password");
-
   const hasView =
     hasBackendUiV2Components(config) && hasAdminUiView(config.adminUi);
+
+  const { after, generated, imports, obsolete } = appConfigFiles(
+    config,
+    source,
+  );
 
   const extensions = [
     ...(hasBackendUiV2Components(config)
       ? [backendUiExtension(config.adminUi)]
       : []),
     ...(businessConfigSchema ? [configurationExtension()] : []),
-    extensibilityExtension(hasPasswordFields),
+    extensibilityExtension(after.encryptionKey),
   ];
-
-  const { after, generated, imports, obsolete } = appConfigFiles(
-    config,
-    source,
-  );
 
   const packageNeeds: PackageNeeds = {
     ...(typeScript && TYPESCRIPT_PACKAGE),

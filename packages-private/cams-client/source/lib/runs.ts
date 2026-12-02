@@ -10,15 +10,21 @@
  * governing permissions and limitations under the License.
  */
 
+import { parseOrThrow } from "@aio-commerce-sdk/common-utils/valibot";
+
 import { CamsClientError } from "#lib/errors";
 import { readRunNotOpen } from "#lib/outcomes";
 import { runPath } from "#lib/paths";
 import { readBody, send } from "#lib/response";
-import { RunStatusSchema } from "#lib/schema";
+import { RunParamsSchema, RunStatusSchema } from "#lib/schema";
 
+import type { CommerceSdkValidationError } from "@adobe/aio-commerce-lib-core/error";
 import type { Options } from "ky";
 import type { CamsHttpClient } from "#lib/http-client";
-import type { RunStatus } from "#lib/schema";
+import type { RunParams, RunStatus } from "#lib/schema";
+
+/** How many syncs in a row may fail in a way that can pass before following a run stops. */
+export const DEFAULT_MAX_CONSECUTIVE_FAILURES = 10;
 
 /** The options of a function that follows a run. */
 export type FollowRunOptions = Options & {
@@ -40,7 +46,6 @@ export type FollowRunOptions = Options & {
 };
 
 const POLL_INTERVAL_MS = 2000;
-const MAX_CONSECUTIVE_FAILURES = 10;
 
 /** Waits for the given milliseconds, or rejects with the reason of the signal once it aborts. */
 async function wait(ms: number, signal: AbortSignal | null | undefined) {
@@ -63,9 +68,14 @@ async function wait(ms: number, signal: AbortSignal | null | undefined) {
   });
 }
 
-/** Whether the run will not change anymore. */
-function isRunFinished(run: RunStatus) {
+/** Whether the run will not change anymore: it succeeded or failed. */
+export function isRunFinished(run: RunStatus) {
   return run.status === "succeeded" || run.status === "failed";
+}
+
+/** Reads the status of a run. */
+async function readRun(response: Response) {
+  return await readBody(RunStatusSchema, response);
 }
 
 /**
@@ -76,19 +86,14 @@ function isRunFinished(run: RunStatus) {
  * @param sync - Syncs the run once with the given request options.
  * @param options - The request options, which carry the signal that stops following, and how to
  * poll.
- *
- * @yields {RunStatus} The status of the run after each sync.
- * @throws A {@link CamsClientError} If a sync fails in a way that repeating it cannot fix, or after
- * the last of too many failures in a row.
- * @throws The reason of the signal, once it aborts.
  */
-export async function* followRun(
+async function* pollRun(
   sync: (fetchOptions: Options) => Promise<RunStatus>,
   options: FollowRunOptions = {},
-) {
+): AsyncGenerator<RunStatus, void> {
   const {
     pollInterval = POLL_INTERVAL_MS,
-    maxConsecutiveFailures = MAX_CONSECUTIVE_FAILURES,
+    maxConsecutiveFailures = DEFAULT_MAX_CONSECUTIVE_FAILURES,
     onRetry,
     ...fetchOptions
   } = options;
@@ -133,52 +138,56 @@ export async function* followRun(
   }
 }
 
-/** Reads the status of a run. */
-async function readRun(response: Response) {
-  return await readBody(RunStatusSchema, response);
-}
-
 /**
- * Syncs a run once and returns its status. A run that is no longer the open one is returned as CAMS
- * read it from the app. The request is not retried, because following the run is the retry.
+ * Builds the functions that sync, follow and read the runs of a lifecycle operation. Each takes the
+ * {@link CamsHttpClient}, the extension and the run, and the request options.
  *
- * @param httpClient - The HTTP client to send the request with.
- * @param operationPath - The path of the lifecycle operation of the run.
- * @param runId - The run to sync.
- * @param fetchOptions - The request options.
+ * @param operationPath - Builds the path of the operation for an extension.
+ *
+ * @throws A {@link CommerceSdkValidationError} If the parameters are in the wrong format.
+ * @throws A {@link CamsClientError} If a request fails, for example with `attempt-not-found`. While
+ * following, only a failure that repeating cannot fix, or the last of too many in a row.
+ * @throws The reason of the signal, once it aborts.
  */
-export async function syncRun(
-  httpClient: CamsHttpClient,
-  operationPath: string,
-  runId: string,
-  fetchOptions?: Options,
+export function createRunEndpoints(
+  operationPath: (extensionId: string) => string,
 ) {
-  return await send(
-    httpClient.post(`${runPath(operationPath, runId)}/sync`, {
-      ...fetchOptions,
-      retry: 0,
-    }),
-    readRun,
-    readRunNotOpen,
-  );
-}
+  function pathOf(params: RunParams) {
+    const { extensionId, runId } = parseOrThrow(RunParamsSchema, params);
 
-/**
- * Reads the status of a run without syncing it.
- *
- * @param httpClient - The HTTP client to send the request with.
- * @param operationPath - The path of the lifecycle operation of the run.
- * @param runId - The run to read.
- * @param fetchOptions - The request options.
- */
-export async function getRun(
-  httpClient: CamsHttpClient,
-  operationPath: string,
-  runId: string,
-  fetchOptions?: Options,
-) {
-  return await send(
-    httpClient.get(runPath(operationPath, runId), fetchOptions),
-    readRun,
-  );
+    return runPath(operationPath(extensionId), runId);
+  }
+
+  async function syncRun(
+    httpClient: CamsHttpClient,
+    params: RunParams,
+    fetchOptions?: Options,
+  ): Promise<RunStatus> {
+    return await send(
+      httpClient.post(`${pathOf(params)}/sync`, { ...fetchOptions, retry: 0 }),
+      readRun,
+      readRunNotOpen,
+    );
+  }
+
+  function followRun(
+    httpClient: CamsHttpClient,
+    params: RunParams,
+    options?: FollowRunOptions,
+  ): AsyncGenerator<RunStatus, void> {
+    return pollRun(
+      async (fetchOptions) => await syncRun(httpClient, params, fetchOptions),
+      options,
+    );
+  }
+
+  async function getRun(
+    httpClient: CamsHttpClient,
+    params: RunParams,
+    fetchOptions?: Options,
+  ): Promise<RunStatus> {
+    return await send(httpClient.get(pathOf(params), fetchOptions), readRun);
+  }
+
+  return { followRun, getRun, syncRun };
 }

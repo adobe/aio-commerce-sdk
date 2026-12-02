@@ -158,9 +158,10 @@ function actionsExtension(
 
 /**
  * The extensibility extension point, which every app needs for app management.
- * @param hasPasswordFields - Whether the business config schema has password fields.
+ * @param needsEncryptionKey - Whether the installation action needs the encryption key of the
+ * business config, which it does when the config has password fields.
  */
-export function extensibilityExtension(hasPasswordFields: boolean) {
+export function extensibilityExtension(needsEncryptionKey: boolean) {
   return actionsExtension(
     EXTENSIBILITY_EXTENSION_POINT_ID,
     ["pre-app-build", "post-app-deploy"],
@@ -168,7 +169,7 @@ export function extensibilityExtension(hasPasswordFields: boolean) {
       "app-config": action("app-config"),
       association: action("association", { imsCredentials: true }),
       installation: action("installation", {
-        encryptionKey: hasPasswordFields,
+        encryptionKey: needsEncryptionKey,
         imsCredentials: true,
         timeout: 600_000,
       }),

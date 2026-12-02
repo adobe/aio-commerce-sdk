@@ -12,6 +12,7 @@
 
 import { describe, expect, test } from "vitest";
 
+import { CamsClientError } from "#lib/errors";
 import { readRefusal } from "#lib/outcomes";
 import { BLOCKING_ISSUE, RUN } from "#test/fixtures/responses";
 
@@ -94,6 +95,6 @@ describe(readRefusal, () => {
       refused("duplicate-association", { existingId: "ext-1" }),
     ],
   ])("throws for %s", (_, answer) => {
-    expect(() => readRefusal(answer, CODES)).toThrow("unexpected answer");
+    expect(() => readRefusal(answer, CODES)).toThrow(CamsClientError);
   });
 });

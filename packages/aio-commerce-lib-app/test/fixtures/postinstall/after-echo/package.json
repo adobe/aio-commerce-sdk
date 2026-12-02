@@ -1,6 +1,0 @@
-{
-  "scripts": {
-    "build": "tsc",
-    "postinstall": "echo keep-me; npx aio-commerce-lib-app hooks postinstall"
-  }
-}

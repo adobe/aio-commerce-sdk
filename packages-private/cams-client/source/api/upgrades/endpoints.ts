@@ -22,11 +22,10 @@ import {
 } from "#lib/outcomes";
 import { extensionPath } from "#lib/paths";
 import { readBody, send } from "#lib/response";
-import { followRun, getRun, syncRun } from "#lib/runs";
+import { createRunEndpoints } from "#lib/runs";
 import {
   ExtensionParamsSchema,
   PlannedStartParamsSchema,
-  RunParamsSchema,
   RunStatusSchema,
 } from "#lib/schema";
 
@@ -34,11 +33,9 @@ import type { CommerceSdkValidationError } from "@adobe/aio-commerce-lib-core/er
 import type { Options } from "ky";
 import type { CamsClientError } from "#lib/errors";
 import type { CamsHttpClient } from "#lib/http-client";
-import type { FollowRunOptions } from "#lib/runs";
 import type {
   ExtensionParams,
   PlannedStartParams,
-  RunParams,
   RunStatus,
 } from "#lib/schema";
 import type { UpgradePreviewOutcome, UpgradeStartOutcome } from "./types";
@@ -106,46 +103,19 @@ export async function startUpgrade(
   );
 }
 
+const upgradeRuns = createRunEndpoints(upgradesPath);
+
 /**
- * Syncs an upgrade run once: CAMS reads it from the app and records its outcome once it ended. A run
- * that is no longer the open one is returned as the app reports it, and nothing is recorded.
- *
+ * Syncs an upgrade run once: CAMS reads it from the app and records its outcome once it ended. A
+ * run that is no longer the open one is returned as the app reports it, and nothing is recorded.
  * The request is not retried, because following the run is the retry.
- *
- * @param httpClient - The {@link CamsHttpClient} to use to make the request.
- * @param params - The extension and the run to sync.
- * @param fetchOptions - The {@link Options} to use to make the request.
- *
- * @throws A {@link CommerceSdkValidationError} If the parameters are in the wrong format.
- * @throws A {@link CamsClientError} If the request fails, for example with `attempt-not-found`.
  */
-export async function syncUpgradeRun(
-  httpClient: CamsHttpClient,
-  params: RunParams,
-  fetchOptions?: Options,
-): Promise<RunStatus> {
-  const { extensionId, runId } = parseOrThrow(RunParamsSchema, params);
-
-  return await syncRun(
-    httpClient,
-    upgradesPath(extensionId),
-    runId,
-    fetchOptions,
-  );
-}
+export const syncUpgradeRun = upgradeRuns.syncRun;
 
 /**
- * Follows an upgrade run: syncs it until it succeeds or fails and yields its status after each sync.
- * Failures that can pass, such as a timeout or a 503, are synced again.
- *
- * @param httpClient - The {@link CamsHttpClient} to use to make the requests.
- * @param params - The extension and the run to follow.
- * @param options - The {@link FollowRunOptions}: the request options, whose `signal` stops following,
- * and the poll interval.
- *
- * @throws A {@link CommerceSdkValidationError} If the parameters are in the wrong format.
- * @throws A {@link CamsClientError} If a sync fails in a way that repeating it cannot fix.
- * @throws The reason of the signal, once it aborts.
+ * Follows an upgrade run: syncs it until it succeeds or fails and yields its status after each
+ * sync. A failure that can pass, such as a timeout or a 503, is synced again after the poll
+ * interval, until too many syncs in a row failed.
  *
  * @example
  * ```ts
@@ -154,42 +124,10 @@ export async function syncUpgradeRun(
  * }
  * ```
  */
-export function followUpgradeRun(
-  httpClient: CamsHttpClient,
-  params: RunParams,
-  options?: FollowRunOptions,
-): AsyncGenerator<RunStatus, void> {
-  return followRun(
-    async (fetchOptions) =>
-      await syncUpgradeRun(httpClient, params, fetchOptions),
-    options,
-  );
-}
+export const followUpgradeRun = upgradeRuns.followRun;
 
-/**
- * Reads an upgrade run without changing anything.
- *
- * @param httpClient - The {@link CamsHttpClient} to use to make the request.
- * @param params - The extension and the run to read.
- * @param fetchOptions - The {@link Options} to use to make the request.
- *
- * @throws A {@link CommerceSdkValidationError} If the parameters are in the wrong format.
- * @throws A {@link CamsClientError} If the request fails.
- */
-export async function getUpgradeRun(
-  httpClient: CamsHttpClient,
-  params: RunParams,
-  fetchOptions?: Options,
-): Promise<RunStatus> {
-  const { extensionId, runId } = parseOrThrow(RunParamsSchema, params);
-
-  return await getRun(
-    httpClient,
-    upgradesPath(extensionId),
-    runId,
-    fetchOptions,
-  );
-}
+/** Reads an upgrade run without changing anything. */
+export const getUpgradeRun = upgradeRuns.getRun;
 
 /**
  * Reads the latest upgrade run without changing anything. Runs of another operation do not count.

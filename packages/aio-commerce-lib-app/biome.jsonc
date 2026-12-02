@@ -4,11 +4,6 @@
   "root": false,
   "extends": "//",
 
-  "files": {
-    // Generated files that the tests expect byte for byte, so Biome leaves them as they are.
-    "includes": ["**", "!test/fixtures/describe-project"]
-  },
-
   "overrides": [
     {
       "includes": ["**/*.ts"],
@@ -31,6 +26,8 @@
       "includes": ["**/*.ts", "**/*.tsx", "**/*.js", "**/*.jsx"],
       "javascript": {
         "globals": [
+          "__BABEL_CORE_VERSION__",
+          "__BABEL_PRESET_REACT_VERSION__",
           "__NODE_TYPES_VERSION__",
           "__REACT_VERSION__",
           "__REACT_DOM_VERSION__",

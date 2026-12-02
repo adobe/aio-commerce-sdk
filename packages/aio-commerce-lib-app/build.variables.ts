@@ -97,6 +97,11 @@ export async function getVariables() {
   }
 
   return {
+    __BABEL_CORE_VERSION__: getSpecifier("@babel/core", reactCatalog),
+    __BABEL_PRESET_REACT_VERSION__: getSpecifier(
+      "@babel/preset-react",
+      reactCatalog,
+    ),
     __LIB_ADMIN_UI_RANGE__: defineString(`^${adminUiPkg.version}`),
     __LIB_CONFIG_RANGE__: defineString(`^${libConfigPkg.version}`),
     __NODE_TYPES_VERSION__: getPeerDependencySpecifier("@types/node"),
@@ -114,6 +119,8 @@ export async function getVariables() {
 }
 
 declare global {
+  const __BABEL_CORE_VERSION__: string;
+  const __BABEL_PRESET_REACT_VERSION__: string;
   const __NODE_TYPES_VERSION__: string;
   const __REACT_VERSION__: string;
   const __REACT_DOM_VERSION__: string;

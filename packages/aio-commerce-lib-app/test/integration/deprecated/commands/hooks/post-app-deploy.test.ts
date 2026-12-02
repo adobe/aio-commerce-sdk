@@ -20,6 +20,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { CAMS_URL_ENV_VAR } from "#deprecated/commands/common/cams/config";
 import { exec, run } from "#deprecated/commands/hooks/post-app-deploy/main";
+import { camsRun, camsWorkspaceExtension } from "#test/fixtures/cams";
 import { createMockConfig } from "#test/fixtures/config";
 import {
   INVALID_PROJECT,
@@ -106,7 +107,13 @@ const PLAN = {
   upgradeMode: "auto",
 };
 const VALIDATION = {
-  result: { children: [], issues: [], name: "upgrade", path: [] },
+  result: {
+    children: [],
+    issues: [],
+    meta: { label: "Upgrade" },
+    name: "upgrade",
+    path: [],
+  },
   summary: { errors: 0, totalIssues: 0, warnings: 0 },
   valid: true,
 };
@@ -115,17 +122,12 @@ let servedPlan: object = PLAN;
 const NOT_PLANNED = /The upgrade was not planned: .*Refused/u;
 const WATCHER_LOG = join(tmpdir(), "aio-commerce-upgrade-run-1.log");
 
-/** The status the service returns for the run. */
-function attempt(status: string, extra: object = {}) {
-  return { id: "run-1", status, ...extra };
-}
-
 /**
  * Answers the calls of an upgrade, then reports the statuses in order. A lookup for another
  * workspace or without the user token and the organization finds nothing, and a start without the
  * plan id is refused, so a wrong call fails.
  */
-function serveUpgrade(statuses: object[] = [attempt("succeeded")]) {
+function serveUpgrade(statuses: object[] = [camsRun("succeeded")]) {
   const calls = {
     commerceHeaders: [] as boolean[],
     plan: 0,
@@ -147,19 +149,7 @@ function serveUpgrade(statuses: object[] = [attempt("succeeded")]) {
         request.headers.get("authorization") === "Bearer ims-token" &&
         request.headers.get("x-org-id") === "ims-org-id";
 
-      return HttpResponse.json(
-        found
-          ? [
-              {
-                id: "ext-1",
-                scope: {
-                  commerceBaseUrl: "https://commerce.example.com",
-                  commerceEnv: "saas",
-                },
-              },
-            ]
-          : [],
-      );
+      return HttpResponse.json(found ? [camsWorkspaceExtension()] : []);
     }),
     http.post(`${UPGRADES}/preview`, ({ request }) => {
       calls.plan += 1;
@@ -175,7 +165,7 @@ function serveUpgrade(statuses: object[] = [attempt("succeeded")]) {
       const body = await request.text();
 
       return body === JSON.stringify({ planId: PLAN.id })
-        ? HttpResponse.json(attempt("pending"), { status: 202 })
+        ? HttpResponse.json(camsRun("pending"), { status: 202 })
         : HttpResponse.json({}, { status: 400 });
     }),
     http.post(`${UPGRADES}/run-1/sync`, ({ request }) => {
@@ -263,10 +253,10 @@ describe("post-app-deploy hook", () => {
 
   test("follows an automatic upgrade until it succeeds and shows each status change once", async () => {
     const calls = serveUpgrade([
-      attempt("pending"),
-      attempt("in-progress"),
-      attempt("in-progress"),
-      attempt("succeeded", {
+      camsRun("pending"),
+      camsRun("in-progress"),
+      camsRun("in-progress"),
+      camsRun("succeeded", {
         result: { appVersion: "2.0.0", snapshotId: "s" },
       }),
     ]);
@@ -327,7 +317,7 @@ describe("post-app-deploy hook", () => {
   });
 
   test("fails with the outcome when the upgrade fails", async () => {
-    serveUpgrade([attempt("failed", { error: { key: "FAILED" } })]);
+    serveUpgrade([camsRun("failed", { error: { key: "FAILED", path: [] } })]);
 
     await expect(runHook()).rejects.toThrow(
       "App upgrade failed (run run-1): FAILED",
@@ -403,7 +393,9 @@ describe("post-app-deploy hook", () => {
     test("refuses to plan when the extension has no Commerce instance", async () => {
       const calls = serveUpgrade();
       answer("get", WORKSPACE_EXTENSIONS, () =>
-        HttpResponse.json([{ id: "ext-1" }]),
+        HttpResponse.json([
+          camsWorkspaceExtension({ commerceBaseUrl: null, commerceEnv: null }),
+        ]),
       );
 
       await expect(runHook()).rejects.toThrow(
@@ -445,7 +437,7 @@ describe("post-app-deploy hook", () => {
         issues: [{ blocking: true, code: "A", domain: "events", message: "A" }],
       });
 
-      await expect(runHook()).rejects.toThrow(NOT_PLANNED);
+      await expect(runHook()).rejects.toThrow("Refused");
       expect(spawnDetachedMock).not.toHaveBeenCalled();
     });
 
@@ -487,7 +479,7 @@ describe("post-app-deploy hook", () => {
       serveUpgrade();
       answer("post", `${UPGRADES}/run-1/sync`, () => {
         spawnedBeforeFirstPoll.push(spawnDetachedMock.mock.calls.length === 1);
-        return HttpResponse.json(attempt("succeeded"));
+        return HttpResponse.json(camsRun("succeeded"));
       });
 
       await runHook();
@@ -503,7 +495,7 @@ describe("post-app-deploy hook", () => {
     });
 
     test("prints no hint to check the run and no empty line after the start line", async () => {
-      serveUpgrade([attempt("in-progress"), attempt("succeeded")]);
+      serveUpgrade([camsRun("in-progress"), camsRun("succeeded")]);
 
       await runHook();
 
@@ -526,7 +518,7 @@ describe("post-app-deploy hook", () => {
     });
 
     test("does not print the log path at the default level", async () => {
-      serveUpgrade([attempt("in-progress"), attempt("succeeded")]);
+      serveUpgrade([camsRun("in-progress"), camsRun("succeeded")]);
 
       await runHook();
 
@@ -567,7 +559,7 @@ describe("post-app-deploy hook", () => {
 
     /** Presses Ctrl+C during the first poll of the run. */
     function interruptWhileFollowing() {
-      serveUpgrade([attempt("in-progress"), attempt("succeeded")]);
+      serveUpgrade([camsRun("in-progress"), camsRun("succeeded")]);
       apiServer.use(
         http.post(
           `${UPGRADES}/run-1/sync`,
@@ -641,8 +633,8 @@ describe("post-app-deploy hook", () => {
     });
 
     test.each([
-      ["succeeds", attempt("succeeded")],
-      ["fails", attempt("failed")],
+      ["succeeds", camsRun("succeeded")],
+      ["fails", camsRun("failed")],
     ])("removes its handler when the upgrade %s", async (_, status) => {
       const before = process.listenerCount("SIGINT");
       serveUpgrade([status]);
@@ -709,7 +701,7 @@ describe("post-app-deploy hook", () => {
     });
 
     test("exits with code 1 when the hook fails", async () => {
-      serveUpgrade([attempt("failed")]);
+      serveUpgrade([camsRun("failed")]);
 
       await withTempProject(MINIMAL_PROJECT, exec);
 

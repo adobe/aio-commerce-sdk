@@ -12,6 +12,7 @@
 
 import { parseOrThrow } from "@aio-commerce-sdk/common-utils/valibot";
 
+import { workspacePath } from "#lib/paths";
 import { readBody, send } from "#lib/response";
 
 import { WorkspaceExtensionListSchema, WorkspaceParamsSchema } from "./schema";
@@ -43,10 +44,7 @@ export async function getWorkspaceExtension(
   const { workspaceId } = parseOrThrow(WorkspaceParamsSchema, params);
 
   const extensions = await send(
-    httpClient.get(
-      `v1/workspaces/${encodeURIComponent(workspaceId)}/extensions`,
-      fetchOptions,
-    ),
+    httpClient.get(`${workspacePath(workspaceId)}/extensions`, fetchOptions),
     async (response) => await readBody(WorkspaceExtensionListSchema, response),
   );
 

@@ -32,7 +32,6 @@ import { configWithBusinessConfig } from "#test/fixtures/config";
 import {
   BUSINESS_CONFIG_PROJECT,
   EMPTY_PROJECT,
-  fixtureFiles,
   INVALID_PROJECT,
   makeAppConfigFile,
   ORDERED_EXTENSION_POINTS,
@@ -155,10 +154,13 @@ describe("commands/hooks/postinstall", () => {
     });
 
     test.each([
-      { expected: { build: "tsc" }, folder: "postinstall/only-hook" },
+      {
+        expected: { build: "tsc" },
+        postinstall: "npx aio-commerce-lib-app hooks postinstall",
+      },
       {
         expected: { build: "tsc", postinstall: "husky" },
-        folder: "postinstall/after-husky",
+        postinstall: "husky && npx aio-commerce-lib-app hooks postinstall",
       },
       {
         expected: {
@@ -166,16 +168,26 @@ describe("commands/hooks/postinstall", () => {
           postinstall:
             "echo keep-me; npx aio-commerce-lib-app hooks postinstall",
         },
-        folder: "postinstall/after-echo",
+        postinstall: "echo keep-me; npx aio-commerce-lib-app hooks postinstall",
       },
     ])(
-      "keeps the user's commands of $folder once the plugin writes the hooks",
-      async ({ expected, folder }) => {
+      "keeps the user's commands of `$postinstall` once the plugin writes the hooks",
+      async ({ expected, postinstall }) => {
         await withTempProject(
           {
             ...BUSINESS_CONFIG_PROJECT,
-            ...(await fixtureFiles(folder)),
-            ...(await fixtureFiles("postinstall/hooks-written")),
+            "package.json": [
+              "{",
+              '  "scripts": {',
+              '    "build": "tsc",',
+              `    "postinstall": "${postinstall}"`,
+              "  }",
+              "}",
+            ].join("\n"),
+            "src/commerce-extensibility-1/ext.config.yaml": [
+              "hooks:",
+              "  pre-app-build: aio commerce app hooks pre-app-build --extension commerce/extensibility/1",
+            ].join("\n"),
           },
           async (tempDir) => {
             await exec();

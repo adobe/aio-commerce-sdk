@@ -18,6 +18,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { CAMS_URL_ENV_VAR } from "#deprecated/commands/common/cams/config";
 import { exec, runWatcher } from "#deprecated/commands/upgrade/watcher/main";
+import { camsRun, camsWorkspaceExtension } from "#test/fixtures/cams";
 import { withFakeClock } from "#test/fixtures/timers";
 import { apiServer, setupApiTestLifecycle } from "#test/setup/api";
 
@@ -43,12 +44,10 @@ const COMMERCE_ID = Buffer.from(
 
 const BAD_GATEWAY_RETRY = /HTTP 502.*Trying again\.$/u;
 const ARGS = { extensionId: "ext-1", runId: "run-1" };
-const RUNNING = { id: "run-1", status: "in-progress" };
-const SUCCEEDED = {
-  id: "run-1",
+const RUNNING = camsRun("in-progress");
+const SUCCEEDED = camsRun("succeeded", {
   result: { appVersion: "2.0.0", snapshotId: "s" },
-  status: "succeeded",
-};
+});
 
 setupApiTestLifecycle();
 
@@ -60,16 +59,7 @@ function serveAnswers(answers: (() => Response)[]) {
   const polls = { count: 0, headers: new Headers() };
   apiServer.use(
     http.get(LOOKUP_URL, () =>
-      HttpResponse.json([
-        {
-          id: "ext-1",
-          scope: {
-            commerceBaseUrl: "https://commerce.example.com",
-            commerceEnv: "saas",
-            commerceId: COMMERCE_ID,
-          },
-        },
-      ]),
+      HttpResponse.json([camsWorkspaceExtension({ commerceId: COMMERCE_ID })]),
     ),
     http.post(STATUS_URL, ({ request }) => {
       const answer = answers[Math.min(polls.count, answers.length - 1)];
@@ -188,11 +178,15 @@ describe("runWatcher", () => {
 
   test("exits with 1 and logs the reason when the run failed", async () => {
     serveAnswers([
-      json({
-        error: { key: "FAILED", message: "The webhooks step failed" },
-        id: "run-1",
-        status: "failed",
-      }),
+      json(
+        camsRun("failed", {
+          error: {
+            key: "FAILED",
+            message: "The webhooks step failed",
+            path: [],
+          },
+        }),
+      ),
     ]);
 
     await expect(watch("pipe")).resolves.toBe(1);
@@ -256,15 +250,7 @@ describe("exec", () => {
         if (lookups === 1) {
           return HttpResponse.json({ retryable: true }, { status: 502 });
         }
-        return HttpResponse.json([
-          {
-            id: "ext-1",
-            scope: {
-              commerceBaseUrl: "https://commerce.example.com",
-              commerceEnv: "saas",
-            },
-          },
-        ]);
+        return HttpResponse.json([camsWorkspaceExtension()]);
       }),
     );
 
@@ -285,7 +271,7 @@ describe("exec", () => {
     ],
     [
       "no Commerce instance",
-      [{ id: "ext-1" }],
+      [camsWorkspaceExtension({ commerceBaseUrl: null, commerceEnv: null })],
       'The extension "ext-1" has no Commerce instance configuration.',
     ],
   ])("stops during initialization with %s", async (_, extensions, message) => {

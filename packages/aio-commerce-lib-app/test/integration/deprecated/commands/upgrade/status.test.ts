@@ -18,6 +18,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { CAMS_URL_ENV_VAR } from "#deprecated/commands/common/cams/config";
 import { exec, run } from "#deprecated/commands/upgrade/status/main";
+import { camsRun, camsWorkspaceExtension } from "#test/fixtures/cams";
 import { apiServer, setupApiTestLifecycle } from "#test/setup/api";
 
 const { getAioCliEnvMock, getAioProjectContextMock, getUserTokenMock } =
@@ -50,32 +51,20 @@ const PROJECT = {
   workspace: { id: "workspace-id", name: "workspace-name", title: "Title" },
 };
 
-const IN_PROGRESS = { id: "run-1", status: "in-progress" };
-const SUCCEEDED = {
-  id: "run-1",
+const IN_PROGRESS = camsRun("in-progress");
+const SUCCEEDED = camsRun("succeeded", {
   result: { appVersion: "2.0.0", snapshotId: "s" },
-  status: "succeeded",
-};
-const FAILED = {
-  error: { key: "FAILED", message: "The webhooks step failed" },
-  id: "run-1",
-  status: "failed",
-};
+});
+const FAILED = camsRun("failed", {
+  error: { key: "FAILED", message: "The webhooks step failed", path: [] },
+});
 
 /** Answers the lookup, the read of the latest run and the poll of run-1, and counts the last two. */
 function serve(poll: () => Response, latest: object | null = IN_PROGRESS) {
   const calls = { latest: 0, polls: 0 };
   apiServer.use(
     http.get(WORKSPACE_EXTENSIONS, () =>
-      HttpResponse.json([
-        {
-          id: "ext-1",
-          scope: {
-            commerceBaseUrl: "https://commerce.example.com",
-            commerceEnv: "saas",
-          },
-        },
-      ]),
+      HttpResponse.json([camsWorkspaceExtension()]),
     ),
     http.get(UPGRADES, () => {
       calls.latest += 1;
@@ -164,15 +153,7 @@ describe("upgrade status", () => {
     apiServer.use(
       http.get(WORKSPACE_EXTENSIONS, ({ request }) => {
         lookups.push(request);
-        return HttpResponse.json([
-          {
-            id: "ext-1",
-            scope: {
-              commerceBaseUrl: "https://commerce.example.com",
-              commerceEnv: "saas",
-            },
-          },
-        ]);
+        return HttpResponse.json([camsWorkspaceExtension()]);
       }),
       http.get(UPGRADES, ({ request }) => {
         instanceRequests.push(request);
@@ -223,7 +204,12 @@ describe("upgrade status", () => {
       const calls = serve(() => HttpResponse.json(SUCCEEDED));
       apiServer.use(
         http.get(WORKSPACE_EXTENSIONS, () =>
-          HttpResponse.json([{ id: "ext-1" }]),
+          HttpResponse.json([
+            camsWorkspaceExtension({
+              commerceBaseUrl: null,
+              commerceEnv: null,
+            }),
+          ]),
         ),
       );
 

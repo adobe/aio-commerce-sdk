@@ -24,6 +24,7 @@ import {
   findWorkspaceExtension,
   requireCommerceInstance,
 } from "#deprecated/commands/common/cams/context";
+import { camsWorkspaceExtension } from "#test/fixtures/cams";
 import { apiServer, setupApiTestLifecycle } from "#test/setup/api";
 
 const aio = vi.hoisted(() => ({
@@ -119,13 +120,7 @@ describe("createCamsContext", () => {
 
 describe("findWorkspaceExtension", () => {
   test("returns the extension without mutating the context or creating an instance client", async () => {
-    const extension = {
-      id: "ext-1",
-      scope: {
-        commerceBaseUrl: COMMERCE_INSTANCE.baseUrl,
-        commerceEnv: COMMERCE_INSTANCE.env,
-      },
-    };
+    const extension = camsWorkspaceExtension();
     const requests: Request[] = [];
     apiServer.use(
       http.get(LOOKUP_URL, ({ request }) => {
@@ -162,39 +157,39 @@ describe("findWorkspaceExtension", () => {
 describe("requireCommerceInstance", () => {
   test("reads the explicit instance fields", () => {
     expect(
-      requireCommerceInstance({
-        id: "ext-1",
-        scope: {
+      requireCommerceInstance(
+        camsWorkspaceExtension({
           commerceBaseUrl: COMMERCE_INSTANCE.baseUrl,
           commerceEnv: COMMERCE_INSTANCE.env,
-        },
-      }),
+        }),
+      ),
     ).toEqual(COMMERCE_INSTANCE);
   });
 
   test.each([
     ["no extension", null],
-    ["no scope", { id: "ext-1" }],
-    ["no URL", { id: "ext-1", scope: { commerceEnv: "saas" } }],
-    ["no environment", { id: "ext-1", scope: { commerceBaseUrl: SERVICE } }],
+    ["no URL", camsWorkspaceExtension({ commerceBaseUrl: null })],
+    [
+      "no environment",
+      camsWorkspaceExtension({ commerceBaseUrl: SERVICE, commerceEnv: null }),
+    ],
     [
       "an empty URL",
-      { id: "ext-1", scope: { commerceBaseUrl: "", commerceEnv: "saas" } },
+      camsWorkspaceExtension({ commerceBaseUrl: "", commerceEnv: "saas" }),
     ],
     [
       "null fields",
-      { id: "ext-1", scope: { commerceBaseUrl: null, commerceEnv: null } },
+      camsWorkspaceExtension({ commerceBaseUrl: null, commerceEnv: null }),
     ],
     [
       "only a legacy Commerce id",
-      {
-        id: "ext-1",
-        scope: {
-          commerceId: Buffer.from(
-            "https://commerce.example.com/env/saas",
-          ).toString("base64url"),
-        },
-      },
+      camsWorkspaceExtension({
+        commerceBaseUrl: null,
+        commerceEnv: null,
+        commerceId: Buffer.from(
+          "https://commerce.example.com/env/saas",
+        ).toString("base64url"),
+      }),
     ],
   ] as const)("rejects %s", (_, extension) => {
     expect(() => requireCommerceInstance(extension)).toThrow(CamsClientError);

@@ -13,6 +13,7 @@
 import { stringifyError } from "@adobe/aio-commerce-lib-core/error";
 import ky, { HTTPError } from "ky";
 
+import { readErrorAnswer } from "#lib/answer";
 import { CAMS_REQUEST_TIMEOUT_MS, PROD_CAMS_URL } from "#lib/config";
 import { CamsClientError } from "#lib/errors";
 import { RETRYABLE_STATUSES } from "#lib/retry";
@@ -113,18 +114,9 @@ async function shouldRetry({
     return undefined;
   }
 
-  const body: unknown = await error.response
-    .clone()
-    .json()
-    .catch(() => undefined);
+  const { body } = await readErrorAnswer(error.response);
 
-  const isRefused =
-    typeof body === "object" &&
-    body !== null &&
-    "retryable" in body &&
-    body.retryable === false;
-
-  return isRefused ? false : undefined;
+  return body.retryable === false ? false : undefined;
 }
 
 type KyHttpClient = Omit<KyInstance, "extend" | "create">;

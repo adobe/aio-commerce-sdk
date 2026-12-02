@@ -10,6 +10,8 @@
  * governing permissions and limitations under the License.
  */
 
+import * as v from "valibot";
+
 import { isRetryableAnswer } from "#lib/retry";
 
 const PROBLEM_CONTENT_TYPE = "application/problem+json";
@@ -21,6 +23,20 @@ const PROBLEM_CONTENT_TYPE = "application/problem+json";
  */
 export type CamsErrorOrigin = "service" | "app";
 
+/**
+ * The JSON object of an error answer, with the fields that CAMS problems and app errors carry typed
+ * and the rest kept as they came. A field of another type counts as absent.
+ */
+const ErrorBodySchema = v.looseObject({
+  code: v.fallback(v.optional(v.string()), undefined),
+  detail: v.fallback(v.optional(v.string()), undefined),
+  message: v.fallback(v.optional(v.string()), undefined),
+  retryable: v.fallback(v.optional(v.boolean()), undefined),
+});
+
+/** The text of an error answer, read as the JSON object of {@link ErrorBodySchema}. */
+const ErrorBodyTextSchema = v.pipe(v.string(), v.parseJson(), ErrorBodySchema);
+
 /** What CAMS answered to a request that failed with an error status. */
 export type ErrorAnswer = {
   status: number;
@@ -29,64 +45,40 @@ export type ErrorAnswer = {
   message: string;
   retryable: boolean;
 
-  /** The JSON body, or an empty object when the body is not a JSON object. */
-  body: Record<string, unknown>;
+  /**
+   * The body read with {@link ErrorBodySchema}, or an empty object when it is not a JSON object.
+   */
+  body: v.InferOutput<typeof ErrorBodySchema>;
 };
-
-function isJsonObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-/** Reads the body as a JSON object, or returns `undefined` when it is not one. */
-function parseObject(text: string): Record<string, unknown> | undefined {
-  try {
-    const json: unknown = JSON.parse(text);
-
-    if (isJsonObject(json)) {
-      return json;
-    }
-  } catch {
-    // The body is not JSON, so its text is the message.
-  }
-
-  return undefined;
-}
 
 /** Reads the error answer of a response with an error status. */
 export async function readErrorAnswer(
   response: Response,
 ): Promise<ErrorAnswer> {
-  const body = await response
+  const text = await response
     .clone()
     .text()
+    .then((body) => body.trim())
     .catch(() => "");
 
-  const text = body.trim();
-
-  const json = parseObject(text);
+  const parsed = v.safeParse(ErrorBodyTextSchema, text);
+  const json = parsed.success ? parsed.output : undefined;
   const { code, detail, message, retryable } = json ?? {};
   const contentType = response.headers.get("content-type") ?? "";
   const isProblem = contentType.includes(PROBLEM_CONTENT_TYPE);
-
-  const isAppError =
-    !isProblem && typeof code === "string" && typeof message === "string";
 
   let origin: CamsErrorOrigin | undefined;
 
   if (isProblem) {
     origin = "service";
-  } else if (isAppError) {
+  } else if (code !== undefined && message !== undefined) {
     origin = "app";
   }
 
-  const textOfJson = [message, detail].find(
-    (value): value is string => typeof value === "string",
-  );
-
   return {
     body: json ?? {},
-    code: typeof code === "string" ? code : undefined,
-    message: json ? (textOfJson ?? "") : text,
+    code,
+    message: json ? (message ?? detail ?? "") : text,
     origin,
     retryable: isRetryableAnswer(response.status, retryable),
     status: response.status,

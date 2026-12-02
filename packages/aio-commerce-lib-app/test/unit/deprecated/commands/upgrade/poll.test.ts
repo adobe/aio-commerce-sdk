@@ -19,16 +19,10 @@ import {
   describeOutcome,
   whenStatusChanges,
 } from "#deprecated/commands/upgrade/poll";
+import { camsRun } from "#test/fixtures/cams";
 
 import type { RunStatus } from "@aio-commerce-sdk/cams-client";
 import type { PollResult } from "#deprecated/commands/upgrade/poll";
-
-function status(
-  value: RunStatus["status"],
-  extra: Partial<RunStatus> = {},
-): RunStatus {
-  return { id: "run-1", status: value, ...extra };
-}
 
 const unreachable = () => new CamsClientError("down", { retryable: true });
 
@@ -45,7 +39,7 @@ describe(whenStatusChanges, () => {
       "succeeded",
       "failed",
     ] as const) {
-      onStatus(status(value));
+      onStatus(camsRun(value));
     }
 
     expect(report.mock.calls.map(([answer]) => answer.status)).toEqual([
@@ -60,7 +54,7 @@ describe(describeOutcome, () => {
   const finished = (
     value: RunStatus["status"],
     extra?: Partial<RunStatus>,
-  ): PollResult => ({ kind: "finished", status: status(value, extra) });
+  ): PollResult => ({ kind: "finished", status: camsRun(value, extra) });
 
   test.each([
     [
@@ -92,15 +86,17 @@ describe(describeOutcome, () => {
     [
       "a failure with a message and an execution activation",
       finished("failed", {
-        activations: { execution: "act-1" },
-        error: { key: "K", message: "No" },
+        activations: { execution: "act-1", start: "act-0" },
+        error: { key: "K", message: "No", path: [] },
       }),
       "App upgrade failed (run run-1, execution activation act-1): No",
       false,
     ],
     [
       "a failure with only a key",
-      finished("failed", { error: { key: "LIFECYCLE_ATTEMPT_EXPIRED" } }),
+      finished("failed", {
+        error: { key: "LIFECYCLE_ATTEMPT_EXPIRED", path: [] },
+      }),
       "App upgrade failed (run run-1): LIFECYCLE_ATTEMPT_EXPIRED",
       false,
     ],

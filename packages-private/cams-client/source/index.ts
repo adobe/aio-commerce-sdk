@@ -19,6 +19,7 @@
 
 export * from "./api/association/endpoints";
 export * from "./api/extensions/endpoints";
+export { EXTENSION_STATUSES } from "./api/extensions/schema";
 export * from "./api/installation/endpoints";
 export * from "./api/uninstallation/endpoints";
 export * from "./api/upgrades/endpoints";
@@ -36,6 +37,8 @@ export {
 } from "./lib/config";
 export { CamsClientError, CamsConflictError } from "./lib/errors";
 export { CamsHttpClient } from "./lib/http-client";
+export { DEFAULT_MAX_CONSECUTIVE_FAILURES, isRunFinished } from "./lib/runs";
+export { LIFECYCLE_OPERATIONS, RUN_STATUSES } from "./lib/schema";
 
 export type { AssociationParams } from "./api/association/schema";
 export type {

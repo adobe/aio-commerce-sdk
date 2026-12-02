@@ -27,8 +27,8 @@ const JSX_EXTENSION = ".jsx";
 const TSX_EXTENSION = ".tsx";
 
 const BABEL_DEV_DEPENDENCIES = {
-  "@babel/core": "^7.29.7",
-  "@babel/preset-react": "^7.29.7",
+  "@babel/core": __BABEL_CORE_VERSION__,
+  "@babel/preset-react": __BABEL_PRESET_REACT_VERSION__,
 };
 
 const WEB_SRC_TYPESCRIPT_CONFIG = {
