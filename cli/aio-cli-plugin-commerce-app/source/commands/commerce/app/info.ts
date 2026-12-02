@@ -10,15 +10,20 @@
  * governing permissions and limitations under the License.
  */
 
-import { spinner } from "@clack/prompts";
-
-import { BaseCommand } from "#base/command";
+import { BaseCommand, toCommandError } from "#base/command";
 import { hasText } from "#base/text";
 import { collectInfo, isUnknown } from "#diagnostics/info";
+import { box, spinner } from "#output/draw";
 import { log } from "#output/log";
-import { formatList, value } from "#output/style";
+import {
+  formatList,
+  formatMessage,
+  style,
+  value,
+  wrapText,
+} from "#output/style";
 
-import type { AppInfo, Fact } from "#diagnostics/info";
+import type { AppInfo, Fact, InfoStep } from "#diagnostics/info";
 
 /** The plugins whose versions `info` reports. */
 const PLUGINS = [
@@ -145,6 +150,69 @@ const SECTIONS = [
   ["Doctor", doctorLines],
 ] as const;
 
+/** Shows a line for each step of the collection that ended, in the order they end, and on a live terminal a spinner on the first step that still runs. */
+function showSteps(live: boolean) {
+  const running: InfoStep[] = [];
+  let progress: ReturnType<typeof spinner> | undefined;
+
+  // clack's spinner draws a guide line above itself, which only the first one keeps so the step lines have no gaps.
+  const spinFirst = () => {
+    const [first] = running;
+
+    if (live && first) {
+      progress = spinner({ withGuide: progress === undefined });
+      progress.start(formatMessage(first.running));
+    }
+  };
+
+  return async <T>(step: InfoStep, read: () => Promise<T>) => {
+    running.push(step);
+
+    if (running.length === 1) {
+      spinFirst();
+    }
+
+    let failure: string | undefined;
+
+    try {
+      return await read();
+    } catch (error) {
+      failure = toCommandError(error).message;
+
+      throw error;
+    } finally {
+      running.splice(running.indexOf(step), 1);
+
+      const line = failure?.split("\n")[0];
+
+      if (line === undefined) {
+        if (live) {
+          progress?.stop(formatMessage(step.done));
+        } else {
+          log.step(step.done);
+        }
+      } else if (live) {
+        progress?.error(formatMessage(line));
+      } else {
+        log.error(line);
+      }
+
+      spinFirst();
+    }
+  };
+}
+
+/** The report for people on a live terminal: a section per kind of fact, wrapped to fit in a box. */
+function formatReport(info: AppInfo) {
+  const report = SECTIONS.map(([title, describe]) =>
+    [style("bold", title), ...describe(info)].join("\n"),
+  ).join("\n\n");
+
+  // The 9 columns of clack's box that are not text: the guide line and a space, a border and two
+  // spaces on each side, and one column clack may drop to keep the width even.
+  return wrapText(formatMessage(report), process.stdout.columns - 9);
+}
+
 export default class Info extends BaseCommand<typeof Info> {
   public static override summary =
     "Show facts about the app, its project and the CLI, for someone who helps with a problem.";
@@ -155,10 +223,6 @@ export default class Info extends BaseCommand<typeof Info> {
   public static override enableJsonFlag = true;
 
   public async run() {
-    const progress = this.jsonEnabled() ? undefined : spinner();
-
-    progress?.start("Collecting information...");
-
     const plugins = Object.fromEntries(
       PLUGINS.flatMap((name) => {
         const plugin = this.config.plugins.get(name);
@@ -167,15 +231,23 @@ export default class Info extends BaseCommand<typeof Info> {
       }),
     );
 
-    const info = await collectInfo(this.projectRoot, plugins);
+    const live = process.stdout.isTTY && !process.env.CI;
 
-    progress?.stop("Collected information.");
+    const info = await collectInfo(
+      this.projectRoot,
+      plugins,
+      this.jsonEnabled() ? undefined : showSteps(live),
+    );
 
     if (!this.jsonEnabled()) {
-      for (const [title, describe] of SECTIONS) {
-        log.step(title);
+      if (live) {
+        box(formatReport(info), "", { rounded: true, width: "auto" });
+      } else {
+        for (const [title, describe] of SECTIONS) {
+          log.step(title);
 
-        log.message(describe(info).join("\n"));
+          log.message(describe(info).join("\n"));
+        }
       }
 
       if (hasText(info.project.appConfigFile)) {

@@ -10,11 +10,12 @@
  * governing permissions and limitations under the License.
  */
 
-import { confirm, isCancel } from "@clack/prompts";
+import { isCancel } from "@clack/prompts";
 import { Errors } from "@oclif/core";
 
 import { CommandError, ExitCode } from "#base/error";
 import { hasText } from "#base/text";
+import { confirm } from "#output/draw";
 
 /** The exit code of a command the user interrupted with Ctrl-C. */
 export const INTERRUPTED_EXIT_CODE = 130;

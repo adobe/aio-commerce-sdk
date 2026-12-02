@@ -26,8 +26,8 @@
           "options": {
             "paths": {
               "@clack/prompts": {
-                "importNames": ["log"],
-                "message": "Import log from #output/log, which styles each message as the rest of the plugin's output."
+                "allowImportNames": ["isCancel", "unicodeOr"],
+                "message": "Import log from #output/log, which styles and wraps each message, and the functions that draw from #output/draw, which give the next log message its spacing."
               }
             }
           }
@@ -38,7 +38,7 @@
 
   "overrides": [
     {
-      "includes": ["source/output/log.ts"],
+      "includes": ["source/output/draw.ts", "source/output/log.ts"],
       "linter": {
         "rules": {
           "style": {

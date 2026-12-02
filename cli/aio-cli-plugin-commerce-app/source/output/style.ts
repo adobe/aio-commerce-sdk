@@ -12,6 +12,8 @@
 
 import { styleText } from "node:util";
 
+import { wrapAnsi } from "fast-wrap-ansi";
+
 import type { RunStatus } from "@aio-commerce-sdk/cams-client";
 
 type Style = Parameters<typeof styleText>[0];
@@ -63,4 +65,27 @@ export function formatTree(items: string[]) {
 /** A list of items as indented bullets, one per line. */
 export function formatList(items: string[]) {
   return items.map((item) => `  - ${item}`).join("\n");
+}
+
+/** The indent of a line, and the `- ` of a list item. */
+const HANGING_INDENT = /^\s*(?:- )?/u;
+
+/** Wraps each line of `text` to `width` columns, below the text past its indent and the `- ` of a list item, and cuts only a word longer than the line. */
+export function wrapText(text: string, width: number) {
+  return text
+    .split("\n")
+    .flatMap((line) => {
+      const indent = HANGING_INDENT.exec(line)?.[0] ?? "";
+      const [first, ...rest] = wrapAnsi(
+        line.slice(indent.length),
+        width - indent.length,
+        { hard: true },
+      ).split("\n");
+
+      return [
+        `${indent}${first}`,
+        ...rest.map((continued) => `${" ".repeat(indent.length)}${continued}`),
+      ];
+    })
+    .join("\n");
 }

@@ -340,6 +340,15 @@ function summarizeChecks(checks: Check[]) {
   };
 }
 
+/** A step of the collection: what `info` shows while it runs and once it ended. */
+export type InfoStep = { done: string; running: string };
+
+/** Runs a step of the collection, which `info` replaces with one that shows the step's progress. */
+export type StepRunner = <T>(
+  step: InfoStep,
+  read: () => Promise<T>,
+) => Promise<T>;
+
 /**
  * What `aio commerce app info` collects about the plugins, the system, the project and its app.
  * Each fact comes from a field it names, so nothing else of what it reads, such as action inputs, reaches the output.
@@ -349,42 +358,75 @@ function summarizeChecks(checks: Check[]) {
 export async function collectInfo(
   root: string,
   plugins: Record<string, string>,
+  runStep: StepRunner = async (_step, read) => await read(),
 ) {
-  const aio = readFact(async () => await readAioInfo(root));
+  const readStep = async <T>(step: InfoStep, read: () => Promise<T>) =>
+    await readFact(async () => await runStep(step, read));
 
-  const extensionPoints = readFact(async () => await readExtensionPoints(root));
+  const reads = [
+    readStep(
+      { done: "Ran `aio info`", running: "Running `aio info`" },
+      async () => await readAioInfo(root),
+    ),
+    readStep(
+      { done: "Ran `aio app info`", running: "Running `aio app info`" },
+      async () => await readExtensionPoints(root),
+    ),
+    readStep(
+      {
+        done: "Read the installed libraries",
+        running: "Reading the installed libraries",
+      },
+      async () => await readLibraries(root),
+    ),
+    readStep(
+      { done: "Read the app config", running: "Reading the app config" },
+      async () => summarizeAppConfig(await readAppConfigWithAnyLibApp(root)),
+    ),
+    runStep(
+      { done: "Ran the local checks", running: "Running the local checks" },
+      async () => await localChecks(root),
+    ),
+    runStep(
+      { done: "Ran the live checks", running: "Running the live checks" },
+      async () => {
+        const live = await diagnoseLive(undefined);
 
-  const libraries = readFact(async () => await readLibraries(root));
+        return { cams: await readCams(live), live };
+      },
+    ),
+    detectPackageManager(root),
+    readProject(root),
+  ] as const;
 
-  const packageManager = detectPackageManager(root);
+  // Every step ends before the collection does, so a step that throws leaves no other step's progress running.
+  await Promise.allSettled(reads);
 
-  const project = await readProject(root);
-
-  const appConfig = await readFact(async () =>
-    summarizeAppConfig(await readAppConfigWithAnyLibApp(root)),
-  );
-
-  const workspace = await readFact(readWorkspaceIds);
-
-  const local = await localChecks(root);
-
-  const live = await diagnoseLive(undefined);
-
-  const cams = await readCams(live);
-
-  const { name: packageManagerName } = await packageManager;
+  const [
+    aio,
+    extensionPoints,
+    libraries,
+    appConfig,
+    local,
+    { cams, live },
+    packageManager,
+    project,
+  ] = await Promise.all(reads);
 
   return {
-    appBuilder: { extensionPoints: await extensionPoints, workspace },
+    appBuilder: {
+      extensionPoints,
+      workspace: await readFact(readWorkspaceIds),
+    },
     appConfig,
     cams,
     doctor: summarizeChecks([...local, ...live.checks]),
     project,
     versions: {
-      aio: await aio,
-      libraries: await libraries,
+      aio,
+      libraries,
       node: process.versions.node,
-      packageManager: packageManagerName,
+      packageManager: packageManager.name,
       plugins,
     },
   };

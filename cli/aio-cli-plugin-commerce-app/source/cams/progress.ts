@@ -16,6 +16,7 @@ import { stripVTControlCharacters } from "node:util";
 import { unicodeOr } from "@clack/prompts";
 
 import { hasText } from "#base/text";
+import { resetLogSpacing } from "#output/log";
 import { runStatus } from "#output/style";
 
 import type { CamsClientError, RunStatus } from "@aio-commerce-sdk/cams-client";
@@ -117,6 +118,8 @@ export function createLiveProgress(
     if (!run) {
       return;
     }
+
+    resetLogSpacing();
 
     const width = Math.max((stream.columns ?? 80) - 1, 20);
 

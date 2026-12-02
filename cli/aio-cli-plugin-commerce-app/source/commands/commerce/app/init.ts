@@ -13,12 +13,12 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import { multiselect, note, select, text } from "@clack/prompts";
 import { Flags } from "@oclif/core";
 
 import { BaseCommand } from "#base/command";
 import { CommandError, ExitCode } from "#base/error";
 import { hasText } from "#base/text";
+import { multiselect, note, select, text } from "#output/draw";
 import { log } from "#output/log";
 import { answered, canPrompt } from "#output/prompts";
 import { formatList, style } from "#output/style";

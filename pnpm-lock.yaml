@@ -347,6 +347,9 @@ importers:
       esbuild:
         specifier: ^0.28.2
         version: 0.28.2
+      fast-wrap-ansi:
+        specifier: ^0.2.0
+        version: 0.2.2
       ky:
         specifier: 'catalog:'
         version: 1.14.3

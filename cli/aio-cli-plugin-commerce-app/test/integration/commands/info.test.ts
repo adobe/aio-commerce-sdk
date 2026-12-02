@@ -221,13 +221,20 @@ describe("aio commerce app info", { timeout: 30_000 }, () => {
     });
   });
 
-  test("prints each section for people and asks to attach the app config", async () => {
+  test("off a terminal, prints a line per step and each section without a box, and asks to attach the app config", async () => {
     const { exitCode, stdout } = await runCommand(Info);
 
     expect(exitCode).toBe(0);
-    expect(stdout).toContain("  - app-management/installation (web action)");
-    expect(stdout).toContain("  - events/customer-login\n");
-    expect(stdout).toContain("Latest runs: install run-1, upgrade run-2");
+    expect(stdout).not.toContain("◒");
+    expect(stdout).toContain("◇  Ran `aio info`\n");
+    expect(stdout).toContain("◇  Ran `aio app info`\n");
+    expect(stdout).toContain("◇  Ran the live checks\n");
+    expect(stdout).not.toContain("╭");
+    expect(stdout).toContain(
+      "│    - app-management/installation (web action)\n",
+    );
+    expect(stdout).toContain("│    - events/customer-login\n");
+    expect(stdout).toContain("│  Latest runs: install run-1, upgrade run-2\n");
     expect(stdout).toContain(
       "When you contact support, attach app.commerce.config.ts along with this output.",
     );

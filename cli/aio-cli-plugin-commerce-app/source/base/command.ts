@@ -18,7 +18,7 @@ import { Command, Errors, Flags } from "@oclif/core";
 import { CommandError, ExitCode } from "#base/error";
 import { createLogger } from "#base/logger";
 import { hasText } from "#base/text";
-import { log } from "#output/log";
+import { log, resetLogSpacing } from "#output/log";
 import { enterProject } from "#project/root";
 
 import type { Interfaces } from "@oclif/core";
@@ -135,6 +135,8 @@ export abstract class BaseCommand<T extends typeof Command> extends Command {
   protected projectRoot!: string;
 
   public override async init() {
+    resetLogSpacing();
+
     // Read from argv, as oclif's `jsonEnabled` does, so `catch` can log a failed parse.
     this.logger = createLogger(
       this.argv.includes("--verbose") || Boolean(process.env.DEBUG),

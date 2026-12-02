@@ -10,33 +10,53 @@
  * governing permissions and limitations under the License.
  */
 
-import { log as clackLog, unicodeOr } from "@clack/prompts";
+import { WriteStream } from "node:tty";
 
-import { formatMessage, style } from "#output/style";
+import { log as clackLog } from "@clack/prompts";
 
-type LogOptions = Parameters<typeof clackLog.info>[1];
+import { formatMessage, wrapText } from "#output/style";
 
-function formatted(print: (message: string, options?: LogOptions) => void) {
-  return (message: string, options?: LogOptions) =>
-    print(formatMessage(message), options);
+import type { LogMessageOptions } from "@clack/prompts";
+
+/** The columns of the symbol or guide and the two spaces that clack draws before each line of a message. */
+const PREFIX_WIDTH = 3;
+
+let previousSingleLine = false;
+
+/** Gives the next message clack's spacing again, for when something other than `log` draws, such as a prompt or a spinner. */
+export function resetLogSpacing() {
+  previousSingleLine = false;
 }
 
-/** A message with a symbol of its own instead of the one clack's helper for that kind of line draws. */
-function withSymbol(symbol: string) {
-  return formatted((message, options) =>
-    clackLog.message(message, { ...options, symbol }),
-  );
+function formatted(
+  print: (message: string, options?: LogMessageOptions) => void,
+) {
+  return (message: string, options: LogMessageOptions = {}) => {
+    const output = options.output ?? process.stdout;
+
+    // clack doesn't wrap messages, and the terminal wraps them at column 0, under the guide line.
+    const text =
+      output instanceof WriteStream && output.isTTY
+        ? wrapText(formatMessage(message), output.columns - PREFIX_WIDTH)
+        : formatMessage(message);
+
+    const singleLine = !text.includes("\n");
+
+    print(text, {
+      spacing: previousSingleLine && singleLine ? 0 : undefined,
+      ...options,
+    });
+
+    previousSingleLine = singleLine;
+  };
 }
 
-/**
- * clack's `log`, with the `code` spans of each message styled by {@link formatMessage}. Info and
- * success lines draw consola's symbols, as the deprecated binaries did.
- */
+/** clack's `log`, with `code` spans styled by {@link formatMessage}, messages wrapped to the terminal's width and no empty line between two messages of one line. */
 export const log = {
   error: formatted(clackLog.error),
-  info: withSymbol(style("cyan", unicodeOr("ℹ", "i"))),
+  info: formatted(clackLog.info),
   message: formatted(clackLog.message),
   step: formatted(clackLog.step),
-  success: withSymbol(style("green", unicodeOr("✔", "+"))),
+  success: formatted(clackLog.success),
   warn: formatted(clackLog.warn),
 };
