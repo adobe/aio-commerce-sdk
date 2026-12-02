@@ -38,8 +38,12 @@ import type { WebpackTypeScript } from "#sync/webpack";
 
 export type CheckStatus = "fail" | "pass" | "skip" | "warn";
 
-/** One check of a diagnosis. `remediation` says what to do when it did not pass. */
+/**
+ * One check of a diagnosis. `remediation` says what to do when it did not pass, and `fixable`
+ * whether `aio commerce app sync` fixes it, as a linter's fixable findings.
+ */
 export type Check = {
+  fixable: boolean;
   message: string;
   name: string;
   remediation?: string;
@@ -57,21 +61,20 @@ const REPORTERS = {
 
 /** Prints each check for people on `log`. */
 export function reportChecks(checks: Check[], log: Output["log"]) {
-  const messages = checks.map((check) =>
-    [`${check.name}: ${check.message}`, check.remediation]
-      .filter(Boolean)
-      .join("\n"),
+  for (const { message, name, remediation, status } of checks) {
+    log[REPORTERS[status]].tight(
+      [`${name}: ${message}`, remediation].filter(Boolean).join("\n"),
+    );
+  }
+
+  const fixableNames = checks.flatMap(({ fixable, name }) =>
+    fixable ? [name] : [],
   );
 
-  for (const [index, check] of checks.entries()) {
-    const previous = messages[index - 1];
-    const tight =
-      previous !== undefined &&
-      !previous.includes("\n") &&
-      !messages[index].includes("\n");
-
-    const print = log[REPORTERS[check.status]];
-    (tight ? print.tight : print)(messages[index]);
+  if (fixableNames.length > 0) {
+    log.info(
+      `Run \`${SYNC_COMMAND}\` to fix these checks:\n${formatTree(fixableNames)}`,
+    );
   }
 }
 
@@ -83,6 +86,7 @@ export function failedCheck(
 ) {
   const { hint, message } = toCommandError(error);
   return {
+    fixable: false,
     message,
     name,
     remediation: hint,
@@ -94,6 +98,7 @@ export function failedCheck(
 /** A check that didn't run because an earlier one failed. */
 export function skippedCheck(name: string, scope: Check["scope"]) {
   return {
+    fixable: false,
     message: "Skipped because an earlier check failed.",
     name,
     scope,
@@ -108,6 +113,7 @@ function driftCheck(changes: FileChange[]) {
 
   if (paths.length === 0) {
     return {
+      fixable: false,
       message: "The project's files match what app.commerce.config needs.",
       name: "drift",
       scope: "local",
@@ -116,9 +122,9 @@ function driftCheck(changes: FileChange[]) {
   }
 
   return {
+    fixable: true,
     message: `Sync would change ${paths.length} file(s):\n${formatTree(paths)}`,
     name: "drift",
-    remediation: `Run \`${SYNC_COMMAND}\`.`,
     scope: "local",
     status: "fail",
   } satisfies Check;
@@ -160,6 +166,7 @@ async function actionReferencesCheck(
 
   if (references.length === 0) {
     return {
+      fixable: false,
       message: "app.commerce.config references no runtime actions.",
       name,
       scope: "local",
@@ -193,6 +200,7 @@ async function actionReferencesCheck(
 
   if (problems.length === 0) {
     return {
+      fixable: false,
       message: `The ${references.length} runtime action(s) app.commerce.config references exist.`,
       name,
       scope: "local",
@@ -201,6 +209,7 @@ async function actionReferencesCheck(
   }
 
   return {
+    fixable: false,
     message: `app.commerce.config references runtime actions that don't work:\n${formatTree(problems)}`,
     name,
     remediation: `Declare each action in the ext.config.yaml of its extension point, and write its file.${references.some((ref) => ref.configPath.startsWith(WEB_ACTION_SECTION)) ? " Webhook actions must be web actions." : ""}`,
@@ -214,6 +223,7 @@ async function encryptionKeyCheck(root: string, needed: boolean) {
 
   if (!needed) {
     return {
+      fixable: false,
       message: "No config field is a password, so no encryption key is needed.",
       name,
       scope: "local",
@@ -224,10 +234,14 @@ async function encryptionKeyCheck(root: string, needed: boolean) {
   try {
     await requireValidEncryptionKey(root, loadLibConfig(root));
   } catch (error) {
-    return failedCheck(name, "local", error);
+    return {
+      ...failedCheck(name, "local", error),
+      fixable: toCommandError(error).code === "encryption-key-not-set",
+    } satisfies Check;
   }
 
   return {
+    fixable: false,
     message: `${ENCRYPTION_KEY_ENV_VAR}, which the actions with password fields read, is valid.`,
     name,
     scope: "local",
@@ -236,7 +250,7 @@ async function encryptionKeyCheck(root: string, needed: boolean) {
 }
 
 function webpackCheck(webpack: WebpackTypeScript, synced: boolean) {
-  const check = { name: "webpack", scope: "local" } as const;
+  const check = { fixable: false, name: "webpack", scope: "local" } as const;
   const compiles = (path: string) =>
     ({
       ...check,
@@ -258,25 +272,13 @@ function webpackCheck(webpack: WebpackTypeScript, synced: boolean) {
       return compiles(webpack.path);
     }
 
-    case "manual": {
+    case "missing": {
       return {
         ...check,
-        message: `${webpack.path} doesn't export an object literal, so sync can't check or add the rule that compiles TypeScript actions.`,
+        message: `${webpack.path} has no rule that compiles TypeScript actions that the plugin can find.`,
         remediation: `Make sure it compiles .ts files, as this config does:\n${TYPESCRIPT_WEBPACK_CONFIG}`,
         status: "warn",
       } satisfies Check;
-    }
-
-    case "created": {
-      return synced
-        ? compiles(webpack.path)
-        : ({
-            ...check,
-            message:
-              "The project has no webpack config that compiles TypeScript actions.",
-            remediation: `Run \`${SYNC_COMMAND}\` to create ${webpack.path}.`,
-            status: "fail",
-          } satisfies Check);
     }
 
     default: {
@@ -284,8 +286,8 @@ function webpackCheck(webpack: WebpackTypeScript, synced: boolean) {
         ? compiles(webpack.path)
         : ({
             ...check,
-            message: `${webpack.path} has no rule that compiles TypeScript actions.`,
-            remediation: `Run \`${SYNC_COMMAND}\` to add it.`,
+            fixable: true,
+            message: `The project has no webpack config that compiles TypeScript actions. Sync creates ${webpack.path}.`,
             status: "fail",
           } satisfies Check);
     }

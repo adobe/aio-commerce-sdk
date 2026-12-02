@@ -138,9 +138,9 @@ function reportChanges(
     }
   }
 
-  if (webpack.status === "manual") {
+  if (webpack.status === "missing") {
     log.warn(
-      `${webpack.path} doesn't export an object literal, so sync can't add the rule that compiles TypeScript actions. Make sure it compiles .ts files, as this config does:\n\n${TYPESCRIPT_WEBPACK_CONFIG.trimEnd()}`,
+      `${webpack.path} has no rule that compiles TypeScript actions that sync can find, and sync never edits it. Make sure it compiles .ts files, as this config does:\n\n${TYPESCRIPT_WEBPACK_CONFIG.trimEnd()}`,
     );
   }
 }
@@ -205,9 +205,7 @@ export async function syncProject(
     encryptionKey && (await ensureEncryptionKey(root, loadLibConfig(root)));
 
   if (createdKey) {
-    (installed.length > 0 ? log.success.tight : log.success)(
-      `Added a new ${value(ENCRYPTION_KEY_ENV_VAR)} to .env`,
-    );
+    log.success(`Added a new ${value(ENCRYPTION_KEY_ENV_VAR)} to .env`);
   }
 
   return {

@@ -31,8 +31,7 @@ export default class Sync extends BaseCommand<typeof Sync> {
       scope: this.flags.extension,
     });
 
-    const tight = result.installed.length > 0 || result.createdKey;
-    (tight ? log.success.tight : log.success)(
+    log.success(
       result.changes.length === 0
         ? "The project's files already match app.commerce.config."
         : "The project's files match app.commerce.config.",

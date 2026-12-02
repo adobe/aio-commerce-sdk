@@ -10,6 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
+import aioIms from "@adobe/aio-lib-ims";
 import {
   CamsClientError,
   createCamsInstanceApiClient,
@@ -18,7 +19,6 @@ import {
 import {
   getAioCliEnv,
   getAioProjectContext,
-  getUserToken,
 } from "@aio-commerce-sdk/scripting-utils/aio";
 
 import { resolveCamsBaseUrl } from "#deprecated/commands/common/cams/config";
@@ -40,6 +40,12 @@ export type CamsContext = {
   baseUrl: string;
   project: ReturnType<typeof getAioProjectContext>["project"];
 };
+
+/** Gets an IMS access token for the current CLI IMS context. */
+export async function getUserToken(): Promise<string> {
+  const contextName = (await aioIms.context.getCurrent()) ?? "cli";
+  return aioIms.getToken(contextName, {});
+}
 
 /**
  * Reads the current App Builder project and supplies lazy CAMS client factories.

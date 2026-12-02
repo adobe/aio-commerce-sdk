@@ -33,6 +33,7 @@ import {
   setupCamsTest,
 } from "#test/fixtures/cams";
 import { linkPackage } from "#test/fixtures/lib-app";
+import { useFakePackageManager } from "#test/fixtures/package-manager";
 import {
   fixtureFiles,
   NPM_LOCK,
@@ -40,14 +41,7 @@ import {
 } from "#test/fixtures/project";
 import { runCommand } from "#test/fixtures/run-command";
 
-import type { runPackageManagerProcess } from "#project/package-manager-process";
-
-// Running the package manager spawns a process, which the tests replace.
-vi.mock(import("#project/package-manager-process"), () => ({
-  runPackageManagerProcess: vi.fn<typeof runPackageManagerProcess>(() =>
-    Promise.resolve(true),
-  ),
-}));
+useFakePackageManager();
 
 const AIO_CLI_VERSION: string = createRequire(import.meta.url)(
   "@adobe/aio-cli/package.json",

@@ -114,11 +114,7 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
     association: Association,
     planId: string | undefined,
   ) {
-    let { outcome } = await this.startWithPlan(
-      association,
-      "uninstall",
-      planId,
-    );
+    let outcome = await this.startWithPlan(association, "uninstall", planId);
 
     if (outcome.kind === "no-plan" || outcome.kind === "nothing-to-uninstall") {
       outcome = await association.client.startUninstallation({

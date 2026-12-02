@@ -10,9 +10,8 @@
  * governing permissions and limitations under the License.
  */
 
-import { existsSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { extname } from "node:path";
 
 import { generateCode, parseModule } from "magicast";
 import { getDefaultExportOptions } from "magicast/helpers";
@@ -25,62 +24,36 @@ export const APP_CONFIG_FORMATS = ["ts", "esm", "cjs"] as const;
 /** A format of an app config file. */
 export type AppConfigFormat = (typeof APP_CONFIG_FORMATS)[number];
 
-const APP_CONFIG_NAME = "app.commerce.config";
-
 /**
- * The extensions lib-app loads the app config from, in the order it looks for them, with the
- * format of a file with each. A `.js` file has the module type of its package.
- */
-const APP_CONFIG_EXTENSIONS: [string, AppConfigFormat | undefined][] = [
-  ["js", undefined],
-  ["cjs", "cjs"],
-  ["mjs", "esm"],
-  ["ts", "ts"],
-  ["mts", "ts"],
-  ["cts", "ts"],
-];
-
-/** The names lib-app loads the app config from, in the order it looks for them. */
-export const APP_CONFIG_FILES = APP_CONFIG_EXTENSIONS.map(
-  ([extension]) => `${APP_CONFIG_NAME}.${extension}`,
-);
-
-function extensionFormat(
-  format: AppConfigFormat | undefined,
-  isModule: boolean,
-): AppConfigFormat {
-  return format ?? (isModule ? "esm" : "cjs");
-}
-
-/** The name of the folder's `app.commerce.config` file, or `undefined` when it has none. */
-export function findAppConfigFile(dir: string) {
-  return APP_CONFIG_FILES.find((name) => existsSync(join(dir, name)));
-}
-
-/**
- * The format of an app config file.
+ * The format of an app config file, from its extension. A `.js` file has the module type of its package.
+ * @param path - The path of the file.
  * @param isModule - Whether its package is an ES module.
  */
-export function appConfigFormat(file: string, isModule: boolean) {
-  const [, format] =
-    APP_CONFIG_EXTENSIONS.find(
-      ([extension]) => file === `${APP_CONFIG_NAME}.${extension}`,
-    ) ?? [];
+export function appConfigFormat(path: string, isModule: boolean) {
+  const formats = new Map<string, AppConfigFormat>([
+    [".cjs", "cjs"],
+    [".js", isModule ? "esm" : "cjs"],
+    [".mjs", "esm"],
+  ]);
 
-  return extensionFormat(format, isModule);
+  return formats.get(extname(path)) ?? "ts";
 }
 
 /**
- * The name of a new app config file: the first one lib-app looks for that has the format.
+ * The name of a new app config file in a format. It has the `.js` extension when that extension
+ * has the format in its package.
+ *
+ * @param format - The format of the file.
  * @param isModule - Whether its package is an ES module.
  */
 export function appConfigFileName(format: AppConfigFormat, isModule: boolean) {
-  const [extension] =
-    APP_CONFIG_EXTENSIONS.find(
-      ([, fileFormat]) => extensionFormat(fileFormat, isModule) === format,
-    ) ?? [];
+  const extensions: Record<AppConfigFormat, string> = {
+    cjs: isModule ? "cjs" : "js",
+    esm: isModule ? "js" : "mjs",
+    ts: "ts",
+  };
 
-  return `${APP_CONFIG_NAME}.${extension}`;
+  return `app.commerce.config.${extensions[format]}`;
 }
 
 /** The source of an app config file. */
@@ -111,16 +84,10 @@ export function appId(name: string) {
 
 /**
  * Sets the display name and the id of the app in its config file, keeping the rest of the file.
+ * @param path - The path of the app config file.
  * @returns Whether it could edit the file, which needs a default export of an object literal, or of `defineConfig` with one.
  */
-export async function renameApp(root: string, name: string) {
-  const file = findAppConfigFile(root);
-
-  if (!file) {
-    return false;
-  }
-
-  const path = join(root, file);
+export async function renameApp(path: string, name: string) {
   try {
     const module = parseModule(await readFile(path, "utf-8"));
     const { metadata } = getDefaultExportOptions(module);

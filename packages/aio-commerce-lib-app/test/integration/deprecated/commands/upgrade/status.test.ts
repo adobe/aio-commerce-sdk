@@ -21,18 +21,17 @@ import { exec, run } from "#deprecated/commands/upgrade/status/main";
 import { camsRun, camsWorkspaceExtension } from "#test/fixtures/cams";
 import { apiServer, setupApiTestLifecycle } from "#test/setup/api";
 
-const { getAioCliEnvMock, getAioProjectContextMock, getUserTokenMock } =
-  vi.hoisted(() => ({
-    getAioCliEnvMock: vi.fn(),
-    getAioProjectContextMock: vi.fn(),
-    getUserTokenMock: vi.fn(),
-  }));
+const { getAioCliEnvMock, getAioProjectContextMock, ims } = vi.hoisted(() => ({
+  getAioCliEnvMock: vi.fn(),
+  getAioProjectContextMock: vi.fn(),
+  ims: { context: { getCurrent: vi.fn() }, getToken: vi.fn() },
+}));
 
 vi.mock("@aio-commerce-sdk/scripting-utils/aio", () => ({
   getAioCliEnv: getAioCliEnvMock,
   getAioProjectContext: getAioProjectContextMock,
-  getUserToken: getUserTokenMock,
 }));
+vi.mock("@adobe/aio-lib-ims", () => ({ default: ims }));
 
 vi.mock("consola", () => ({
   consola: { debug: vi.fn(), error: vi.fn(), info: vi.fn(), success: vi.fn() },
@@ -92,7 +91,7 @@ describe("upgrade status", () => {
       project: PROJECT,
     });
     getAioCliEnvMock.mockReturnValue("prod");
-    getUserTokenMock.mockResolvedValue("ims-token");
+    ims.getToken.mockResolvedValue("ims-token");
   });
 
   afterEach(() => {

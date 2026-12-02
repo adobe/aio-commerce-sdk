@@ -1,0 +1,3 @@
+#!/bin/sh
+# Stands in for the package manager this file is named after. See ../record-run.mjs.
+exec node "$(dirname "$0")/../record-run.mjs" "$(basename "$0")" "$@"

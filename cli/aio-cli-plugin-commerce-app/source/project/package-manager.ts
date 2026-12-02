@@ -24,7 +24,7 @@ import { LOCKS } from "package-manager-detector/constants";
 
 import { CommandError } from "#base/error";
 import { formatTree } from "#output/style";
-import { runPackageManagerProcess } from "#project/package-manager-process";
+import { run } from "#process";
 
 import type { PackageManager } from "@aio-commerce-sdk/scripting-utils/project";
 import type { ParsedDependency } from "lockparse";
@@ -108,20 +108,25 @@ export async function lockedVersion(
 }
 
 /**
- * Runs a package manager command line in the project at `root`.
+ * Runs a package manager command line in the project at `root`, with its output on stderr.
  * @throws A {@link CommandError} If it fails.
  */
 async function runInstall(
   { args, command }: { args: string[]; command: string },
   root: string,
 ) {
-  if (!(await runPackageManagerProcess(command, args, root))) {
+  try {
+    await run(command, args, { cwd: root, output: "stderr" });
+  } catch (error) {
     const line = [command, ...args].join(" ");
-    throw new CommandError({
-      code: "install-failed",
-      hint: `Run \`${line}\` in ${root} to see why.`,
-      message: `\`${line}\` failed.`,
-    });
+    throw new CommandError(
+      {
+        code: "install-failed",
+        hint: `Run \`${line}\` in ${root} to see why.`,
+        message: `\`${line}\` failed.`,
+      },
+      { cause: error },
+    );
   }
 }
 

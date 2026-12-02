@@ -17,37 +17,33 @@ import aioConfig from "@adobe/aio-lib-core-config";
 import { findUp } from "@aio-commerce-sdk/scripting-utils/project";
 
 import { CommandError } from "#base/error";
-import { APP_CONFIG_FILES } from "#project/app-config-file";
+import { findAppConfigFile } from "#project/lib-app";
 
-/** Finds the nearest folder, from `start` up, that has an `app.commerce.config` file. */
-export async function findProjectRoot(start: string) {
-  const file = await findUp(APP_CONFIG_FILES, { cwd: start });
-  return file === undefined ? undefined : dirname(file);
-}
-
-/** The folder `init` sets up: the app project around `start`, else the nearest folder with a `package.json`, else `start`. */
+/**
+ * The folder `init` sets up: the nearest one with a `package.json`, from `start` up, else `start`.
+ * The project's lib-app looks for the app config up to that folder too.
+ */
 export async function findInitRoot(start: string) {
-  const projectRoot = await findProjectRoot(start);
-
-  if (projectRoot) {
-    return projectRoot;
-  }
-
   const packageJson = await findUp("package.json", { cwd: start });
   return packageJson === undefined ? start : dirname(packageJson);
 }
 
 /**
- * Makes the project root the working directory, so aio's config reads the project's `.aio` and
- * `.env` files, as it does when a command runs from the root.
+ * Changes to the project root, so aio's config reads the project's `.aio` and `.env` files as it
+ * does when a command runs from the root. The project root is the folder of the app config file
+ * that the project's lib-app finds from the working directory.
  *
  * @returns The project root.
- * @throws A {@link CommandError} If no folder from the working directory up is an app project.
+ * @throws A {@link CommandError} If no folder from the working directory up has a `package.json`,
+ * the project has no lib-app, or its lib-app finds no app config.
  */
 export async function enterProject() {
-  const root = await findProjectRoot(process.cwd());
+  const cwd = process.cwd();
+  const packageJson = await findUp("package.json", { cwd });
+  const file =
+    packageJson === undefined ? undefined : await findAppConfigFile(cwd);
 
-  if (!root) {
+  if (file === undefined) {
     throw new CommandError({
       code: "not-in-project",
       hint: "Run the command inside an app project, which has an app.commerce.config file at its root.",
@@ -55,8 +51,8 @@ export async function enterProject() {
     });
   }
 
+  const root = dirname(file);
   process.chdir(root);
   aioConfig.reload();
-
   return root;
 }

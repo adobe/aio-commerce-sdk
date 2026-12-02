@@ -10,13 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
-import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  realpathSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 
 import {
@@ -25,7 +19,6 @@ import {
 } from "@aio-commerce-sdk/scripting-utils/filesystem";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
-import { minVersion } from "semver";
 import {
   afterAll,
   afterEach,
@@ -38,7 +31,6 @@ import {
 } from "vitest";
 
 import Init from "#commands/commerce/app/init";
-import { runPackageManagerProcess } from "#project/package-manager-process";
 import {
   CATALOG_URL,
   ESCAPED_FILE,
@@ -47,44 +39,21 @@ import {
 } from "#test/fixtures/github";
 import { linkPackage } from "#test/fixtures/lib-app";
 import {
+  packageManagerRuns,
+  useFakePackageManager,
+} from "#test/fixtures/package-manager";
+import {
   APP_PROJECT,
   readFileTree,
   readProjectFile,
 } from "#test/fixtures/project";
 import { runCommand } from "#test/fixtures/run-command";
 
-// Running the package manager spawns a process, which the tests replace: installing links the packed lib-app and writes a package.json for every other declared package.
-vi.mock(import("#project/package-manager-process"), () => ({
-  runPackageManagerProcess: vi.fn<typeof runPackageManagerProcess>(),
-}));
+useFakePackageManager({ install: true });
 
 const REPOSITORY = "adobe/commerce-checkout-starter-kit";
 
 const github = setupServer();
-
-/** Installs what the project's package.json declares: the packed lib-app, and a package.json at the lowest version of its range for any other package. */
-function installDeclared(projectDir: string) {
-  linkPackage(projectDir);
-
-  const { dependencies, devDependencies } = JSON.parse(
-    readFileSync(join(projectDir, "package.json"), "utf8"),
-  );
-
-  for (const [name, range] of Object.entries<string>({
-    ...dependencies,
-    ...devDependencies,
-  })) {
-    const dir = join(projectDir, "node_modules", name);
-
-    if (!existsSync(dir)) {
-      mkdirSync(dir, { recursive: true });
-      writeFileSync(
-        join(dir, "package.json"),
-        JSON.stringify({ name, version: minVersion(range)?.version }),
-      );
-    }
-  }
-}
 
 function initIn(
   files: Record<string, string>,
@@ -105,13 +74,6 @@ describe("aio commerce app init --template", () => {
 
   beforeEach(() => {
     vi.stubEnv("DEBUG", undefined);
-    vi.mocked(runPackageManagerProcess).mockReset();
-    vi.mocked(runPackageManagerProcess).mockImplementation(
-      (_command, _args, cwd) => {
-        installDeclared(cwd);
-        return Promise.resolve(true);
-      },
-    );
   });
 
   afterEach(() => {
@@ -201,7 +163,7 @@ describe("aio commerce app init --template", () => {
         await expect(
           readProjectFile(projectDir, "app.commerce.config.ts"),
         ).resolves.toBeUndefined();
-        expect(runPackageManagerProcess).not.toHaveBeenCalled();
+        await expect(packageManagerRuns()).resolves.toEqual([]);
       },
     );
   });
@@ -325,7 +287,7 @@ describe("aio commerce app init --template", () => {
         expect(stderr).toContain("@adobe/aio-commerce-lib-app 2.0.0");
         expect(stderr).toContain("2.3.0");
         await expect(readFileTree(projectDir)).resolves.toEqual({});
-        expect(runPackageManagerProcess).not.toHaveBeenCalled();
+        await expect(packageManagerRuns()).resolves.toEqual([]);
       },
     );
   });
@@ -336,6 +298,7 @@ describe("aio commerce app init --template", () => {
     await withTempFiles(
       { ...APP_PROJECT, "src/index.js": 'export const name = "app";\n' },
       async (projectDir) => {
+        linkPackage(projectDir);
         const { exitCode, stderr } = await withChdir(
           join(projectDir, "src"),
           () => runCommand(Init, ["--template", "remote-only", "--name", "A"]),
@@ -356,7 +319,7 @@ describe("aio commerce app init --template", () => {
       ["--template", "remote-only", "--name", "My App"],
       async (projectDir) => {
         const files = await readFileTree(projectDir);
-        vi.mocked(runPackageManagerProcess).mockClear();
+        const runs = await packageManagerRuns();
 
         const { exitCode } = await withChdir(projectDir, () =>
           runCommand(Init),
@@ -364,7 +327,7 @@ describe("aio commerce app init --template", () => {
 
         expect(exitCode).toBe(0);
         await expect(readFileTree(projectDir)).resolves.toEqual(files);
-        expect(runPackageManagerProcess).not.toHaveBeenCalled();
+        await expect(packageManagerRuns()).resolves.toEqual(runs);
       },
     );
   });

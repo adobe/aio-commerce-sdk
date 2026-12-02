@@ -100,7 +100,7 @@
     },
     {
       "name": "purchase-approval",
-      "group": "sample",
+      "group": "reference-app",
       "repository": "adobe/adobe-commerce-samples",
       "path": "apps/purchase-approval",
       "description": "B2B approval rules that webhooks check at checkout, with a dashboard for pending approvals."

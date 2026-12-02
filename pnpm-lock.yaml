@@ -763,6 +763,9 @@ importers:
       '@adobe/aio-lib-core-logging':
         specifier: 'catalog:'
         version: 3.0.2(supports-color@8.1.1)
+      '@adobe/aio-lib-ims':
+        specifier: 'catalog:'
+        version: 8.1.2(supports-color@8.1.1)
       '@adobe/aio-lib-state':
         specifier: 'catalog:'
         version: 5.4.0(supports-color@8.1.1)

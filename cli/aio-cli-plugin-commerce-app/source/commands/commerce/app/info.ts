@@ -222,7 +222,6 @@ function showSteps(output: Output) {
   const live = isLiveTerminal(output);
   const running: InfoStep[] = [];
   let progress: ReturnType<typeof spinner> | undefined;
-  let ended = 0;
 
   // clack's spinner draws a guide line above itself, which only the first one keeps so the step lines have no gaps.
   const spinFirst = () => {
@@ -258,20 +257,17 @@ function showSteps(output: Output) {
       const line = failure?.split("\n")[0];
 
       const { log } = output;
-      const first = ended === 0;
-
-      ended += 1;
 
       if (line === undefined) {
         if (live) {
           progress?.stop(formatMessage(step.done));
         } else {
-          (first ? log.step : log.step.tight)(step.done);
+          log.step.tight(step.done);
         }
       } else if (live) {
         progress?.error(formatMessage(line));
       } else {
-        (first ? log.error : log.error.tight)(line);
+        log.error.tight(line);
       }
 
       spinFirst();

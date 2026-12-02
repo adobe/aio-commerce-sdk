@@ -11,7 +11,7 @@
  */
 
 import { readdir } from "node:fs/promises";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 
 import { parseOrThrow } from "@aio-commerce-sdk/common-utils/valibot";
 import { WEB_ACTION_VALUES } from "@aio-commerce-sdk/scripting-utils/aio/app-config";
@@ -29,9 +29,12 @@ import { latestRunId } from "#cams/lifecycle";
 import { localChecks } from "#diagnostics/checks";
 import { diagnoseLive } from "#diagnostics/live-checks";
 import { run } from "#process";
-import { appConfigFormat, findAppConfigFile } from "#project/app-config-file";
+import { appConfigFormat } from "#project/app-config-file";
 import { readPackageJson } from "#project/files";
-import { readAppConfigWithAnyLibApp } from "#project/lib-app";
+import {
+  findAppConfigFile,
+  readAppConfigWithAnyLibApp,
+} from "#project/lib-app";
 
 import type { Check, CheckStatus } from "#diagnostics/checks";
 import type { LiveDiagnosis } from "#diagnostics/live-checks";
@@ -316,7 +319,9 @@ export async function collectInfo(
   plugins: Record<string, string>,
   runStep: StepRunner = async (_step, read) => await read(),
 ) {
-  const appConfigFile = findAppConfigFile(root);
+  const appConfigPath = await findAppConfigFile(root);
+  const appConfigFile =
+    appConfigPath === undefined ? undefined : relative(root, appConfigPath);
 
   const facts = Promise.allSettled([
     runStep(

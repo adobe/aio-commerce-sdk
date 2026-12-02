@@ -22,16 +22,17 @@ import { camsRun, camsWorkspaceExtension } from "#test/fixtures/cams";
 import { withFakeClock } from "#test/fixtures/timers";
 import { apiServer, setupApiTestLifecycle } from "#test/setup/api";
 
-const { aio, owner } = vi.hoisted(() => ({
+const { aio, ims, owner } = vi.hoisted(() => ({
   aio: {
     getAioCliEnv: vi.fn(),
     getAioProjectContext: vi.fn(),
-    getUserToken: vi.fn(),
   },
+  ims: { context: { getCurrent: vi.fn() }, getToken: vi.fn() },
   owner: { waitForOwnerExit: vi.fn() },
 }));
 
 vi.mock("@aio-commerce-sdk/scripting-utils/aio", () => aio);
+vi.mock("@adobe/aio-lib-ims", () => ({ default: ims }));
 vi.mock("@aio-commerce-sdk/scripting-utils/process", () => owner);
 
 const SERVICE = "https://service.example.com";
@@ -241,7 +242,8 @@ describe("exec", () => {
   }
 
   test("resolves the instance during startup and retries a transient lookup failure", async () => {
-    aio.getUserToken.mockResolvedValue("token");
+    ims.context.getCurrent.mockResolvedValueOnce("my-context");
+    ims.getToken.mockResolvedValue("token");
     const polls = serveAnswers([json(SUCCEEDED)]);
     let lookups = 0;
     apiServer.use(
@@ -260,6 +262,8 @@ describe("exec", () => {
     expect(polls.count).toBe(1);
     expect(polls.headers.get("x-ac-url")).toBe("https://commerce.example.com");
     expect(polls.headers.get("x-ac-env")).toBe("saas");
+    expect(polls.headers.get("authorization")).toBe("Bearer token");
+    expect(ims.getToken).toHaveBeenCalledWith("my-context", {});
     expect(process.exitCode).toBe(0);
   });
 
@@ -275,12 +279,13 @@ describe("exec", () => {
       'The extension "ext-1" has no Commerce instance configuration.',
     ],
   ])("stops during initialization with %s", async (_, extensions, message) => {
-    aio.getUserToken.mockResolvedValue("token");
+    ims.getToken.mockResolvedValue("token");
     const polls = serveAnswers([json(SUCCEEDED)]);
     apiServer.use(http.get(LOOKUP_URL, () => HttpResponse.json(extensions)));
 
     await exec("ext-1", "run-1");
 
+    expect(ims.getToken).toHaveBeenLastCalledWith("cli", {});
     expect(process.exitCode).toBe(1);
     expect(polls.count).toBe(0);
     expect(written.join("")).toContain(`The watcher stopped: ${message}`);
@@ -334,7 +339,7 @@ describe("exec", () => {
     });
 
     test("fails with a message that tells how to recover when no token arrives", async () => {
-      aio.getUserToken.mockReturnValue(new Promise(() => undefined));
+      ims.getToken.mockReturnValue(new Promise(() => undefined));
 
       await watchAfterHookExit();
 
@@ -343,7 +348,7 @@ describe("exec", () => {
     });
 
     test("uses a token that arrives just before the timeout", async () => {
-      aio.getUserToken
+      ims.getToken
         .mockImplementationOnce(
           () =>
             new Promise((resolve) => {

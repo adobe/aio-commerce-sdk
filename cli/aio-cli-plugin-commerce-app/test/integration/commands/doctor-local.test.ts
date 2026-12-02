@@ -21,6 +21,8 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import Doctor from "#commands/commerce/app/doctor";
 import Sync from "#commands/commerce/app/sync";
+import { installLibAppWithoutProject } from "#test/fixtures/lib-app";
+import { useFakePackageManager } from "#test/fixtures/package-manager";
 import {
   APP_PROJECT,
   NPM_LOCK,
@@ -29,16 +31,10 @@ import {
 } from "#test/fixtures/project";
 import { runCommand } from "#test/fixtures/run-command";
 
-import type { runPackageManagerProcess } from "#project/package-manager-process";
-
-// Running the package manager spawns a process, which the tests replace.
-vi.mock(import("#project/package-manager-process"), () => ({
-  runPackageManagerProcess: vi.fn<typeof runPackageManagerProcess>(() =>
-    Promise.resolve(true),
-  ),
-}));
+useFakePackageManager();
 
 type Check = {
+  fixable: boolean;
   message: string;
   name: string;
   remediation?: string;
@@ -70,12 +66,15 @@ describe("aio commerce app doctor --local", () => {
       const before = await doctorLocal();
       expect(before.exitCode).toBe(1);
       expect(check(before.checks, "drift")).toMatchObject({
+        fixable: true,
         message: expect.stringContaining(
           "src/commerce-extensibility-1/ext.config.yaml",
         ),
-        remediation: expect.stringContaining("aio commerce app sync"),
         status: "fail",
       });
+
+      const { stdout } = await runCommand(Doctor, ["--local"]);
+      expect(stdout.split("aio commerce app sync")).toHaveLength(2);
 
       await runCommand(Sync);
       const manifest = join(
@@ -105,6 +104,7 @@ describe("aio commerce app doctor --local", () => {
       const { checks } = await doctorLocal();
 
       expect(check(checks, "encryption-key")).toMatchObject({
+        fixable: true,
         remediation: expect.stringContaining(
           "aio commerce app config encryption setup",
         ),
@@ -113,7 +113,7 @@ describe("aio commerce app doctor --local", () => {
     });
   });
 
-  test("warns when sync can't check the webpack config for TypeScript actions", async () => {
+  test("warns when the webpack config has no TypeScript rule that the plugin can find", async () => {
     await withProject(
       {
         "webpack-config.cjs":
@@ -122,7 +122,10 @@ describe("aio commerce app doctor --local", () => {
       async () => {
         const { checks } = await doctorLocal();
 
-        expect(check(checks, "webpack")?.status).toBe("warn");
+        expect(check(checks, "webpack")).toMatchObject({
+          fixable: false,
+          status: "warn",
+        });
         expect(check(checks, "webpack")?.remediation).toContain(
           'loader: "ts-loader"',
         );
@@ -130,8 +133,9 @@ describe("aio commerce app doctor --local", () => {
     );
   });
 
-  test("fails the lib-app check and skips the others when the project has no lib-app", async () => {
+  test("fails the lib-app check and skips the others when the project's lib-app has no ./project entry point", async () => {
     await withTempFiles(APP_PROJECT, async (projectDir) => {
+      installLibAppWithoutProject(projectDir);
       const { checks, exitCode } = await withChdir(projectDir, () =>
         doctorLocal(),
       );

@@ -28,15 +28,13 @@ import type {
   ProjectDescription,
 } from "@adobe/aio-commerce-lib-app/project";
 import type { PackageManager } from "@aio-commerce-sdk/scripting-utils/project";
+import type { WebpackTypeScript } from "#sync/webpack";
 
 const EXT_CONFIG = "src/commerce-extensibility-1/ext.config.yaml";
 const HOOK =
   "aio commerce app hooks pre-app-build --extension commerce/extensibility/1";
 
 const NEW_WEBPACK_CONFIG = await fixtureFiles("sync-typescript/new/expected");
-const OBJECT_LITERAL_WEBPACK_CONFIG = await fixtureFiles(
-  "sync-typescript/object-literal/expected",
-);
 
 const EXTENSIBILITY: ExtensionNeeds = {
   extConfigPath: EXT_CONFIG,
@@ -88,19 +86,22 @@ const BACKEND_UI: ExtensionNeeds = {
 async function reconcile(
   files: Record<string, string>,
   description: Partial<ProjectDescription>,
-  check: (projectDir: string) => Promise<void>,
+  check: (
+    projectDir: string,
+    reconciliation: Awaited<ReturnType<typeof reconcileProject>>,
+  ) => Promise<void>,
   options: { packageManager?: PackageManager; scope?: string } = {},
 ) {
   await withTempFiles({ ...APP_PROJECT, ...files }, async (projectDir) => {
     const projectFiles = new ProjectFiles(projectDir);
-    await reconcileProject(
+    const reconciliation = await reconcileProject(
       projectFiles,
       { ...EMPTY_DESCRIPTION, ...description },
       { packageManager: "npm", ...options },
     );
     await projectFiles.commit();
 
-    await check(projectDir);
+    await check(projectDir, reconciliation);
   });
 }
 
@@ -484,10 +485,29 @@ describe("reconcileProject", () => {
   });
 
   describe("with TypeScript actions", () => {
+    const withoutRule = [
+      "// My webpack settings",
+      "module.exports = {",
+      '  module: { rules: [{ test: /\\.css$/u, use: "css-loader" }] },',
+      "};",
+      "",
+    ].join("\n");
+
+    const withRule = [
+      "module.exports = [",
+      '  { module: { rules: [{ loader: "esbuild-loader", test: /\\.tsx?$/u }] } },',
+      "];",
+      "",
+    ].join("\n");
+
+    const fromFunction = "module.exports = (env) => ({ mode: env.mode });\n";
+    const throwing = 'throw new Error("broken");\n';
+
     test.each<{
       case: string;
       expected: Record<string, string>;
       files: Record<string, string>;
+      webpack: WebpackTypeScript;
     }>([
       {
         case: "creates webpack-config.cjs with the TypeScript rule and declares its loader",
@@ -503,52 +523,42 @@ describe("reconcileProject", () => {
           ].join("\n"),
         },
         files: {},
+        webpack: { path: "webpack-config.cjs", status: "created" },
       },
       {
-        case: "adds the rule to a webpack-config.js that exports an object literal",
-        expected: OBJECT_LITERAL_WEBPACK_CONFIG,
-        files: {
-          "webpack-config.js": [
-            "// My webpack settings",
-            "module.exports = {",
-            '  module: { rules: [{ test: /\\.css$/u, use: "css-loader" }] },',
-            '  resolve: { extensions: [".js"] },',
-            "};",
-            "",
-          ].join("\n"),
-        },
+        case: "finds the TypeScript rule in a webpack config that exports an array",
+        expected: { "webpack-config.js": withRule },
+        files: { "webpack-config.js": withRule },
+        webpack: { path: "webpack-config.js", status: "present" },
       },
       {
-        case: "leaves a webpack config with a TypeScript rule as it is",
+        case: "leaves a webpack config without the TypeScript rule as it is",
         expected: {
-          ...APP_PROJECT,
-          ...{
-            "webpack-config.js":
-              'export default { module: { rules: [{ test: /\\.tsx?$/u, loader: "esbuild-loader" }] } };\n',
-          },
+          "package.json": APP_PROJECT["package.json"],
+          "webpack-config.js": withoutRule,
         },
-        files: {
-          "webpack-config.js":
-            'export default { module: { rules: [{ test: /\\.tsx?$/u, loader: "esbuild-loader" }] } };\n',
-        },
+        files: { "webpack-config.js": withoutRule },
+        webpack: { path: "webpack-config.js", status: "missing" },
       },
       {
-        case: "leaves a webpack config that doesn't export an object literal as it is",
-        expected: {
-          "webpack-config.cjs":
-            "module.exports = (env) => ({ mode: env.mode });\n",
-        },
-        files: {
-          "webpack-config.cjs":
-            "module.exports = (env) => ({ mode: env.mode });\n",
-        },
+        case: "leaves a webpack config that exports a function as it is",
+        expected: { "webpack-config.cjs": fromFunction },
+        files: { "webpack-config.cjs": fromFunction },
+        webpack: { path: "webpack-config.cjs", status: "missing" },
       },
-    ])("$case", async ({ expected, files }) => {
+      {
+        case: "leaves a webpack config that throws while it loads as it is",
+        expected: { "webpack-config.js": throwing },
+        files: { "webpack-config.js": throwing },
+        webpack: { path: "webpack-config.js", status: "missing" },
+      },
+    ])("$case", async ({ expected, files, webpack }) => {
       await reconcile(
         files,
         { typeScriptActions: true },
-        async (projectDir) => {
+        async (projectDir, reconciliation) => {
           await expectProjectFiles(projectDir, expected);
+          expect(reconciliation.webpack).toEqual(webpack);
         },
       );
     });

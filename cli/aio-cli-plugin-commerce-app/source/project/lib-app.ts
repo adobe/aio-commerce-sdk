@@ -99,6 +99,21 @@ function findLibApp(root: string) {
 }
 
 /**
+ * Finds the app config file with the lib-app that `dir` resolves, which looks in `dir` and its
+ * parents up to the nearest `package.json`. Every lib-app version has `resolveCommerceAppConfig`.
+ *
+ * @param dir - The folder to look from.
+ * @returns The path of the file, or `undefined` when there is none.
+ * @throws A {@link CommandError} If `dir` resolves no lib-app.
+ */
+export async function findAppConfigFile(dir: string) {
+  const config: Pick<LibAppConfigModule, "resolveCommerceAppConfig"> =
+    findLibApp(dir).requireFromLibApp(`${LIB_APP}/config`);
+
+  return (await config.resolveCommerceAppConfig(dir)) ?? undefined;
+}
+
+/**
  * Checks that the project at `root` has a lib-app the plugin can read, without loading it.
  * @throws A {@link CommandError} If lib-app is missing or older than `./project`.
  */

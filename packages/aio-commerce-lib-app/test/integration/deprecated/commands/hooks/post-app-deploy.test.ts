@@ -31,15 +31,17 @@ import {
 import { withFakeClock } from "#test/fixtures/timers";
 import { apiServer, setupApiTestLifecycle } from "#test/setup/api";
 
-const { aio, detectPackageManagerMock, spawnDetachedMock } = vi.hoisted(() => ({
-  aio: {
-    getAioCliEnv: vi.fn(),
-    getAioProjectContext: vi.fn(),
-    getUserToken: vi.fn(),
-  },
-  detectPackageManagerMock: vi.fn(),
-  spawnDetachedMock: vi.fn(),
-}));
+const { aio, detectPackageManagerMock, ims, spawnDetachedMock } = vi.hoisted(
+  () => ({
+    aio: {
+      getAioCliEnv: vi.fn(),
+      getAioProjectContext: vi.fn(),
+    },
+    ims: { context: { getCurrent: vi.fn() }, getToken: vi.fn() },
+    detectPackageManagerMock: vi.fn(),
+    spawnDetachedMock: vi.fn(),
+  }),
+);
 
 vi.mock(
   "@aio-commerce-sdk/scripting-utils/process",
@@ -62,6 +64,7 @@ vi.mock(
 );
 
 vi.mock("@aio-commerce-sdk/scripting-utils/aio", () => aio);
+vi.mock("@adobe/aio-lib-ims", () => ({ default: ims }));
 vi.mock("consola", () => ({
   consola: {
     box: vi.fn(),
@@ -242,7 +245,7 @@ describe("post-app-deploy hook", () => {
       },
     });
     aio.getAioCliEnv.mockReturnValue("prod");
-    aio.getUserToken.mockResolvedValue("ims-token");
+    ims.getToken.mockResolvedValue("ims-token");
     spawnDetachedMock.mockReturnValue({ child: {} });
     detectPackageManagerMock.mockResolvedValue("npm");
   });

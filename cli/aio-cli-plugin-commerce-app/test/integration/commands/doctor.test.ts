@@ -11,7 +11,7 @@
  */
 
 import { HttpResponse } from "msw";
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { beforeEach, describe, expect, test } from "vitest";
 
 import Doctor from "#commands/commerce/app/doctor";
 import Sync from "#commands/commerce/app/sync";
@@ -24,16 +24,10 @@ import {
   setupCamsTest,
 } from "#test/fixtures/cams";
 import { linkPackage } from "#test/fixtures/lib-app";
+import { useFakePackageManager } from "#test/fixtures/package-manager";
 import { runCommand } from "#test/fixtures/run-command";
 
-import type { runPackageManagerProcess } from "#project/package-manager-process";
-
-// Running the package manager spawns a process, which the tests replace.
-vi.mock(import("#project/package-manager-process"), () => ({
-  runPackageManagerProcess: vi.fn<typeof runPackageManagerProcess>(() =>
-    Promise.resolve(true),
-  ),
-}));
+useFakePackageManager();
 
 setupCamsTest();
 

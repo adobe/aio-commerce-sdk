@@ -30,6 +30,7 @@ import {
   stubAioConfigEnv,
 } from "#test/fixtures/cams";
 import { linkPackage } from "#test/fixtures/lib-app";
+import { useFakePackageManager } from "#test/fixtures/package-manager";
 import {
   expectProjectFiles,
   PASSWORD_FIELD_CONFIG,
@@ -39,14 +40,7 @@ import {
 } from "#test/fixtures/project";
 import { runCommand } from "#test/fixtures/run-command";
 
-import type { runPackageManagerProcess } from "#project/package-manager-process";
-
-// Running the package manager spawns a process, which the tests replace.
-vi.mock(import("#project/package-manager-process"), () => ({
-  runPackageManagerProcess: vi.fn<typeof runPackageManagerProcess>(() =>
-    Promise.resolve(true),
-  ),
-}));
+useFakePackageManager();
 
 const EXTENSIBILITY_EXT_CONFIG = "src/commerce-extensibility-1/ext.config.yaml";
 const BACKEND_UI_EXT_CONFIG = "src/commerce-backend-ui-2/ext.config.yaml";

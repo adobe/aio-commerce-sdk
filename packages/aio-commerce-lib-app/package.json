@@ -91,6 +91,7 @@
     "@adobe/aio-commerce-lib-events": "workspace:*",
     "@adobe/aio-commerce-lib-webhooks": "workspace:*",
     "@adobe/aio-lib-core-logging": "catalog:",
+    "@adobe/aio-lib-ims": "catalog:",
     "@adobe/aio-lib-state": "catalog:",
     "camelcase": "catalog:",
     "consola": "catalog:",

@@ -19,8 +19,14 @@ import {
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import Sync from "#commands/commerce/app/sync";
-import { runPackageManagerProcess } from "#project/package-manager-process";
-import { installPackage, linkPackage } from "#test/fixtures/lib-app";
+import {
+  installLibAppWithoutProject,
+  linkPackage,
+} from "#test/fixtures/lib-app";
+import {
+  packageManagerRuns,
+  useFakePackageManager,
+} from "#test/fixtures/package-manager";
 import {
   APP_PROJECT,
   expectProjectFiles,
@@ -34,12 +40,7 @@ import {
 } from "#test/fixtures/project";
 import { runCommand } from "#test/fixtures/run-command";
 
-// Running the package manager spawns a process, which the tests replace.
-vi.mock(import("#project/package-manager-process"), () => ({
-  runPackageManagerProcess: vi.fn<typeof runPackageManagerProcess>(() =>
-    Promise.resolve(true),
-  ),
-}));
+useFakePackageManager();
 
 const VALID_KEY = "0123456789abcdef".repeat(4);
 const NEW_KEY_FILE = /^AIO_COMMERCE_CONFIG_ENCRYPTION_KEY=[\da-f]{64}\n$/u;
@@ -97,7 +98,6 @@ describe("aio commerce app sync", () => {
   beforeEach(() => {
     vi.stubEnv("AIO_COMMERCE_CONFIG_ENCRYPTION_KEY", undefined);
     vi.stubEnv("DEBUG", undefined);
-    vi.mocked(runPackageManagerProcess).mockClear();
   });
 
   afterEach(() => {
@@ -116,11 +116,7 @@ describe("aio commerce app sync", () => {
 
     test("exits with 1 when its lib-app has no ./project entry point", async () => {
       await withTempFiles(APP_PROJECT, async (projectDir) => {
-        installPackage(
-          projectDir,
-          "@adobe/aio-commerce-lib-app",
-          await fixtureFiles("packages/aio-commerce-lib-app-2.2.0"),
-        );
+        installLibAppWithoutProject(projectDir);
         const { exitCode, stderr } = await withChdir(projectDir, () => sync());
 
         expect(exitCode).toBe(1);
@@ -225,7 +221,7 @@ describe("aio commerce app sync", () => {
     );
   });
 
-  test("prints the rule when the webpack config doesn't export an object literal", async () => {
+  test("prints the rule when the webpack config has none that sync can find", async () => {
     await syncProject(
       {
         "webpack-config.cjs":
@@ -244,21 +240,18 @@ describe("aio commerce app sync", () => {
       { ...PNPM_LOCK, ...INSTALL_PROJECT },
       async (projectDir) => {
         await sync();
-        expect(vi.mocked(runPackageManagerProcess).mock.calls).toEqual([
-          ["pnpm", ["i"], realpathSync(projectDir)],
-        ]);
-
         linkPackage(projectDir, "@adobe/aio-commerce-lib-config");
-        vi.mocked(runPackageManagerProcess).mockClear();
         await sync();
 
-        expect(runPackageManagerProcess).not.toHaveBeenCalled();
+        await expect(packageManagerRuns()).resolves.toEqual([
+          { args: ["i"], command: "pnpm", cwd: realpathSync(projectDir) },
+        ]);
       },
     );
   });
 
   test("exits with 1 when the install fails", async () => {
-    vi.mocked(runPackageManagerProcess).mockResolvedValueOnce(false);
+    vi.stubEnv("PACKAGE_MANAGER_EXIT_CODE", "1");
 
     await withJsProject(
       { ...NPM_LOCK, ...INSTALL_PROJECT },

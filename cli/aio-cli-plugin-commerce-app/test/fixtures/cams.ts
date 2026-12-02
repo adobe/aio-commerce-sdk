@@ -21,6 +21,7 @@ import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, beforeEach, vi } from "vitest";
 
+import { linkPackage } from "#test/fixtures/lib-app";
 import { APP_PROJECT, writeProjectFiles } from "#test/fixtures/project";
 
 import type { ExtensionStatus } from "@aio-commerce-sdk/cams-client";
@@ -43,7 +44,7 @@ export let projectDir = "";
 
 /**
  * Runs every test of the file against an msw server for CAMS, from the `src` folder of a new app
- * project, with aio's config set through environment variables: a workspace, a valid login and no
+ * project with the packed lib-app linked, with aio's config set through environment variables: a workspace, a valid login and no
  * global default instance.
  */
 export function setupCamsTest() {
@@ -64,6 +65,7 @@ export function setupCamsTest() {
 
     projectDir = await mkdtemp(join(tmpdir(), "app-"));
     await writeProjectFiles(projectDir, APP_PROJECT);
+    linkPackage(projectDir);
     await mkdir(join(projectDir, "src"));
     process.chdir(join(projectDir, "src"));
 

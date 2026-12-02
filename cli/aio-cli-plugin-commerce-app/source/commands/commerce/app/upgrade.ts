@@ -36,7 +36,7 @@ export default class Upgrade extends LifecycleCommand<typeof Upgrade> {
 
   public async run() {
     const association = await requireAssociation(this.flags);
-    const { afterPlan, outcome } = await this.startWithPlan(
+    const outcome = await this.startWithPlan(
       association,
       "upgrade",
       this.args["plan-id"],
@@ -52,7 +52,6 @@ export default class Upgrade extends LifecycleCommand<typeof Upgrade> {
             : await adoptRunInProgress(association, "upgrade", outcome);
 
         return await this.settleStartedRun({
-          afterPlan,
           association,
           follow: this.flags.follow,
           kind: outcome.kind === "started" ? "started" : "in-progress",

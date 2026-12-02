@@ -10,7 +10,11 @@
  * governing permissions and limitations under the License.
  */
 
-import { generateCode, parseExpression, parseModule } from "magicast";
+import { existsSync } from "node:fs";
+import { createRequire } from "node:module";
+import { join } from "node:path";
+
+import * as v from "valibot";
 
 import type { PackageNeeds } from "@adobe/aio-commerce-lib-app/project";
 import type { ProjectFiles } from "#project/files";
@@ -19,23 +23,30 @@ import type { ProjectFiles } from "#project/files";
 const WEBPACK_CONFIG_PATHS = ["webpack-config.js", "webpack-config.cjs"];
 const NEW_WEBPACK_CONFIG_PATH = "webpack-config.cjs";
 
-const TYPESCRIPT_RULE = `{
-  exclude: /node_modules/u,
-  test: /\\.[cm]?tsx?$/u,
-  use: { loader: "ts-loader", options: { compilerOptions: { noEmit: false } } },
-}`;
-
-const TYPESCRIPT_RESOLVE = `{
-  extensionAlias: { ".cjs": [".cjs", ".cts"], ".js": [".js", ".ts"], ".mjs": [".mjs", ".mts"] },
-  extensions: [".ts", ".tsx", ".mts", ".cts"],
-}`;
-
-/** What App Builder's webpack build needs to compile TypeScript actions, as a webpack config. */
+/** What App Builder's webpack build needs to compile TypeScript actions, as a webpack config. App Builder reads only a CommonJS one. */
 export const TYPESCRIPT_WEBPACK_CONFIG = `"use strict";
 
 module.exports = {
-  module: { rules: [${TYPESCRIPT_RULE}] },
-  resolve: ${TYPESCRIPT_RESOLVE},
+  module: {
+    rules: [
+      {
+        exclude: /node_modules/u,
+        test: /\\.[cm]?tsx?$/u,
+        use: {
+          loader: "ts-loader",
+          options: { compilerOptions: { noEmit: false } },
+        },
+      },
+    ],
+  },
+  resolve: {
+    extensionAlias: {
+      ".cjs": [".cjs", ".cts"],
+      ".js": [".js", ".ts"],
+      ".mjs": [".mjs", ".mts"],
+    },
+    extensions: [".ts", ".tsx", ".mts", ".cts"],
+  },
 };
 `;
 
@@ -48,136 +59,37 @@ const TYPESCRIPT_LOADER_PACKAGE: PackageNeeds = {
 export type WebpackTypeScript =
   | { status: "not-needed" }
   | {
-      /** `present` when the config had a rule, `added` or `created` when the sync wrote it, `manual` when the sync can't edit the config. */
-      status: "added" | "created" | "manual" | "present";
+      /** `present` when the project's config has the rule, `created` when the sync wrote the config, `missing` when the project's config has no rule the plugin can find. */
+      status: "created" | "missing" | "present";
       path: string;
     };
 
-type AstNode = { type: string } & Record<string, unknown>;
-
-type ObjectNode = AstNode & { properties: AstNode[] };
-
-function isObjectNode(node: unknown): node is ObjectNode {
-  return (node as AstNode | undefined)?.type === "ObjectExpression";
-}
-
-function keyName(property: AstNode) {
-  const key = property.key as AstNode | undefined;
-  return key?.type === "Identifier" ? key.name : key?.value;
-}
-
-function propertyValue(object: ObjectNode, name: string) {
-  return object.properties.find(
-    (property) =>
-      property.type === "ObjectProperty" && keyName(property) === name,
-  )?.value as AstNode | undefined;
-}
-
-function expressionNode(code: string) {
-  return (parseExpression(code) as unknown as { $ast: AstNode }).$ast;
-}
-
-function addProperty(object: ObjectNode, name: string, valueCode: string) {
-  const wrapper = expressionNode(`({ ${name}: ${valueCode} })`) as ObjectNode;
-  object.properties.push(wrapper.properties[0]);
-}
-
-function isModuleExports(node: AstNode) {
-  const object = node.object as AstNode | undefined;
-  const property = node.property as AstNode | undefined;
-
-  return (
-    node.type === "MemberExpression" &&
-    object?.name === "module" &&
-    property?.name === "exports"
-  );
-}
-
-/** The object literal the module exports, with `module.exports =` or `export default`. */
-function exportedObject(program: { body: AstNode[] }) {
-  for (const statement of program.body) {
-    const declaration = statement.declaration as AstNode | undefined;
-
-    if (
-      statement.type === "ExportDefaultDeclaration" &&
-      isObjectNode(declaration)
-    ) {
-      return declaration;
-    }
-
-    const expression = statement.expression as AstNode | undefined;
-
-    if (
-      expression?.type === "AssignmentExpression" &&
-      isModuleExports(expression.left as AstNode) &&
-      isObjectNode(expression.right)
-    ) {
-      return expression.right;
-    }
-  }
-}
-
-/** Whether a rule's `test` is a regular expression that matches TypeScript files. */
-function isTypeScriptRule(rule: AstNode) {
-  const test = isObjectNode(rule) ? propertyValue(rule, "test") : undefined;
-  return (
-    test?.type === "RegExpLiteral" &&
-    new RegExp(String(test.pattern), String(test.flags)).test("action.ts")
-  );
-}
-
-/**
- * Adds the TypeScript rule to a webpack config that exports an object literal.
- * @returns The new code, the same code when the config has a rule already, or `undefined` when it can't be edited.
- */
-function addTypeScriptRule(code: string) {
-  let module: ReturnType<typeof parseModule>;
-  try {
-    module = parseModule(code);
-  } catch {
-    return;
-  }
-
-  const config = exportedObject(module.$ast as unknown as { body: AstNode[] });
-
-  if (!config) {
-    return;
-  }
-
-  const moduleOptions = propertyValue(config, "module");
-
-  if (moduleOptions === undefined) {
-    addProperty(config, "module", `{ rules: [${TYPESCRIPT_RULE}] }`);
-  } else if (isObjectNode(moduleOptions)) {
-    const rules = propertyValue(moduleOptions, "rules");
-
-    if (rules === undefined) {
-      addProperty(moduleOptions, "rules", `[${TYPESCRIPT_RULE}]`);
-    } else if (rules.type === "ArrayExpression") {
-      const elements = rules.elements as AstNode[];
-
-      if (elements.some(isTypeScriptRule)) {
-        return code;
-      }
-
-      elements.push(expressionNode(`(${TYPESCRIPT_RULE})`));
-    } else {
-      return;
-    }
-  } else {
-    return;
-  }
-
-  if (propertyValue(config, "resolve") === undefined) {
-    addProperty(config, "resolve", TYPESCRIPT_RESOLVE);
-  }
-
-  return generateCode(module).code;
-}
+/** A webpack config object with a rule whose `test` matches TypeScript files. */
+const TypeScriptConfigSchema = v.object({
+  module: v.object({
+    rules: v.pipe(
+      v.array(v.unknown()),
+      v.someItem((rule) =>
+        v.is(
+          v.object({
+            test: v.pipe(
+              v.instance(RegExp),
+              v.check((test) => test.test("action.ts")),
+            ),
+          }),
+          rule,
+        ),
+      ),
+    ),
+  }),
+});
 
 /**
  * Makes App Builder's webpack build compile TypeScript actions: creates a webpack config with the
- * TypeScript rule, or adds the rule to the project's config when it exports an object literal.
+ * TypeScript rule when the project has none. It never edits the project's config: it requires it
+ * to tell whether it exports a config object, or an array of them, with the rule. App Builder also
+ * calls a config that exports a function; the plugin doesn't, and reports such a config, or one
+ * that throws while it loads, as missing the rule.
  *
  * @returns How the build compiles TypeScript, and what the package needs for it.
  */
@@ -189,33 +101,29 @@ export async function reconcileWebpack(
     return { webpack: { status: "not-needed" } satisfies WebpackTypeScript };
   }
 
-  for (const path of WEBPACK_CONFIG_PATHS) {
-    // biome-ignore lint/performance/noAwaitInLoops: App Builder uses the first config it finds.
-    const code = await files.read(path);
+  const path = WEBPACK_CONFIG_PATHS.find((name) =>
+    existsSync(join(files.root, name)),
+  );
 
-    if (code === undefined) {
-      continue;
-    }
-
-    const updated = addTypeScriptRule(code);
-
-    if (updated === undefined) {
+  if (path !== undefined) {
+    let config: unknown;
+    try {
+      config = createRequire(import.meta.url)(join(files.root, path));
+    } catch {
       return {
-        webpack: { path, status: "manual" } satisfies WebpackTypeScript,
+        webpack: { path, status: "missing" } satisfies WebpackTypeScript,
       };
     }
 
-    if (updated === code) {
-      return {
-        webpack: { path, status: "present" } satisfies WebpackTypeScript,
-      };
-    }
-
-    await files.write(path, updated, { format: true });
+    const hasRule = [config]
+      .flat()
+      .some((entry) => v.is(TypeScriptConfigSchema, entry));
 
     return {
-      package: TYPESCRIPT_LOADER_PACKAGE,
-      webpack: { path, status: "added" } satisfies WebpackTypeScript,
+      webpack: {
+        path,
+        status: hasRule ? "present" : "missing",
+      } satisfies WebpackTypeScript,
     };
   }
 

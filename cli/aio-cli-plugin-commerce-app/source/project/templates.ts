@@ -49,6 +49,7 @@ const DOWNLOAD_TIMEOUT_MS = 60_000;
 export const TEMPLATE_GROUPS = [
   { label: "Starter kits", value: "starter-kit" },
   { label: "Samples", value: "sample" },
+  { label: "Reference apps", value: "reference-app" },
 ] as const;
 
 /** The prefix of a `--template` value that names a folder of a GitHub repository instead of a catalog entry, as giget writes it. */

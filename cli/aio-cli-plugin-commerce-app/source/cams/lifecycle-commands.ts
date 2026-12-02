@@ -33,7 +33,6 @@ import {
   runFailedError,
   startWatcher,
 } from "#cams/lifecycle";
-import { isLiveTerminal } from "#output/streams";
 import { value } from "#output/style";
 
 import type {
@@ -113,14 +112,11 @@ type PreviewAndStartOutcomes = {
   upgrade: UpgradePreviewOutcome | UpgradeStartOutcome;
 };
 
-/** How {@link LifecycleCommand.startWithPlan} ended for the operation. */
-type PlannedStart<TOperation extends Operation> = {
-  /** Whether the command printed the plan last, which the next line continues. */
-  afterPlan: boolean;
-
-  /** The start's outcome, or the preview's when it returned no plan. */
-  outcome: Exclude<PreviewAndStartOutcomes[TOperation], { kind: "planned" }>;
-};
+/** How {@link LifecycleCommand.startWithPlan} ended for the operation: the start's outcome, or the preview's when it returned no plan. */
+type PlannedStart<TOperation extends Operation> = Exclude<
+  PreviewAndStartOutcomes[TOperation],
+  { kind: "planned" }
+>;
 
 /** Base of the commands that start or read lifecycle runs, which all print their result with `--json`. */
 export abstract class LifecycleCommand<
@@ -179,12 +175,6 @@ export abstract class LifecycleCommand<
     const { command } = OPERATIONS[operation];
     let { kind, run } = options;
 
-    const afterProgressLines =
-      follow &&
-      !isRunFinished(run) &&
-      !this.jsonEnabled() &&
-      !isLiveTerminal(this.output);
-
     if (follow && !isRunFinished(run)) {
       const followed = await followRun({
         association,
@@ -215,12 +205,7 @@ export abstract class LifecycleCommand<
     }
 
     if (run.status === "succeeded") {
-      const { success } = this.output.log;
-
-      this.report(
-        describeRun(operation, run),
-        afterProgressLines ? success.tight : success,
-      );
+      this.report(describeRun(operation, run), this.output.log.success);
     } else {
       this.report(
         `${describeRun(operation, run)}\nFollow it with \`${command} status ${run.id} --follow\`.`,
@@ -235,13 +220,9 @@ export abstract class LifecycleCommand<
    * the watcher behind to follow the run after the command ends, and with `follow` it waits for
    * the end first.
    *
-   * @param afterPlan - Whether the command just printed the plan, which the line about the
-   * watcher continues.
    * @throws A {@link CommandError} If the run failed.
    */
-  protected async settleStartedRun(
-    options: SettleRunOptions & { afterPlan: boolean },
-  ) {
+  protected async settleStartedRun(options: SettleRunOptions) {
     const { follow, operation, run } = options;
 
     const watcherLog = isRunFinished(run)
@@ -257,7 +238,7 @@ export abstract class LifecycleCommand<
         watcherLog
           ? `A background process follows the run. Its log is ${watcherLog}.`
           : "Nothing follows the run in the background. Add --follow to wait for it.",
-        options.afterPlan ? this.output.log.info.tight : this.output.log.info,
+        this.output.log.info.tight,
       );
     }
 
@@ -323,27 +304,21 @@ export abstract class LifecycleCommand<
     const calls = OPERATIONS[operation];
 
     if (planId) {
-      return {
-        afterPlan: false,
-        outcome: await client[calls.start]({ extensionId, planId }),
-      };
+      return await client[calls.start]({ extensionId, planId });
     }
 
     const preview = await client[calls.preview]({ extensionId });
 
     if (preview.kind !== "planned") {
-      return { afterPlan: false, outcome: preview };
+      return preview;
     }
 
     this.reportPlan(preview.preview);
 
-    return {
-      afterPlan: true,
-      outcome: await client[calls.start]({
-        extensionId,
-        planId: preview.preview.plan.id,
-      }),
-    };
+    return await client[calls.start]({
+      extensionId,
+      planId: preview.preview.plan.id,
+    });
   }
 }
 

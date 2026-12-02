@@ -27,6 +27,7 @@ function lifecycleCheck(extension: Extension) {
 
   if (!status) {
     return {
+      fixable: false,
       message: "The Commerce App Management Service reports no status.",
       name: "lifecycle",
       scope: "live",
@@ -37,6 +38,7 @@ function lifecycleCheck(extension: Extension) {
   const { check } = EXTENSION_STATES[status];
   return {
     ...check,
+    fixable: false,
     message: `${check.message} Version ${extension.currentVersion}.`,
     name: "lifecycle",
     scope: "live",
@@ -65,6 +67,7 @@ function associationCheck(
 
   if (mismatch) {
     return {
+      fixable: false,
       message: mismatch.message,
       name: "association",
       remediation: mismatch.hint,
@@ -75,6 +78,7 @@ function associationCheck(
 
   const { baseUrl, env } = association.instance;
   return {
+    fixable: false,
     message: `Associated with ${baseUrl} (${env}).`,
     name: "association",
     scope: "live",
@@ -104,6 +108,7 @@ export async function diagnoseLive(instanceFlag: URL | undefined) {
 
   const checks: Check[] = [
     {
+      fixable: false,
       message: `Workspace ${workspace.workspaceName ?? workspace.workspaceId} of project ${workspace.projectId}.`,
       name: "workspace",
       scope: "live",
@@ -115,6 +120,7 @@ export async function diagnoseLive(instanceFlag: URL | undefined) {
   try {
     await getToken();
     checks.push({
+      fixable: false,
       message: "aio is logged in.",
       name: "login",
       scope: "live",
@@ -152,6 +158,7 @@ export async function diagnoseLive(instanceFlag: URL | undefined) {
       checks: [
         ...checks,
         {
+          fixable: false,
           message: NOT_ASSOCIATED.message,
           name: "association",
           remediation: NOT_ASSOCIATED.hint,

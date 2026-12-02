@@ -39,7 +39,7 @@ export default class Install extends LifecycleCommand<typeof Install> {
   public async run() {
     const association = await requireAssociation(this.flags);
 
-    let { afterPlan, outcome } = await this.startWithPlan(
+    let outcome = await this.startWithPlan(
       association,
       "install",
       this.args["plan-id"],
@@ -60,7 +60,6 @@ export default class Install extends LifecycleCommand<typeof Install> {
             : await adoptRunInProgress(association, "install", outcome);
 
         return await this.settleStartedRun({
-          afterPlan,
           association,
           follow: this.flags.follow,
           kind: outcome.kind,

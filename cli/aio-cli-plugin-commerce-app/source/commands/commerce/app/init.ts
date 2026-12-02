@@ -11,7 +11,7 @@
  */
 
 import { writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { styleText } from "node:util";
 
 import {
@@ -34,13 +34,13 @@ import {
   APP_CONFIG_FORMATS,
   appConfigFileName,
   appId,
-  findAppConfigFile,
   renameApp,
   renderAppConfig,
 } from "#project/app-config-file";
 import { formatNewFile, ProjectFiles, readPackageJson } from "#project/files";
 import {
   appConfigError,
+  findAppConfigFile,
   LIB_APP,
   LIB_APP_INSTALL_RANGE,
   loadLibApp,
@@ -53,7 +53,7 @@ import {
   installDeclared,
   installingMessage,
 } from "#project/package-manager";
-import { findInitRoot, findProjectRoot } from "#project/root";
+import { findInitRoot } from "#project/root";
 import {
   loadTemplateCatalog,
   prepareTemplate,
@@ -122,6 +122,22 @@ function missingInput(flag: string, what: string) {
   });
 }
 
+/** The app config file that the project's lib-app finds from `dir`, or `undefined` when there is none or lib-app isn't installed yet. */
+async function findConfigBeforeInstall(dir: string) {
+  try {
+    return await findAppConfigFile(dir);
+  } catch (error) {
+    if (
+      error instanceof CommandError &&
+      error.code === "lib-app-not-installed"
+    ) {
+      return;
+    }
+
+    throw error;
+  }
+}
+
 async function setHookVariables(root: string) {
   const envPath = join(root, ".env");
   const current = (await readEnvFile(envPath)) ?? {};
@@ -150,13 +166,8 @@ async function finishInit(root: string, config: AppConfig, output: Output) {
   await files.commit();
   await setHookVariables(root);
 
-  const { changes, createdKey, installed } = await syncProject(root, { log });
-  const afterChangeList =
-    changes.length > 0 && installed.length === 0 && !createdKey;
-
-  (afterChangeList ? log.success : log.success.tight)(
-    "Initialization complete!",
-  );
+  await syncProject(root, { log });
+  log.success("Initialization complete!");
 
   note(
     formatTree([
@@ -220,7 +231,7 @@ export default class Init extends BaseCommand<typeof Init> {
     "Set up an App Management app in the current folder.";
 
   public static override description =
-    `Creates package.json when there is none, installs ${SDK} and ${LIB_APP}, and, when there is no app.commerce.config file, asks for the app's name, the file's format and the features to start with, then writes it. With --template, it starts instead from an App Management starter kit or sample: it downloads it into the current folder, which must not be in an app project or have any of its files, sets the app's name in its config and installs its dependencies. Then it sets the package's name, description and version from the config's metadata, makes aio reload the config after the pre-app-build hook and fail the build when the hook fails, and runs sync. Without a terminal, pass every answer as a flag.`;
+    `Creates package.json when there is none, installs ${SDK} and ${LIB_APP}, and, when there is no app.commerce.config file, asks for the app's name, the file's format and the features to start with, then writes it. With --template, it starts instead from an App Management starter kit, sample or reference app: it downloads it into the current folder, which must not be in an app project or have any of its files, installs its dependencies and sets the app's name in its config. Then it sets the package's name, description and version from the config's metadata, makes aio reload the config after the pre-app-build hook and fail the build when the hook fails, and runs sync. Without a terminal, pass every answer as a flag.`;
 
   public static override flags = {
     domain: Flags.string({
@@ -238,7 +249,7 @@ export default class Init extends BaseCommand<typeof Init> {
     }),
     template: Flags.string({
       description:
-        "The starter kit or sample to start from: a name of the list, such as payment-method, or github:<owner>/<repo>/<path> for a folder of any GitHub repository. Add #<ref> to either for a branch, tag or commit instead of the default branch. Without it, a terminal offers the list.",
+        "The starter kit, sample or reference app to start from: a name of the list, such as payment-method, or github:<owner>/<repo>/<path> for a folder of any GitHub repository. Add #<ref> to either for a branch, tag or commit instead of the default branch. Without it, a terminal offers the list.",
       exclusive: ["domain", "format"],
     }),
   };
@@ -254,13 +265,6 @@ export default class Init extends BaseCommand<typeof Init> {
     const root = await findInitRoot(process.cwd());
     process.chdir(root);
 
-    if (
-      findAppConfigFile(root) === undefined &&
-      !canPrompt(this.output, false)
-    ) {
-      this.requireAnswerFlags();
-    }
-
     const { log } = this.output;
     log.step("Initializing app...");
 
@@ -274,6 +278,10 @@ export default class Init extends BaseCommand<typeof Init> {
     );
 
     if (!configExists) {
+      if (!canPrompt(this.output, false)) {
+        this.requireAnswerFlags();
+      }
+
       await this.writeConfig(root, libApp, packageJsonCreated);
     }
 
@@ -300,7 +308,7 @@ export default class Init extends BaseCommand<typeof Init> {
     if (
       domain !== undefined ||
       format ||
-      (await findProjectRoot(process.cwd())) ||
+      (await findConfigBeforeInstall(process.cwd())) !== undefined ||
       !canPrompt(this.output, false)
     ) {
       return;
@@ -341,16 +349,16 @@ export default class Init extends BaseCommand<typeof Init> {
     );
   }
 
-  /** Downloads the template into the current folder, names the app, installs the template's dependencies and finishes the init. */
+  /** Downloads the template into the current folder, installs its dependencies, names the app and finishes the init. */
   private async initFromTemplate(template: TemplateSource) {
     const root = process.cwd();
-    const projectRoot = await findProjectRoot(root);
+    const existingConfig = await findConfigBeforeInstall(root);
 
-    if (projectRoot) {
+    if (existingConfig !== undefined) {
       throw new CommandError({
         code: "project-exists",
         hint: "Run `aio commerce app init` without --template to finish setting up that project, or run the command in a folder outside it.",
-        message: `${projectRoot} is already an app project, with an ${CONFIG_NAME} file.`,
+        message: `${dirname(existingConfig)} is already an app project, with an ${CONFIG_NAME} file.`,
       });
     }
 
@@ -368,12 +376,6 @@ export default class Init extends BaseCommand<typeof Init> {
 
     log.success.tight(`Copied ${count} file(s) from ${templateUrl(template)}`);
 
-    if (!(await renameApp(root, name))) {
-      log.warn.tight(
-        `Could not set the app's name in ${CONFIG_NAME}. Set metadata.displayName and metadata.id in it yourself.`,
-      );
-    }
-
     const packageManager = await detectPackageManager(root);
     log.step.tight(
       `Installing the template's dependencies with ${packageManager}...`,
@@ -381,6 +383,14 @@ export default class Init extends BaseCommand<typeof Init> {
 
     await installDeclared(packageManager, root);
     log.success.tight(INSTALLED_MESSAGE);
+
+    const configFile = await findAppConfigFile(root);
+
+    if (!(configFile !== undefined && (await renameApp(configFile, name)))) {
+      log.warn.tight(
+        `Could not set the app's name in ${CONFIG_NAME}. Set metadata.displayName and metadata.id in it yourself.`,
+      );
+    }
 
     const { config } = await readAppConfig(loadLibApp(root), root);
     await finishInit(root, config, this.output);

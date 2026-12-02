@@ -17,8 +17,11 @@ import {
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import Init from "#commands/commerce/app/init";
-import { runPackageManagerProcess } from "#project/package-manager-process";
 import { installPackage, linkPackage } from "#test/fixtures/lib-app";
+import {
+  packageManagerRuns,
+  useFakePackageManager,
+} from "#test/fixtures/package-manager";
 import {
   expectProjectFiles,
   NPM_LOCK,
@@ -26,10 +29,26 @@ import {
 } from "#test/fixtures/project";
 import { runCommand } from "#test/fixtures/run-command";
 
-// Running the package manager spawns a process, which the tests replace: adding packages links the packed lib-app.
-vi.mock(import("#project/package-manager-process"), () => ({
-  runPackageManagerProcess: vi.fn<typeof runPackageManagerProcess>(),
-}));
+useFakePackageManager({ install: true });
+
+/** A project with an app config of its own. */
+const EXISTING_CONFIG = {
+  "app.commerce.config.js": [
+    "// mine",
+    'import { defineConfig } from "@adobe/aio-commerce-lib-app/config";',
+    "",
+    "export default defineConfig({",
+    "  metadata: {",
+    '    description: "An app.",',
+    '    displayName: "My App",',
+    '    id: "my-app",',
+    '    version: "1.0.0",',
+    "  },",
+    "});",
+    "",
+  ].join("\n"),
+  "package.json": "{}\n",
+};
 
 function initIn(
   files: Record<string, string>,
@@ -48,15 +67,6 @@ function initIn(
 describe("aio commerce app init", () => {
   beforeEach(() => {
     vi.stubEnv("DEBUG", undefined);
-    vi.mocked(runPackageManagerProcess).mockReset();
-    vi.mocked(runPackageManagerProcess).mockImplementation(
-      (_command, args, cwd) => {
-        if (args[0] !== "i" || args.length > 1) {
-          linkPackage(cwd);
-        }
-        return Promise.resolve(true);
-      },
-    );
   });
 
   afterEach(() => {
@@ -81,25 +91,7 @@ describe("aio commerce app init", () => {
   });
 
   test("keeps an existing app config and installs nothing when lib-app and the SDK are there", async () => {
-    const files = {
-      "app.commerce.config.js": [
-        "// mine",
-        'import { defineConfig } from "@adobe/aio-commerce-lib-app/config";',
-        "",
-        "export default defineConfig({",
-        "  metadata: {",
-        '    description: "An app.",',
-        '    displayName: "My App",',
-        '    id: "my-app",',
-        '    version: "1.0.0",',
-        "  },",
-        "});",
-        "",
-      ].join("\n"),
-      "package.json": "{}\n",
-    };
-
-    await withTempFiles(files, async (projectDir) => {
+    await withTempFiles(EXISTING_CONFIG, async (projectDir) => {
       linkPackage(projectDir);
       installPackage(projectDir, "@adobe/aio-commerce-sdk", {
         "package.json": ["{", '  "version": "1.0.0"', "}", ""].join("\n"),
@@ -110,8 +102,17 @@ describe("aio commerce app init", () => {
       expect(exitCode).toBe(0);
       await expect(
         readProjectFile(projectDir, "app.commerce.config.js"),
-      ).resolves.toBe(files["app.commerce.config.js"]);
-      expect(runPackageManagerProcess).not.toHaveBeenCalled();
+      ).resolves.toBe(EXISTING_CONFIG["app.commerce.config.js"]);
+      await expect(packageManagerRuns()).resolves.toEqual([]);
+    });
+  });
+
+  test("keeps an existing app config without a terminal when lib-app isn't installed yet", async () => {
+    await initIn(EXISTING_CONFIG, [], async (projectDir, { exitCode }) => {
+      expect(exitCode).toBe(0);
+      await expect(
+        readProjectFile(projectDir, "app.commerce.config.js"),
+      ).resolves.toBe(EXISTING_CONFIG["app.commerce.config.js"]);
     });
   });
 
@@ -122,10 +123,8 @@ describe("aio commerce app init", () => {
       async (projectDir, { exitCode, stderr }) => {
         expect(exitCode).toBe(2);
         expect(stderr).toContain("--name");
-        expect(runPackageManagerProcess).not.toHaveBeenCalled();
         await expectProjectFiles(projectDir, {
           "app.commerce.config.ts": undefined,
-          "package.json": undefined,
         });
       },
     );

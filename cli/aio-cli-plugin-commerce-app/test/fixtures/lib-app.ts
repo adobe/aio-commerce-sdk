@@ -10,7 +10,13 @@
  * governing permissions and limitations under the License.
  */
 
-import { existsSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 
 import { inject } from "vitest";
@@ -55,4 +61,23 @@ export function installPackage(
     mkdirSync(dirname(target), { recursive: true });
     writeFileSync(target, content);
   }
+}
+
+const CONFIG_ENTRY = "dist/cjs/config/index.node.cjs";
+
+/**
+ * Installs lib-app 2.2.0, the last version without the `./project` entry point: its published
+ * `package.json`, with the packed lib-app's `./config` standing in for its own, which has the same
+ * `resolveCommerceAppConfig`.
+ */
+export function installLibAppWithoutProject(projectDir: string) {
+  const packageJson = new URL(
+    "packages/aio-commerce-lib-app-2.2.0/package.json",
+    import.meta.url,
+  );
+
+  installPackage(projectDir, LIB_APP, {
+    [CONFIG_ENTRY]: `module.exports = require(${JSON.stringify(join(inject("installDir"), LIB_APP, CONFIG_ENTRY))});\n`,
+    "package.json": readFileSync(packageJson, "utf-8"),
+  });
 }

@@ -76,6 +76,7 @@ describe("BaseCommand", () => {
     "prints only the error document on stdout with --json ($fail)",
     async ({ document, exitCode, fail }) => {
       await withTempFiles(APP_PROJECT, async (projectDir) => {
+        linkPackage(projectDir);
         const result = await withChdir(projectDir, () =>
           runCommand(FailingJsonCommand, ["--json", `--fail=${fail}`]),
         );

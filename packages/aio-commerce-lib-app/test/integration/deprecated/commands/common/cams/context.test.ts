@@ -22,18 +22,19 @@ import { CAMS_URL_ENV_VAR } from "#deprecated/commands/common/cams/config";
 import {
   createCamsContext,
   findWorkspaceExtension,
+  getUserToken,
   requireCommerceInstance,
 } from "#deprecated/commands/common/cams/context";
 import { camsWorkspaceExtension } from "#test/fixtures/cams";
 import { apiServer, setupApiTestLifecycle } from "#test/setup/api";
 
-const aio = vi.hoisted(() => ({
-  getAioCliEnv: vi.fn(),
-  getAioProjectContext: vi.fn(),
-  getUserToken: vi.fn(),
+const { aio, ims } = vi.hoisted(() => ({
+  aio: { getAioCliEnv: vi.fn(), getAioProjectContext: vi.fn() },
+  ims: { context: { getCurrent: vi.fn() }, getToken: vi.fn() },
 }));
 
 vi.mock("@aio-commerce-sdk/scripting-utils/aio", () => aio);
+vi.mock("@adobe/aio-lib-ims", () => ({ default: ims }));
 vi.mock("@aio-commerce-sdk/cams-client", async (importOriginal) => {
   const original =
     await importOriginal<typeof import("@aio-commerce-sdk/cams-client")>();
@@ -65,7 +66,7 @@ beforeEach(() => {
   vi.stubEnv(CAMS_URL_ENV_VAR, SERVICE);
   aio.getAioCliEnv.mockReturnValue("prod");
   aio.getAioProjectContext.mockReturnValue({ project: PROJECT });
-  aio.getUserToken.mockResolvedValue("token");
+  ims.getToken.mockResolvedValue("token");
 });
 
 afterEach(() => {
@@ -83,7 +84,7 @@ describe("createCamsContext", () => {
       "getWorkspaceExtension",
     );
     expect(createCamsWorkspaceApiClient).toHaveBeenCalledExactlyOnceWith({
-      auth: { getToken: aio.getUserToken, orgId: "ims-org-id" },
+      auth: { getToken: getUserToken, orgId: "ims-org-id" },
       config: { baseUrl: SERVICE },
     });
     expect(createCamsInstanceApiClient).not.toHaveBeenCalled();
@@ -92,10 +93,10 @@ describe("createCamsContext", () => {
       "previewUpgrade",
     );
     expect(createCamsInstanceApiClient).toHaveBeenCalledExactlyOnceWith({
-      auth: { getToken: aio.getUserToken, orgId: "ims-org-id" },
+      auth: { getToken: getUserToken, orgId: "ims-org-id" },
       config: { baseUrl: SERVICE, commerceInstance: COMMERCE_INSTANCE },
     });
-    expect(aio.getUserToken).not.toHaveBeenCalled();
+    expect(ims.getToken).not.toHaveBeenCalled();
   });
 
   test("preserves a custom token supplier for both clients", () => {
