@@ -112,7 +112,7 @@ describe("aio commerce app init --template", () => {
     vi.mocked(runPackageManagerProcess).mockImplementation(
       (_command, _args, cwd) => {
         installDeclared(cwd);
-        return true;
+        return Promise.resolve(true);
       },
     );
   });

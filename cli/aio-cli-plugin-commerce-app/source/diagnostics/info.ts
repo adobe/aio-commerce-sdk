@@ -10,57 +10,36 @@
  * governing permissions and limitations under the License.
  */
 
-import { readdir, readFile } from "node:fs/promises";
-import { extname, join } from "node:path";
+import { readdir } from "node:fs/promises";
+import { join } from "node:path";
 
 import { parseOrThrow } from "@aio-commerce-sdk/common-utils/valibot";
+import { WEB_ACTION_VALUES } from "@aio-commerce-sdk/scripting-utils/aio/app-config";
+import {
+  detectPackageManager,
+  getInstalledPackageVersion,
+} from "@aio-commerce-sdk/scripting-utils/project";
 import { isPlainObject } from "es-toolkit";
 import * as v from "valibot";
 
 import { readWorkspace } from "#aio/config";
-import { runAioProcess } from "#aio/process";
 import { toCommandError } from "#base/command";
 import { CommandError, errorCode } from "#base/error";
 import { latestRunId } from "#cams/lifecycle";
 import { localChecks } from "#diagnostics/checks";
 import { diagnoseLive } from "#diagnostics/live-checks";
+import { run } from "#process";
+import { appConfigFormat, findAppConfigFile } from "#project/app-config-file";
+import { readPackageJson } from "#project/files";
 import { readAppConfigWithAnyLibApp } from "#project/lib-app";
-import {
-  detectPackageManager,
-  findInstalledVersion,
-} from "#project/package-manager";
-import { findAppConfigFile } from "#project/root";
 
 import type { Check, CheckStatus } from "#diagnostics/checks";
 import type { LiveDiagnosis } from "#diagnostics/live-checks";
 
-/** A fact that could not be read, and why, in the error shape of the CLI conventions. */
-export type Unknown = { error: { code: string; message: string } };
-
-/** A fact, or why it could not be read. */
-export type Fact<T> = T | Unknown;
-
 const LIBRARY_PREFIX = "aio-commerce-";
 const ADOBE_SCOPE = "@adobe";
 
-/** Whether a fact could not be read. */
-export function isUnknown(fact: unknown): fact is Unknown {
-  return typeof fact === "object" && fact !== null && "error" in fact;
-}
-
-function unknown(error: unknown) {
-  const { code, message } = toCommandError(error);
-
-  return { error: { code, message } } satisfies Unknown;
-}
-
-async function readFact<T>(read: () => Promise<T> | T) {
-  try {
-    return await read();
-  } catch (error) {
-    return unknown(error);
-  }
-}
+const AIO_TIMEOUT_MS = 120_000;
 
 /**
  * Runs an `aio` command with `--json` and parses what it prints with `schema`.
@@ -76,7 +55,12 @@ async function runAioJson<const TSchema extends v.GenericSchema>(
   let stdout: string;
 
   try {
-    stdout = await runAioProcess([...args, "--json"], root);
+    // Without --no-telemetry, aio asks a user who never answered its telemetry question, and sends telemetry.
+    stdout = await run("aio", [...args, "--json", "--no-telemetry"], {
+      cwd: root,
+      output: "capture",
+      timeoutMs: AIO_TIMEOUT_MS,
+    });
   } catch (error) {
     const code = errorCode(error);
 
@@ -143,11 +127,12 @@ async function readAioInfo(root: string) {
 
 /** Every `@adobe/aio-commerce-*` package that the project declares or has in `node_modules`, with the version it resolves. */
 async function readLibraries(root: string) {
-  const pkg = JSON.parse(
-    await readFile(join(root, "package.json"), "utf-8").catch(() => "{}"),
-  ) as { dependencies?: object; devDependencies?: object };
+  const pkg = await readPackageJson(root);
 
-  const declared = Object.keys({ ...pkg.dependencies, ...pkg.devDependencies });
+  const declared = Object.keys({
+    ...pkg?.dependencies,
+    ...pkg?.devDependencies,
+  });
 
   const installed = await readdir(join(root, "node_modules", ADOBE_SCOPE))
     .then((folders) => folders.map((folder) => `${ADOBE_SCOPE}/${folder}`))
@@ -158,7 +143,7 @@ async function readLibraries(root: string) {
     .toSorted();
 
   const versions = await Promise.all(
-    names.map(async (name) => await findInstalledVersion(root, name)),
+    names.map(async (name) => await getInstalledPackageVersion(name, root)),
   );
 
   return Object.fromEntries(
@@ -166,35 +151,6 @@ async function readLibraries(root: string) {
       versions[index] ? [[name, versions[index]] as const] : [],
     ),
   );
-}
-
-/** The format of an app config file, as `init --format` names it. */
-async function configFormat(root: string, file: string) {
-  const extension = extname(file);
-
-  if ([".ts", ".mts", ".cts"].includes(extension)) {
-    return "ts";
-  }
-
-  if (extension !== ".js") {
-    return extension === ".mjs" ? "esm" : "cjs";
-  }
-
-  const pkg = JSON.parse(await readFile(join(root, "package.json"), "utf-8"));
-
-  return pkg.type === "module" ? "esm" : "cjs";
-}
-
-async function readProject(root: string) {
-  const file = findAppConfigFile(root);
-
-  return {
-    appConfigFile: file,
-    format: file
-      ? await readFact(async () => await configFormat(root, file))
-      : file,
-    root,
-  };
 }
 
 /**
@@ -241,9 +197,6 @@ function summarizeAppConfig(config: Record<string, unknown>) {
 
   return { counts, domains };
 }
-
-/** The values of an action's `web` field that make it a web action. */
-const WEB_ACTION_VALUES = new Set<unknown>([true, "yes", "raw"]);
 
 const ActionSchema = v.looseObject({ web: v.optional(v.unknown()) });
 
@@ -293,24 +246,24 @@ async function readExtensionPoints(root: string) {
   }));
 }
 
-/** The org, project and workspace ids of the App Builder workspace. */
-function readWorkspaceIds() {
-  const { orgId, projectId, workspaceId } = readWorkspace();
-
-  return { orgId, projectId, workspaceId };
-}
-
-/** The association of the workspace, the app's status and the ids of its latest runs, from what the live checks read. */
+/**
+ * The association of the workspace, the app's status and the ids of its latest runs, from what the live checks read.
+ * @throws The error that kept the live checks from reading the association or its extension.
+ */
 async function readCams({ association, error, extension }: LiveDiagnosis) {
   if (association === null) {
     return { associated: false as const };
   }
 
   if (!(association && extension)) {
-    return unknown(error);
+    throw toCommandError(error);
   }
 
   const { extensionId, instance } = association;
+
+  const [upgrade] = await Promise.allSettled([
+    latestRunId(association, "upgrade", extension),
+  ]);
 
   return {
     associated: true as const,
@@ -319,9 +272,7 @@ async function readCams({ association, error, extension }: LiveDiagnosis) {
     latestRuns: {
       install: await latestRunId(association, "install", extension),
       uninstall: await latestRunId(association, "uninstall", extension),
-      upgrade: await readFact(
-        async () => await latestRunId(association, "upgrade", extension),
-      ),
+      upgrade,
     },
     status: extension.currentStatus,
     version: extension.currentVersion,
@@ -361,6 +312,7 @@ export type StepRunner = <T>(
 /**
  * What `aio commerce app info` collects about the plugins, the system, the project and its app.
  * Each fact comes from a field it names, so nothing else of what it reads, such as action inputs, reaches the output.
+ * A fact that can fail to be read is a settled result, so a failure leaves the others.
  *
  * @param plugins - The versions of the `aio commerce` plugins that are installed, by name.
  */
@@ -369,29 +321,43 @@ export async function collectInfo(
   plugins: Record<string, string>,
   runStep: StepRunner = async (_step, read) => await read(),
 ) {
-  const readStep = async <T>(step: InfoStep, read: () => Promise<T>) =>
-    await readFact(async () => await runStep(step, read));
+  const appConfigFile = findAppConfigFile(root);
 
-  const reads = [
-    readStep(
+  const facts = Promise.allSettled([
+    runStep(
       { done: "Ran `aio info`", running: "Running `aio info`" },
       async () => await readAioInfo(root),
     ),
-    readStep(
+    runStep(
       { done: "Ran `aio app info`", running: "Running `aio app info`" },
       async () => await readExtensionPoints(root),
     ),
-    readStep(
+    runStep(
       {
         done: "Read the installed libraries",
         running: "Reading the installed libraries",
       },
       async () => await readLibraries(root),
     ),
-    readStep(
+    runStep(
       { done: "Read the app config", running: "Reading the app config" },
       async () => summarizeAppConfig(await readAppConfigWithAnyLibApp(root)),
     ),
+    (async () =>
+      appConfigFile === undefined
+        ? undefined
+        : appConfigFormat(
+            appConfigFile,
+            (await readPackageJson(root))?.type === "module",
+          ))(),
+    Promise.resolve().then(() => {
+      const { orgId, projectId, workspaceId } = readWorkspace();
+
+      return { orgId, projectId, workspaceId };
+    }),
+  ]);
+
+  const required = Promise.all([
     runStep(
       { done: "Ran the local checks", running: "Running the local checks" },
       async () => await localChecks(root),
@@ -400,42 +366,33 @@ export async function collectInfo(
       { done: "Ran the live checks", running: "Running the live checks" },
       async () => {
         const live = await diagnoseLive(undefined);
+        const [cams] = await Promise.allSettled([readCams(live)]);
 
-        return { cams: await readCams(live), live };
+        return { cams, live };
       },
     ),
     detectPackageManager(root),
-    readProject(root),
-  ] as const;
+  ]);
 
   // Every step ends before the collection does, so a step that throws leaves no other step's progress running.
-  await Promise.allSettled(reads);
+  await Promise.allSettled([facts, required]);
 
   const [
-    aio,
-    extensionPoints,
-    libraries,
-    appConfig,
-    local,
-    { cams, live },
-    packageManager,
-    project,
-  ] = await Promise.all(reads);
+    [aio, extensionPoints, libraries, appConfig, format, workspace],
+    [local, { cams, live }, packageManager],
+  ] = await Promise.all([facts, required]);
 
   return {
-    appBuilder: {
-      extensionPoints,
-      workspace: await readFact(readWorkspaceIds),
-    },
+    appBuilder: { extensionPoints, workspace },
     appConfig,
     cams,
     doctor: summarizeChecks([...local, ...live.checks]),
-    project,
+    project: { appConfigFile, format, root },
     versions: {
       aio,
       libraries,
       node: process.versions.node,
-      packageManager: packageManager.name,
+      packageManager,
       plugins,
     },
   };

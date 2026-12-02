@@ -10,6 +10,8 @@
  * governing permissions and limitations under the License.
  */
 
+import { join } from "node:path";
+
 import { BaseCommand } from "#base/command";
 import { log } from "#output/log";
 import { value } from "#output/style";
@@ -17,7 +19,6 @@ import {
   ENCRYPTION_KEY_ENV_VAR,
   requireValidEncryptionKey,
 } from "#project/encryption-key";
-import { envFilePath } from "#project/env-file";
 import { loadLibConfig } from "#project/lib-app";
 
 export default class EncryptionDoctor extends BaseCommand<
@@ -30,7 +31,7 @@ export default class EncryptionDoctor extends BaseCommand<
     `Reads ${ENCRYPTION_KEY_ENV_VAR} from the environment, else from the .env file at the project root, and checks it with the project's @adobe/aio-commerce-lib-config. Exits with 1 when the key is missing or invalid.`;
 
   public async run() {
-    this.logger.debug(`Using the env file ${envFilePath(this.projectRoot)}`);
+    this.logger.debug(`Using the env file ${join(this.projectRoot, ".env")}`);
 
     await requireValidEncryptionKey(
       this.projectRoot,

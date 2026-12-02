@@ -16,9 +16,10 @@ import {
   getOrCreateMap,
   getOrCreateSeq,
 } from "@aio-commerce-sdk/scripting-utils/yaml/helpers";
-import { isMap, isNode, isScalar } from "yaml";
+import { isMap, isNode } from "yaml";
 
 import { CommandError } from "#base/error";
+import { pairKey } from "#sync/documents";
 import { removeObsoleteHookCommands } from "#sync/ext-config";
 
 import type { ExtensionNeeds } from "@adobe/aio-commerce-lib-app/project";
@@ -26,10 +27,6 @@ import type { Document, Pair, YAMLMap } from "yaml";
 
 export const APP_CONFIG_PATH = "app.config.yaml";
 export const INSTALL_YAML_PATH = "install.yaml";
-
-function pairKey(pair: Pair) {
-  return String(isScalar(pair.key) ? pair.key.value : pair.key);
-}
 
 /**
  * Sorts the extension points in the order of `ids`, after which come the others in their own order.

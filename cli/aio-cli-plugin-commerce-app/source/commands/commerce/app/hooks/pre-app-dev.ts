@@ -10,9 +10,10 @@
  * governing permissions and limitations under the License.
  */
 
+import { setNodeEnv } from "@aio-commerce-sdk/scripting-utils/env";
+
 import { BaseCommand } from "#base/command";
 import { hookExtensionFlag } from "#base/flags";
-import { setNodeEnv } from "#project/hooks";
 
 export default class PreAppDev extends BaseCommand<typeof PreAppDev> {
   public static override hidden = true;
@@ -26,6 +27,6 @@ export default class PreAppDev extends BaseCommand<typeof PreAppDev> {
   public static override flags = { extension: hookExtensionFlag };
 
   public async run() {
-    await setNodeEnv(this.projectRoot, "development");
+    await setNodeEnv("development", this.projectRoot);
   }
 }

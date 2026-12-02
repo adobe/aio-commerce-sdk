@@ -14,6 +14,7 @@ import { existsSync } from "node:fs";
 import { relative } from "node:path";
 
 import { listExtensionRuntimeActions } from "@aio-commerce-sdk/scripting-utils/aio/app-config";
+import { detectPackageManager } from "@aio-commerce-sdk/scripting-utils/project";
 
 import { toCommandError } from "#base/command";
 import { log } from "#output/log";
@@ -24,7 +25,6 @@ import {
 } from "#project/encryption-key";
 import { changesMeaning, ProjectFiles } from "#project/files";
 import { describeProject, loadLibConfig } from "#project/lib-app";
-import { detectPackageManager } from "#project/package-manager";
 import { reconcileProject } from "#sync/reconcile";
 import { TYPESCRIPT_WEBPACK_CONFIG } from "#sync/webpack";
 

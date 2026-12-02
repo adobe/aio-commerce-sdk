@@ -10,26 +10,20 @@
  * governing permissions and limitations under the License.
  */
 
-import { spawnSync } from "node:child_process";
-
-const STDERR = 2;
+import { run } from "#process";
 
 /**
- * Runs a package manager command in `cwd`. Its output goes to stderr, so stdout keeps only what
- * the command prints.
+ * Runs a package manager command in `cwd`, with its output on stderr.
  *
  * @returns Whether the command succeeded.
  */
-export function runPackageManagerProcess(
+export async function runPackageManagerProcess(
   command: string,
   args: string[],
   cwd: string,
 ) {
-  const result = spawnSync(command, args, {
-    cwd,
-    shell: process.platform === "win32",
-    stdio: ["ignore", STDERR, STDERR],
-  });
-
-  return !result.error && result.status === 0;
+  return await run(command, args, { cwd, output: "stderr" }).then(
+    () => true,
+    () => false,
+  );
 }

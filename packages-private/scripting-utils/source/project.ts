@@ -293,6 +293,18 @@ const DEV_DEPENDENCY_INSTALL_FLAGS = {
 /** The package manager used to install the package */
 export type PackageManager = (typeof VALID_PACKAGE_MANAGERS)[number];
 
+/** What joins the commands of an `&&` command chain, such as a hook or a package script. */
+export const COMMAND_SEPARATOR = " && ";
+
+/**
+ * Split an `&&` command chain into its commands.
+ * @param chain Command chain. An empty or missing chain has no commands.
+ */
+export function splitCommands(chain: string | undefined) {
+  const trimmed = chain?.trim();
+  return trimmed ? trimmed.split(COMMAND_SEPARATOR) : [];
+}
+
 /**
  * Append a command to an existing `&&` command chain without duplicating it.
  * @param existingCommand Existing command chain.
@@ -302,14 +314,11 @@ export function appendCommand(
   existingCommand: string | undefined,
   command: string,
 ) {
-  const existing = existingCommand?.trim();
-  if (!existing) {
-    return command;
-  }
+  const commands = splitCommands(existingCommand);
 
-  return existing.split(" && ").includes(command)
-    ? existing
-    : `${existing} && ${command}`;
+  return (commands.includes(command) ? commands : [...commands, command]).join(
+    COMMAND_SEPARATOR,
+  );
 }
 
 /**
@@ -328,11 +337,14 @@ function isValidPackageManager(
 /**
  * Detect the package manager for a project.
  * @param projectRoot - Resolved project root containing package-manager metadata.
+ * @param options - Detection options.
+ * @param options.stopDir - The last folder to look for a lock file in, from `projectRoot` up.
  */
 export async function detectPackageManager(
   projectRoot: string,
+  options: { stopDir?: string } = {},
 ): Promise<PackageManager> {
-  const result = await detect({ cwd: projectRoot });
+  const result = await detect({ cwd: projectRoot, stopDir: options.stopDir });
 
   if (isValidPackageManager(result?.name)) {
     return result.name;

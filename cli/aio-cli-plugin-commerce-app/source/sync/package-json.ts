@@ -10,12 +10,15 @@
  * governing permissions and limitations under the License.
  */
 
+import {
+  appendCommand,
+  getRunScriptCommand,
+} from "@aio-commerce-sdk/scripting-utils/project";
 import { isPlainObject } from "es-toolkit";
-
-import { appendCommand } from "#sync/command-chain";
+import { set } from "es-toolkit/compat";
 
 import type { PackageNeeds } from "@adobe/aio-commerce-lib-app/project";
-import type { PackageManager } from "#project/package-manager";
+import type { PackageManager } from "@aio-commerce-sdk/scripting-utils/project";
 
 export const PACKAGE_JSON_PATH = "package.json";
 
@@ -71,9 +74,11 @@ function addScripts(
     map[script.name] = script.command;
 
     if (script.partOf) {
+      const chain = map[script.partOf];
+
       map[script.partOf] = appendCommand(
-        map[script.partOf],
-        `${packageManager} run ${script.name}`,
+        typeof chain === "string" ? chain : undefined,
+        getRunScriptCommand(packageManager, script.name),
       );
     }
   }
@@ -121,14 +126,7 @@ export function reconcilePackageJson(
     addPackages(pkg, "devDependencies", need.devDependencies);
 
     for (const { path, value } of need.fields ?? []) {
-      let parent = pkg;
-
-      for (const key of path.slice(0, -1)) {
-        parent = objectAt(parent, key);
-      }
-
-      // SAFETY: lib-app declares each package field by a non-empty path.
-      parent[path.at(-1) as string] = value;
+      set(pkg, path, value);
     }
   }
 }

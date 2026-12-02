@@ -15,16 +15,20 @@
  * @packageDocumentation
  */
 
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import path from "node:path";
+import { writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { parseEnv } from "node:util";
 
 // @ts-expect-error - The library doesn't export types.
 import config from "@adobe/aio-lib-core-config";
 import aioIms from "@adobe/aio-lib-ims";
-import dotenv from "dotenv";
+import { parseOrThrow } from "@aio-commerce-sdk/common-utils/valibot";
+import * as v from "valibot";
 
-const { context } = aioIms;
-const IMS_KEYS = {
+import { readOptionalFile } from "./filesystem/helpers";
+
+/** The legacy variable of each field of an OAuth Server-to-Server IMS context. */
+export const IMS_CREDENTIAL_VARIABLES = {
   client_id: "AIO_COMMERCE_AUTH_IMS_CLIENT_ID",
   client_secrets: "AIO_COMMERCE_AUTH_IMS_CLIENT_SECRETS",
   ims_org_id: "AIO_COMMERCE_AUTH_IMS_ORG_ID",
@@ -33,49 +37,80 @@ const IMS_KEYS = {
   technical_account_id: "AIO_COMMERCE_AUTH_IMS_TECHNICAL_ACCOUNT_ID",
 } as const;
 
-type WorkspaceCredentials = {
-  integration_type: string;
-  name: string;
-};
+const UNQUOTED_VALUE = /^[^\s#"'`]*$/u;
+const REGEXP_SPECIAL_CHARACTERS = /[.*+?^${}()|[\]\\]/gu;
 
-type ImsContextKey = keyof typeof IMS_KEYS;
-type ImsContext = {
-  name: string;
-  data: Record<ImsContextKey, string>;
-};
+/** The credentials of the workspace in aio's config, as `aio app use` wrote them. */
+const WorkspaceCredentialsSchema = v.nullish(
+  v.array(
+    v.object({
+      integration_type: v.nullish(v.string()),
+      name: v.nullish(v.string()),
+    }),
+  ),
+  [],
+);
+
+const ImsContextSchema = v.nullish(
+  v.object({ data: v.nullish(v.record(v.string(), v.unknown())) }),
+);
 
 /**
- * Replaces or creates an environment variable in a .env file
- * @param filePath - The path to the .env file
- * @param key - The environment variable key to replace or create
- * @param value - The new value for the environment variable
+ * Reads the variables of a `.env` file.
+ * @param envPath - The path of the `.env` file.
+ * @returns The variables, or `undefined` when there is no file.
  */
-export function replaceEnvVar(filePath: string, key: string, value: string) {
-  const envPath = path.resolve(filePath);
-  const envFile = readFileSync(envPath, "utf8");
-  const envLines = envFile.split("\n");
+export async function readEnvFile(envPath: string) {
+  const contents = await readOptionalFile(envPath);
 
-  const formattedValue = value.includes(" ") ? `"${value}"` : value;
-  let keyExists = false;
+  return contents === undefined ? undefined : parseEnv(contents);
+}
 
-  const updatedLines = envLines.map((line) => {
-    if (line.trim().startsWith("#") || !line.includes("=")) {
-      return line;
-    }
-
-    const [currentKey] = line.split("=");
-    if (currentKey === key) {
-      keyExists = true;
-      return `${key}=${formattedValue}`;
-    }
-    return line;
-  });
-
-  if (!keyExists) {
-    updatedLines.push(`${key}=${formattedValue}`);
+/**
+ * A value as a `.env` file must hold it to read back as written. Single quotes keep everything
+ * literal for `util.parseEnv` and dotenv, but can't hold a single quote.
+ */
+function envValue(value: string) {
+  if (UNQUOTED_VALUE.test(value)) {
+    return value;
   }
 
-  writeFileSync(envPath, updatedLines.join("\n"), "utf8");
+  return value.includes("'") ? JSON.stringify(value) : `'${value}'`;
+}
+
+/**
+ * Writes variables to a `.env` file, each in place of every line that sets it or at the end, and
+ * creates the file when it doesn't exist. The file is read and written once.
+ *
+ * @param envPath - The path of the `.env` file.
+ * @param values - The value of each variable, by name.
+ */
+export async function writeEnvValues(
+  envPath: string,
+  values: Record<string, string>,
+) {
+  const entries = Object.entries(values);
+
+  if (entries.length === 0) {
+    return;
+  }
+
+  let contents = (await readOptionalFile(envPath)) ?? "";
+
+  for (const [name, value] of entries) {
+    const line = `${name}=${envValue(value)}`;
+    const pattern = `^${name.replaceAll(REGEXP_SPECIAL_CHARACTERS, "\\$&")}=.*$`;
+
+    if (new RegExp(pattern, "mu").test(contents)) {
+      contents = contents.replaceAll(new RegExp(pattern, "gmu"), () => line);
+    } else {
+      const separator = contents === "" || contents.endsWith("\n") ? "" : "\n";
+
+      contents = `${contents}${separator}${line}\n`;
+    }
+  }
+
+  await writeFile(envPath, contents);
 }
 
 /**
@@ -84,33 +119,11 @@ export function replaceEnvVar(filePath: string, key: string, value: string) {
  * @param mode - The environment mode to write into `NODE_ENV`.
  * @param projectRoot - Resolved project root containing the `.env` file.
  */
-export function setNodeEnv(
+export async function setNodeEnv(
   mode: "development" | "production",
   projectRoot: string,
 ) {
-  const envPath = path.join(projectRoot, ".env");
-  if (!existsSync(envPath)) {
-    writeFileSync(envPath, "", "utf8");
-  }
-  replaceEnvVar(envPath, "NODE_ENV", mode);
-}
-
-/** Resolves the IMS server to server context from the project workspace credentials. */
-function resolveImsS2SContext(): Promise<ImsContext | null> {
-  const credentials: WorkspaceCredentials[] =
-    config.get("project.workspace.details.credentials") ?? [];
-
-  const [credential] = credentials
-    .filter(
-      ({ integration_type }) => integration_type === "oauth_server_to_server",
-    )
-    .map(({ name }) => name);
-
-  if (!credential) {
-    return Promise.resolve(null);
-  }
-
-  return context.get(credential);
+  await writeEnvValues(join(projectRoot, ".env"), { NODE_ENV: mode });
 }
 
 export type SyncImsCredentialsResult =
@@ -118,38 +131,60 @@ export type SyncImsCredentialsResult =
   | { ok: false; reason: "missing-env" | "no-ims-context" };
 
 /**
- * Syncs the IMS credentials environment variables from the configured IMS context in
- * the .env file, in a way that is compatible with `@adobe/aio-commerce-lib-auth`.
+ * Copies the workspace's OAuth Server-to-Server credential from its IMS context to the legacy
+ * `AIO_COMMERCE_AUTH_IMS_*` variables of the project's `.env` file, which
+ * `@adobe/aio-commerce-lib-auth` reads.
+ *
  * @param projectRoot - Resolved project root containing the `.env` file.
+ * @throws If the workspace credentials or the IMS context in aio's config are invalid.
  */
 export async function syncImsCredentials(
   projectRoot: string,
 ): Promise<SyncImsCredentialsResult> {
-  const envPath = path.join(projectRoot, ".env");
+  const envPath = join(projectRoot, ".env");
+  const variables = await readEnvFile(envPath);
 
-  if (!existsSync(envPath)) {
+  if (variables === undefined) {
     return { ok: false, reason: "missing-env" };
   }
 
-  const envVars = dotenv.parse(readFileSync(envPath, "utf8"));
-  const imsContext = await resolveImsS2SContext();
+  const credentials = parseOrThrow(
+    WorkspaceCredentialsSchema,
+    config.get("project.workspace.details.credentials"),
+    "The workspace credentials in aio's config are invalid.",
+  );
 
-  if (!imsContext) {
+  const name = credentials.find(
+    (credential) => credential.integration_type === "oauth_server_to_server",
+  )?.name;
+
+  const context =
+    name &&
+    parseOrThrow(
+      ImsContextSchema,
+      await aioIms.context.get(name),
+      `The ${name} IMS context in aio's config is invalid.`,
+    );
+
+  if (!context) {
     return { ok: false, reason: "no-ims-context" };
   }
 
-  const { data } = imsContext;
+  const changed = Object.entries(IMS_CREDENTIAL_VARIABLES).flatMap(
+    ([field, variable]) => {
+      const value = context.data?.[field];
 
-  for (const [key, value] of Object.entries(data)) {
-    const oauthKey = IMS_KEYS[key as ImsContextKey];
-    if (!oauthKey) {
-      continue;
-    }
+      if (value === undefined) {
+        return [];
+      }
 
-    if (!envVars[oauthKey] || envVars[oauthKey] !== value) {
-      replaceEnvVar(envPath, oauthKey, value);
-    }
-  }
+      const text = Array.isArray(value) ? value.join(",") : String(value);
+
+      return variables[variable] === text ? [] : [[variable, text] as const];
+    },
+  );
+
+  await writeEnvValues(envPath, Object.fromEntries(changed));
 
   return { ok: true };
 }

@@ -11,6 +11,11 @@
  */
 
 import {
+  appendCommand,
+  COMMAND_SEPARATOR,
+  splitCommands,
+} from "@aio-commerce-sdk/scripting-utils/project";
+import {
   getExistingInputs,
   getExistingString,
   getOrCreateMap,
@@ -19,11 +24,7 @@ import {
 import { isMap, isScalar, YAMLMap } from "yaml";
 
 import { CommandError } from "#base/error";
-import {
-  appendCommand,
-  COMMAND_SEPARATOR,
-  splitCommands,
-} from "#sync/command-chain";
+import { pairKey } from "#sync/documents";
 
 import type {
   ActionNeeds,
@@ -84,7 +85,7 @@ export function removeObsoleteHookCommands(
 
     changed = true;
 
-    const name = String(isScalar(pair.key) ? pair.key.value : pair.key);
+    const name = pairKey(pair);
 
     if (kept.length === 0 && !keep.includes(name)) {
       hooks.delete(pair.key);

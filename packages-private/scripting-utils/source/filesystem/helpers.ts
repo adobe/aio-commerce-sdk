@@ -10,7 +10,24 @@
  * governing permissions and limitations under the License.
  */
 
-import { writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
+
+/**
+ * Read a text file that may not exist.
+ * @param filePath The path of the file to read
+ * @returns The content, or `undefined` when there is no file.
+ */
+export async function readOptionalFile(filePath: string) {
+  try {
+    return await readFile(filePath, "utf-8");
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "ENOENT") {
+      return;
+    }
+
+    throw error;
+  }
+}
 
 /**
  * Touch a file, creating it if it doesn't exist.

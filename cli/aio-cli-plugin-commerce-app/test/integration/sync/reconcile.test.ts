@@ -27,12 +27,11 @@ import type {
   ExtensionNeeds,
   ProjectDescription,
 } from "@adobe/aio-commerce-lib-app/project";
-import type { ProjectPackageManager } from "#project/package-manager";
+import type { PackageManager } from "@aio-commerce-sdk/scripting-utils/project";
 
 const EXT_CONFIG = "src/commerce-extensibility-1/ext.config.yaml";
 const HOOK =
   "aio commerce app hooks pre-app-build --extension commerce/extensibility/1";
-const NPM: ProjectPackageManager = { agent: "npm", name: "npm" };
 
 const NEW_WEBPACK_CONFIG = await fixtureFiles("sync-typescript/new/expected");
 const OBJECT_LITERAL_WEBPACK_CONFIG = await fixtureFiles(
@@ -90,14 +89,14 @@ async function reconcile(
   files: Record<string, string>,
   description: Partial<ProjectDescription>,
   check: (projectDir: string) => Promise<void>,
-  options: { packageManager?: ProjectPackageManager; scope?: string } = {},
+  options: { packageManager?: PackageManager; scope?: string } = {},
 ) {
   await withTempFiles({ ...APP_PROJECT, ...files }, async (projectDir) => {
     const projectFiles = new ProjectFiles(projectDir);
     await reconcileProject(
       projectFiles,
       { ...EMPTY_DESCRIPTION, ...description },
-      { packageManager: NPM, ...options },
+      { packageManager: "npm", ...options },
     );
     await projectFiles.commit();
 
@@ -116,7 +115,7 @@ async function reconcileError(
       await reconcileProject(
         new ProjectFiles(projectDir),
         { ...EMPTY_DESCRIPTION, ...description },
-        { packageManager: NPM },
+        { packageManager: "npm" },
       ).catch((error: unknown) => error),
   );
 }
@@ -480,7 +479,7 @@ describe("reconcileProject", () => {
           await fixtureFiles("sync/package-json/expected"),
         );
       },
-      { packageManager: { agent: "pnpm", name: "pnpm" } },
+      { packageManager: "pnpm" },
     );
   });
 

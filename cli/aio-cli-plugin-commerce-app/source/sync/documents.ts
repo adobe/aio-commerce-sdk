@@ -12,15 +12,20 @@
 
 import { stringifyError } from "@adobe/aio-commerce-lib-core/error";
 import { isPlainObject } from "es-toolkit";
-import { parseDocument, YAMLMap } from "yaml";
+import { isScalar, parseDocument, YAMLMap } from "yaml";
 
 import { CommandError } from "#base/error";
 
-import type { Document, ToStringOptions } from "yaml";
+import type { Document, Pair, ToStringOptions } from "yaml";
 import type { ProjectFiles } from "#project/files";
 
 const INDENT = /^(?<indent>[ \t]+)"/mu;
 const DEFAULT_INDENT = 2;
+
+/** The key of a YAML map entry, as a string. */
+export function pairKey(pair: Pair) {
+  return String(isScalar(pair.key) ? pair.key.value : pair.key);
+}
 
 function invalidFile(path: string, reason: string, cause?: unknown) {
   return new CommandError(

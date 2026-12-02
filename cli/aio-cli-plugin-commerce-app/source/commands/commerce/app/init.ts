@@ -10,12 +10,21 @@
  * governing permissions and limitations under the License.
  */
 
-import { readFile, writeFile } from "node:fs/promises";
+import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { styleText } from "node:util";
 
+import {
+  readEnvFile,
+  writeEnvValues,
+} from "@aio-commerce-sdk/scripting-utils/env";
+import {
+  detectPackageManager,
+  getInstalledPackageVersion,
+} from "@aio-commerce-sdk/scripting-utils/project";
 import { multiselect, note, select, text } from "@clack/prompts";
 import { Flags } from "@oclif/core";
+import { set } from "es-toolkit/compat";
 
 import { BaseCommand } from "#base/command";
 import { CommandError, ExitCode } from "#base/error";
@@ -23,13 +32,17 @@ import { log } from "#output/log";
 import { answered, canPrompt } from "#output/prompts";
 import { formatList } from "#output/style";
 import {
-  envFilePath,
-  readEnvVariables,
-  writeEnvValue,
-} from "#project/env-file";
-import { formatNewFile, ProjectFiles } from "#project/files";
+  APP_CONFIG_FORMATS,
+  appConfigFileName,
+  appId,
+  findAppConfigFile,
+  renameApp,
+  renderAppConfig,
+} from "#project/app-config-file";
+import { formatNewFile, ProjectFiles, readPackageJson } from "#project/files";
 import {
   appConfigError,
+  LIB_APP,
   LIB_APP_INSTALL_RANGE,
   loadLibApp,
   readAppConfig,
@@ -37,40 +50,32 @@ import {
 } from "#project/lib-app";
 import {
   addPackages,
-  detectPackageManager,
-  findInstalledVersion,
   INSTALLED_MESSAGE,
   installDeclared,
   installingMessage,
 } from "#project/package-manager";
-import { findInitRoot, findProjectRoot, hasAppConfigFile } from "#project/root";
-import { editJson } from "#sync/documents";
-import { PACKAGE_JSON_PATH } from "#sync/package-json";
-import { syncProject } from "#sync/run";
+import { findInitRoot, findProjectRoot } from "#project/root";
 import {
-  appId,
   loadTemplateCatalog,
   prepareTemplate,
-  renameApp,
   resolveTemplate,
   TEMPLATE_GROUPS,
   templateUrl,
-} from "#templates/templates";
+} from "#project/templates";
+import { editJson } from "#sync/documents";
+import { PACKAGE_JSON_PATH } from "#sync/package-json";
+import { syncProject } from "#sync/run";
 
+import type { PackageManager } from "@aio-commerce-sdk/scripting-utils/project";
+import type { AppConfigFormat } from "#project/app-config-file";
 import type { AppConfig, LibApp } from "#project/lib-app";
-import type { ProjectPackageManager } from "#project/package-manager";
-import type { Template, TemplateSource } from "#templates/templates";
+import type { Template, TemplateSource } from "#project/templates";
 
-const LIB_APP = "@adobe/aio-commerce-lib-app";
 const SDK = "@adobe/aio-commerce-sdk";
 const CONFIG_NAME = "app.commerce.config";
 
-const FORMATS = ["ts", "esm", "cjs"] as const;
-
-type Format = (typeof FORMATS)[number];
-
 /** What `init` asks for when the project has no app config. */
-type Answers = { domains: string[]; format: Format; name: string };
+type Answers = { domains: string[]; format: AppConfigFormat; name: string };
 
 /** The variables that make aio reload the config after pre-app-build and fail the build when the hook fails. */
 const HOOK_VARIABLES = {
@@ -87,37 +92,6 @@ const NEW_PACKAGE_JSON = {
 const PLACEHOLDER_DESCRIPTION =
   "A custom Adobe Commerce application. Fill description for your app.";
 
-/** The app config file of a format, which also depends on the module type of the package. */
-function configFileName(format: Format, isModule: boolean) {
-  const extension = {
-    cjs: isModule ? "cjs" : "js",
-    esm: isModule ? "js" : "mjs",
-    ts: "ts",
-  }[format];
-
-  return `app.commerce.config.${extension}`;
-}
-
-/** The source of an app config file. */
-function renderConfig(config: object, format: Format) {
-  const value = JSON.stringify(config, null, 2);
-
-  const lines =
-    format === "cjs"
-      ? [
-          `const { defineConfig } = require("${LIB_APP}/config");`,
-          "",
-          `module.exports = defineConfig(${value});`,
-        ]
-      : [
-          `import { defineConfig } from "${LIB_APP}/config";`,
-          "",
-          `export default defineConfig(${value});`,
-        ];
-
-  return `${lines.join("\n")}\n`;
-}
-
 /** An app config with the metadata of `name` and the default value of each domain, at the domain's path. */
 function buildConfig(libApp: LibApp, { domains, name }: Answers) {
   const config: Record<string, unknown> = {
@@ -133,17 +107,7 @@ function buildConfig(libApp: LibApp, { domains, name }: Answers) {
     libApp.config.COMMERCE_APP_CONFIG_DOMAIN_DEFAULTS;
 
   for (const domain of domains) {
-    const path = domain.split(".");
-    let parent = config;
-
-    for (const key of path.slice(0, -1)) {
-      parent[key] ??= {};
-
-      parent = parent[key] as Record<string, unknown>;
-    }
-
-    // SAFETY: String#split returns at least one element.
-    parent[path.at(-1) as string] = defaults[domain]?.value;
+    set(config, domain.split("."), defaults[domain]?.value);
   }
 
   return config;
@@ -159,16 +123,18 @@ function missingInput(flag: string, what: string) {
 }
 
 async function setHookVariables(root: string) {
-  const envPath = envFilePath(root);
+  const envPath = join(root, ".env");
 
-  const current = (await readEnvVariables(envPath)) ?? {};
+  const current = (await readEnvFile(envPath)) ?? {};
 
-  for (const [name, value] of Object.entries(HOOK_VARIABLES)) {
-    if (current[name] === undefined) {
-      // biome-ignore lint/performance/noAwaitInLoops: each write reads the file the previous one wrote.
-      await writeEnvValue(envPath, name, value);
-    }
-  }
+  await writeEnvValues(
+    envPath,
+    Object.fromEntries(
+      Object.entries(HOOK_VARIABLES).filter(
+        ([name]) => current[name] === undefined,
+      ),
+    ),
+  );
 }
 
 /** Sets the package's name, description and version from the app config, sets the hook variables and runs sync. */
@@ -232,29 +198,20 @@ async function ensurePackageJson(root: string) {
   return true;
 }
 
-function hasUsableLibApp(root: string) {
+async function installLibraries(root: string, packageManager: PackageManager) {
+  const missing =
+    (await getInstalledPackageVersion(SDK, root)) === null ? [SDK] : [];
+
   try {
     requireUsableLibApp(root);
-
-    return true;
   } catch {
-    return false;
+    missing.push(`${LIB_APP}@${LIB_APP_INSTALL_RANGE}`);
   }
-}
-
-async function installLibraries(
-  root: string,
-  packageManager: ProjectPackageManager,
-) {
-  const missing = [
-    ...((await findInstalledVersion(root, SDK)) === undefined ? [SDK] : []),
-    ...(hasUsableLibApp(root) ? [] : [`${LIB_APP}@${LIB_APP_INSTALL_RANGE}`]),
-  ];
 
   if (missing.length > 0) {
     log.step(installingMessage(packageManager, missing));
 
-    addPackages(packageManager, missing, root);
+    await addPackages(packageManager, missing, root);
 
     log.success(INSTALLED_MESSAGE);
   }
@@ -275,11 +232,11 @@ export default class Init extends BaseCommand<typeof Init> {
         "A feature to start the app config with, such as webhooks. Repeat it for more.",
       multiple: true,
     }),
-    format: Flags.string({
+    format: Flags.option({
       description:
         "The format of the app config file: TypeScript, an ES module or a CommonJS module.",
-      options: [...FORMATS],
-    }),
+      options: APP_CONFIG_FORMATS,
+    })(),
     name: Flags.string({
       description: "The app's display name. Its id is the name in kebab case.",
     }),
@@ -299,11 +256,11 @@ export default class Init extends BaseCommand<typeof Init> {
       return;
     }
 
-    const root = findInitRoot(process.cwd());
+    const root = await findInitRoot(process.cwd());
 
     process.chdir(root);
 
-    if (!(hasAppConfigFile(root) || canPrompt(false))) {
+    if (findAppConfigFile(root) === undefined && !canPrompt(false)) {
       this.requireAnswerFlags();
     }
 
@@ -350,14 +307,14 @@ export default class Init extends BaseCommand<typeof Init> {
     if (
       domain !== undefined ||
       format ||
-      findProjectRoot(process.cwd()) ||
+      (await findProjectRoot(process.cwd())) ||
       !canPrompt(false)
     ) {
       return;
     }
 
     const start = answered(
-      await select<keyof typeof TEMPLATE_GROUPS | "scratch">({
+      await select({
         message: "How do you want to start?",
         options: [
           {
@@ -365,11 +322,7 @@ export default class Init extends BaseCommand<typeof Init> {
             label: "From scratch",
             value: "scratch",
           },
-          ...Object.entries(TEMPLATE_GROUPS).map(([value, label]) => ({
-            label,
-            // SAFETY: Object.entries returns the keys of TEMPLATE_GROUPS, which TypeScript widens to string.
-            value: value as keyof typeof TEMPLATE_GROUPS,
-          })),
+          ...TEMPLATE_GROUPS,
         ],
       }),
     );
@@ -397,7 +350,7 @@ export default class Init extends BaseCommand<typeof Init> {
   /** Downloads the template into the current folder, names the app, installs the template's dependencies and finishes the init. */
   private async initFromTemplate(template: TemplateSource) {
     const root = process.cwd();
-    const projectRoot = findProjectRoot(root);
+    const projectRoot = await findProjectRoot(root);
 
     if (projectRoot) {
       throw new CommandError({
@@ -433,11 +386,11 @@ export default class Init extends BaseCommand<typeof Init> {
     const packageManager = await detectPackageManager(root);
 
     log.step(
-      `Installing the template's dependencies with ${packageManager.name}...`,
+      `Installing the template's dependencies with ${packageManager}...`,
       { spacing: 0 },
     );
 
-    installDeclared(packageManager, root);
+    await installDeclared(packageManager, root);
 
     log.success(INSTALLED_MESSAGE, { spacing: 0 });
 
@@ -457,13 +410,11 @@ export default class Init extends BaseCommand<typeof Init> {
       throw appConfigError(error);
     }
 
-    const pkg = JSON.parse(
-      await readFile(join(root, PACKAGE_JSON_PATH), "utf-8"),
-    );
+    const pkg = await readPackageJson(root);
 
-    const name = configFileName(
+    const name = appConfigFileName(
       answers.format,
-      !isNew && pkg.type === "module",
+      !isNew && pkg?.type === "module",
     );
 
     const path = join(root, name);
@@ -472,7 +423,7 @@ export default class Init extends BaseCommand<typeof Init> {
 
     await writeFile(
       path,
-      await formatNewFile(path, renderConfig(config, answers.format)),
+      await formatNewFile(path, renderAppConfig(config, answers.format)),
     );
 
     log.success(`Created ${name}`, { spacing: 0 });
@@ -526,19 +477,18 @@ export default class Init extends BaseCommand<typeof Init> {
       });
     }
 
-    // SAFETY: the options of the format flag are the FORMATS.
-    let format = this.flags.format as Format | undefined;
-
-    format ??= answered(
-      await select<Format>({
-        message: "What format do you want to use for the config file?",
-        options: [
-          { hint: "Recommended", label: "TypeScript", value: "ts" },
-          { hint: "ES module", label: "JavaScript", value: "esm" },
-          { hint: "CommonJS", label: "JavaScript", value: "cjs" },
-        ],
-      }),
-    );
+    const format =
+      this.flags.format ??
+      answered(
+        await select<AppConfigFormat>({
+          message: "What format do you want to use for the config file?",
+          options: [
+            { hint: "Recommended", label: "TypeScript", value: "ts" },
+            { hint: "ES module", label: "JavaScript", value: "esm" },
+            { hint: "CommonJS", label: "JavaScript", value: "cjs" },
+          ],
+        }),
+      );
 
     const name = await this.askName();
 

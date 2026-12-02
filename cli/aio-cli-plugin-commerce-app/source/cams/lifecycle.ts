@@ -26,6 +26,7 @@ import { createLineProgress, createLiveProgress } from "#cams/progress";
 import { log } from "#output/log";
 import { isLiveTerminal } from "#output/prompts";
 import { formatList, runStatus, value } from "#output/style";
+import { childEnv } from "#process";
 
 import type {
   CamsInstanceApiClient,
@@ -563,14 +564,8 @@ export function startWatcher(operation: Operation, runId: string) {
   }
 
   const logPath = getTempLogPath(`aio-commerce-app-${operation}-${runId}`);
-  // Without DEBUG and AIO_LOG_LEVEL, because aio's libraries then log tokens, and without
-  // FORCE_COLOR, so the log file gets no ANSI codes.
-  const {
-    AIO_LOG_LEVEL: _logLevel,
-    DEBUG: _debug,
-    FORCE_COLOR: _forceColor,
-    ...env
-  } = process.env;
+  // Without FORCE_COLOR, so the log file gets no ANSI codes.
+  const { FORCE_COLOR: _forceColor, ...env } = childEnv();
 
   const watcher = spawnDetached({
     args: ["commerce", "app", "watch", operation, runId],

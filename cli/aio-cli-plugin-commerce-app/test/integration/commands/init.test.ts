@@ -57,7 +57,7 @@ describe("aio commerce app init", () => {
         if (args[0] !== "i" || args.length > 1) {
           linkPackage(cwd);
         }
-        return true;
+        return Promise.resolve(true);
       },
     );
   });

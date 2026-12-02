@@ -12,6 +12,7 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { parseEnv } from "node:util";
 
 // @ts-expect-error - The library doesn't export types.
 import config from "@adobe/aio-lib-core-config";
@@ -19,7 +20,7 @@ import aioIms from "@adobe/aio-lib-ims";
 import { withTempFiles } from "@aio-commerce-sdk/test-utils/filesystem";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
-import { setNodeEnv, syncImsCredentials } from "#env";
+import { setNodeEnv, syncImsCredentials, writeEnvValues } from "#env";
 
 // Mock the external dependencies
 vi.mock("@adobe/aio-lib-core-config", () => ({
@@ -274,8 +275,8 @@ describe("syncImsCredentials", () => {
         await syncImsCredentials(tempDir);
 
         const envContent = readFileSync(join(tempDir, ".env"), "utf8");
-        expect(envContent).toContain(
-          'AIO_COMMERCE_AUTH_IMS_SCOPES="scope1 scope2 scope3"',
+        expect(parseEnv(envContent).AIO_COMMERCE_AUTH_IMS_SCOPES).toBe(
+          "scope1 scope2 scope3",
         );
       },
     );
@@ -400,5 +401,43 @@ describe("setNodeEnv", () => {
         expect(envContent).not.toContain("NODE_ENV=development");
       },
     );
+  });
+});
+
+describe("writeEnvValues", () => {
+  test.each(['a"b', "C:\\x y", "p8e-abc#123", "scope1 scope2", "it's"])(
+    "writes %s so a .env parser reads it back as written",
+    async (value) => {
+      await withTempFiles({}, async (tempDir) => {
+        const envPath = join(tempDir, ".env");
+
+        await writeEnvValues(envPath, { KEY: value });
+
+        expect(parseEnv(readFileSync(envPath, "utf8")).KEY).toBe(value);
+      });
+    },
+  );
+
+  test("replaces every line that sets the variable", async () => {
+    await withTempFiles(
+      { ".env": ["KEY=old", "OTHER=1", "KEY=older", ""].join("\n") },
+      async (tempDir) => {
+        await writeEnvValues(join(tempDir, ".env"), { KEY: "new" });
+
+        expect(readFileSync(join(tempDir, ".env"), "utf8")).toBe(
+          ["KEY=new", "OTHER=1", "KEY=new", ""].join("\n"),
+        );
+      },
+    );
+  });
+
+  test("creates the file with one line per variable", async () => {
+    await withTempFiles({}, async (tempDir) => {
+      await writeEnvValues(join(tempDir, ".env"), { A: "1", B: "2" });
+
+      expect(readFileSync(join(tempDir, ".env"), "utf8")).toBe(
+        ["A=1", "B=2", ""].join("\n"),
+      );
+    });
   });
 });

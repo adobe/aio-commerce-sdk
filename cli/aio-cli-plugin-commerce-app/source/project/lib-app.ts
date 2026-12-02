@@ -10,15 +10,14 @@
  * governing permissions and limitations under the License.
  */
 
-import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { join, relative } from "node:path";
+import { relative } from "node:path";
 
 import { stringifyError } from "@adobe/aio-commerce-lib-core/error";
+import { getPackageInfoSync } from "local-pkg";
 import { satisfies } from "semver";
 
 import { CommandError, errorCode } from "#base/error";
-import { findPackageDir } from "#project/package-manager";
 
 import type * as LibAppConfig from "@adobe/aio-commerce-lib-app/config";
 import type {
@@ -47,7 +46,6 @@ export function isLibAppTooOld(version: string) {
 export type LibAppConfigModule = Pick<
   typeof LibAppConfig,
   | "COMMERCE_APP_CONFIG_DOMAIN_DEFAULTS"
-  | "COMMERCE_APP_CONFIG_DOMAINS"
   | "hasNamedCommerceAppConfigExports"
   | "parseCommerceAppConfig"
   | "resolveCommerceAppConfig"
@@ -69,7 +67,6 @@ export type LibApp = {
       source: ConfigSource,
     ) => ProjectDescription;
   };
-  version: string;
 };
 
 export type AppConfig = ReturnType<
@@ -83,9 +80,9 @@ const INSTALL_HINT = `Run \`aio commerce app init\`, or add ${LIB_APP}@${LIB_APP
  * @throws A {@link CommandError} If the project has none.
  */
 function findLibApp(root: string) {
-  const packageDir = findPackageDir(root, LIB_APP);
+  const info = getPackageInfoSync(LIB_APP, { paths: [root] });
 
-  if (!packageDir) {
+  if (!info) {
     throw new CommandError({
       code: "lib-app-not-installed",
       hint: INSTALL_HINT,
@@ -93,17 +90,11 @@ function findLibApp(root: string) {
     });
   }
 
-  const packageJsonPath = join(packageDir, "package.json");
-
-  const { version } = JSON.parse(readFileSync(packageJsonPath, "utf-8")) as {
-    version: string;
-  };
-
   // A require from the package's own folder resolves its entry points through its `exports`.
   return {
-    packageJsonPath,
-    requireFromLibApp: createRequire(packageJsonPath),
-    version,
+    packageJsonPath: info.packageJsonPath,
+    requireFromLibApp: createRequire(info.packageJsonPath),
+    version: info.version,
   };
 }
 
@@ -140,12 +131,11 @@ export function requireUsableLibApp(root: string) {
  * @throws A {@link CommandError} If the project has no lib-app the plugin can read. See {@link requireUsableLibApp}.
  */
 export function loadLibApp(root: string): LibApp {
-  const { requireFromLibApp, version } = requireUsableLibApp(root);
+  const { requireFromLibApp } = requireUsableLibApp(root);
 
   return {
     config: requireFromLibApp(`${LIB_APP}/config`),
     project: requireFromLibApp(`${LIB_APP}/project`),
-    version,
   };
 }
 

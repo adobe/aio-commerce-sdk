@@ -10,13 +10,14 @@
  * governing permissions and limitations under the License.
  */
 
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
+import { parseOrThrow } from "@aio-commerce-sdk/common-utils/valibot";
+import { readOptionalFile } from "@aio-commerce-sdk/scripting-utils/filesystem/helpers";
 import { format, getFileInfo, resolveConfig } from "prettier";
+import * as v from "valibot";
 import { parse as parseYaml } from "yaml";
-
-import { errorCode } from "#base/error";
 
 /** A file whose content a sync changes. `undefined` content means the file doesn't exist. */
 export type FileChange = {
@@ -29,17 +30,31 @@ type Entry = FileChange & { format: boolean };
 
 const YAML_FILE = /\.ya?ml$/u;
 
-/** The content of the file at `path`, or `undefined` when it doesn't exist. */
-export async function readOptionalFile(path: string) {
-  try {
-    return await readFile(path, "utf-8");
-  } catch (error) {
-    if (errorCode(error) === "ENOENT") {
-      return;
-    }
+const DependenciesSchema = v.optional(v.record(v.string(), v.string()), {});
 
-    throw error;
-  }
+/** The fields of a `package.json` that the plugin reads. */
+const PackageJsonSchema = v.object({
+  dependencies: DependenciesSchema,
+  devDependencies: DependenciesSchema,
+  type: v.optional(v.string()),
+});
+
+/**
+ * Reads the `package.json` of the folder.
+ * @returns The fields the plugin reads, or `undefined` when the folder has no `package.json`.
+ * @throws If the file isn't JSON, or a field the plugin reads has the wrong type.
+ */
+export async function readPackageJson(dir: string) {
+  const path = join(dir, "package.json");
+  const content = await readOptionalFile(path);
+
+  return content === undefined
+    ? undefined
+    : parseOrThrow(
+        PackageJsonSchema,
+        JSON.parse(content),
+        `${path} is invalid.`,
+      );
 }
 
 /** Formats a file the plugin creates with prettier and the project's prettier config, when prettier knows its language. */

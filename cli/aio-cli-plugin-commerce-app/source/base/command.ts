@@ -132,7 +132,7 @@ export abstract class BaseCommand<T extends typeof Command> extends Command {
 
     // SAFETY: every command of this plugin extends BaseCommand.
     if ((this.ctor as typeof BaseCommand).requiresProject) {
-      this.projectRoot = enterProject();
+      this.projectRoot = await enterProject();
     }
   }
 

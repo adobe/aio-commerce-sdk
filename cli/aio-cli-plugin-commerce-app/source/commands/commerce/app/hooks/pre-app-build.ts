@@ -10,17 +10,20 @@
  * governing permissions and limitations under the License.
  */
 
+import {
+  setNodeEnv,
+  syncImsCredentials,
+} from "@aio-commerce-sdk/scripting-utils/env";
+
 import { BaseCommand } from "#base/command";
 import { ExitCode } from "#base/error";
 import { hookExtensionFlag } from "#base/flags";
 import { projectChecks, reportChecks } from "#diagnostics/checks";
 import { log } from "#output/log";
-import {
-  EXTENSIBILITY_EXTENSION_POINT_ID,
-  setNodeEnv,
-  syncImsCredentials,
-} from "#project/hooks";
 import { syncProject } from "#sync/run";
+
+/** The extension point whose actions read the IMS credentials from legacy inputs. */
+const EXTENSIBILITY_EXTENSION_POINT_ID = "commerce/extensibility/1";
 
 export default class PreAppBuild extends BaseCommand<typeof PreAppBuild> {
   public static override hidden = true;
@@ -60,7 +63,7 @@ export default class PreAppBuild extends BaseCommand<typeof PreAppBuild> {
     }
 
     if (extensions.some(({ view }) => view.length > 0)) {
-      await setNodeEnv(root, "production");
+      await setNodeEnv("production", root);
     }
 
     const checks = await projectChecks(root, {

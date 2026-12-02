@@ -29,8 +29,8 @@ import type {
   ProjectDescription,
   Scaffold,
 } from "@adobe/aio-commerce-lib-app/project";
+import type { PackageManager } from "@aio-commerce-sdk/scripting-utils/project";
 import type { ProjectFiles } from "#project/files";
-import type { ProjectPackageManager } from "#project/package-manager";
 
 /** What the reconciliation leaves for the caller. */
 export type Reconciliation = Awaited<ReturnType<typeof reconcileProject>>;
@@ -72,7 +72,7 @@ async function applyScaffold(files: ProjectFiles, scaffold: Scaffold) {
 export async function reconcileProject(
   files: ProjectFiles,
   description: ProjectDescription,
-  options: { packageManager: ProjectPackageManager; scope?: string },
+  options: { packageManager: PackageManager; scope?: string },
 ) {
   for (const [path, content] of Object.entries(description.files.generated)) {
     // biome-ignore lint/performance/noAwaitInLoops: reads are cached, and the order of the writes is the order of the changes.
@@ -144,7 +144,7 @@ export async function reconcileProject(
   }
 
   await editJson(files, PACKAGE_JSON_PATH, (pkg) => {
-    reconcilePackageJson(pkg, packageNeeds, options.packageManager.name);
+    reconcilePackageJson(pkg, packageNeeds, options.packageManager);
   });
 
   return {

@@ -631,6 +631,21 @@ describe("detectPackageManager", () => {
       },
     );
   });
+
+  test("should not look for lock files above stopDir", async () => {
+    vi.stubEnv("npm_config_user_agent", "");
+    await withTempFiles(
+      {
+        "app/package.json": JSON.stringify({ name: "test" }),
+        "yarn.lock": "",
+      },
+      async (tempDir) => {
+        const appDir = join(tempDir, "app");
+        const result = await detectPackageManager(appDir, { stopDir: appDir });
+        expect(result).toBe("npm");
+      },
+    );
+  });
 });
 
 describe("getExecCommand", () => {

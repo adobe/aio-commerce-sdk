@@ -11,7 +11,7 @@
  */
 
 import { existsSync } from "node:fs";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, join, normalize } from "node:path";
 import { gunzipSync } from "node:zlib";
 
@@ -19,8 +19,6 @@ import { stringifyError } from "@adobe/aio-commerce-lib-core/error";
 import { HTTP_NOT_FOUND } from "@adobe/aio-commerce-lib-core/responses";
 import { parseOrThrow } from "@aio-commerce-sdk/common-utils/valibot";
 import ky, { HTTPError } from "ky";
-import { generateCode, parseModule } from "magicast";
-import { getDefaultExportOptions } from "magicast/helpers";
 import { unpackTar } from "modern-tar";
 import * as v from "valibot";
 
@@ -35,7 +33,6 @@ import {
   detectPackageManagerOfFiles,
   lockedVersion,
 } from "#project/package-manager";
-import { findAppConfigFile } from "#project/root";
 
 import shippedCatalog from "../../templates.json" with { type: "json" };
 
@@ -49,10 +46,10 @@ const CATALOG_TIMEOUT_MS = 5000;
 const DOWNLOAD_TIMEOUT_MS = 60_000;
 
 /** The groups the init prompt offers the templates in. */
-export const TEMPLATE_GROUPS = {
-  "starter-kit": "Starter kits",
-  sample: "Samples",
-} as const;
+export const TEMPLATE_GROUPS = [
+  { label: "Starter kits", value: "starter-kit" },
+  { label: "Samples", value: "sample" },
+] as const;
 
 const REPOSITORY = /^[\w.-]+\/[\w.-]+$/u;
 
@@ -61,9 +58,7 @@ const GITHUB_PREFIX = "github:";
 
 const TemplateSchema = v.object({
   description: v.string(),
-  group: v.picklist(
-    Object.keys(TEMPLATE_GROUPS) as (keyof typeof TEMPLATE_GROUPS)[],
-  ),
+  group: v.picklist(TEMPLATE_GROUPS.map(({ value }) => value)),
   name: v.pipe(v.string(), v.nonEmpty()),
   path: v.string(),
   repository: v.pipe(v.string(), v.regex(REPOSITORY)),
@@ -78,13 +73,6 @@ export type Template = v.InferOutput<typeof TemplateSchema>;
 export type TemplateSource = Pick<Template, "name" | "path" | "repository"> & {
   ref?: string;
 };
-
-const SPACES = / /gu;
-
-/** The id of an app with this display name. */
-export function appId(name: string) {
-  return name.toLowerCase().replace(SPACES, "-");
-}
 
 /** The template catalog from GitHub, else the copy shipped with the plugin. */
 export async function loadTemplateCatalog(logger: Logger<ILogObj>) {
@@ -307,38 +295,7 @@ async function requireUsableLockedLibApp(
     throw new CommandError({
       code: "template-incompatible",
       hint: `The template must be updated to ${LIB_APP} ${MINIMUM_LIB_APP_VERSION} or later. Pick another template, or report it at https://github.com/${template.repository}/issues.`,
-      message: `The ${template.name} template's ${packageManager.name} lock file pins ${LIB_APP} ${version}, and this plugin needs ${MINIMUM_LIB_APP_VERSION} or later.`,
+      message: `The ${template.name} template's ${packageManager} lock file pins ${LIB_APP} ${version}, and this plugin needs ${MINIMUM_LIB_APP_VERSION} or later.`,
     });
-  }
-}
-
-/**
- * Sets the display name and the id of the app in its config file, keeping the rest of the file.
- * @returns Whether it could edit the file, which needs a default export of an object literal, or of `defineConfig` with one.
- */
-export async function renameApp(root: string, name: string) {
-  const file = findAppConfigFile(root);
-
-  if (!file) {
-    return false;
-  }
-
-  const path = join(root, file);
-
-  try {
-    const module = parseModule(await readFile(path, "utf-8"));
-
-    const { metadata } = getDefaultExportOptions(module);
-
-    metadata.displayName = name;
-    metadata.id = appId(name);
-
-    const { code } = generateCode(module);
-
-    await writeFile(path, code.endsWith("\n") ? code : `${code}\n`);
-
-    return true;
-  } catch {
-    return false;
   }
 }

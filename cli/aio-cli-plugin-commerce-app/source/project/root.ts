@@ -10,64 +10,33 @@
  * governing permissions and limitations under the License.
  */
 
-import { existsSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname } from "node:path";
 
 // @ts-expect-error - The library doesn't export types.
 import aioConfig from "@adobe/aio-lib-core-config";
+import { findUp } from "@aio-commerce-sdk/scripting-utils/project";
 
 import { CommandError } from "#base/error";
-
-/** The names lib-app loads the app's config from. */
-const APP_CONFIG_FILES = [
-  "app.commerce.config.js",
-  "app.commerce.config.cjs",
-  "app.commerce.config.mjs",
-  "app.commerce.config.ts",
-  "app.commerce.config.mts",
-  "app.commerce.config.cts",
-];
-
-/** The name of the folder's `app.commerce.config` file, or `undefined` when it has none. */
-export function findAppConfigFile(dir: string) {
-  return APP_CONFIG_FILES.find((name) => existsSync(join(dir, name)));
-}
-
-/** Whether the folder has an `app.commerce.config` file. */
-export function hasAppConfigFile(dir: string) {
-  return findAppConfigFile(dir) !== undefined;
-}
+import { APP_CONFIG_FILES } from "#project/app-config-file";
 
 /** Finds the nearest folder, from `start` up, that has an `app.commerce.config` file. */
-export function findProjectRoot(start: string) {
-  for (let dir = start; ; dir = dirname(dir)) {
-    if (hasAppConfigFile(dir)) {
-      return dir;
-    }
+export async function findProjectRoot(start: string) {
+  const file = await findUp(APP_CONFIG_FILES, { cwd: start });
 
-    if (dirname(dir) === dir) {
-      return;
-    }
-  }
+  return file === undefined ? undefined : dirname(file);
 }
 
 /** The folder `init` sets up: the app project around `start`, else the nearest folder with a `package.json`, else `start`. */
-export function findInitRoot(start: string) {
-  const projectRoot = findProjectRoot(start);
+export async function findInitRoot(start: string) {
+  const projectRoot = await findProjectRoot(start);
 
   if (projectRoot) {
     return projectRoot;
   }
 
-  for (let dir = start; ; dir = dirname(dir)) {
-    if (existsSync(join(dir, "package.json"))) {
-      return dir;
-    }
+  const packageJson = await findUp("package.json", { cwd: start });
 
-    if (dirname(dir) === dir) {
-      return start;
-    }
-  }
+  return packageJson === undefined ? start : dirname(packageJson);
 }
 
 /**
@@ -77,8 +46,8 @@ export function findInitRoot(start: string) {
  * @returns The project root.
  * @throws A {@link CommandError} If no folder from the working directory up is an app project.
  */
-export function enterProject() {
-  const root = findProjectRoot(process.cwd());
+export async function enterProject() {
+  const root = await findProjectRoot(process.cwd());
 
   if (!root) {
     throw new CommandError({

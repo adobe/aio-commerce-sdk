@@ -38,13 +38,14 @@
     "@adobe/aio-cli-lib-app-config": "^4.2.0",
     "@adobe/aio-lib-core-config": "^5.0.1",
     "@adobe/aio-lib-ims": "catalog:",
+    "@aio-commerce-sdk/common-utils": "workspace:*",
     "@npmcli/package-json": "^8.0.0",
     "@types/semver": "^7.7.1",
-    "dotenv": "^18.0.0",
     "local-pkg": "^2.0.0",
     "package-manager-detector": "^1.6.0",
     "semver": "^7.8.5",
     "type-fest": "catalog:",
+    "valibot": "catalog:",
     "yaml": "catalog:"
   },
   "devDependencies": {

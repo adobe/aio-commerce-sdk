@@ -15,12 +15,12 @@ import { styleText } from "node:util";
 import { box, spinner } from "@clack/prompts";
 
 import { BaseCommand, toCommandError } from "#base/command";
-import { collectInfo, isUnknown } from "#diagnostics/info";
+import { collectInfo } from "#diagnostics/info";
 import { log } from "#output/log";
 import { isLiveTerminal } from "#output/prompts";
 import { formatList, formatMessage, value, wrapText } from "#output/style";
 
-import type { AppInfo, Fact, InfoStep } from "#diagnostics/info";
+import type { AppInfo, InfoStep } from "#diagnostics/info";
 
 /** The plugins whose versions `info` reports. */
 const PLUGINS = [
@@ -28,8 +28,64 @@ const PLUGINS = [
   "@adobe/aio-cli-plugin-commerce-app",
 ];
 
-function lines<T>(fact: Fact<T>, describe: (value: T) => string[]) {
-  return isUnknown(fact) ? [`Unknown: ${fact.error.message}`] : describe(fact);
+/** A fact that could not be read, in the error shape of the CLI conventions. */
+function errorJson(reason: unknown) {
+  const { code, message } = toCommandError(reason);
+
+  return { error: { code, message } };
+}
+
+function settledValue<T>(result: PromiseSettledResult<T>) {
+  return result.status === "fulfilled"
+    ? result.value
+    : errorJson(result.reason);
+}
+
+function camsJson(cams: AppInfo["cams"]) {
+  if (cams.status === "rejected") {
+    return errorJson(cams.reason);
+  }
+
+  if (!cams.value.associated) {
+    return cams.value;
+  }
+
+  const { latestRuns } = cams.value;
+
+  return {
+    ...cams.value,
+    latestRuns: { ...latestRuns, upgrade: settledValue(latestRuns.upgrade) },
+  };
+}
+
+/** The JSON document of `--json`: each fact, or the error that kept it from being read. */
+function infoJson({
+  appBuilder,
+  appConfig,
+  cams,
+  doctor,
+  project,
+  versions,
+}: AppInfo) {
+  return {
+    appBuilder: {
+      extensionPoints: settledValue(appBuilder.extensionPoints),
+      workspace: settledValue(appBuilder.workspace),
+    },
+    appConfig: settledValue(appConfig),
+    cams: camsJson(cams),
+    doctor,
+    project: { ...project, format: settledValue(project.format) },
+    versions: {
+      ...versions,
+      aio: settledValue(versions.aio),
+      libraries: settledValue(versions.libraries),
+    },
+  };
+}
+
+function unknownLine(reason: unknown) {
+  return `Unknown: ${toCommandError(reason).message}`;
 }
 
 function versionLines({ versions }: AppInfo) {
@@ -41,86 +97,98 @@ function versionLines({ versions }: AppInfo) {
     ),
     `Node ${value(node)}`,
     `Package manager: ${packageManager}`,
-    ...lines(aio, ({ os, plugins: aioPlugins, version }) => [
-      `aio ${version ? value(version) : "(version unknown)"} on ${os ?? "an unknown OS"}`,
-      "aio plugins:",
-      formatList(
-        aioPlugins.map(
-          ({ name, type, version: pluginVersion }) =>
-            `${name} ${value(pluginVersion)}${type ? ` (${type})` : ""}`,
-        ),
-      ),
-    ]),
+    ...(aio.status === "fulfilled"
+      ? [
+          `aio ${aio.value.version ? value(aio.value.version) : "(version unknown)"} on ${aio.value.os ?? "an unknown OS"}`,
+          "aio plugins:",
+          formatList(
+            aio.value.plugins.map(
+              ({ name, type, version }) =>
+                `${name} ${value(version)}${type ? ` (${type})` : ""}`,
+            ),
+          ),
+        ]
+      : [unknownLine(aio.reason)]),
     "Libraries:",
-    ...lines(libraries, (installed) => [
-      formatList(
-        Object.entries(installed).map(
-          ([name, version]) => `${name} ${value(version)}`,
-        ),
-      ),
-    ]),
+    libraries.status === "fulfilled"
+      ? formatList(
+          Object.entries(libraries.value).map(
+            ([name, version]) => `${name} ${value(version)}`,
+          ),
+        )
+      : unknownLine(libraries.reason),
   ];
 }
 
 function projectLines({ appConfig, project }: AppInfo) {
   const format =
-    project.format === undefined || isUnknown(project.format)
-      ? ""
-      : ` (${project.format})`;
+    project.format.status === "fulfilled" && project.format.value
+      ? ` (${project.format.value})`
+      : "";
 
   return [
     `Root: ${project.root}`,
     `Config: ${project.appConfigFile ?? "none"}${format}`,
-    ...lines(appConfig, ({ counts, domains }) => [
-      `Domains: ${domains.join(", ") || "none"}`,
-      ...Object.entries(counts).map(([path, count]) => `${path}: ${count}`),
-    ]),
+    ...(appConfig.status === "fulfilled"
+      ? [
+          `Domains: ${appConfig.value.domains.join(", ") || "none"}`,
+          ...Object.entries(appConfig.value.counts).map(
+            ([path, count]) => `${path}: ${count}`,
+          ),
+        ]
+      : [unknownLine(appConfig.reason)]),
   ];
 }
 
 function appBuilderLines({ appBuilder }: AppInfo) {
+  const { extensionPoints, workspace } = appBuilder;
+
   return [
-    ...lines(appBuilder.workspace, ({ orgId, projectId, workspaceId }) => [
-      `Org ${value(orgId)}, project ${value(projectId)}, workspace ${value(workspaceId)}`,
-    ]),
-    ...lines(appBuilder.extensionPoints, (extensionPoints) =>
-      extensionPoints.flatMap(({ id, packages }) => [
-        id,
-        formatList(
-          packages.flatMap(({ actions, name }) =>
-            actions.map(
-              ({ name: action, web }) =>
-                `${name}/${action}${web ? " (web action)" : ""}`,
+    workspace.status === "fulfilled"
+      ? `Org ${value(workspace.value.orgId)}, project ${value(workspace.value.projectId)}, workspace ${value(workspace.value.workspaceId)}`
+      : unknownLine(workspace.reason),
+    ...(extensionPoints.status === "rejected"
+      ? [unknownLine(extensionPoints.reason)]
+      : extensionPoints.value.flatMap(({ id, packages }) => [
+          id,
+          formatList(
+            packages.flatMap(({ actions, name }) =>
+              actions.map(
+                ({ name: action, web }) =>
+                  `${name}/${action}${web ? " (web action)" : ""}`,
+              ),
             ),
           ),
-        ),
-      ]),
-    ),
+        ])),
   ];
 }
 
 function camsLines({ cams }: AppInfo) {
-  return lines(cams, (association) => {
-    if (!association.associated) {
-      return ["The workspace is not associated with a Commerce instance."];
-    }
+  if (cams.status === "rejected") {
+    return [unknownLine(cams.reason)];
+  }
 
-    const { extensionId, instance, latestRuns, status, version } = association;
+  if (!cams.value.associated) {
+    return ["The workspace is not associated with a Commerce instance."];
+  }
 
-    const runs = Object.entries(latestRuns).flatMap(([operation, id]) => {
-      if (isUnknown(id)) {
-        return [`${operation} unknown (${id.error.message})`];
-      }
+  const { extensionId, instance, latestRuns, status, version } = cams.value;
+  const { upgrade } = latestRuns;
 
-      return id ? [`${operation} ${value(id)}`] : [];
-    });
+  const runs = Object.entries({
+    ...latestRuns,
+    upgrade: upgrade.status === "fulfilled" ? upgrade.value : undefined,
+  }).flatMap(([operation, id]) => (id ? [`${operation} ${value(id)}`] : []));
 
-    return [
-      `Extension ${value(extensionId)}, associated with ${instance.baseUrl} (${instance.env})`,
-      `Status ${status ?? "unknown"}${version ? `, version ${value(version)}` : ""}`,
-      `Latest runs: ${runs.join(", ") || "none"}`,
-    ];
-  });
+  if (upgrade.status === "rejected") {
+    runs.push(`upgrade unknown (${toCommandError(upgrade.reason).message})`);
+  }
+
+  return [
+    `Extension ${value(extensionId)}, associated with ${instance.baseUrl} (${instance.env})`,
+    `Status ${status ?? "unknown"}${version ? `, version ${value(version)}` : ""}`,
+    `Latest runs: ${runs.join(", ") || "none"}`,
+  ];
 }
 
 function doctorLines({ doctor: { counts, problems } }: AppInfo) {
@@ -259,6 +327,6 @@ export default class Info extends BaseCommand<typeof Info> {
       }
     }
 
-    return info;
+    return infoJson(info);
   }
 }

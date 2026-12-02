@@ -10,10 +10,11 @@
  * governing permissions and limitations under the License.
  */
 
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
-
 import { stringifyError } from "@adobe/aio-commerce-lib-core/error";
+import {
+  detectPackageManager,
+  getPackageDependencyInstallPlan,
+} from "@aio-commerce-sdk/scripting-utils/project";
 import { build } from "esbuild";
 
 import { CommandError } from "#base/error";
@@ -22,17 +23,15 @@ import {
   ENCRYPTION_KEY_ENV_VAR,
   ensureEncryptionKey,
 } from "#project/encryption-key";
-import { ProjectFiles } from "#project/files";
+import { ProjectFiles, readPackageJson } from "#project/files";
 import { describeProject, loadLibConfig } from "#project/lib-app";
 import {
-  detectPackageManager,
   INSTALLED_MESSAGE,
   installDeclared,
   installingMessage,
-  isInstalled,
 } from "#project/package-manager";
 import { APP_CONFIG_PATH } from "#sync/app-config";
-import { neededPackageNames, PACKAGE_JSON_PATH } from "#sync/package-json";
+import { neededPackageNames } from "#sync/package-json";
 import { reconcileProject } from "#sync/reconcile";
 import { TYPESCRIPT_WEBPACK_CONFIG } from "#sync/webpack";
 
@@ -40,9 +39,9 @@ import type {
   AfterSync,
   PackageNeeds,
 } from "@adobe/aio-commerce-lib-app/project";
+import type { PackageManager } from "@aio-commerce-sdk/scripting-utils/project";
 import type { LogMessageOptions } from "@clack/prompts";
 import type { FileChange } from "#project/files";
-import type { ProjectPackageManager } from "#project/package-manager";
 import type { Reconciliation } from "#sync/reconcile";
 
 /** Prints a step of a sync for people. */
@@ -54,24 +53,19 @@ export type SyncReport = (
 
 /** The packages that `needs` names and the project doesn't resolve at the range `package.json` declares. */
 async function findMissingPackages(root: string, needs: PackageNeeds[]) {
-  const pkg = JSON.parse(
-    await readFile(join(root, PACKAGE_JSON_PATH), "utf-8"),
+  const pkg = await readPackageJson(root);
+
+  const declared = { ...pkg?.devDependencies, ...pkg?.dependencies };
+
+  const { incompatible, missing } = await getPackageDependencyInstallPlan(
+    neededPackageNames(needs).map((name) => ({
+      name,
+      version: declared[name] ?? "*",
+    })),
+    root,
   );
 
-  const declared: Record<string, string> = {
-    ...pkg.devDependencies,
-    ...pkg.dependencies,
-  };
-
-  const names = neededPackageNames(needs);
-
-  const installed = await Promise.all(
-    names.map(
-      async (name) => await isInstalled(root, name, declared[name] ?? "*"),
-    ),
-  );
-
-  return names.filter((_, index) => !installed[index]);
+  return [...missing, ...incompatible].map(({ name }) => name);
 }
 
 /** Bundles the TypeScript app config into the module the generated actions import. */
@@ -164,7 +158,7 @@ function reportChanges(
 
 async function installMissing(
   root: string,
-  packageManager: ProjectPackageManager,
+  packageManager: PackageManager,
   needs: PackageNeeds[],
   report: SyncReport,
 ) {
@@ -173,7 +167,7 @@ async function installMissing(
   if (missing.length > 0) {
     report(installingMessage(packageManager, missing), "step");
 
-    installDeclared(packageManager, root);
+    await installDeclared(packageManager, root);
 
     report(INSTALLED_MESSAGE, "success");
   }

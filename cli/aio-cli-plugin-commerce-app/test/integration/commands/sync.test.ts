@@ -37,7 +37,9 @@ import { runCommand } from "#test/fixtures/run-command";
 // Running the package manager spawns a process, which the tests replace.
 /* oxlint-disable landmines/no-test-doubles -- process boundary, see tests.md */
 vi.mock(import("#project/package-manager-process"), () => ({
-  runPackageManagerProcess: vi.fn<typeof runPackageManagerProcess>(() => true),
+  runPackageManagerProcess: vi.fn<typeof runPackageManagerProcess>(() =>
+    Promise.resolve(true),
+  ),
 }));
 /* oxlint-enable landmines/no-test-doubles */
 
@@ -259,7 +261,7 @@ describe("aio commerce app sync", () => {
 
   test("exits with 1 when the install fails", async () => {
     // oxlint-disable-next-line landmines/no-test-doubles -- process boundary, see tests.md
-    vi.mocked(runPackageManagerProcess).mockReturnValueOnce(false);
+    vi.mocked(runPackageManagerProcess).mockResolvedValueOnce(false);
 
     await withJsProject(
       { ...NPM_LOCK, ...INSTALL_PROJECT },

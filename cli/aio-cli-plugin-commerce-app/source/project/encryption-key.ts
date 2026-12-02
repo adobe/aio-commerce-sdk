@@ -10,20 +10,32 @@
  * governing permissions and limitations under the License.
  */
 
+import { join } from "node:path";
+
 import { stringifyError } from "@adobe/aio-commerce-lib-core/error";
+import {
+  readEnvFile,
+  writeEnvValues,
+} from "@aio-commerce-sdk/scripting-utils/env";
 
 import { CommandError } from "#base/error";
-import { envFilePath, readEnvValue, writeEnvValue } from "#project/env-file";
 
 import type { LibConfigModule } from "#project/lib-app";
 
+/** The variable that holds the key lib-config encrypts password config fields with. */
 export const ENCRYPTION_KEY_ENV_VAR = "AIO_COMMERCE_CONFIG_ENCRYPTION_KEY";
 
 const SETUP_COMMAND = "aio commerce app config encryption setup";
 
-/** Reads the encryption key from the environment, else from the project's `.env` file. */
+/** Reads the encryption key from the environment, else from the project's `.env` file, or `undefined` when neither sets it. */
 export async function readEncryptionKey(root: string) {
-  return await readEnvValue(envFilePath(root), ENCRYPTION_KEY_ENV_VAR);
+  if (process.env[ENCRYPTION_KEY_ENV_VAR]) {
+    return process.env[ENCRYPTION_KEY_ENV_VAR];
+  }
+
+  const variables = await readEnvFile(join(root, ".env"));
+
+  return variables?.[ENCRYPTION_KEY_ENV_VAR] || undefined;
 }
 
 /** Writes a new encryption key to the project's `.env` file. */
@@ -31,11 +43,9 @@ export async function writeNewEncryptionKey(
   root: string,
   libConfig: LibConfigModule,
 ) {
-  await writeEnvValue(
-    envFilePath(root),
-    ENCRYPTION_KEY_ENV_VAR,
-    libConfig.generateEncryptionKey(),
-  );
+  await writeEnvValues(join(root, ".env"), {
+    [ENCRYPTION_KEY_ENV_VAR]: libConfig.generateEncryptionKey(),
+  });
 }
 
 /**
@@ -52,7 +62,7 @@ export async function requireValidEncryptionKey(
     throw new CommandError({
       code: "encryption-key-not-set",
       hint: `Run \`${SETUP_COMMAND}\` to generate one.`,
-      message: `${ENCRYPTION_KEY_ENV_VAR} is not set in ${envFilePath(root)} or in the environment.`,
+      message: `${ENCRYPTION_KEY_ENV_VAR} is not set in ${join(root, ".env")} or in the environment.`,
     });
   }
 

@@ -12,7 +12,7 @@
 
 import { dirname, join } from "node:path";
 
-import { replaceEnvVar } from "@aio-commerce-sdk/scripting-utils/env";
+import { writeEnvValues } from "@aio-commerce-sdk/scripting-utils/env";
 import { touch } from "@aio-commerce-sdk/scripting-utils/filesystem/helpers";
 import { findNearestPackageJson } from "@aio-commerce-sdk/scripting-utils/project";
 import consola from "consola";
@@ -28,7 +28,9 @@ export async function run(envPath: string) {
 
   if (!process.env[ENCRYPTION_KEY_ENV_VAR]) {
     consola.info("No encryption key found in .env file. Generating new key...");
-    replaceEnvVar(envPath, ENCRYPTION_KEY_ENV_VAR, generateEncryptionKey());
+    await writeEnvValues(envPath, {
+      [ENCRYPTION_KEY_ENV_VAR]: generateEncryptionKey(),
+    });
 
     consola.success(`Encryption key generated and added to ${envPath}`);
     return;

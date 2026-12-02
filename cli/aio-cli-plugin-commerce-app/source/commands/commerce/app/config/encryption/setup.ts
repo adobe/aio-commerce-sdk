@@ -10,6 +10,8 @@
  * governing permissions and limitations under the License.
  */
 
+import { join } from "node:path";
+
 import { BaseCommand } from "#base/command";
 import { dryRunFlag } from "#base/flags";
 import { log } from "#output/log";
@@ -19,7 +21,6 @@ import {
   readEncryptionKey,
   writeNewEncryptionKey,
 } from "#project/encryption-key";
-import { envFilePath } from "#project/env-file";
 import { loadLibConfig } from "#project/lib-app";
 
 export default class EncryptionSetup extends BaseCommand<
@@ -36,7 +37,7 @@ export default class EncryptionSetup extends BaseCommand<
   };
 
   public async run() {
-    const envPath = envFilePath(this.projectRoot);
+    const envPath = join(this.projectRoot, ".env");
 
     this.logger.debug(`Using the env file ${envPath}`);
 
