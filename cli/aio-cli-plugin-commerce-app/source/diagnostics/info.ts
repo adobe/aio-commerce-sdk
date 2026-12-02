@@ -24,7 +24,7 @@ import { isPlainObject } from "es-toolkit";
 
 import { readWorkspace } from "#aio/config";
 import { toCommandError } from "#base/command";
-import { latestRunId } from "#cams/lifecycle";
+import { historyRunId } from "#cams/lifecycle";
 import { liveChecks, localChecks } from "#diagnostics/checks";
 import { formatTree, value } from "#output/style";
 import { appConfigFormat, parseAppConfig } from "#project/app-config-file";
@@ -210,11 +210,15 @@ async function readCams({ cams }: LiveDiagnosis) {
     extensionId: association.extensionId,
     instance: association.instance,
     latestRuns: {
-      install: await latestRunId(association, "install", extension),
-      uninstall: await latestRunId(association, "uninstall", extension),
-      upgrade: await readFact(() =>
-        latestRunId(association, "upgrade", extension),
-      ),
+      install: historyRunId(extension, "install"),
+      uninstall: historyRunId(extension, "uninstall"),
+      upgrade: await readFact(async () => {
+        const run = await association.client.getLatestUpgradeRun({
+          extensionId: association.extensionId,
+        });
+
+        return run?.id;
+      }),
     },
     status: extension.currentStatus,
     version: extension.currentVersion,

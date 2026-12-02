@@ -47,13 +47,12 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
   };
 
   public static override flags = {
-    follow: {
-      ...followFlags.follow,
+    follow: Flags.boolean({
       allowNo: true,
       default: true,
       description:
         "Follow the run and remove the association when it succeeds. With --no-follow, a background process does it.",
-    },
+    }),
     instance: associatedInstanceFlag,
     timeout: followFlags.timeout,
     yes: Flags.boolean({
@@ -63,13 +62,15 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
   };
 
   public async run() {
-    const association = await this.readAssociation("uninstall", this.flags);
+    const { log } = this.output;
+    const association = await this.findAssociation(this.flags);
 
     if (!association) {
+      log.info(NOT_ASSOCIATED_MESSAGE);
       return { kind: "already-unassociated" as const };
     }
 
-    const { extensionId, instance } = association;
+    const { client, extensionId, instance } = association;
     await confirmStep({
       hint: "Check the uninstallation with `aio commerce app unassociate preview`, then add -y to confirm it.",
       jsonEnabled: this.jsonEnabled(),
@@ -79,27 +80,46 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
     });
 
     const started = await this.uninstall(association);
-    const watcherLog = started && startWatcher("uninstall", started.run);
+    let run: RunStatus | undefined;
 
-    if (started && !isRunFinished(started.run) && !this.flags.follow) {
-      const state = describeRun("uninstall", started.run);
-      this.report(
-        watcherLog === undefined
-          ? `${state}\nNothing removes the association in the background. ${AGAIN_HINT}`
-          : `${state}\nA background process removes the association once it succeeds. Its log is ${watcherLog}.`,
+    if (started) {
+      const watcherLog = startWatcher("uninstall", started.run, this.logger);
+
+      if (!(isRunFinished(started.run) || this.flags.follow)) {
+        const state = describeRun("uninstall", started.run);
+        log.info(
+          watcherLog === undefined
+            ? `${state}\nNothing removes the association in the background. ${AGAIN_HINT}`
+            : `${state}\nA background process removes the association once it succeeds. Its log is ${watcherLog}.`,
+        );
+
+        return { ...started, watcherLog };
+      }
+
+      const { run: followedRun, timedOut } = await this.followWithProgress(
+        association,
+        "uninstall",
+        client.followUninstallationRun,
+        started.run,
+        this.flags.timeout,
       );
 
-      return { ...started, watcherLog };
+      if (timedOut) {
+        this.exitNotReady(
+          followedRun,
+          `${describeRun("uninstall", followedRun)} The timeout passed before it ended, so the association is still there.`,
+          AGAIN_HINT,
+        );
+      }
+
+      run = followedRun;
     }
 
-    const run = started && (await this.follow(association, started.run));
     const removed = await removeAssociation(association);
-
-    this.report(
+    log.success(
       removed.kind === "unassociated"
         ? `Removed the association with ${instance.baseUrl}.`
         : NOT_ASSOCIATED_MESSAGE,
-      this.output.log.success,
     );
 
     return { ...removed, extensionId, run };
@@ -123,7 +143,12 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
       case "in-progress": {
         return {
           kind: outcome.kind,
-          run: await adoptRunInProgress(association, "uninstall", outcome),
+          run: await adoptRunInProgress(
+            association,
+            "uninstall",
+            association.client.getUninstallationRun,
+            outcome,
+          ),
         };
       }
 
@@ -168,29 +193,5 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
     }
 
     return outcome;
-  }
-
-  /**
-   * Follows the run until it ends, and exits with 4 when the timeout passes first.
-   *
-   * @throws A {@link CommandError} If the run failed.
-   */
-  private async follow(association: Association, started: RunStatus) {
-    const { run, timedOut } = await this.followWithProgress(
-      association,
-      "uninstall",
-      started,
-      this.flags.timeout,
-    );
-
-    if (timedOut) {
-      this.exitNotReady(
-        { kind: run.status, run },
-        `${describeRun("uninstall", run)} The timeout passed before it ended, so the association is still there.`,
-        AGAIN_HINT,
-      );
-    }
-
-    return run;
   }
 }

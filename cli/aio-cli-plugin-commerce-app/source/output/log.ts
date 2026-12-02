@@ -64,3 +64,15 @@ export function createLog(stream: OutputStream) {
 
 /** The log of a command: one function per level, each with a `tight` variant. */
 export type Log = ReturnType<typeof createLog>;
+
+const quiet = Object.assign(() => undefined, { tight: () => undefined });
+
+/** The log of a command with `--json`, whose stdout holds only the JSON document. */
+export const silentLog: Log = {
+  error: quiet,
+  info: quiet,
+  message: quiet,
+  step: quiet,
+  success: quiet,
+  warn: quiet,
+};

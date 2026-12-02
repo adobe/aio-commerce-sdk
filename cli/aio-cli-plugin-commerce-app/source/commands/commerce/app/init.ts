@@ -197,6 +197,7 @@ export default class Init extends BaseCommand<typeof Init> {
 
     const config = await readAppConfig(root);
 
+    // Reported only once readAppConfig has validated the file.
     if (configFile !== null) {
       log.success.tight(`${CONFIG_NAME} found and is valid. Continuing...`);
     }

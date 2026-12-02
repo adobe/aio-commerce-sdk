@@ -36,7 +36,6 @@ export default class EncryptionSetup extends BaseCommand<
 
   public async run() {
     const envPath = join(this.projectRoot, ".env");
-
     this.logger.debug(`Using the env file ${envPath}`);
 
     if (await readEncryptionKey(this.projectRoot)) {

@@ -29,6 +29,18 @@
 
   "overrides": [
     {
+      // Biome doesn't follow valibot's InferOutput, so it misses the refusal kinds in cams-client's
+      // outcome types and reports the preview switch's refusal cases as unreachable.
+      "includes": ["source/cams/lifecycle-commands.ts"],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noUnnecessaryConditions": "off"
+          }
+        }
+      }
+    },
+    {
       // A sync edits the project's files one after another: an edit reads what an earlier one
       // wrote, and the order of the edits is the order the sync reports the changes in.
       "includes": ["source/sync/sync.ts"],

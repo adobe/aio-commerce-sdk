@@ -37,6 +37,7 @@ export default class Upgrade extends LifecycleCommand<typeof Upgrade> {
 
   public async run() {
     const association = await this.requireAssociation(this.flags);
+    const { client } = association;
     const outcome = await this.start(association);
 
     switch (outcome.kind) {
@@ -46,13 +47,14 @@ export default class Upgrade extends LifecycleCommand<typeof Upgrade> {
         return await this.settleStart(
           association,
           "upgrade",
+          { followRun: client.followUpgradeRun, getRun: client.getUpgradeRun },
           outcome,
           this.flags,
         );
       }
 
       case "already-current": {
-        this.report(UP_TO_DATE);
+        this.output.log.info(UP_TO_DATE);
         return outcome;
       }
 

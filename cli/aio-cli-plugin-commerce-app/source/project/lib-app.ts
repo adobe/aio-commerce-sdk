@@ -15,7 +15,7 @@ import { createRequire } from "node:module";
 import { getPackageInfoSync } from "local-pkg";
 import { satisfies } from "semver";
 
-import { CommandError, errorCode } from "#base/error";
+import { CommandError } from "#base/error";
 
 import type * as LibAppConfig from "@adobe/aio-commerce-lib-app/config";
 import type {
@@ -148,7 +148,13 @@ export function loadLibApp(root: string): LibApp {
   try {
     project = libApp.requireFromLibApp(`${LIB_APP}/project`);
   } catch (error) {
-    if (errorCode(error) !== "ERR_PACKAGE_PATH_NOT_EXPORTED") {
+    if (
+      !(
+        error instanceof Error &&
+        "code" in error &&
+        error.code === "ERR_PACKAGE_PATH_NOT_EXPORTED"
+      )
+    ) {
       throw error;
     }
 

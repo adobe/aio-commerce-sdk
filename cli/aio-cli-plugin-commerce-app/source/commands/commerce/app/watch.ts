@@ -20,18 +20,16 @@ import { Args } from "@oclif/core";
 import { maxBy } from "es-toolkit";
 import * as v from "valibot";
 
-import { createTokenReader } from "#aio/auth";
-import { readWorkspace } from "#aio/config";
-import { BaseCommand } from "#base/command";
-import { findAssociation } from "#cams/association";
 import {
-  describeRun,
   describeRunEnd,
   followRun,
   readRun,
   removeAssociation,
 } from "#cams/lifecycle";
+import { LifecycleCommand } from "#cams/lifecycle-commands";
 import { createLineProgress } from "#cams/progress";
+
+import type { RunCalls } from "#cams/lifecycle";
 
 /** How long the watcher waits for a token. It has no terminal to answer a login. */
 const TOKEN_TIMEOUT_MS = 30_000;
@@ -39,7 +37,8 @@ const TOKEN_TIMEOUT_MS = 30_000;
 /** How many syncs in a row may fail before the watcher stops: an hour, for a laptop that sleeps. */
 const MAX_CONSECUTIVE_FAILURES = 1800;
 
-export default class Watch extends BaseCommand<typeof Watch> {
+export default class Watch extends LifecycleCommand<typeof Watch> {
+  public static override enableJsonFlag = false;
   public static override hidden = true;
   public static override summary =
     "Follow a lifecycle run in the background after the command that started it ends.";
@@ -59,7 +58,6 @@ export default class Watch extends BaseCommand<typeof Watch> {
   public async run() {
     const { operation } = this.args;
     const runId = this.args["run-id"];
-
     const log = (line: string) => {
       this.output.log.message.tight(`${new Date().toISOString()} ${line}`);
     };
@@ -69,28 +67,51 @@ export default class Watch extends BaseCommand<typeof Watch> {
     }
 
     log(`Following the ${operation} run ${runId}.`);
-    const association = await findAssociation(
-      readWorkspace(),
-      createTokenReader(TOKEN_TIMEOUT_MS),
-    );
+    const association = await this.findAssociation({}, TOKEN_TIMEOUT_MS);
 
     if (!association) {
       log("The workspace is not associated with a Commerce instance anymore.");
       return;
     }
 
-    this.instance = association.instance;
+    const { client } = association;
+    let calls: RunCalls;
+
+    switch (operation) {
+      case "install": {
+        calls = {
+          followRun: client.followInstallationRun,
+          getRun: client.getInstallationRun,
+        };
+
+        break;
+      }
+
+      case "uninstall": {
+        calls = {
+          followRun: client.followUninstallationRun,
+          getRun: client.getUninstallationRun,
+        };
+
+        break;
+      }
+
+      default: {
+        calls = {
+          followRun: client.followUpgradeRun,
+          getRun: client.getUpgradeRun,
+        };
+      }
+    }
 
     const { run } = await followRun({
       association,
+      follow: calls.followRun,
       maxConsecutiveFailures: MAX_CONSECUTIVE_FAILURES,
       operation,
       output: this.output,
-      progress: createLineProgress(
-        (current) => describeRun(operation, current),
-        log,
-      ),
-      run: await readRun(association, operation, runId),
+      progress: createLineProgress(operation, log),
+      run: await readRun(association, operation, calls.getRun, runId),
     });
 
     log(describeRunEnd(operation, run));

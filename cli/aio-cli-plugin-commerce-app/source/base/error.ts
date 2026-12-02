@@ -85,8 +85,3 @@ export class CommandError extends Error {
     this.exitCode = exitCode;
   }
 }
-
-/** The `code` of an error that Node.js or a library threw, such as `ENOENT`. */
-export function errorCode(error: unknown) {
-  return error instanceof Error && "code" in error ? error.code : undefined;
-}

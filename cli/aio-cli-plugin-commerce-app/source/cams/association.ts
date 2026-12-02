@@ -15,9 +15,8 @@ import {
   createCamsWorkspaceApiClient,
 } from "@aio-commerce-sdk/cams-client";
 
-import { createTokenReader } from "#aio/auth";
 import { readCamsBaseUrl, readWorkspace } from "#aio/config";
-import { instanceMismatch } from "#aio/instance";
+import { assertSameInstance } from "#aio/instance";
 import { CommandError } from "#base/error";
 
 import type {
@@ -50,7 +49,7 @@ export type Association = {
 export function createInstanceClient(
   workspace: Workspace,
   commerceInstance: CommerceInstance,
-  getToken = createTokenReader(),
+  getToken: () => Promise<string>,
 ) {
   return createCamsInstanceApiClient({
     auth: { getToken, orgId: workspace.orgId },
@@ -59,17 +58,20 @@ export function createInstanceClient(
 }
 
 /**
- * Reads the association of the workspace from CAMS.
+ * Reads the association of the selected workspace from CAMS, and checks that `--instance`, when
+ * given, names its instance.
  *
- * @param workspace - The workspace to read the association of.
+ * @param flags - The command's flags, with `--instance` when given.
  * @param getToken - Reads the user's access token.
  * @returns The association, or `null` when the workspace is not associated.
- * @throws A {@link CommandError} If the association names no Commerce instance.
+ * @throws A {@link CommandError} If the association names no Commerce instance, or `--instance`
+ * names another one.
  */
-export async function findAssociation(
-  workspace: Workspace,
-  getToken = createTokenReader(),
+export async function readAssociation(
+  flags: { instance?: URL },
+  getToken: () => Promise<string>,
 ) {
+  const workspace = readWorkspace();
   const workspaceClient = createCamsWorkspaceApiClient({
     auth: { getToken, orgId: workspace.orgId },
     config: { baseUrl: readCamsBaseUrl() },
@@ -94,51 +96,11 @@ export async function findAssociation(
   }
 
   const instance = { baseUrl: commerceBaseUrl, env: commerceEnv };
+  assertSameInstance(instance, flags.instance);
   return {
     client: createInstanceClient(workspace, instance, getToken),
     extensionId: extension.id,
     instance,
     orgId: workspace.orgId,
   };
-}
-
-/**
- * Reads the association of the selected workspace, which a command acts on, and checks that
- * `--instance`, when given, names its instance.
- *
- * @param flags - The command's flags, with `--instance` when given.
- * @returns The association, or `null` when the workspace is not associated.
- * @throws A {@link CommandError} If `--instance` names another instance.
- */
-export async function resolveAssociation(flags: { instance?: URL }) {
-  const association = await findAssociation(readWorkspace());
-  const mismatch =
-    association && instanceMismatch(association.instance, flags.instance);
-
-  if (mismatch) {
-    throw mismatch;
-  }
-
-  return association;
-}
-
-/**
- * Reads the association of the selected workspace, as {@link resolveAssociation} does, for a
- * command that needs one.
- *
- * @param flags - The command's flags, with `--instance` when given.
- * @throws A {@link CommandError} If the workspace is not associated.
- */
-export async function requireAssociation(flags: { instance?: URL }) {
-  const association = await resolveAssociation(flags);
-
-  if (!association) {
-    throw new CommandError({
-      code: "not-associated",
-      hint: ASSOCIATE_HINT,
-      message: NOT_ASSOCIATED_MESSAGE,
-    });
-  }
-
-  return association;
 }

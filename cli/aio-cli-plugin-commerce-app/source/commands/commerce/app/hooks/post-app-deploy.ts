@@ -12,12 +12,9 @@
 
 import { getAioCliEnv } from "@aio-commerce-sdk/scripting-utils/aio/context";
 
-import { readWorkspace } from "#aio/config";
-import { BaseCommand } from "#base/command";
 import { hookExtensionFlag } from "#base/flags";
-import { findAssociation, NOT_ASSOCIATED_MESSAGE } from "#cams/association";
+import { NOT_ASSOCIATED_MESSAGE } from "#cams/association";
 import {
-  describeRun,
   describeRunEnd,
   describeRunInProgress,
   followRun,
@@ -27,6 +24,7 @@ import {
   UP_TO_DATE,
   UPGRADE_CONFLICT,
 } from "#cams/lifecycle";
+import { LifecycleCommand } from "#cams/lifecycle-commands";
 import { createLineProgress } from "#cams/progress";
 import { value } from "#output/style";
 import { readAppConfig } from "#project/app-config-file";
@@ -36,7 +34,10 @@ import type { Association } from "#cams/association";
 
 const SKIP_VARIABLE = "AIO_COMMERCE_APP_SKIP_POST_DEPLOY_HOOK";
 
-export default class PostAppDeploy extends BaseCommand<typeof PostAppDeploy> {
+export default class PostAppDeploy extends LifecycleCommand<
+  typeof PostAppDeploy
+> {
+  public static override enableJsonFlag = false;
   public static override hidden = true;
   public static override summary =
     "Upgrade the app after App Builder deploys it. The post-app-deploy hook runs it.";
@@ -60,14 +61,12 @@ export default class PostAppDeploy extends BaseCommand<typeof PostAppDeploy> {
     const config = await readAppConfig(this.projectRoot);
 
     log.step("Checking the status of the app...");
-    const association = await findAssociation(readWorkspace());
+    const association = await this.findAssociation({});
 
     if (!association) {
       log.info(NOT_ASSOCIATED_MESSAGE);
       return;
     }
-
-    this.instance = association.instance;
 
     log.step.tight("Checking if the app needs an upgrade...");
     const plan = await this.planUpgrade(association);
@@ -153,22 +152,16 @@ export default class PostAppDeploy extends BaseCommand<typeof PostAppDeploy> {
     }
 
     log.info(`App upgrade started (run ${value(started.run.id)}).`);
-    const watcherLog = startWatcher("upgrade", started.run);
-
-    if (watcherLog) {
-      this.logger.debug(`The watcher logs to ${watcherLog}`);
-    }
+    startWatcher("upgrade", started.run, this.logger);
 
     const { run } = await followRun({
       association,
+      follow: client.followUpgradeRun,
       operation: "upgrade",
       output: this.output,
-      progress: createLineProgress(
-        (current) => describeRun("upgrade", current),
-        (line) => {
-          log.step.tight(line);
-        },
-      ),
+      progress: createLineProgress("upgrade", (line) => {
+        log.step.tight(line);
+      }),
       run: started.run,
     });
 

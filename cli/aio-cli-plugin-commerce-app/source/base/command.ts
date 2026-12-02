@@ -20,7 +20,7 @@ import { Logger } from "tslog";
 
 import { LOGIN_HINT } from "#aio/auth";
 import { CommandError, ExitCode } from "#base/error";
-import { createLog } from "#output/log";
+import { createLog, silentLog } from "#output/log";
 import { ENCRYPTION_KEY_ENV_VAR } from "#project/encryption-key";
 import { enterProject } from "#project/root";
 
@@ -159,15 +159,13 @@ export abstract class BaseCommand<T extends typeof Command> extends Command {
   /** Whether the command runs in an app project, whose root becomes the working directory. */
   protected readonly requiresProject: boolean = true;
 
-  /**
-   * The root of the app project the command runs in, which is also the working directory. Unset
-   * when the command doesn't require a project.
-   */
+  /** The root of the app project the command runs in, which is also the working directory. */
   protected projectRoot!: string;
 
   /**
-   * The Commerce instance the command acts on, once the command knows it. A CAMS error about access
-   * to the instance tells what its deployment type needs.
+   * The Commerce instance the command acts on, set where the command reads its association or
+   * selects an instance. A CAMS error about access to the instance tells what its deployment type
+   * needs.
    */
   protected instance?: CommerceInstance;
 
@@ -180,7 +178,7 @@ export abstract class BaseCommand<T extends typeof Command> extends Command {
 
     this.output = {
       ...streams,
-      log: createLog(streams.stdout),
+      log: this.jsonEnabled() ? silentLog : createLog(streams.stdout),
       stderrLog: createLog(streams.stderr),
     };
   }
@@ -229,16 +227,24 @@ export abstract class BaseCommand<T extends typeof Command> extends Command {
 
     this.logger.debug(error);
 
-    const commandError = toCommandError(error, this.instance?.env);
+    const { code, exitCode, hint, message } = toCommandError(
+      error,
+      this.instance?.env,
+    );
 
     if (this.jsonEnabled()) {
-      this.logJson(this.toErrorJson(commandError));
+      this.logJson({
+        error: {
+          code,
+          message: stripVTControlCharacters(message),
+          ...(hint && { hint: stripVTControlCharacters(hint) }),
+        },
+      });
     } else {
-      const lines = [commandError.message, commandError.hint].filter(Boolean);
-      this.output.stderrLog.error(lines.join("\n"));
+      this.output.stderrLog.error([message, hint].filter(Boolean).join("\n"));
     }
 
-    return this.exit(commandError.exitCode);
+    return this.exit(exitCode);
   }
 
   /** Prints the `--json` document on the command's stdout, as oclif does on the process's. */
@@ -246,27 +252,5 @@ export abstract class BaseCommand<T extends typeof Command> extends Command {
     this.output.stdout.write(
       `${ux.colorizeJson(json, { pretty: true, theme: this.config.theme?.json })}\n`,
     );
-  }
-
-  /** Prints a line for people with `print`, one of `this.output.log`'s methods, unless `--json` is on. */
-  protected report(
-    message: string,
-    print: (message: string) => void = this.output.log.info,
-  ) {
-    if (!this.jsonEnabled()) {
-      print(message);
-    }
-  }
-
-  // biome-ignore lint/style/useThisInClassMethods: overrides oclif's instance method.
-  protected override toErrorJson(error: unknown) {
-    const { code, message, hint } = toCommandError(error);
-    return {
-      error: {
-        code,
-        message: stripVTControlCharacters(message),
-        ...(hint && { hint: stripVTControlCharacters(hint) }),
-      },
-    };
   }
 }

@@ -39,6 +39,7 @@ export default class Install extends LifecycleCommand<typeof Install> {
 
   public async run() {
     const association = await this.requireAssociation(this.flags);
+    const { client } = association;
     const outcome = await this.start(association);
 
     switch (outcome.kind) {
@@ -47,27 +48,27 @@ export default class Install extends LifecycleCommand<typeof Install> {
         return await this.settleStart(
           association,
           "install",
+          {
+            followRun: client.followInstallationRun,
+            getRun: client.getInstallationRun,
+          },
           outcome,
           this.flags,
         );
       }
 
       case "installed": {
-        this.report(
-          "Installed the app. It had nothing to run.",
-          this.output.log.success,
-        );
-
+        this.output.log.success("Installed the app. It had nothing to run.");
         return outcome;
       }
 
       case "already-current": {
-        this.report(ALREADY_INSTALLED);
+        this.output.log.info(ALREADY_INSTALLED);
         return outcome;
       }
 
       case "not-installable": {
-        return await this.reportInstalled(association, outcome);
+        return await this.requireInstalled(association, outcome);
       }
 
       default: {

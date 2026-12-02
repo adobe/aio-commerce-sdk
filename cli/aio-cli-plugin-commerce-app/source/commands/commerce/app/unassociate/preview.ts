@@ -10,6 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
+import { NOT_ASSOCIATED_MESSAGE } from "#cams/association";
 import { PreviewCommand } from "#cams/lifecycle-commands";
 
 export default class UnassociatePreview extends PreviewCommand {
@@ -19,5 +20,19 @@ export default class UnassociatePreview extends PreviewCommand {
   public static override description =
     "Asks the app for an uninstallation plan without starting it. `aio commerce app unassociate` runs that plan and then removes the association. Exits with 0 when the workspace is not associated.";
 
-  protected readonly operation = "uninstall";
+  public async run() {
+    const association = await this.findAssociation(this.flags);
+
+    if (!association) {
+      this.output.log.info(NOT_ASSOCIATED_MESSAGE);
+      return { kind: "already-unassociated" as const };
+    }
+
+    const { client, extensionId } = association;
+    return await this.reportPreview(
+      association,
+      "uninstall",
+      await client.previewUninstallation({ extensionId }),
+    );
+  }
 }

@@ -14,7 +14,7 @@ import { stringifyError } from "@adobe/aio-commerce-lib-core/error";
 import aioIms from "@adobe/aio-lib-ims";
 import { TimeoutError, withTimeout } from "es-toolkit";
 
-import { CommandError, errorCode } from "#base/error";
+import { CommandError } from "#base/error";
 
 const CLI_CONTEXT = "cli";
 
@@ -51,6 +51,8 @@ async function resolveContextName() {
  * @param timeoutMs - How long a token read may take, for a process that can't answer a login.
  */
 export function createTokenReader(timeoutMs?: number) {
+  // Resolving the context writes aio's config (`setCli`), so a reader does it once, not on every
+  // request of a followed run.
   let contextName: Promise<string> | undefined;
   return async () => {
     contextName ??= resolveContextName();
@@ -61,7 +63,11 @@ export function createTokenReader(timeoutMs?: number) {
         ? await aioIms.getToken(name, {})
         : await withTimeout(() => aioIms.getToken(name, {}), timeoutMs);
     } catch (error) {
-      if (errorCode(error) === CI_LOGIN_ERROR) {
+      if (
+        error instanceof Error &&
+        "code" in error &&
+        error.code === CI_LOGIN_ERROR
+      ) {
         throw new CommandError(
           {
             code: "not-logged-in",

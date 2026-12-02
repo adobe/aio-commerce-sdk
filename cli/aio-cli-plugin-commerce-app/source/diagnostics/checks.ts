@@ -18,12 +18,12 @@ import { parse as parseYaml } from "yaml";
 
 import { createTokenReader } from "#aio/auth";
 import { readWorkspace } from "#aio/config";
-import { instanceMismatch } from "#aio/instance";
+import { assertSameInstance } from "#aio/instance";
 import { toCommandError } from "#base/command";
 import {
   ASSOCIATE_HINT,
-  findAssociation,
   NOT_ASSOCIATED_MESSAGE,
+  readAssociation,
 } from "#cams/association";
 import { INSTALL_HINT } from "#cams/lifecycle";
 import { formatTree } from "#output/style";
@@ -507,17 +507,10 @@ function lifecycleCheck({ currentStatus, currentVersion }: Extension) {
 }
 
 function associationCheck(association: Association, instance?: URL) {
-  const mismatch = instanceMismatch(association.instance, instance);
-
-  if (mismatch) {
-    return {
-      fixable: false,
-      message: mismatch.message,
-      name: "association",
-      remediation: mismatch.hint,
-      scope: "live",
-      status: "fail",
-    } satisfies Check;
+  try {
+    assertSameInstance(association.instance, instance);
+  } catch (error) {
+    return failedCheck("live", "association", error);
   }
 
   const { baseUrl, env } = association.instance;
@@ -584,7 +577,7 @@ export async function liveChecks(instance?: URL) {
 
   let association: Association | null;
   try {
-    association = await findAssociation(workspace, getToken);
+    association = await readAssociation({}, getToken);
   } catch (error) {
     return {
       cams: { error, kind: "unreadable" },

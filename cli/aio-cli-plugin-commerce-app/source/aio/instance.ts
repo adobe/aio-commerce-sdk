@@ -14,10 +14,9 @@ import {
   COMMERCE_ENVS,
   CommerceEnvSchema,
 } from "@adobe/aio-commerce-lib-core/commerce";
-import { stringifyError } from "@adobe/aio-commerce-lib-core/error";
+import { CommerceSdkValidationError } from "@adobe/aio-commerce-lib-core/error";
 // @ts-expect-error - The library doesn't export types.
 import aioConfig from "@adobe/aio-lib-core-config";
-import { parseOrThrow } from "@aio-commerce-sdk/common-utils/valibot";
 import { Flags } from "@oclif/core";
 import * as v from "valibot";
 
@@ -26,20 +25,18 @@ import { CommandError, ExitCode } from "#base/error";
 import type { CommerceEnv } from "@adobe/aio-commerce-lib-core/commerce";
 import type { CommerceInstance } from "@aio-commerce-sdk/cams-client";
 
-/** `--instance` of the commands that act on the instance the workspace is associated with. */
 export const associatedInstanceFlag = Flags.url({
   description:
     "Base URL of the Commerce instance. It must be the instance the workspace is associated with.",
   helpValue: "<base-url>",
 });
 
-/** `--instance` and `--instance-env` of the commands that choose an instance for a new association. */
 export const instanceFlags = {
-  instance: {
-    ...associatedInstanceFlag,
+  instance: Flags.url({
     dependsOn: ["instance-env"],
     description: "Base URL of the Commerce instance.",
-  },
+    helpValue: "<base-url>",
+  }),
   "instance-env": Flags.option({
     dependsOn: ["instance"],
     description: "Deployment type of the instance that --instance names.",
@@ -47,21 +44,23 @@ export const instanceFlags = {
   })(),
 };
 
+const DefaultInstanceSchema = v.object({
+  env: CommerceEnvSchema,
+  url: v.pipe(v.string(), v.url()),
+});
+
 const TRAILING_SLASHES = /\/+$/u;
 
-/** Normalizes a base URL as the URL standard does, without a trailing slash. */
+/** A base URL as the URL standard writes it, without a trailing slash, so one instance has one string. */
 function normalizeBaseUrl(url: string) {
-  return (URL.canParse(url) ? new URL(url).href : url).replace(
-    TRAILING_SLASHES,
-    "",
-  );
+  return new URL(url).href.replace(TRAILING_SLASHES, "");
 }
 
 /**
  * Reads the global default instance from aio's config.
  *
  * @returns The instance, or `undefined` when no default is set.
- * @throws A {@link CommandError} If the default has a URL but no valid deployment type.
+ * @throws A {@link CommandError} If the default has no valid URL or deployment type.
  */
 function readDefaultInstance(): CommerceInstance | undefined {
   const keys = { env: "commerce.instance.env", url: "commerce.instance.url" };
@@ -72,24 +71,26 @@ function readDefaultInstance(): CommerceInstance | undefined {
     return;
   }
 
-  try {
-    const instance = parseOrThrow(
-      v.object({ env: CommerceEnvSchema, url: v.string() }),
-      { env: aioConfig.get(keys.env), url },
-      `The default instance in aio's config (${keys.url} and ${keys.env}) is invalid.`,
-    );
+  const instance = v.safeParse(DefaultInstanceSchema, {
+    env: aioConfig.get(keys.env),
+    url,
+  });
 
-    return { baseUrl: instance.url, env: instance.env };
-  } catch (error) {
-    throw new CommandError(
-      {
-        code: "invalid-instance-default",
-        hint: "Run `aio commerce instance use` to select the instance again.",
-        message: stringifyError(error),
-      },
-      { cause: error },
-    );
+  if (!instance.success) {
+    throw new CommandError({
+      code: "invalid-instance-default",
+      hint: "Run `aio commerce instance use` to select the instance again.",
+      message: new CommerceSdkValidationError(
+        `The default instance in aio's config (${keys.url} and ${keys.env}) is invalid.`,
+        { issues: instance.issues },
+      ).display(),
+    });
   }
+
+  return {
+    baseUrl: normalizeBaseUrl(instance.output.url),
+    env: instance.output.env,
+  };
 }
 
 /**
@@ -122,24 +123,28 @@ export function selectInstance(flags: {
 }
 
 /**
- * Compares `--instance` with the instance the workspace is associated with, ignoring a trailing
- * slash and the case of the host.
+ * Checks that `--instance`, when given, names the instance the workspace is associated with,
+ * ignoring a trailing slash and the case of the host.
  *
- * @returns The `instance-mismatch` error when the flag names another instance, else `undefined`.
+ * @param associated - The associated instance, with its URL as CAMS sent it.
+ * @param flag - `--instance`, when given.
+ * @throws A {@link CommandError} If the flag names another instance.
  */
-export function instanceMismatch(
+export function assertSameInstance(
   associated: CommerceInstance,
   flag: URL | undefined,
 ) {
   const flagUrl = flag && normalizeBaseUrl(flag.href);
+  // CAMS's URL is not validated; one that doesn't parse names another instance.
+  const associatedUrl = URL.canParse(associated.baseUrl)
+    ? normalizeBaseUrl(associated.baseUrl)
+    : associated.baseUrl;
 
-  if (!flagUrl || flagUrl === normalizeBaseUrl(associated.baseUrl)) {
-    return;
+  if (flagUrl && flagUrl !== associatedUrl) {
+    throw new CommandError({
+      code: "instance-mismatch",
+      hint: "Leave out --instance to use the associated instance. To move the app, run `aio commerce app unassociate`, then `aio commerce app associate --instance <base-url>`.",
+      message: `The workspace is associated with ${associated.baseUrl}, not ${flagUrl}.`,
+    });
   }
-
-  return new CommandError({
-    code: "instance-mismatch",
-    hint: "Leave out --instance to use the associated instance. To move the app, run `aio commerce app unassociate`, then `aio commerce app associate --instance <base-url>`.",
-    message: `The workspace is associated with ${associated.baseUrl}, not ${flagUrl}.`,
-  });
 }

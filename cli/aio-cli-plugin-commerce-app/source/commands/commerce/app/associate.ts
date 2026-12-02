@@ -10,6 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
+import { createTokenReader } from "#aio/auth";
 import { readWorkspace } from "#aio/config";
 import { instanceFlags, selectInstance } from "#aio/instance";
 import { BaseCommand } from "#base/command";
@@ -21,7 +22,7 @@ import { value } from "#output/style";
 import type { CommerceInstance } from "@aio-commerce-sdk/cams-client";
 
 /** The error of an association that CAMS refused, which the preview and the creation both report. */
-function refusedError(code: string, message: string | undefined) {
+function associationRefusedError(code: string, message: string | undefined) {
   if (code === "workspace-already-associated") {
     return new CommandError({
       code,
@@ -55,7 +56,11 @@ export default class Associate extends BaseCommand<typeof Associate> {
   public async run() {
     const workspace = readWorkspace();
     const instance = selectInstance(this.flags);
-    const client = createInstanceClient(workspace, instance);
+    const client = createInstanceClient(
+      workspace,
+      instance,
+      createTokenReader(),
+    );
     this.instance = instance;
 
     const params = {
@@ -74,22 +79,21 @@ export default class Associate extends BaseCommand<typeof Associate> {
         return this.reportAlreadyAssociated(preview.existingAssociationId);
       }
 
-      throw refusedError(preview.reasonCode, preview.message);
+      throw associationRefusedError(preview.reasonCode, preview.message);
     }
 
     const outcome = await client.createAssociation(params);
 
     if (outcome.kind === "workspace-already-associated") {
-      throw refusedError(outcome.kind, outcome.message);
+      throw associationRefusedError(outcome.kind, outcome.message);
     }
 
     if (outcome.kind === "duplicate-association") {
       return this.reportAlreadyAssociated(outcome.existingId);
     }
 
-    this.report(
+    this.output.log.success(
       `Associated the workspace with ${instance.baseUrl}. The association is ${value(outcome.association.id)}.`,
-      this.output.log.success,
     );
 
     return outcome;
@@ -97,7 +101,7 @@ export default class Associate extends BaseCommand<typeof Associate> {
 
   /** Prints what the association would change and returns the `--json` document of a dry-run. */
   private reportDryRun(orgId: string, instance: CommerceInstance) {
-    this.report(
+    this.output.log.info(
       `Org ${value(orgId)}\nInstance ${instance.baseUrl} (${instance.env})\nWould associate the workspace with this instance.`,
     );
 
@@ -112,7 +116,9 @@ export default class Associate extends BaseCommand<typeof Associate> {
   }
 
   private reportAlreadyAssociated(associationId: string | undefined) {
-    this.report("The workspace is already associated with this instance.");
+    this.output.log.info(
+      "The workspace is already associated with this instance.",
+    );
     return { associationId, kind: "already-associated" as const };
   }
 }

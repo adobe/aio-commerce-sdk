@@ -13,46 +13,46 @@
 import { isRunFinished } from "@aio-commerce-sdk/cams-client";
 import { Args, Flags } from "@oclif/core";
 
+import { createTokenReader } from "#aio/auth";
 import { associatedInstanceFlag } from "#aio/instance";
 import { BaseCommand } from "#base/command";
 import { CommandError, ExitCode } from "#base/error";
 import {
+  ASSOCIATE_HINT,
   NOT_ASSOCIATED_MESSAGE,
-  requireAssociation,
-  resolveAssociation,
+  readAssociation,
 } from "#cams/association";
 import {
   ALREADY_INSTALLED,
   adoptRunInProgress,
-  createProgress,
-  DOCTOR_HINT,
   describeRun,
   describeRunEnd,
   describeRunInProgress,
   followRun,
   OPERATIONS,
-  operationCalls,
   readRun,
   refusalError,
   runFailedError,
   startWatcher,
   UP_TO_DATE,
 } from "#cams/lifecycle";
+import { createProgress } from "#cams/progress";
 import { value } from "#output/style";
 
 import type {
   ExtensionStatus,
   InProgressRefusal,
+  InstallationPreviewOutcome,
   NotInstallableRefusal,
   PlanPreview,
   RunStatus,
+  UninstallationPreviewOutcome,
   UpgradeConflictRefusal,
+  UpgradePreviewOutcome,
 } from "@aio-commerce-sdk/cams-client";
 import type { Command } from "@oclif/core";
 import type { Association } from "#cams/association";
-import type { Operation } from "#cams/lifecycle";
-
-const DEFAULT_TIMEOUT = "5m";
+import type { Operation, RunCalls } from "#cams/lifecycle";
 
 const DURATION = /^(?<amount>\d+)(?<unit>[smh])$/u;
 
@@ -81,14 +81,13 @@ function parseDuration(input: string) {
   return amount * unitMs;
 }
 
-/** `--follow` and `--timeout` of the commands that start or read a run. */
 export const followFlags = {
   follow: Flags.boolean({
     description: "Follow the run until it succeeds or fails.",
   }),
   timeout: Flags.custom<number>({
-    default: parseDuration(DEFAULT_TIMEOUT),
-    defaultHelp: async () => DEFAULT_TIMEOUT,
+    default: 300_000,
+    defaultHelp: async () => "5m",
     description:
       "How long to follow the run before exiting with 4, such as 90s, 20m or 1h. The run keeps going.",
     helpValue: "<duration>",
@@ -96,10 +95,10 @@ export const followFlags = {
   })(),
 };
 
+const SENTENCE_END = /[.!?]$/u;
+
 /** `--follow` and `--timeout`, as a command parsed them. */
 type FollowOptions = { follow: boolean; timeout: number };
-
-const SENTENCE_END = /[.!?]$/u;
 
 /** The statuses of an extension whose app is installed. */
 const INSTALLED_STATUSES = new Set<ExtensionStatus>([
@@ -109,7 +108,7 @@ const INSTALLED_STATUSES = new Set<ExtensionStatus>([
   "UPGRADING",
 ]);
 
-/** Base of the commands that start or read lifecycle runs, which all print their result with `--json`. */
+/** Base of the commands that start, read or follow lifecycle runs. */
 export abstract class LifecycleCommand<
   T extends typeof Command,
 > extends BaseCommand<T> {
@@ -118,52 +117,58 @@ export abstract class LifecycleCommand<
   public static override enableJsonFlag = true;
 
   /**
-   * Reads the association the command acts on, for an operation that needs one.
+   * Reads the association the command acts on, and keeps its instance for the hint of a CAMS
+   * error about access to it.
    *
    * @param flags - The command's flags, with `--instance` when given.
-   * @throws A {@link CommandError} If there is none, or `--instance` names another instance.
+   * @param tokenTimeoutMs - How long reading the access token may take, for a process that can't
+   * answer a login.
+   * @returns The association, or `null` when the workspace is not associated.
+   * @throws A {@link CommandError} If the association names no instance, or `--instance` names
+   * another one.
+   */
+  protected async findAssociation(
+    flags: { instance?: URL },
+    tokenTimeoutMs?: number,
+  ) {
+    const association = await readAssociation(
+      flags,
+      createTokenReader(tokenTimeoutMs),
+    );
+
+    this.instance = association?.instance;
+    return association;
+  }
+
+  /**
+   * Reads the association the command acts on, as {@link findAssociation} does, for a command that
+   * needs one.
+   *
+   * @param flags - The command's flags, with `--instance` when given.
+   * @throws A {@link CommandError} If the workspace is not associated, the association names no
+   * instance, or `--instance` names another one.
    */
   protected async requireAssociation(flags: { instance?: URL }) {
-    const association = await requireAssociation(flags);
-    this.instance = association.instance;
-    return association;
-  }
+    const association = await this.findAssociation(flags);
 
-  /**
-   * Reads the association the command acts on. Without one, an uninstallation has nothing left to
-   * do, so for `uninstall` it prints that and returns `null`.
-   *
-   * @param operation - The operation the command runs or shows.
-   * @param flags - The command's flags, with `--instance` when given.
-   * @throws A {@link CommandError} If another operation finds no association, or `--instance`
-   * names another instance.
-   */
-  protected async readAssociation(
-    operation: Operation,
-    flags: { instance?: URL },
-  ) {
-    if (operation !== "uninstall") {
-      return await this.requireAssociation(flags);
-    }
-
-    const association = await resolveAssociation(flags);
-
-    if (association) {
-      this.instance = association.instance;
-    } else {
-      this.report(NOT_ASSOCIATED_MESSAGE);
+    if (!association) {
+      throw new CommandError({
+        code: "not-associated",
+        hint: ASSOCIATE_HINT,
+        message: NOT_ASSOCIATED_MESSAGE,
+      });
     }
 
     return association;
   }
 
   /**
-   * Ends the command with exit code 4 because the operation did not finish in time. It prints the
-   * latest state, which is the `result` under `--json`, and what to run to continue.
+   * Ends the command with exit code 4 because the run did not end in time. It prints the run's
+   * latest state, which is its status and the run under `--json`, and what to run to continue.
    */
-  protected exitNotReady(result: object, message: string, hint: string): never {
+  protected exitNotReady(run: RunStatus, message: string, hint: string): never {
     if (this.jsonEnabled()) {
-      this.logJson(result);
+      this.logJson({ kind: run.status, run });
     } else {
       this.output.stderrLog.warn(`${message}\n${hint}`);
     }
@@ -176,6 +181,7 @@ export abstract class LifecycleCommand<
    *
    * @param association - The association whose app runs the operation.
    * @param operation - The operation of the run.
+   * @param follow - The client's call that follows a run of the operation.
    * @param run - The run to follow.
    * @param timeoutMs - How long to follow it.
    * @returns The run that succeeded, or the latest state with `timedOut` when the timeout passed
@@ -185,11 +191,13 @@ export abstract class LifecycleCommand<
   protected async followWithProgress(
     association: Association,
     operation: Operation,
+    follow: RunCalls["followRun"],
     run: RunStatus,
     timeoutMs: number,
   ) {
     return await followRun({
       association,
+      follow,
       operation,
       output: this.output,
       progress: this.jsonEnabled()
@@ -210,25 +218,28 @@ export abstract class LifecycleCommand<
   protected async settleRun(
     association: Association,
     operation: Operation,
+    follow: RunCalls["followRun"],
     run: RunStatus,
-    { follow, timeout }: FollowOptions,
+    flags: FollowOptions,
   ) {
     const { command } = OPERATIONS[operation];
+    const { log } = this.output;
     let settled = run;
 
-    if (follow) {
+    if (flags.follow) {
       const followed = await this.followWithProgress(
         association,
         operation,
+        follow,
         run,
-        timeout,
+        flags.timeout,
       );
 
       settled = followed.run;
 
       if (followed.timedOut) {
         this.exitNotReady(
-          { kind: settled.status, run: settled },
+          settled,
           `${describeRun(operation, settled)} The timeout passed before it ended.`,
           `Run \`${command} status ${settled.id} --follow\` to keep following it.`,
         );
@@ -240,9 +251,9 @@ export abstract class LifecycleCommand<
     }
 
     if (settled.status === "succeeded") {
-      this.report(describeRunEnd(operation, settled), this.output.log.success);
+      log.success(describeRunEnd(operation, settled));
     } else {
-      this.report(
+      log.info(
         `${describeRun(operation, settled)}\nFollow it with \`${command} status ${settled.id} --follow\`.`,
       );
     }
@@ -257,6 +268,7 @@ export abstract class LifecycleCommand<
    *
    * @param association - The association whose app runs the operation.
    * @param operation - The operation that started.
+   * @param calls - The client's calls that read and follow a run of the operation.
    * @param outcome - The start's outcome: the started run, or the refusal for a run in progress.
    * @param flags - `--follow` and `--timeout`.
    * @throws A {@link CommandError} If the run failed, or no run of the operation is in progress.
@@ -264,6 +276,7 @@ export abstract class LifecycleCommand<
   protected async settleStart(
     association: Association,
     operation: Operation,
+    calls: RunCalls,
     outcome:
       | { kind: "started"; run: RunStatus }
       | InProgressRefusal
@@ -273,24 +286,30 @@ export abstract class LifecycleCommand<
     const started =
       outcome.kind === "started"
         ? outcome.run
-        : await adoptRunInProgress(association, operation, outcome);
+        : await adoptRunInProgress(
+            association,
+            operation,
+            calls.getRun,
+            outcome,
+          );
 
-    const watcherLog = startWatcher(operation, started);
-
-    if (watcherLog) {
-      this.logger.debug(`The watcher logs to ${watcherLog}`);
-    }
+    const watcherLog = startWatcher(operation, started, this.logger);
 
     if (!(flags.follow || isRunFinished(started))) {
-      this.report(
+      this.output.log.info.tight(
         watcherLog
           ? `A background process follows the run. Its log is ${watcherLog}.`
           : "Nothing follows the run in the background. Add --follow to wait for it.",
-        this.output.log.info.tight,
       );
     }
 
-    const run = await this.settleRun(association, operation, started, flags);
+    const run = await this.settleRun(
+      association,
+      operation,
+      calls.followRun,
+      started,
+      flags,
+    );
 
     if (flags.follow) {
       return { kind: run.status, run, watcherLog };
@@ -303,12 +322,8 @@ export abstract class LifecycleCommand<
     };
   }
 
-  /** Prints a plan for review, unless `--json` is on. */
+  /** Prints a plan for review. */
   protected reportPlan({ plan }: PlanPreview) {
-    if (this.jsonEnabled()) {
-      return;
-    }
-
     const versions = [plan.sourceVersion, plan.targetVersion]
       .filter((version) => version !== null)
       .map(value);
@@ -327,13 +342,14 @@ export abstract class LifecycleCommand<
   }
 
   /**
-   * Prints that the app is installed after CAMS refused an installation with `not-installable`,
-   * which it answers both for an installed app and for an app in a state that allows no
-   * installation, such as a failed upgrade or a removed association.
+   * Tells an installed app from one in a state that allows no installation, such as a failed
+   * upgrade or a removed association, after CAMS refused an installation with `not-installable`,
+   * which it answers for both.
    *
+   * @returns The `already-installed` result, with the app's status.
    * @throws A {@link CommandError} If the app is not installed.
    */
-  protected async reportInstalled(
+  protected async requireInstalled(
     association: Association,
     refusal: NotInstallableRefusal,
   ) {
@@ -343,16 +359,17 @@ export abstract class LifecycleCommand<
 
     if (!(currentStatus && INSTALLED_STATUSES.has(currentStatus))) {
       const message = refusal.message || "The app can't be installed.";
+      // CAMS's message may lack the period before the sentence that follows it.
       const sentence = SENTENCE_END.test(message) ? message : `${message}.`;
 
       throw new CommandError({
         code: refusal.kind,
-        hint: DOCTOR_HINT,
+        hint: "Run `aio commerce app doctor` to see what the app needs.",
         message: `${sentence} Its status is ${currentStatus ?? "unknown"}.`,
       });
     }
 
-    this.report(ALREADY_INSTALLED);
+    this.output.log.info(ALREADY_INSTALLED);
     return { kind: "already-installed" as const, status: currentStatus };
   }
 }
@@ -370,20 +387,26 @@ export abstract class RunStatusCommand extends LifecycleCommand<
     instance: associatedInstanceFlag,
   };
 
-  protected abstract readonly operation: Operation;
-
-  public async run() {
-    const { operation } = this;
-    const association = await this.readAssociation(operation, this.flags);
-
-    if (!association) {
-      return { kind: "already-unassociated" as const };
-    }
-
+  /**
+   * Prints RUN-ID, else the newest run of the operation, and with `--follow` first follows it until
+   * it ends.
+   *
+   * @param association - The association whose app runs the operation.
+   * @param operation - The operation of the run.
+   * @param calls - The client's calls that read and follow a run of the operation.
+   * @returns The run's status as `kind`, and the run.
+   * @throws A {@link CommandError} If there is no such run, or it failed.
+   */
+  protected async showRun(
+    association: Association,
+    operation: Operation,
+    calls: RunCalls,
+  ) {
     const run = await this.settleRun(
       association,
       operation,
-      await readRun(association, operation, this.args["run-id"]),
+      calls.followRun,
+      await readRun(association, operation, calls.getRun, this.args["run-id"]),
       this.flags,
     );
 
@@ -397,21 +420,25 @@ export abstract class PreviewCommand extends LifecycleCommand<
 > {
   public static override flags = { instance: associatedInstanceFlag };
 
-  protected abstract readonly operation: Operation;
-
-  public async run() {
-    const { operation } = this;
+  /**
+   * Prints what the app answered to a preview of the operation, and returns it as the command's
+   * result.
+   *
+   * @param association - The association whose app previewed the operation.
+   * @param operation - The operation previewed.
+   * @param outcome - The answer of the client's preview call for the operation.
+   * @throws A {@link CommandError} If CAMS refused the preview.
+   */
+  protected async reportPreview(
+    association: Association,
+    operation: Operation,
+    outcome:
+      | InstallationPreviewOutcome
+      | UninstallationPreviewOutcome
+      | UpgradePreviewOutcome,
+  ) {
     const { command, noun } = OPERATIONS[operation];
-    const association = await this.readAssociation(operation, this.flags);
-
-    if (!association) {
-      return { kind: "already-unassociated" as const };
-    }
-
-    const { client, extensionId } = association;
-    const outcome = await operationCalls(client, operation).preview({
-      extensionId,
-    });
+    const { log } = this.output;
 
     switch (outcome.kind) {
       case "planned": {
@@ -421,7 +448,7 @@ export abstract class PreviewCommand extends LifecycleCommand<
 
       case "validated":
       case "no-plan": {
-        this.report(
+        log.info(
           `The app has no ${noun} plan. \`${command}\` starts the ${noun} without one.`,
         );
 
@@ -429,16 +456,16 @@ export abstract class PreviewCommand extends LifecycleCommand<
       }
 
       case "already-current": {
-        this.report(operation === "install" ? ALREADY_INSTALLED : UP_TO_DATE);
+        log.info(operation === "install" ? ALREADY_INSTALLED : UP_TO_DATE);
         return outcome;
       }
 
       case "not-installable": {
-        return await this.reportInstalled(association, outcome);
+        return await this.requireInstalled(association, outcome);
       }
 
       case "in-progress": {
-        this.report(describeRunInProgress(outcome));
+        log.info(describeRunInProgress(outcome));
         return outcome;
       }
 

@@ -74,14 +74,14 @@ describe(createLiveProgress, () => {
       { columns: 80 },
     );
 
-    createLiveProgress(() => "Run run-1", stream).update(
-      runWithSteps("succeeded"),
-    );
+    createLiveProgress("install", stream).update(runWithSteps("succeeded"));
 
-    expect(
-      stripVTControlCharacters(written.join("")).split("\n").slice(0, 5),
-    ).toEqual([
-      "Run run-1",
+    const [title, ...steps] = stripVTControlCharacters(written.join(""))
+      .split("\n")
+      .slice(0, 5);
+
+    expect(title).toContain("run-1");
+    expect(steps).toEqual([
       "◐ Installation",
       "  ◐ Events",
       "    ✔ providers",
@@ -93,16 +93,15 @@ describe(createLiveProgress, () => {
 describe(createLineProgress, () => {
   test("prints the title and every step on the first poll, then only the steps whose status changed", () => {
     const lines: string[] = [];
-    const progress = createLineProgress(
-      (run) => `Run ${run.status}`,
-      (line) => lines.push(line),
-    );
+    const progress = createLineProgress("install", (line) => lines.push(line));
 
     progress.update(runWithSteps("in-progress"));
     progress.update(runWithSteps("succeeded"));
 
-    expect(lines).toEqual([
-      "Run in-progress",
+    const [title, ...steps] = lines;
+
+    expect(stripVTControlCharacters(title)).toContain("run-1");
+    expect(steps).toEqual([
       "Installation: in-progress",
       "Events: in-progress",
       "providers: in-progress",

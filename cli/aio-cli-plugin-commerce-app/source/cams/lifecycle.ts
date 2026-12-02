@@ -26,20 +26,20 @@ import { omit } from "es-toolkit";
 import { toCommandError } from "#base/command";
 import { CommandError, ExitCode } from "#base/error";
 import { ASSOCIATE_HINT, NOT_ASSOCIATED_MESSAGE } from "#cams/association";
-import { createLineProgress, createLiveProgress } from "#cams/progress";
-import { isLiveTerminal } from "#output/streams";
 import { formatTree, runStatus, value } from "#output/style";
 import { childEnv } from "#process";
 
 import type {
-  CamsInstanceApiClient,
+  FollowRunOptions as CamsFollowRunOptions,
   Extension,
   InProgressRefusal,
   LIFECYCLE_OPERATIONS,
-  PlanningIssue,
+  LifecycleRefusal,
+  RunParams,
   RunStatus,
   UpgradeConflictRefusal,
 } from "@aio-commerce-sdk/cams-client";
+import type { ILogObj, Logger } from "tslog";
 import type { Association } from "#cams/association";
 import type { RunProgress } from "#cams/progress";
 import type { Output } from "#output/streams";
@@ -66,38 +66,14 @@ export const OPERATIONS = {
   },
 } as const;
 
-/**
- * The calls of the CAMS client that preview an operation and read and follow its runs.
- *
- * @param client - The CAMS client of the association.
- * @param operation - The operation to call.
- */
-export function operationCalls(
-  client: CamsInstanceApiClient,
-  operation: Operation,
-) {
-  if (operation === "install") {
-    return {
-      followRun: client.followInstallationRun,
-      getRun: client.getInstallationRun,
-      preview: client.previewInstallation,
-    };
-  }
-
-  if (operation === "uninstall") {
-    return {
-      followRun: client.followUninstallationRun,
-      getRun: client.getUninstallationRun,
-      preview: client.previewUninstallation,
-    };
-  }
-
-  return {
-    followRun: client.followUpgradeRun,
-    getRun: client.getUpgradeRun,
-    preview: client.previewUpgrade,
-  };
-}
+/** The calls of the CAMS client that read and follow the runs of one operation. */
+export type RunCalls = {
+  followRun: (
+    params: RunParams,
+    options?: CamsFollowRunOptions,
+  ) => AsyncGenerator<RunStatus, void>;
+  getRun: (params: RunParams) => Promise<RunStatus>;
+};
 
 /** What to do when the app needs to be installed. */
 export const INSTALL_HINT = "Run `aio commerce app install`.";
@@ -111,10 +87,6 @@ export const NOT_INSTALLED =
 
 export const UPGRADE_CONFLICT =
   "Another upgrade of this app is in progress or an automatic upgrade is pending.";
-
-/** What to do when the app can't be installed. */
-export const DOCTOR_HINT =
-  "Run `aio commerce app doctor` to see what the app needs.";
 
 const TIMED_OUT = Symbol("timed-out");
 const INTERRUPTED = Symbol("interrupted");
@@ -158,9 +130,14 @@ export function describeRunInProgress(refusal: InProgressRefusal) {
  */
 export function runFailedError(operation: Operation, run: RunStatus) {
   const { error } = run;
-  const hint = error?.message ?? undefined;
-  const reason =
-    error && hint === undefined ? ` Its error is ${value(error.key)}.` : "";
+  let hint: string | undefined;
+  let reason = "";
+
+  if (error?.message !== undefined && error.message !== null) {
+    hint = error.message;
+  } else if (error) {
+    reason = ` Its error is ${value(error.key)}.`;
+  }
 
   const execution = run.activations?.execution;
   const activation =
@@ -174,28 +151,6 @@ export function runFailedError(operation: Operation, run: RunStatus) {
     message: `${describeRun(operation, run)}${reason}${activation}`,
   });
 }
-
-/** A refusal that CAMS or the app answers to a lifecycle call. */
-type LifecycleRefusal =
-  | { kind: "in-progress"; message: string; run: RunStatus | null }
-  | {
-      fields: string[];
-      kind: "missing-required-configuration";
-      message: string;
-    }
-  | { issues: PlanningIssue[]; kind: "plan-blocked"; message: string }
-  | {
-      kind:
-        | "already-current"
-        | "not-associated"
-        | "not-installable"
-        | "not-installed"
-        | "nothing-to-uninstall"
-        | "stale-plan"
-        | "uninstall-required"
-        | "upgrade-conflict";
-      message: string;
-    };
 
 /**
  * The error of a CAMS refusal: its code passes through, with CAMS's message, else one of ours, and
@@ -224,10 +179,7 @@ export function refusalError(operation: Operation, refusal: LifecycleRefusal) {
       return new CommandError({
         code: refusal.kind,
         hint: `Wait for it to end, then run \`${command}\` again.`,
-        message:
-          refusal.message && !refusal.run
-            ? refusal.message
-            : describeRunInProgress(refusal),
+        message: refusal.run ? describeRunInProgress(refusal) : refusal.message,
       });
     }
 
@@ -242,10 +194,6 @@ export function refusalError(operation: Operation, refusal: LifecycleRefusal) {
 
     case "not-associated": {
       return refused(NOT_ASSOCIATED_MESSAGE, ASSOCIATE_HINT);
-    }
-
-    case "not-installable": {
-      return refused("The app can't be installed.", DOCTOR_HINT);
     }
 
     case "not-installed": {
@@ -289,7 +237,7 @@ export function refusalError(operation: Operation, refusal: LifecycleRefusal) {
  * @param extension - The extension, with its status history.
  * @param operation - The operation whose runs to look for.
  */
-function historyRunId(
+export function historyRunId(
   extension: Extension,
   operation: "install" | "uninstall",
 ) {
@@ -306,31 +254,16 @@ function historyRunId(
 }
 
 /**
- * The id of the newest run of the operation: CAMS's latest upgrade run, or for installations and
- * uninstallations the newest run in the extension's status history.
- */
-export async function latestRunId(
-  association: Association,
-  operation: Operation,
-  extension: Extension,
-) {
-  if (operation === "upgrade") {
-    const run = await association.client.getLatestUpgradeRun({
-      extensionId: association.extensionId,
-    });
-
-    return run?.id;
-  }
-
-  return historyRunId(extension, operation);
-}
-
-/**
- * Reads the newest run of the operation without changing anything.
+ * Reads the newest run of the operation without changing anything: CAMS's latest upgrade run, or
+ * for installations and uninstallations the newest run in the extension's status history.
  *
  * @returns The run, or `null` when there is none.
  */
-async function findLatestRun(association: Association, operation: Operation) {
+async function findLatestRun(
+  association: Association,
+  operation: Operation,
+  getRun: RunCalls["getRun"],
+) {
   const { client, extensionId } = association;
 
   if (operation === "upgrade") {
@@ -339,9 +272,7 @@ async function findLatestRun(association: Association, operation: Operation) {
 
   const extension = await client.getExtensionById({ extensionId });
   const runId = historyRunId(extension, operation);
-  return runId === undefined
-    ? null
-    : await operationCalls(client, operation).getRun({ extensionId, runId });
+  return runId === undefined ? null : await getRun({ extensionId, runId });
 }
 
 /**
@@ -352,12 +283,13 @@ async function findLatestRun(association: Association, operation: Operation) {
 export async function readRun(
   association: Association,
   operation: Operation,
+  getRun: RunCalls["getRun"],
   runId: string | undefined,
 ) {
-  const { client, extensionId } = association;
+  const { extensionId } = association;
   const run = runId
-    ? await operationCalls(client, operation).getRun({ extensionId, runId })
-    : await findLatestRun(association, operation);
+    ? await getRun({ extensionId, runId })
+    : await findLatestRun(association, operation, getRun);
 
   if (!run) {
     throw new CommandError({
@@ -379,6 +311,7 @@ export async function readRun(
 export async function adoptRunInProgress(
   association: Association,
   operation: Operation,
+  getRun: RunCalls["getRun"],
   refusal: InProgressRefusal | UpgradeConflictRefusal,
 ) {
   let run: RunStatus | null;
@@ -386,7 +319,7 @@ export async function adoptRunInProgress(
   try {
     run =
       (refusal.kind === "in-progress" ? refusal.run : null) ??
-      (await findLatestRun(association, operation));
+      (await findLatestRun(association, operation, getRun));
   } catch (error) {
     // An older app no longer reports a run that the status history names.
     if (error instanceof CamsClientError && error.status === HTTP_NOT_FOUND) {
@@ -396,9 +329,11 @@ export async function adoptRunInProgress(
     throw error;
   }
 
-  const isOwnRun = !run?.operation || run.operation === operation;
-
-  if (!run || isRunFinished(run) || !isOwnRun) {
+  if (
+    !run ||
+    isRunFinished(run) ||
+    (run.operation !== undefined && run.operation !== operation)
+  ) {
     throw refusalError(operation, refusal);
   }
 
@@ -407,6 +342,7 @@ export async function adoptRunInProgress(
 
 type FollowRunOptions = {
   association: Association;
+  follow: RunCalls["followRun"];
   maxConsecutiveFailures?: number;
   operation: Operation;
   output: Output;
@@ -419,6 +355,7 @@ type FollowRunOptions = {
 async function syncUntilEnd(options: FollowRunOptions) {
   const {
     association,
+    follow,
     maxConsecutiveFailures = DEFAULT_MAX_CONSECUTIVE_FAILURES,
     operation,
     output,
@@ -430,8 +367,8 @@ async function syncUntilEnd(options: FollowRunOptions) {
     return { run: options.run, timedOut: false };
   }
 
+  const { command, noun } = OPERATIONS[operation];
   let latest = options.run;
-  let failures = 0;
   const controller = new AbortController();
   const timer =
     timeoutMs === undefined
@@ -448,12 +385,11 @@ async function syncUntilEnd(options: FollowRunOptions) {
   progress?.update(latest);
 
   try {
-    const runs = operationCalls(association.client, operation).followRun(
+    const runs = follow(
       { extensionId: association.extensionId, runId: latest.id },
       {
         maxConsecutiveFailures,
-        onRetry: (error) => {
-          failures += 1;
+        onRetry: (error, failures) => {
           progress?.retry(error, failures, maxConsecutiveFailures);
         },
         signal: controller.signal,
@@ -461,7 +397,6 @@ async function syncUntilEnd(options: FollowRunOptions) {
     );
 
     for await (const run of runs) {
-      failures = 0;
       latest = run;
       progress?.update(run);
     }
@@ -474,38 +409,28 @@ async function syncUntilEnd(options: FollowRunOptions) {
 
     if (controller.signal.reason === INTERRUPTED) {
       output.stderrLog.warn(
-        `Stopped following the ${OPERATIONS[operation].noun} run ${value(latest.id)}. It keeps running.`,
+        `Stopped following the ${noun} run ${value(latest.id)}. It keeps running.`,
       );
 
       Errors.exit(ExitCode.Interrupted);
     }
 
-    const { command, noun } = OPERATIONS[operation];
     const failure = toCommandError(error, association.instance.env);
     const checkLater = `Check it later with \`${command} status ${latest.id}\`.`;
 
     // A retryable failure gets here only once polling gave up, while the run keeps going.
-    if (error instanceof CamsClientError && error.retryable) {
-      throw new CommandError(
-        {
-          code: failure.code,
-          exitCode: failure.exitCode,
-          hint: checkLater,
-          message: `Stopped following the ${noun} run ${value(latest.id)}: CAMS did not answer ${maxConsecutiveFailures} times in a row.`,
-        },
-        { cause: error },
-      );
-    }
+    const gaveUp = error instanceof CamsClientError && error.retryable;
 
     throw new CommandError(
       {
         code: failure.code,
         exitCode: failure.exitCode,
-        hint:
-          failure.hint === undefined
-            ? checkLater
-            : `${failure.hint}\n${checkLater}`,
-        message: failure.message,
+        hint: gaveUp
+          ? checkLater
+          : [failure.hint, checkLater].filter(Boolean).join("\n"),
+        message: gaveUp
+          ? `Stopped following the ${noun} run ${value(latest.id)}: CAMS did not answer ${maxConsecutiveFailures} times in a row.`
+          : failure.message,
       },
       { cause: error },
     );
@@ -534,27 +459,20 @@ export async function followRun(options: FollowRunOptions) {
 }
 
 /**
- * The progress of a followed run for people: redrawn in place on a terminal, line by line in CI or
- * when the output is not a terminal.
- */
-export function createProgress(operation: Operation, output: Output) {
-  const title = (run: RunStatus) => describeRun(operation, run);
-  return isLiveTerminal(output)
-    ? createLiveProgress(title, output.stdout)
-    : createLineProgress(title, (line) => {
-        output.log.message.tight(line);
-      });
-}
-
-/**
  * Starts the detached watcher that follows the run after the command ends, and for an
  * uninstallation then removes the association. It is not started for a run that ended, nor in CI,
- * where nothing outlives the job.
+ * where nothing outlives the job, and it logs the path of its log on `logger`.
  *
  * @returns The path of the watcher's log, or `undefined` when no watcher started.
  */
-export function startWatcher(operation: Operation, run: RunStatus) {
-  if (isRunFinished(run) || process.env.CI) {
+export function startWatcher(
+  operation: Operation,
+  run: RunStatus,
+  logger: Logger<ILogObj>,
+) {
+  const [, script] = process.argv;
+
+  if (isRunFinished(run) || process.env.CI || !script) {
     return;
   }
 
@@ -565,10 +483,15 @@ export function startWatcher(operation: Operation, run: RunStatus) {
     // instead of opening a browser from a background process.
     env: { ...omit(childEnv(), ["FORCE_COLOR"]), CI: "true" },
     logPath,
-    script: process.argv[1] ?? "",
+    script,
   });
 
-  return watcher ? logPath : undefined;
+  if (!watcher) {
+    return;
+  }
+
+  logger.debug(`The watcher logs to ${logPath}`);
+  return logPath;
 }
 
 /**

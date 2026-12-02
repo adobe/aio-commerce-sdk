@@ -10,6 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
+import { NOT_ASSOCIATED_MESSAGE } from "#cams/association";
 import { RunStatusCommand } from "#cams/lifecycle-commands";
 
 export default class UnassociateStatus extends RunStatusCommand {
@@ -19,5 +20,18 @@ export default class UnassociateStatus extends RunStatusCommand {
   public static override description =
     "Reads RUN-ID, else the newest uninstallation run, without changing anything. With --follow, it syncs the run until it ends. Once the association is removed there is no run to read, and the command reports the workspace as unassociated with exit code 0.";
 
-  protected readonly operation = "uninstall";
+  public async run() {
+    const association = await this.findAssociation(this.flags);
+
+    if (!association) {
+      this.output.log.info(NOT_ASSOCIATED_MESSAGE);
+      return { kind: "already-unassociated" as const };
+    }
+
+    const { client } = association;
+    return await this.showRun(association, "uninstall", {
+      followRun: client.followUninstallationRun,
+      getRun: client.getUninstallationRun,
+    });
+  }
 }

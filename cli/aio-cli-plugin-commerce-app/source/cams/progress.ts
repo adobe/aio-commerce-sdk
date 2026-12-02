@@ -13,10 +13,14 @@
 import { clearScreenDown, moveCursor } from "node:readline";
 import { stripVTControlCharacters } from "node:util";
 
+import { describeRun } from "#cams/lifecycle";
+import { isLiveTerminal } from "#output/streams";
 import { runStatus, runStatusSymbol } from "#output/style";
 
 import type { CamsClientError, RunStatus } from "@aio-commerce-sdk/cams-client";
+import type { Operation } from "#cams/lifecycle";
 import type { OutputStream } from "#output/log";
+import type { Output } from "#output/streams";
 
 type RunStep = NonNullable<RunStatus["step"]>;
 
@@ -31,10 +35,6 @@ export type RunProgress = {
 
 const HEARTBEAT_MS = 30_000;
 
-function stepLabel(step: RunStep) {
-  return step.meta.label || step.name;
-}
-
 function flattenSteps(step: RunStep, depth = 0) {
   const steps: { depth: number; step: RunStep }[] = [
     { depth, step },
@@ -48,7 +48,7 @@ function flattenSteps(step: RunStep, depth = 0) {
 function renderStepTree(run: RunStatus) {
   return flattenSteps(run.step).map(
     ({ depth, step }) =>
-      `${"  ".repeat(depth)}${runStatusSymbol(step.status)} ${stepLabel(step)}`,
+      `${"  ".repeat(depth)}${runStatusSymbol(step.status)} ${step.meta.label || step.name}`,
   );
 }
 
@@ -62,7 +62,10 @@ function describeStepChanges(previous: RunStatus | undefined, next: RunStatus) {
 
   return flattenSteps(next.step)
     .filter(({ step }) => before.get(step.id) !== step.status)
-    .map(({ step }) => `${stepLabel(step)}: ${runStatus(step.status)}`);
+    .map(
+      ({ step }) =>
+        `${step.meta.label || step.name}: ${runStatus(step.status)}`,
+    );
 }
 
 function describeRetry(error: CamsClientError, attempt: number, limit: number) {
@@ -79,18 +82,11 @@ function truncate(line: string, width: number) {
   return text.length > width ? text.slice(0, width) : line;
 }
 
-function clock(now: Date) {
-  return now.toTimeString().slice(0, 8);
-}
-
 /**
  * Redraws the run and its step tree in place on every poll, with the time of the last check and
  * any retry in progress. For a terminal.
  */
-export function createLiveProgress(
-  title: (run: RunStatus) => string,
-  stream: OutputStream,
-) {
+export function createLiveProgress(operation: Operation, stream: OutputStream) {
   let run: RunStatus | undefined;
   let retryLine: string | undefined;
   let drawnLines = 0;
@@ -102,9 +98,9 @@ export function createLiveProgress(
 
     const width = Math.max((stream.columns ?? 80) - 1, 20);
     const lines = [
-      title(run),
+      describeRun(operation, run),
       ...renderStepTree(run),
-      retryLine ?? `Last checked at ${clock(new Date())}.`,
+      retryLine ?? `Last checked at ${new Date().toTimeString().slice(0, 8)}.`,
     ].map((line) => truncate(line, width));
 
     moveCursor(stream, 0, -drawnLines);
@@ -131,7 +127,7 @@ export function createLiveProgress(
  * when nothing was printed for 30 seconds. For CI logs and the watcher's log file.
  */
 export function createLineProgress(
-  title: (run: RunStatus) => string,
+  operation: Operation,
   print: (line: string) => void,
 ) {
   let run: RunStatus | undefined;
@@ -150,7 +146,7 @@ export function createLineProgress(
   const heartbeat = () => {
     if (run && Date.now() - printedAt >= HEARTBEAT_MS) {
       printLines([
-        `Still ${runStatus(run.status)}, last checked at ${clock(new Date())}.`,
+        `Still ${runStatus(run.status)}, last checked at ${new Date().toTimeString().slice(0, 8)}.`,
       ]);
     }
   };
@@ -161,7 +157,7 @@ export function createLineProgress(
     },
     update: (next) => {
       const lines = [
-        ...(run?.status === next.status ? [] : [title(next)]),
+        ...(run?.status === next.status ? [] : [describeRun(operation, next)]),
         ...describeStepChanges(run, next),
       ];
 
@@ -170,4 +166,16 @@ export function createLineProgress(
       heartbeat();
     },
   } satisfies RunProgress;
+}
+
+/**
+ * The progress of a followed run for people: redrawn in place on a terminal, line by line in CI or
+ * when the output is not a terminal.
+ */
+export function createProgress(operation: Operation, output: Output) {
+  return isLiveTerminal(output)
+    ? createLiveProgress(operation, output.stdout)
+    : createLineProgress(operation, (line) => {
+        output.log.message.tight(line);
+      });
 }

@@ -12,7 +12,6 @@
 
 import { Flags } from "@oclif/core";
 
-/** `--dry-run` of the commands that change remote state. */
 export const dryRunFlag = Flags.boolean({
   description:
     "Run every read and check, and show what would change, without changing it.",
@@ -21,13 +20,12 @@ export const dryRunFlag = Flags.boolean({
 const EXTENSION_DESCRIPTION =
   "The extension point to update, such as commerce/extensibility/1, besides the files every extension point shares. Defaults to every extension point.";
 
-/** `--extension`, the one extension point to update. */
 export const extensionFlag = Flags.string({
   description: EXTENSION_DESCRIPTION,
   helpValue: "<id>",
 });
 
-/** `--extension`, the one extension point to update, which App Builder sets as `EXTENSION`. */
+/** App Builder sets `EXTENSION` for the hooks it runs. */
 export const hookExtensionFlag = Flags.string({
   description: EXTENSION_DESCRIPTION,
   env: "EXTENSION",
