@@ -71,9 +71,9 @@ export function reportChecks(checks: Check[], log: Output["log"]) {
       !previous.includes("\n") &&
       !messages[index].includes("\n");
 
-    log[REPORTERS[check.status]](messages[index], {
-      spacing: tight ? 0 : undefined,
-    });
+    const print = log[REPORTERS[check.status]];
+
+    (tight ? print.tight : print)(messages[index]);
   }
 }
 

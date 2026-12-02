@@ -101,7 +101,7 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
       removed.kind === "unassociated"
         ? `Removed the association with ${instance.baseUrl}.`
         : NOT_ASSOCIATED.message,
-      "success",
+      this.output.log.success,
     );
 
     return { ...removed, extensionId, run };

@@ -70,7 +70,7 @@ export default class Associate extends BaseCommand<typeof Associate> {
 
     this.report(
       `Associated the workspace with ${instance.baseUrl}. The association is ${value(outcome.association.id)}.`,
-      "success",
+      this.output.log.success,
     );
 
     return outcome;

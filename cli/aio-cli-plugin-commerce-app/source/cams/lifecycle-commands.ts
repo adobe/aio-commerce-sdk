@@ -215,10 +215,11 @@ export abstract class LifecycleCommand<
     }
 
     if (run.status === "succeeded") {
+      const { success } = this.output.log;
+
       this.report(
         describeRun(operation, run),
-        "success",
-        afterProgressLines ? { spacing: 0 } : undefined,
+        afterProgressLines ? success.tight : success,
       );
     } else {
       this.report(
@@ -256,8 +257,7 @@ export abstract class LifecycleCommand<
         watcherLog
           ? `A background process follows the run. Its log is ${watcherLog}.`
           : "Nothing follows the run in the background. Add --follow to wait for it.",
-        "info",
-        { spacing: options.afterPlan ? 0 : undefined },
+        options.afterPlan ? this.output.log.info.tight : this.output.log.info,
       );
     }
 
@@ -282,9 +282,9 @@ export abstract class LifecycleCommand<
 
     for (const issue of plan.issues) {
       if (issue.blocking) {
-        this.output.log.error(`Blocking: ${issue.message}`, { spacing: 0 });
+        this.output.log.error.tight(`Blocking: ${issue.message}`);
       } else {
-        this.output.log.warn(issue.message, { spacing: 0 });
+        this.output.log.warn.tight(issue.message);
       }
     }
   }
@@ -433,11 +433,7 @@ export abstract class PreviewCommand extends LifecycleCommand<
       }
 
       case "in-progress": {
-        this.report(
-          outcome.run
-            ? describeRun(operation, outcome.run)
-            : REFUSALS[outcome.kind](operation).message,
-        );
+        this.report(REFUSALS[outcome.kind](operation, outcome).message);
 
         return outcome;
       }

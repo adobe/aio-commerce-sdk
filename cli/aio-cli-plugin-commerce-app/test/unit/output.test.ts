@@ -46,7 +46,7 @@ describe(wrapText, () => {
 });
 
 describe(createLog, () => {
-  test("draws clack's empty guide line above a message, and none with spacing 0", () => {
+  test("draws clack's empty guide line above a message, and none with the tight variant", () => {
     const written: string[] = [];
     const output = new Writable({
       write(chunk, _encoding, done) {
@@ -58,7 +58,7 @@ describe(createLog, () => {
     const log = createLog(output);
 
     log.info("Read the config.");
-    log.success("Synced.", { spacing: 0 });
+    log.success.tight("Synced.");
     log.message("Changed:\n  └── package.json");
 
     expect(stripVTControlCharacters(written.join("")).split("\n")).toEqual([

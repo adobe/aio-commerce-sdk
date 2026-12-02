@@ -29,9 +29,9 @@ import { childEnv } from "#process";
 
 import type {
   CamsInstanceApiClient,
-  EXTENSION_STATUSES,
   Extension,
   ExtensionDeletionOutcome,
+  ExtensionStatus,
   InstallationStartOutcome,
   LIFECYCLE_OPERATIONS,
   Refusal,
@@ -46,8 +46,6 @@ import type { Output } from "#output/streams";
 
 /** A lifecycle operation of an app, as CAMS names it. */
 export type Operation = (typeof LIFECYCLE_OPERATIONS)[number];
-
-type ExtensionStatus = (typeof EXTENSION_STATUSES)[number];
 
 /** Each operation's command, its noun, its status while it runs, and the CAMS calls for it. */
 export const OPERATIONS = {
@@ -187,11 +185,15 @@ const INTERRUPTED = Symbol("interrupted");
 
 const SENTENCE_END = /[.!?]$/u;
 
-/** One sentence about the state of a run, such as "The installation run run-1 is in-progress." */
-export function describeRun(operation: Operation, run: RunStatus) {
+/**
+ * One sentence about the state of a run, such as "The installation run run-1 is in-progress.", or
+ * "The run run-1 is in-progress." without an operation.
+ */
+export function describeRun(operation: Operation | undefined, run: RunStatus) {
   const verb = isRunFinished(run) ? "" : "is ";
+  const noun = operation ? `${OPERATIONS[operation].noun} ` : "";
 
-  return `The ${OPERATIONS[operation].noun} run ${value(run.id)} ${verb}${runStatus(run.status)}.`;
+  return `The ${noun}run ${value(run.id)} ${verb}${runStatus(run.status)}.`;
 }
 
 /** The error of a run that ended `failed`: its error key as the code and its error message as the hint. */
@@ -223,9 +225,12 @@ export const REFUSALS = {
         ? "The app is already installed."
         : "The app is already up to date.",
   }),
-  "in-progress": (operation: Operation) => ({
+  "in-progress": (operation: Operation, refusal?: Refusal<"in-progress">) => ({
     hint: `Wait for it to end, then run \`${OPERATIONS[operation].command}\` again.`,
-    message: "Another run is in progress.",
+    message:
+      refusal?.run && !isRunFinished(refusal.run)
+        ? describeRun(refusal.run.operation, refusal.run)
+        : "Another run is in progress.",
   }),
   "missing-required-configuration": () => ({}),
   "not-associated": () => NOT_ASSOCIATED,
@@ -259,8 +264,19 @@ export function refusalError(operation: Operation, refusal: LifecycleRefusal) {
     REFUSALS[refusal.kind](operation);
 
   let details: string | undefined;
+  let message =
+    refusal.message ||
+    text.message ||
+    `The ${OPERATIONS[operation].noun} was refused with ${refusal.kind}.`;
 
   switch (refusal.kind) {
+    case "in-progress": {
+      if (refusal.run) {
+        ({ message } = REFUSALS[refusal.kind](operation, refusal));
+      }
+      break;
+    }
+
     case "plan-blocked": {
       const blocking = refusal.issues
         .filter((issue) => issue.blocking)
@@ -288,10 +304,7 @@ export function refusalError(operation: Operation, refusal: LifecycleRefusal) {
   return new CommandError({
     code: { passthrough: refusal.kind },
     hint: hint || undefined,
-    message:
-      refusal.message ||
-      text.message ||
-      `The ${OPERATIONS[operation].noun} was refused with ${refusal.kind}.`,
+    message,
   });
 }
 
@@ -550,7 +563,7 @@ export function createProgress(operation: Operation, output: Output) {
   return isLiveTerminal(output)
     ? createLiveProgress(title, output.stdout)
     : createLineProgress(title, (line) => {
-        output.log.message(line, { spacing: 0 });
+        output.log.message.tight(line);
       });
 }
 

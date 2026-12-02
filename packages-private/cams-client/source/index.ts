@@ -51,6 +51,7 @@ export type {
   AppConfig,
   Extension,
   ExtensionDeletionOutcome,
+  ExtensionStatus,
   ExtensionUpdateOutcome,
   ScopeSync,
   Unassociation,

@@ -210,7 +210,7 @@ describe("aio commerce app install", () => {
         },
       },
     },
-  ])(
+  ] as const)(
     "exits with $exitCode when CAMS refuses with not-installable and the app is $currentStatus",
     async ({ currentStatus, exitCode, json }) => {
       serveAssociation();
@@ -223,6 +223,21 @@ describe("aio commerce app install", () => {
       expect(result.json).toEqual(json);
     },
   );
+
+  test("exits with 1 and names the run when another operation is in progress", async () => {
+    serveAssociation();
+    serve("post", "/installation/preview", () =>
+      problem("in-progress", {
+        attempt: run("run-7", "pending", { operation: "upgrade" }),
+      }),
+    );
+
+    const { exitCode, stderr } = await runCommand(Install);
+
+    expect(exitCode).toBe(1);
+    expect(stderr).toContain("run-7");
+    expect(stderr).toContain("pending");
+  });
 
   test("exits with 1 when the run in progress is gone from an older app", async () => {
     serveAssociation();

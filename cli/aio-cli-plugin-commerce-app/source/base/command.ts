@@ -23,7 +23,6 @@ import { enterProject } from "#project/root";
 
 import type { Config, Interfaces } from "@oclif/core";
 import type { ILogObj } from "tslog";
-import type { LogOptions } from "#output/log";
 import type { Output, OutputStream, OutputStreams } from "#output/streams";
 
 type CommandFlags<T extends typeof Command> = Interfaces.InferredFlags<
@@ -182,14 +181,13 @@ export abstract class BaseCommand<T extends typeof Command> extends Command {
     );
   }
 
-  /** Prints a line for people, unless `--json` is on. */
+  /** Prints a line for people with `print`, one of `this.output.log`'s methods, unless `--json` is on. */
   protected report(
     message: string,
-    level: "info" | "success" | "warn" = "info",
-    options?: LogOptions,
+    print: (message: string) => void = this.output.log.info,
   ) {
     if (!this.jsonEnabled()) {
-      this.output.log[level](message, options);
+      print(message);
     }
   }
 

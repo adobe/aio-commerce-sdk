@@ -71,7 +71,10 @@ export default class Install extends LifecycleCommand<typeof Install> {
       }
 
       case "installed": {
-        this.report("Installed the app. It had nothing to run.", "success");
+        this.report(
+          "Installed the app. It had nothing to run.",
+          this.output.log.success,
+        );
 
         return outcome;
       }

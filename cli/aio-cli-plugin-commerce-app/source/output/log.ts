@@ -20,18 +20,16 @@ import type { OutputStream } from "#output/streams";
 /** The columns of the symbol or guide and the two spaces that clack draws before each line of a message. */
 const PREFIX_WIDTH = 3;
 
-/** How a log message is drawn. The stream is the log's own. */
-export type LogOptions = Omit<LogMessageOptions, "output">;
-
 /**
  * clack's `log` on `stream`, with `code` spans styled by {@link formatMessage} and, on a terminal,
- * messages wrapped to its width. A message gets clack's empty guide line above it, unless
- * `spacing: 0` draws it right below the previous one.
+ * messages wrapped to its width. A message gets clack's empty guide line above it, and the `tight`
+ * variant of each level, such as `log.info.tight`, draws it right below the previous one.
  */
 export function createLog(stream: OutputStream) {
-  const formatted =
-    (print: (message: string, options: LogMessageOptions) => void) =>
-    (message: string, options: LogOptions = {}) => {
+  const formatted = (
+    print: (message: string, options: LogMessageOptions) => void,
+  ) => {
+    const write = (message: string, spacing?: number) => {
       // clack doesn't wrap messages, and the terminal wraps them at column 0, under the guide line.
       const text = stream.isTTY
         ? wrapText(
@@ -40,8 +38,13 @@ export function createLog(stream: OutputStream) {
           )
         : formatMessage(message);
 
-      print(text, { ...options, output: stream });
+      print(text, { output: stream, spacing });
     };
+
+    return Object.assign((message: string) => write(message), {
+      tight: (message: string) => write(message, 0),
+    });
+  };
 
   return {
     error: formatted(clackLog.error),

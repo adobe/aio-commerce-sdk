@@ -66,9 +66,7 @@ export default class Watch extends BaseCommand<typeof Watch> {
 
     // Writes a line with a timestamp to the watcher's log, which is its stdout.
     const log = (line: string) => {
-      this.output.log.message(`${new Date().toISOString()} ${line}`, {
-        spacing: 0,
-      });
+      this.output.log.message.tight(`${new Date().toISOString()} ${line}`);
     };
 
     if (process.env[OWNER_PID_ENV]) {

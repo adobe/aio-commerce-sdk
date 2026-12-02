@@ -50,7 +50,7 @@ const StatusEntrySchema = v.object({
   ),
   seq: v.number(),
   source: v.picklist(["USER", "S2S", "SYSTEM"]),
-  status: v.string(),
+  status: v.picklist(EXTENSION_STATUSES),
   timestamp: v.string(),
   upgradeMode: v.nullable(v.picklist(["auto", "manual"])),
   userDisplayName: v.nullable(v.string()),

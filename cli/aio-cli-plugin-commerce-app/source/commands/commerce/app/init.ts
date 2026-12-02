@@ -152,18 +152,14 @@ async function finishInit(root: string, config: AppConfig, output: Output) {
 
   await setHookVariables(root);
 
-  const { changes, createdKey, installed } = await syncProject(root, {
-    report: (message, level, options) => {
-      log[level](message, options);
-    },
-  });
+  const { changes, createdKey, installed } = await syncProject(root, { log });
 
   const afterChangeList =
     changes.length > 0 && installed.length === 0 && !createdKey;
 
-  log.success("Initialization complete!", {
-    spacing: afterChangeList ? undefined : 0,
-  });
+  (afterChangeList ? log.success : log.success.tight)(
+    "Initialization complete!",
+  );
 
   note(
     formatTree([
@@ -191,11 +187,11 @@ async function ensurePackageJson(root: string, log: Output["log"]) {
     `${JSON.stringify(NEW_PACKAGE_JSON, null, 2)}\n`,
   );
 
-  log.warn("package.json not found. Creating one...", { spacing: 0 });
+  log.warn.tight("package.json not found. Creating one...");
 
   await files.commit();
 
-  log.success("Wrote package.json", { spacing: 0 });
+  log.success.tight("Wrote package.json");
 
   return true;
 }
@@ -296,9 +292,7 @@ export default class Init extends BaseCommand<typeof Init> {
     const { config } = await readAppConfig(libApp, root);
 
     if (configExists) {
-      log.success(`${CONFIG_NAME} found and is valid. Continuing...`, {
-        spacing: 0,
-      });
+      log.success.tight(`${CONFIG_NAME} found and is valid. Continuing...`);
     }
 
     await finishInit(root, config, this.output);
@@ -387,27 +381,23 @@ export default class Init extends BaseCommand<typeof Init> {
 
     const count = await writeTemplate();
 
-    log.success(`Copied ${count} file(s) from ${templateUrl(template)}`, {
-      spacing: 0,
-    });
+    log.success.tight(`Copied ${count} file(s) from ${templateUrl(template)}`);
 
     if (!(await renameApp(root, name))) {
-      log.warn(
+      log.warn.tight(
         `Could not set the app's name in ${CONFIG_NAME}. Set metadata.displayName and metadata.id in it yourself.`,
-        { spacing: 0 },
       );
     }
 
     const packageManager = await detectPackageManager(root);
 
-    log.step(
+    log.step.tight(
       `Installing the template's dependencies with ${packageManager}...`,
-      { spacing: 0 },
     );
 
     await installDeclared(packageManager, root);
 
-    log.success(INSTALLED_MESSAGE, { spacing: 0 });
+    log.success.tight(INSTALLED_MESSAGE);
 
     const { config } = await readAppConfig(loadLibApp(root), root);
 
@@ -436,14 +426,14 @@ export default class Init extends BaseCommand<typeof Init> {
 
     const { log } = this.output;
 
-    log.info(`Creating ${name}...`, { spacing: 0 });
+    log.info.tight(`Creating ${name}...`);
 
     await writeFile(
       path,
       await formatNewFile(path, renderAppConfig(config, answers.format)),
     );
 
-    log.success(`Created ${name}`, { spacing: 0 });
+    log.success.tight(`Created ${name}`);
   }
 
   /**

@@ -29,20 +29,16 @@ export default class Sync extends BaseCommand<typeof Sync> {
     const { log } = this.output;
 
     const result = await syncProject(this.projectRoot, {
-      report: (message, level, options) => {
-        log[level](message, options);
-      },
+      log,
       scope: this.flags.extension,
     });
 
-    const spacing =
-      result.installed.length > 0 || result.createdKey ? 0 : undefined;
+    const tight = result.installed.length > 0 || result.createdKey;
 
-    log.success(
+    (tight ? log.success.tight : log.success)(
       result.changes.length === 0
         ? "The project's files already match app.commerce.config."
         : "The project's files match app.commerce.config.",
-      { spacing },
     );
   }
 }

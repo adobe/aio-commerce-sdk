@@ -40,16 +40,9 @@ import type {
   PackageNeeds,
 } from "@adobe/aio-commerce-lib-app/project";
 import type { PackageManager } from "@aio-commerce-sdk/scripting-utils/project";
-import type { LogOptions } from "#output/log";
+import type { Output } from "#output/streams";
 import type { FileChange } from "#project/files";
 import type { Reconciliation } from "#sync/reconcile";
-
-/** Prints a step of a sync for people. */
-export type SyncReport = (
-  message: string,
-  level: "info" | "step" | "success" | "warn",
-  options?: LogOptions,
-) => void;
 
 /** The packages that `needs` names and the project doesn't resolve at the range `package.json` declares. */
 async function findMissingPackages(root: string, needs: PackageNeeds[]) {
@@ -124,14 +117,13 @@ function reportChanges(
   changes: FileChange[],
   generated: Record<string, string>,
   reconciliation: Pick<Reconciliation, "reorderedExtensions" | "webpack">,
-  report: SyncReport,
+  log: Output["log"],
 ) {
   const { reorderedExtensions, webpack } = reconciliation;
 
   if (reorderedExtensions) {
-    report(
+    log.warn(
       `The extension points in ${APP_CONFIG_PATH} were reordered to ensure an upgrade works reliably. This is a one-off change.`,
-      "warn",
     );
   }
 
@@ -141,17 +133,15 @@ function reportChanges(
     );
 
     if (paths.length > 0) {
-      report(
+      log.success(
         `${CHANGE_HEADLINES[kind](paths.length)}\n${formatTree(paths)}`,
-        "success",
       );
     }
   }
 
   if (webpack.status === "manual") {
-    report(
+    log.warn(
       `${webpack.path} doesn't export an object literal, so sync can't add the rule that compiles TypeScript actions. Make sure it compiles .ts files, as this config does:\n\n${TYPESCRIPT_WEBPACK_CONFIG.trimEnd()}`,
-      "warn",
     );
   }
 }
@@ -160,16 +150,16 @@ async function installMissing(
   root: string,
   packageManager: PackageManager,
   needs: PackageNeeds[],
-  report: SyncReport,
+  log: Output["log"],
 ) {
   const missing = await findMissingPackages(root, needs);
 
   if (missing.length > 0) {
-    report(installingMessage(packageManager, missing), "step");
+    log.step(installingMessage(packageManager, missing));
 
     await installDeclared(packageManager, root);
 
-    report(INSTALLED_MESSAGE, "success");
+    log.success(INSTALLED_MESSAGE);
   }
 
   return missing;
@@ -180,12 +170,14 @@ async function installMissing(
  * files, installs the packages they declare and runs the work that follows.
  *
  * @param options.scope - The extension point a hook runs for. See {@link reconcileProject}.
- * @param options.report - Prints a step for people.
+ * @param options.log - Where it prints each step for people.
  */
 export async function syncProject(
   root: string,
-  options: { report: SyncReport; scope?: string },
+  options: { log: Output["log"]; scope?: string },
 ) {
+  const { log, scope } = options;
+
   const { description } = await describeProject(root);
 
   const packageManager = await detectPackageManager(root);
@@ -194,25 +186,20 @@ export async function syncProject(
 
   const reconciliation = await reconcileProject(files, description, {
     packageManager,
-    scope: options.scope,
+    scope,
   });
 
   const changes = files.changes();
 
   await files.commit();
 
-  reportChanges(
-    changes,
-    description.files.generated,
-    reconciliation,
-    options.report,
-  );
+  reportChanges(changes, description.files.generated, reconciliation, log);
 
   const installed = await installMissing(
     root,
     packageManager,
     reconciliation.packageNeeds,
-    options.report,
+    log,
   );
 
   const { bundleAppConfig: bundle, encryptionKey } = description.after;
@@ -225,10 +212,8 @@ export async function syncProject(
     encryptionKey && (await ensureEncryptionKey(root, loadLibConfig(root)));
 
   if (createdKey) {
-    options.report(
+    (installed.length > 0 ? log.success.tight : log.success)(
       `Added a new ${value(ENCRYPTION_KEY_ENV_VAR)} to .env`,
-      "success",
-      installed.length > 0 ? { spacing: 0 } : undefined,
     );
   }
 

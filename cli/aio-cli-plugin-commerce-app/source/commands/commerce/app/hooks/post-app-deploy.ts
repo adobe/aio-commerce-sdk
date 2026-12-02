@@ -125,7 +125,7 @@ export default class PostAppDeploy extends BaseCommand<typeof PostAppDeploy> {
       return;
     }
 
-    log.step("Checking if the app needs an upgrade...", { spacing: 0 });
+    log.step.tight("Checking if the app needs an upgrade...");
 
     const plan = await this.planUpgrade(association);
 
@@ -165,8 +165,15 @@ export default class PostAppDeploy extends BaseCommand<typeof PostAppDeploy> {
         return preview.preview.plan;
       }
 
+      case "in-progress": {
+        this.output.log.info(
+          `${REFUSALS[preview.kind]("upgrade", preview).message}\n`,
+        );
+
+        return;
+      }
+
       case "already-current":
-      case "in-progress":
       case "not-associated":
       case "not-installed":
       case "upgrade-conflict": {
@@ -210,7 +217,7 @@ export default class PostAppDeploy extends BaseCommand<typeof PostAppDeploy> {
         progress: createLineProgress(
           (current) => describeRun("upgrade", current),
           (line) => {
-            log.step(line, { spacing: 0 });
+            log.step.tight(line);
           },
         ),
         run: started.run,

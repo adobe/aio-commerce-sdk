@@ -23,6 +23,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, vi } from "vitest";
 
 import { APP_PROJECT, writeProjectFiles } from "#test/fixtures/project";
 
+import type { ExtensionStatus } from "@aio-commerce-sdk/cams-client";
 import type { HttpResponseResolver } from "msw";
 
 export const CAMS_URL = "https://app-management.api.commerce.adobe.com";
@@ -191,8 +192,8 @@ export function planPreview(id: string, issues: unknown[] = []) {
 
 /** An extension on `INSTANCE_URL` with its status history, oldest entry first. */
 export function extension(
-  currentStatus: string,
-  history: { attemptId?: string; seq: number; status: string }[] = [],
+  currentStatus: ExtensionStatus,
+  history: { attemptId?: string; seq: number; status: ExtensionStatus }[] = [],
 ) {
   return {
     configuration: {

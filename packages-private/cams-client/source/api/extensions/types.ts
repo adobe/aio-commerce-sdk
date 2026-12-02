@@ -18,10 +18,14 @@ import type {
 } from "#lib/outcomes";
 import type {
   AppConfigSchema,
+  EXTENSION_STATUSES,
   ExtensionSchema,
   ScopeSyncSchema,
   UnassociationSchema,
 } from "./schema";
+
+/** A status an extension can have. */
+export type ExtensionStatus = (typeof EXTENSION_STATUSES)[number];
 
 /** An extension: the association of an App Builder app with a Commerce instance. */
 export type Extension = v.InferOutput<typeof ExtensionSchema>;

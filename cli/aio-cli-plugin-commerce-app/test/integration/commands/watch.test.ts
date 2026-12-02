@@ -25,11 +25,13 @@ import {
 } from "#test/fixtures/cams";
 import { runCommand } from "#test/fixtures/run-command";
 
+import type { ExtensionStatus } from "@aio-commerce-sdk/cams-client";
+
 setupCamsTest();
 
 const DELETE = "DELETE /v1/extensions/ext-1";
 
-function serveNewestStatus(status: string, attemptId: string) {
+function serveNewestStatus(status: ExtensionStatus, attemptId: string) {
   serve("get", "", () =>
     HttpResponse.json(
       extension(status, [
@@ -81,7 +83,7 @@ describe("aio commerce app watch", () => {
   test.each([
     { attemptId: "run-1", status: "ASSOCIATED" },
     { attemptId: "run-2", status: "UNINSTALLED" },
-  ])(
+  ] as const)(
     "keeps the association when the extension changed after the run ($status, $attemptId)",
     async ({ attemptId, status }) => {
       serveAssociation();

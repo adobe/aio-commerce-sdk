@@ -64,7 +64,7 @@ describe("aio commerce app doctor", () => {
   test.each([
     { currentStatus: "INSTALLED", lifecycle: "pass" },
     { currentStatus: "UPGRADE_AVAILABLE", lifecycle: "warn" },
-  ])(
+  ] as const)(
     "exits with 0 when no check fails ($currentStatus)",
     async ({ currentStatus, lifecycle }) => {
       serveAssociation();
