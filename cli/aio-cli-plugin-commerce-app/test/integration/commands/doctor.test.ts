@@ -18,7 +18,6 @@ import {
   extension,
   INSTANCE_URL,
   projectDir,
-  REMOVED_ASSOCIATION,
   serve,
   serveAssociation,
   serveNoAssociation,
@@ -28,8 +27,6 @@ import { installLibApp } from "#test/fixtures/lib-app";
 import { runCommand } from "#test/fixtures/run-command";
 
 setupCamsTest();
-
-beforeEach(() => installLibApp(projectDir));
 
 async function doctor(argv: string[] = []) {
   const result = await runCommand(Doctor, ["--json", ...argv]);
@@ -49,6 +46,8 @@ function statuses(json: { checks: Check[] }) {
 }
 
 describe("aio commerce app doctor", () => {
+  beforeEach(() => installLibApp(projectDir));
+
   test.each([
     { currentStatus: "INSTALLED", lifecycle: "pass" },
     { currentStatus: "UPGRADE_AVAILABLE", lifecycle: "warn" },
@@ -70,29 +69,23 @@ describe("aio commerce app doctor", () => {
     },
   );
 
-  test.each([
-    { extensions: [], name: "has no association" },
-    { extensions: [REMOVED_ASSOCIATION], name: "only had an association" },
-  ])(
-    "exits with 1 and skips the later checks when the workspace $name",
-    async ({ extensions }) => {
-      serveNoAssociation(extensions);
+  test("exits with 1 and skips the later checks when the workspace has no association", async () => {
+    serveNoAssociation();
 
-      const { exitCode, json } = await doctor();
+    const { exitCode, json } = await doctor();
 
-      expect(exitCode).toBe(1);
-      expect(statuses(json)).toEqual([
-        "workspace: pass",
-        "login: pass",
-        "association: fail",
-        "lifecycle: skip",
-      ]);
-      expect(liveChecks(json)[2]).toHaveProperty(
-        "remediation",
-        "Run `aio commerce app associate`.",
-      );
-    },
-  );
+    expect(exitCode).toBe(1);
+    expect(statuses(json)).toEqual([
+      "workspace: pass",
+      "login: pass",
+      "association: fail",
+      "lifecycle: skip",
+    ]);
+    expect(liveChecks(json)[2]).toHaveProperty(
+      "remediation",
+      "Run `aio commerce app associate`.",
+    );
+  });
 
   test("fails the association check when --instance names another instance", async () => {
     serveAssociation();

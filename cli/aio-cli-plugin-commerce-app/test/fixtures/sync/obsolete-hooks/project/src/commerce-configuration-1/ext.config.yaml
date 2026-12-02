@@ -1,0 +1,3 @@
+hooks:
+  pre-app-build: EXTENSION=extensibility/1 npx aio-commerce-lib-app hooks pre-app-build
+  post-app-deploy: echo hi

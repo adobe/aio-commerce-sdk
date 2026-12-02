@@ -1,0 +1,2 @@
+hooks:
+  pre-app-build: ./hooks/build.js

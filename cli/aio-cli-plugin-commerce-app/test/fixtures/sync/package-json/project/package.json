@@ -1,0 +1,12 @@
+{
+    "dependencies": {
+        "declared": "^2.0.0"
+    },
+    "imports": {
+        "#mine": "./mine.js"
+    },
+    "name": "app",
+    "scripts": {
+        "typecheck": "tsc -p web"
+    }
+}

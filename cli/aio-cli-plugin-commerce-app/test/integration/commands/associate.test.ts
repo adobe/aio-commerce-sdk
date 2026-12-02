@@ -70,7 +70,7 @@ describe("aio commerce app associate", () => {
     expect(json).toEqual({ association: { id: "ext-1" }, kind: "associated" });
     expect(request?.headers.get("x-ac-url")).toBe(url);
     expect(request?.headers.get("x-ac-env")).toBe(env);
-    expect(await request?.json()).toEqual({
+    await expect(request?.json()).resolves.toEqual({
       projectId: "project-1",
       workspaceId: "ws-1",
     });

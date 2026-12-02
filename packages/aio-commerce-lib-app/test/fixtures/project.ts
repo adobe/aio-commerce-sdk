@@ -10,7 +10,8 @@
  * governing permissions and limitations under the License.
  */
 
-import { join } from "node:path";
+import { readdir, readFile } from "node:fs/promises";
+import { join, relative } from "node:path";
 import { inspect } from "node:util";
 
 import { withTempFiles } from "@aio-commerce-sdk/test-utils/filesystem";
@@ -280,4 +281,22 @@ export async function withGeneratedProject(
       await assertions(tempDir);
     },
   );
+}
+
+const FIXTURES_DIR = new URL(".", import.meta.url).pathname;
+
+/** Reads the files of a fixture folder under `test/fixtures` into a record of relative paths to contents. */
+export async function fixtureFiles(folder: string) {
+  const dir = join(FIXTURES_DIR, folder);
+  const entries = await readdir(dir, { recursive: true, withFileTypes: true });
+  const paths = entries
+    .filter((entry) => entry.isFile())
+    .map((entry) => relative(dir, join(entry.parentPath, entry.name)));
+
+  const contents = await Promise.all(
+    paths.map((path) => readFile(join(dir, path), "utf8")),
+  );
+  return Object.fromEntries(
+    paths.map((path, index) => [path, contents[index]]),
+  ) as Record<string, string>;
 }

@@ -15,7 +15,7 @@ import { describe, expect, test } from "vitest";
 import { isRetryableAnswer } from "#lib/retry";
 
 // The statuses come from `ApiException.RETRYABLE_APP_STATUSES` of the CAMS service.
-describe("isRetryableAnswer", () => {
+describe(isRetryableAnswer, () => {
   test.each([
     [503, undefined, true],
     [501, undefined, false],

@@ -4,6 +4,20 @@
   "root": false,
   "extends": "//",
 
+  "files": {
+    // Fixtures that Biome must leave as they are: outputs the commands write byte for byte, files
+    // that stand in for a developer's file, and files that are malformed or unformatted on purpose.
+    "includes": [
+      "**",
+      "!test/fixtures/**/expected",
+      "!test/fixtures/doctor-local/json-format/project/manifest.json",
+      "!test/fixtures/init/existing-config/project/app.commerce.config.js",
+      "!test/fixtures/sync-typescript/*/project/webpack-config.*",
+      "!test/fixtures/sync/invalid-yaml/project/app.config.yaml",
+      "!test/fixtures/sync/package-json/project/package.json"
+    ]
+  },
+
   "linter": {
     "rules": {
       "style": {

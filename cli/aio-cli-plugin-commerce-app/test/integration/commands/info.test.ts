@@ -11,13 +11,14 @@
  */
 
 import { realpathSync } from "node:fs";
-import { readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { cp, mkdtemp } from "node:fs/promises";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { delimiter, join } from "node:path";
 
 import { HttpResponse } from "msw";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
-import { runAioProcess } from "#aio/process";
 import Info from "#commands/commerce/app/info";
 import {
   camsRequests,
@@ -31,66 +32,81 @@ import {
   setupCamsTest,
 } from "#test/fixtures/cams";
 import { APP_CONFIG, installLibApp } from "#test/fixtures/lib-app";
+import { FIXTURES_DIR } from "#test/fixtures/project";
 import { runCommand } from "#test/fixtures/run-command";
 
-// `info` runs `aio info` and `aio app info` in a process, which the tests replace with their saved output.
-vi.mock("#aio/process", () => ({ runAioProcess: vi.fn() }));
-
-const FIXTURES = new URL("../../fixtures/info/", import.meta.url).pathname;
+const AIO_CLI_VERSION: string = createRequire(import.meta.url)(
+  "@adobe/aio-cli/package.json",
+).version;
 
 setupCamsTest();
 
-beforeEach(async () => {
-  installLibApp(projectDir, {
-    config: {
-      ...APP_CONFIG,
-      eventing: {
-        commerce: [
+/** The plugin's own `node_modules/.bin`, with the `aio` of its devDependency. */
+const BIN_DIR = new URL("../../../node_modules/.bin", import.meta.url).pathname;
+
+// The tests run the real `aio`, which takes seconds to start, longer still when other suites run.
+// oxlint-disable-next-line landmines/no-flake-masking -- the real aio CLI takes seconds to start, more on a busy CI runner.
+describe("aio commerce app info", { timeout: 30_000 }, () => {
+  beforeEach(async () => {
+    installLibApp(projectDir, {
+      config: {
+        ...APP_CONFIG,
+        eventing: {
+          commerce: [
+            {
+              events: [
+                { fields: [{ name: "id" }], name: "observer.customer_login" },
+                { fields: [], name: "observer.customer_logout" },
+              ],
+              provider: { label: "Provider" },
+            },
+          ],
+        },
+        webhooks: [
           {
-            events: [
-              { fields: [{ name: "id" }], name: "observer.customer_login" },
-              { fields: [], name: "observer.customer_logout" },
-            ],
-            provider: { label: "Provider" },
+            description: "A webhook.",
+            env: ["paas"],
+            label: "Webhook",
+            webhook: {
+              batch_name: "my_app",
+              hook_name: "my_hook",
+              method: "POST",
+              url: "https://example.com/webhook",
+              webhook_method: "plugin.method",
+              webhook_type: "after",
+            },
           },
         ],
       },
-      webhooks: [
-        {
-          env: ["paas"],
-          label: "Webhook",
-          webhook: { method: "plugin.method" },
-        },
-      ],
-    },
-  });
-  await writeFile(join(projectDir, "package-lock.json"), "{}\n");
+    });
+    for (const folder of ["projects/npm", "info/project"]) {
+      // biome-ignore lint/performance/noAwaitInLoops: The later folder overwrites the earlier one.
+      await cp(join(FIXTURES_DIR, folder), projectDir, { recursive: true });
+    }
 
-  vi.mocked(runAioProcess).mockReset();
-  vi.mocked(runAioProcess).mockImplementation(async (args) =>
-    readFile(
-      join(
-        FIXTURES,
-        args[0] === "info" ? "aio-info.json" : "aio-app-info.json",
+    // `info` runs the real `aio info` and `aio app info`. They read secrets from these variables,
+    // and the user's aio plugins from the data folder, which the test leaves empty.
+    vi.stubEnv("PATH", `${BIN_DIR}${delimiter}${process.env.PATH}`);
+    vi.stubEnv("AIO_DATA_DIR", await mkdtemp(join(tmpdir(), "aio-data-")));
+    vi.stubEnv("AIO_RUNTIME_AUTH", "s3cr3t-auth");
+    vi.stubEnv("AIO_RUNTIME_NAMESPACE", "1234-myapp-stage");
+    vi.stubEnv("HTTPS_PROXY", "http://user:proxy-password@proxy.example.com");
+
+    serveAssociation();
+    serve("get", "", () =>
+      HttpResponse.json(
+        extension("UPGRADE_AVAILABLE", [
+          { attemptId: "run-1", seq: 1, status: "INSTALLING" },
+          { seq: 2, status: "INSTALLED" },
+          { seq: 3, status: "UPGRADE_AVAILABLE" },
+        ]),
       ),
-      "utf8",
-    ),
-  );
+    );
+    serve("get", "/upgrades", () =>
+      HttpResponse.json(run("run-2", "succeeded")),
+    );
+  });
 
-  serveAssociation();
-  serve("get", "", () =>
-    HttpResponse.json(
-      extension("UPGRADE_AVAILABLE", [
-        { attemptId: "run-1", seq: 1, status: "INSTALLING" },
-        { seq: 2, status: "INSTALLED" },
-        { seq: 3, status: "UPGRADE_AVAILABLE" },
-      ]),
-    ),
-  );
-  serve("get", "/upgrades", () => HttpResponse.json(run("run-2", "succeeded")));
-});
-
-describe("aio commerce app info", () => {
   test("prints only the facts it names as one JSON document", async () => {
     const { exitCode, stdout } = await runCommand(Info, ["--json"]);
 
@@ -98,7 +114,7 @@ describe("aio commerce app info", () => {
     for (const unnamed of [
       "proxy-password",
       "p8e-client-secret",
-      "s3cr3t-webhook-path",
+      "s3cr3t-auth",
       "1234-myapp-stage",
       "LOG_LEVEL",
     ]) {
@@ -108,26 +124,15 @@ describe("aio commerce app info", () => {
     const info = JSON.parse(stdout);
     expect(info.versions).toEqual({
       aio: {
-        os: "macOS 26.6.2",
-        plugins: [
-          { name: "@adobe/aio-cli", type: "core", version: "11.2.0" },
-          {
+        os: expect.any(String),
+        plugins: expect.arrayContaining([
+          { name: "@adobe/aio-cli", type: "core", version: AIO_CLI_VERSION },
+          expect.objectContaining({
             name: "@adobe/aio-cli-plugin-app",
             type: "core",
-            version: "14.10.0",
-          },
-          {
-            name: "@adobe/aio-cli-plugin-commerce",
-            type: "user",
-            version: "1.0.0",
-          },
-          {
-            name: "@adobe/aio-cli-plugin-commerce-app",
-            type: "user",
-            version: "1.0.0",
-          },
-        ],
-        version: "11.2.0",
+          }),
+        ]),
+        version: AIO_CLI_VERSION,
       },
       libraries: {
         "@adobe/aio-commerce-lib-app": "2.3.0",
@@ -166,7 +171,6 @@ describe("aio commerce app info", () => {
             },
           ],
         },
-        { id: "application", packages: [] },
       ],
       workspace: { orgId: ORG_ID, projectId: "project-1", workspaceId: "ws-1" },
     });
@@ -197,9 +201,7 @@ describe("aio commerce app info", () => {
   });
 
   test("reports what aio can't tell and still exits with 0", async () => {
-    vi.mocked(runAioProcess).mockRejectedValue(
-      Object.assign(new Error("Command failed: aio info --json"), { code: 1 }),
-    );
+    vi.stubEnv("PATH", await mkdtemp(join(tmpdir(), "no-aio-")));
 
     const { exitCode, stdout } = await runCommand(Info, ["--json"]);
 
@@ -208,13 +210,13 @@ describe("aio commerce app info", () => {
     expect(info.versions.aio).toEqual({
       error: {
         code: "aio-command-failed",
-        message: "`aio info --json` failed (1).",
+        message: "`aio info --json` failed (ENOENT).",
       },
     });
     expect(info.appBuilder.extensionPoints).toEqual({
       error: {
         code: "aio-command-failed",
-        message: "`aio app info --json` failed (1).",
+        message: "`aio app info --json` failed (ENOENT).",
       },
     });
   });

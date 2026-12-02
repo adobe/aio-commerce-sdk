@@ -53,7 +53,7 @@ function runWithSteps(eventsStatus: "in-progress" | "succeeded"): RunStatus {
   };
 }
 
-describe("renderStepTree", () => {
+describe(renderStepTree, () => {
   test("prints one indented line per step, with the label or else the name", () => {
     expect(renderStepTree(runWithSteps("succeeded"))).toEqual([
       "◐ Installation",
@@ -64,7 +64,7 @@ describe("renderStepTree", () => {
   });
 });
 
-describe("describeStepChanges", () => {
+describe(describeStepChanges, () => {
   test("lists every step of the first poll", () => {
     expect(describeStepChanges(undefined, runWithSteps("in-progress"))).toEqual(
       [

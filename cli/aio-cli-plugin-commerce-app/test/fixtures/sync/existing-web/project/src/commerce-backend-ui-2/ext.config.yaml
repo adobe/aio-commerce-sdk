@@ -1,0 +1,5 @@
+web: my-web
+operations:
+  view:
+    - type: web
+      impl: main.html

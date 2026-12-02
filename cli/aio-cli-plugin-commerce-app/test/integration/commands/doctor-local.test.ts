@@ -18,18 +18,20 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import Doctor from "#commands/commerce/app/doctor";
 import Sync from "#commands/commerce/app/sync";
-import { withProject } from "#test/fixtures/project";
+import { fixtureFiles, withProject } from "#test/fixtures/project";
 import { runCommand } from "#test/fixtures/run-command";
 
 import type { ProjectDescription } from "@adobe/aio-commerce-lib-app/project";
+import type { runPackageManagerProcess } from "#project/package-manager-process";
 
 // Running the package manager spawns a process, which the tests replace.
-vi.mock("#project/package-manager-process", () => ({
-  runPackageManagerProcess: vi.fn(() => true),
+/* oxlint-disable landmines/no-test-doubles -- process boundary, see tests.md */
+vi.mock(import("#project/package-manager-process"), () => ({
+  runPackageManagerProcess: vi.fn<typeof runPackageManagerProcess>(() => true),
 }));
+/* oxlint-enable landmines/no-test-doubles */
 
 const EXT_CONFIG = "src/commerce-extensibility-1/ext.config.yaml";
-const APP_CONFIG = `extensions:\n  commerce/extensibility/1:\n    $include: ${EXT_CONFIG}\n`;
 
 type Check = {
   message: string;
@@ -104,7 +106,7 @@ describe("aio commerce app doctor --local", () => {
     };
 
     await withProject(
-      { "manifest.json": '{"id":"my-app"}\n' },
+      await fixtureFiles("doctor-local/json-format/project"),
       { description },
       async () => {
         const { checks } = await doctorLocal();
@@ -144,27 +146,8 @@ describe("aio commerce app doctor --local", () => {
       ],
     };
 
-    const extConfig = [
-      "runtimeManifest:",
-      "  packages:",
-      "    my-pkg:",
-      "      actions:",
-      "        no-file:",
-      "          function: actions/no-file.js",
-      "        not-web:",
-      "          function: actions/action.js",
-      "        works:",
-      "          function: actions/action.js",
-      "          web: yes",
-      "",
-    ].join("\n");
-
     await withProject(
-      {
-        "app.config.yaml": APP_CONFIG,
-        [EXT_CONFIG]: extConfig,
-        "src/commerce-extensibility-1/actions/action.js": "",
-      },
+      await fixtureFiles("doctor-local/action-references/project"),
       { description },
       async () => {
         const { checks, exitCode } = await doctorLocal();
@@ -201,7 +184,7 @@ describe("aio commerce app doctor --local", () => {
 
   test("warns when sync can't check the webpack config for TypeScript actions", async () => {
     await withProject(
-      { "webpack-config.js": "module.exports = () => ({});\n" },
+      await fixtureFiles("sync-typescript/function/project"),
       { description: { typeScriptActions: true } },
       async () => {
         const { checks } = await doctorLocal();
@@ -216,7 +199,7 @@ describe("aio commerce app doctor --local", () => {
 
   test("fails the lib-app check and skips the others when the project has no lib-app", async () => {
     await withTempFiles(
-      { "app.commerce.config.ts": "" },
+      await fixtureFiles("projects/app"),
       async (projectDir) => {
         const { checks, exitCode } = await withChdir(projectDir, () =>
           doctorLocal(),

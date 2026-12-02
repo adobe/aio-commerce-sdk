@@ -16,7 +16,8 @@ const TIMEOUT_MS = 120_000;
 const MAX_OUTPUT_BYTES = 64 * 1024 * 1024;
 
 /**
- * Runs an `aio` command in `cwd` and returns what it printed to stdout. Its stderr is dropped.
+ * Runs an `aio` command in `cwd` with `--no-telemetry` and returns what it printed to stdout. Its
+ * stderr is dropped.
  * @throws If the command fails or takes longer than two minutes.
  */
 export async function runAioProcess(args: string[], cwd: string) {
@@ -26,7 +27,8 @@ export async function runAioProcess(args: string[], cwd: string) {
   return await new Promise<string>((resolve, reject) => {
     execFile(
       "aio",
-      args,
+      // Without it, aio asks a user who never answered its telemetry question, and sends telemetry.
+      [...args, "--no-telemetry"],
       {
         cwd,
         env,

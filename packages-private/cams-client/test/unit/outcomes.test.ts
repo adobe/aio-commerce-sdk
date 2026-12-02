@@ -36,7 +36,7 @@ function refused(code: string, details: Record<string, unknown> = {}) {
   } satisfies ErrorAnswer;
 }
 
-describe("readRefusal", () => {
+describe(readRefusal, () => {
   test.each([
     ["a code without details", refused("stale-plan"), { kind: "stale-plan" }],
     [

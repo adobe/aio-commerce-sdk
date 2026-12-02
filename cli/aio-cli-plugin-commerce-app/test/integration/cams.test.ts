@@ -10,7 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
-import { writeFile } from "node:fs/promises";
+import { cp } from "node:fs/promises";
 import { join } from "node:path";
 
 import { HttpResponse, http } from "msw";
@@ -32,6 +32,7 @@ import {
   stubAioConfigEnv,
   TOKEN,
 } from "#test/fixtures/cams";
+import { FIXTURES_DIR } from "#test/fixtures/project";
 import { runCommand } from "#test/fixtures/run-command";
 
 setupCamsTest();
@@ -75,15 +76,9 @@ describe("the commands that call CAMS", () => {
       AIO_PROJECT_ORG_IMS__ORG__ID: undefined,
       AIO_PROJECT_WORKSPACE_ID: undefined,
     });
-    await writeFile(
+    await cp(
+      join(FIXTURES_DIR, "projects/aio-workspace/.aio"),
       join(projectDir, ".aio"),
-      JSON.stringify({
-        project: {
-          id: "project-1",
-          org: { ims_org_id: "org-2@AdobeOrg" },
-          workspace: { id: "ws-1" },
-        },
-      }),
     );
     serveAssociation();
     let orgId: string | null = null;
@@ -114,24 +109,26 @@ describe("the commands that call CAMS", () => {
 
   test.each([
     {
-      code: "workspace-not-selected",
       env: { AIO_PROJECT_ID: undefined },
+      error: { code: "workspace-not-selected" },
       name: "no workspace is selected",
     },
     {
-      code: "not-logged-in",
       env: { AIO_IMS_CONTEXTS_CLI_ACCESS__TOKEN_TOKEN: undefined },
-      hint: expect.stringContaining("server-to-server"),
+      error: {
+        code: "not-logged-in",
+        hint: expect.stringContaining("server-to-server"),
+      },
       name: "aio is not logged in in CI",
     },
-  ])("exit with 1 when $name", async ({ code, env, hint }) => {
+  ])("exit with 1 when $name", async ({ env, error }) => {
     stubAioConfigEnv(env);
     serveAssociation();
 
     const { exitCode, json } = await installStatus();
 
     expect(exitCode).toBe(1);
-    expect(json.error).toMatchObject({ code, ...(hint ? { hint } : {}) });
+    expect(json.error).toMatchObject(error);
   });
 
   test("exit with 1 when the workspace is not associated", async () => {
@@ -148,11 +145,15 @@ describe("the commands that call CAMS", () => {
   });
 
   test.each([
-    { exitCode: 0, instance: `${INSTANCE_URL}/` },
-    { exitCode: 1, instance: "https://other.example.com" },
+    { error: undefined, exitCode: 0, instance: `${INSTANCE_URL}/` },
+    {
+      error: expect.objectContaining({ code: "instance-mismatch" }),
+      exitCode: 1,
+      instance: "https://other.example.com",
+    },
   ])(
     "accept --instance only for the associated instance ($instance)",
-    async ({ exitCode, instance }) => {
+    async ({ error, exitCode, instance }) => {
       serveAssociation();
       serve("get", "/installation/run-1", () =>
         HttpResponse.json(run("run-1", "succeeded")),
@@ -161,9 +162,7 @@ describe("the commands that call CAMS", () => {
       const result = await installStatus(["--instance", instance]);
 
       expect(result.exitCode).toBe(exitCode);
-      if (exitCode === 1) {
-        expect(result.json.error.code).toBe("instance-mismatch");
-      }
+      expect(result.json.error).toEqual(error);
     },
   );
 

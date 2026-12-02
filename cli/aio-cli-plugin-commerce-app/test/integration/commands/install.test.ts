@@ -185,12 +185,36 @@ describe("aio commerce app install", () => {
   });
 
   test.each([
-    { currentStatus: "UPGRADE_AVAILABLE", exitCode: 0 },
-    { currentStatus: "UPGRADE_FAILED", exitCode: 1 },
-    { currentStatus: "UNASSOCIATED", exitCode: 1 },
+    {
+      currentStatus: "UPGRADE_AVAILABLE",
+      exitCode: 0,
+      json: { kind: "already-installed", status: "UPGRADE_AVAILABLE" },
+    },
+    {
+      currentStatus: "UPGRADE_FAILED",
+      exitCode: 1,
+      json: {
+        error: {
+          code: "not-installable",
+          hint: "Run `aio commerce app doctor` to see what the app needs.",
+          message: "Refused: not-installable. Its status is UPGRADE_FAILED.",
+        },
+      },
+    },
+    {
+      currentStatus: "UNASSOCIATED",
+      exitCode: 1,
+      json: {
+        error: {
+          code: "not-installable",
+          hint: "Run `aio commerce app doctor` to see what the app needs.",
+          message: "Refused: not-installable. Its status is UNASSOCIATED.",
+        },
+      },
+    },
   ])(
     "exits with $exitCode when CAMS refuses with not-installable and the app is $currentStatus",
-    async ({ currentStatus, exitCode }) => {
+    async ({ currentStatus, exitCode, json }) => {
       serveAssociation();
       serve("post", "/installation", () => problem("not-installable"));
       serve("get", "", () => HttpResponse.json(extension(currentStatus)));
@@ -198,17 +222,7 @@ describe("aio commerce app install", () => {
       const result = await runJson(Install, ["plan-1"]);
 
       expect(result.exitCode).toBe(exitCode);
-      expect(result.json).toEqual(
-        exitCode === 0
-          ? { kind: "already-installed", status: currentStatus }
-          : {
-              error: {
-                code: "not-installable",
-                hint: "Run `aio commerce app doctor` to see what the app needs.",
-                message: `Refused: not-installable. Its status is ${currentStatus}.`,
-              },
-            },
-      );
+      expect(result.json).toEqual(json);
     },
   );
 

@@ -18,9 +18,9 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import EncryptionDoctor from "#commands/commerce/app/config/encryption/doctor";
 import { installLibApp } from "#test/fixtures/lib-app";
+import { fixtureFiles } from "#test/fixtures/project";
 import { runCommand } from "#test/fixtures/run-command";
 
-const VALID_KEY = "0123456789abcdef".repeat(4);
 const STACK_FRAME = /^\s+at /mu;
 
 describe("aio commerce app config encryption doctor", () => {
@@ -35,10 +35,7 @@ describe("aio commerce app config encryption doctor", () => {
 
   test("exits with 0 for a valid key", async () => {
     await withTempFiles(
-      {
-        ".env": `AIO_COMMERCE_CONFIG_ENCRYPTION_KEY=${VALID_KEY}\n`,
-        "app.commerce.config.ts": "",
-      },
+      await fixtureFiles("projects/app", "encryption/valid-key"),
       async (projectDir) => {
         await installLibApp(projectDir);
         const result = await withChdir(projectDir, () =>
@@ -53,10 +50,10 @@ describe("aio commerce app config encryption doctor", () => {
     );
   });
 
-  test.each<{ case: string; files: Record<string, string>; stderr: string[] }>([
+  test.each([
     {
       case: "the key is not set",
-      files: { ".env": "FOO=bar\n" },
+      folder: "encryption/no-key",
       stderr: [
         "AIO_COMMERCE_CONFIG_ENCRYPTION_KEY is not set in",
         "Run `aio commerce app config encryption setup` to generate one.",
@@ -64,7 +61,7 @@ describe("aio commerce app config encryption doctor", () => {
     },
     {
       case: "the key is not 64 hex characters",
-      files: { ".env": "AIO_COMMERCE_CONFIG_ENCRYPTION_KEY=abc123\n" },
+      folder: "encryption/invalid-key",
       stderr: [
         "AIO_COMMERCE_CONFIG_ENCRYPTION_KEY is invalid.",
         "Fix the value, or remove it and run `aio commerce app config encryption setup` to generate a new one.",
@@ -72,12 +69,12 @@ describe("aio commerce app config encryption doctor", () => {
     },
     {
       case: "the .env file can't be read",
-      files: { ".env/.keep": "" },
+      folder: "encryption/env-folder",
       stderr: ["EISDIR"],
     },
-  ])("exits with 1 when $case", async ({ files, stderr }) => {
+  ])("exits with 1 when $case", async ({ folder, stderr }) => {
     await withTempFiles(
-      { ...files, "app.commerce.config.ts": "" },
+      await fixtureFiles("projects/app", folder),
       async (projectDir) => {
         await installLibApp(projectDir);
         const result = await withChdir(projectDir, () =>

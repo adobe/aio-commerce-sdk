@@ -10,7 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
-import { readdir, readFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import {
@@ -21,20 +21,10 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import EncryptionSetup from "#commands/commerce/app/config/encryption/setup";
 import { installLibApp } from "#test/fixtures/lib-app";
+import { fixtureFiles, readFileTree } from "#test/fixtures/project";
 import { runCommand } from "#test/fixtures/run-command";
 
-const EXISTING_KEY = "0123456789abcdef".repeat(4);
 const NEW_KEY_LINE = /^AIO_COMMERCE_CONFIG_ENCRYPTION_KEY=[\da-f]{64}$/u;
-
-/** Reads every file of a flat directory into a name-to-contents record. */
-async function readFiles(dir: string) {
-  const names = (await readdir(dir)).filter((name) => name !== "node_modules");
-  const contents = await Promise.all(
-    names.map((name) => readFile(join(dir, name), "utf8")),
-  );
-
-  return Object.fromEntries(names.map((name, i) => [name, contents[i]]));
-}
 
 describe("aio commerce app config encryption setup", () => {
   beforeEach(() => {
@@ -48,7 +38,7 @@ describe("aio commerce app config encryption setup", () => {
 
   test("writes a new key to the .env file at the project root", async () => {
     await withTempFiles(
-      { "app.commerce.config.ts": "", "src/index.js": "" },
+      await fixtureFiles("projects/app-with-src"),
       async (projectDir) => {
         await installLibApp(projectDir);
         const result = await withChdir(join(projectDir, "src"), () =>
@@ -66,10 +56,7 @@ describe("aio commerce app config encryption setup", () => {
 
   test("fills in an empty key line and keeps the other lines", async () => {
     await withTempFiles(
-      {
-        ".env": "FOO=bar\nAIO_COMMERCE_CONFIG_ENCRYPTION_KEY=\nBAZ=1\n",
-        "app.commerce.config.ts": "",
-      },
+      await fixtureFiles("projects/app", "encryption/empty-key"),
       async (projectDir) => {
         await installLibApp(projectDir);
         await withChdir(projectDir, () => runCommand(EncryptionSetup));
@@ -87,21 +74,20 @@ describe("aio commerce app config encryption setup", () => {
     );
   });
 
-  test.each<{ env?: string; files: Record<string, string>; where: string }>([
+  test.each([
     {
-      files: {
-        ".env": `AIO_COMMERCE_CONFIG_ENCRYPTION_KEY=${EXISTING_KEY}\n`,
-        "app.commerce.config.ts": "",
-      },
+      env: undefined,
+      folders: ["projects/app", "encryption/valid-key"],
       where: "the .env file",
     },
     {
-      env: EXISTING_KEY,
-      files: { "app.commerce.config.ts": "" },
+      env: "0123456789abcdef".repeat(4),
+      folders: ["projects/app"],
       where: "the environment",
     },
-  ])("changes nothing when $where sets the key", async ({ env, files }) => {
+  ])("changes nothing when $where sets the key", async ({ env, folders }) => {
     vi.stubEnv("AIO_COMMERCE_CONFIG_ENCRYPTION_KEY", env);
+    const files = await fixtureFiles(...folders);
 
     await withTempFiles(files, async (projectDir) => {
       await installLibApp(projectDir);
@@ -113,27 +99,24 @@ describe("aio commerce app config encryption setup", () => {
       expect(result.stdout).toContain(
         "AIO_COMMERCE_CONFIG_ENCRYPTION_KEY is already set.",
       );
-      expect(await readFiles(projectDir)).toEqual(files);
+      await expect(readFileTree(projectDir)).resolves.toEqual(files);
     });
   });
 
   test("--dry-run says what it would write and writes nothing", async () => {
-    await withTempFiles(
-      { "app.commerce.config.ts": "" },
-      async (projectDir) => {
-        await installLibApp(projectDir);
-        const result = await withChdir(projectDir, () =>
-          runCommand(EncryptionSetup, ["--dry-run"]),
-        );
+    const files = await fixtureFiles("projects/app");
 
-        expect(result.exitCode).toBe(0);
-        expect(result.stdout).toContain(
-          "Would add a new AIO_COMMERCE_CONFIG_ENCRYPTION_KEY",
-        );
-        expect(await readFiles(projectDir)).toEqual({
-          "app.commerce.config.ts": "",
-        });
-      },
-    );
+    await withTempFiles(files, async (projectDir) => {
+      await installLibApp(projectDir);
+      const result = await withChdir(projectDir, () =>
+        runCommand(EncryptionSetup, ["--dry-run"]),
+      );
+
+      expect(result.exitCode).toBe(0);
+      expect(result.stdout).toContain(
+        "Would add a new AIO_COMMERCE_CONFIG_ENCRYPTION_KEY",
+      );
+      await expect(readFileTree(projectDir)).resolves.toEqual(files);
+    });
   });
 });

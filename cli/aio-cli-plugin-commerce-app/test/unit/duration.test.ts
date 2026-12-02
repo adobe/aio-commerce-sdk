@@ -14,7 +14,7 @@ import { describe, expect, test } from "vitest";
 
 import { parseDuration } from "#base/duration";
 
-describe("parseDuration", () => {
+describe(parseDuration, () => {
   test.each([
     ["90s", 90_000],
     ["20m", 1_200_000],

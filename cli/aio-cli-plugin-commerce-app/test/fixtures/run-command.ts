@@ -29,6 +29,7 @@ export async function runCommand(
   const stderr: string[] = [];
 
   // clack writes to the streams, oclif through `console`.
+  /* oxlint-disable landmines/no-test-doubles -- captures the command's output */
   const spies = [
     vi
       .spyOn(process.stdout, "write")
@@ -43,6 +44,7 @@ export async function runCommand(
       stderr.push(`${format(...args)}\n`);
     }),
   ];
+  /* oxlint-enable landmines/no-test-doubles */
 
   let exitCode = 0;
 

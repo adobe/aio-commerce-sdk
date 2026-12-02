@@ -11,7 +11,7 @@
  */
 
 import { randomUUID } from "node:crypto";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -20,6 +20,8 @@ import aioConfig from "@adobe/aio-lib-core-config";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, beforeEach, vi } from "vitest";
+
+import { FIXTURES_DIR } from "#test/fixtures/project";
 
 import type { HttpResponseResolver } from "msw";
 
@@ -60,7 +62,9 @@ export function setupCamsTest() {
     camsRequests.length = 0;
 
     projectDir = await mkdtemp(join(tmpdir(), "app-"));
-    await writeFile(join(projectDir, "app.commerce.config.ts"), "");
+    await cp(join(FIXTURES_DIR, "projects/app"), projectDir, {
+      recursive: true,
+    });
     await mkdir(join(projectDir, "src"));
     process.chdir(join(projectDir, "src"));
 
@@ -147,18 +151,9 @@ export function serveAssociation() {
   );
 }
 
-/** An association that was removed, which CAMS still lists for the workspace for a while. */
-export const REMOVED_ASSOCIATION = {
-  currentStatus: "UNASSOCIATED",
-  id: "ext-0",
-  scope: { commerceBaseUrl: INSTANCE_URL, commerceEnv: "paas" },
-};
-
-/** Leaves the workspace without an association. CAMS lists `extensions` for it. */
-export function serveNoAssociation(extensions: object[] = []) {
-  serve("get", "/v1/workspaces/ws-1/extensions", () =>
-    HttpResponse.json(extensions),
-  );
+/** Leaves the workspace without an association. */
+export function serveNoAssociation() {
+  serve("get", "/v1/workspaces/ws-1/extensions", () => HttpResponse.json([]));
 }
 
 /** A run as the app reports it through CAMS. */

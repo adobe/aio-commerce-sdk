@@ -17,7 +17,7 @@ import { readErrorAnswer } from "#lib/answer";
 const PROBLEM = "application/problem+json";
 const JSON_TYPE = "application/json";
 
-describe("readErrorAnswer", () => {
+describe(readErrorAnswer, () => {
   test.each([
     [
       "a problem of CAMS",

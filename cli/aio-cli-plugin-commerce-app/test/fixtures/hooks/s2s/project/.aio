@@ -1,0 +1,11 @@
+{
+  "project": {
+    "workspace": {
+      "details": {
+        "credentials": [
+          { "integration_type": "oauth_server_to_server", "name": "s2s" }
+        ]
+      }
+    }
+  }
+}

@@ -32,6 +32,7 @@ import { configWithBusinessConfig } from "#test/fixtures/config";
 import {
   BUSINESS_CONFIG_PROJECT,
   EMPTY_PROJECT,
+  fixtureFiles,
   INVALID_PROJECT,
   makeAppConfigFile,
   ORDERED_EXTENSION_POINTS,
@@ -154,13 +155,10 @@ describe("commands/hooks/postinstall", () => {
     });
 
     test.each([
-      {
-        expected: { build: "tsc" },
-        postinstall: "npx aio-commerce-lib-app hooks postinstall",
-      },
+      { expected: { build: "tsc" }, folder: "postinstall/only-hook" },
       {
         expected: { build: "tsc", postinstall: "husky" },
-        postinstall: "husky && npx aio-commerce-lib-app hooks postinstall",
+        folder: "postinstall/after-husky",
       },
       {
         expected: {
@@ -168,19 +166,16 @@ describe("commands/hooks/postinstall", () => {
           postinstall:
             "echo keep-me; npx aio-commerce-lib-app hooks postinstall",
         },
-        postinstall: "echo keep-me; npx aio-commerce-lib-app hooks postinstall",
+        folder: "postinstall/after-echo",
       },
     ])(
-      "keeps the user's commands of '$postinstall' once the plugin writes the hooks",
-      async ({ expected, postinstall }) => {
+      "keeps the user's commands of $folder once the plugin writes the hooks",
+      async ({ expected, folder }) => {
         await withTempProject(
           {
             ...BUSINESS_CONFIG_PROJECT,
-            "package.json": JSON.stringify({
-              scripts: { build: "tsc", postinstall },
-            }),
-            "src/commerce-extensibility-1/ext.config.yaml":
-              "hooks:\n  pre-app-build: aio commerce app hooks pre-app-build --extension commerce/extensibility/1\n",
+            ...(await fixtureFiles(folder)),
+            ...(await fixtureFiles("postinstall/hooks-written")),
           },
           async (tempDir) => {
             await exec();

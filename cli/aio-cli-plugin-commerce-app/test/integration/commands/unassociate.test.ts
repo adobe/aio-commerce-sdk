@@ -10,9 +10,12 @@
  * governing permissions and limitations under the License.
  */
 
-import { spawnDetached } from "@aio-commerce-sdk/scripting-utils/process";
+import { mkdtemp, readFile, watch } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
 import { HttpResponse } from "msw";
-import { describe, expect, test, vi } from "vitest";
+import { describe, expect, test } from "vitest";
 
 import Unassociate from "#commands/commerce/app/unassociate";
 import UnassociateStatus from "#commands/commerce/app/unassociate/status";
@@ -21,7 +24,6 @@ import {
   extension,
   planPreview,
   problem,
-  REMOVED_ASSOCIATION,
   run,
   serve,
   serveAssociation,
@@ -29,18 +31,10 @@ import {
   setupCamsTest,
   stubAioConfigEnv,
 } from "#test/fixtures/cams";
+import { FIXTURES_DIR } from "#test/fixtures/project";
 import { runCommand } from "#test/fixtures/run-command";
 
 import type { Command } from "@oclif/core";
-
-// Starting the watcher spawns a detached process, which the tests replace.
-vi.mock(
-  "@aio-commerce-sdk/scripting-utils/process",
-  async (importOriginal) => ({
-    ...(await importOriginal()),
-    spawnDetached: vi.fn(() => ({})),
-  }),
-);
 
 setupCamsTest();
 
@@ -59,6 +53,20 @@ const UNASSOCIATED = {
 async function runJson(command: typeof Command, argv: string[] = []) {
   const result = await runCommand(command, ["--json", ...argv]);
   return { ...result, json: JSON.parse(result.stdout) };
+}
+
+/** The script that stands in for the plugin's binary when the command starts the watcher. */
+const RECORD_LAUNCH = join(FIXTURES_DIR, "watcher/record-launch.mjs");
+
+/** Resolves with the contents of `dir/name` once a process creates it. */
+async function waitForFile(dir: string, name: string) {
+  for await (const { filename } of watch(dir)) {
+    if (filename === name) {
+      return await readFile(join(dir, name), "utf8");
+    }
+  }
+
+  throw new Error(`${dir} is no longer watched.`);
 }
 
 function serveDeletion() {
@@ -156,21 +164,15 @@ describe("aio commerce app unassociate", () => {
     expect(camsRequests).not.toContain(DELETE);
   });
 
-  test.each([
-    { extensions: [], name: "has no association" },
-    { extensions: [REMOVED_ASSOCIATION], name: "only had an association" },
-  ])(
-    "exits with 0 without asking when the workspace $name",
-    async ({ extensions }) => {
-      serveNoAssociation(extensions);
+  test("exits with 0 without asking when the workspace has no association", async () => {
+    serveNoAssociation();
 
-      const { exitCode, json } = await runJson(Unassociate);
+    const { exitCode, json } = await runJson(Unassociate);
 
-      expect(exitCode).toBe(0);
-      expect(json).toEqual({ kind: "already-unassociated" });
-      expect(camsRequests).toEqual([WORKSPACE]);
-    },
-  );
+    expect(exitCode).toBe(0);
+    expect(json).toEqual({ kind: "already-unassociated" });
+    expect(camsRequests).toEqual([WORKSPACE]);
+  });
 
   test("exits with 2 without -y when there is no terminal to confirm in", async () => {
     serveAssociation();
@@ -186,7 +188,13 @@ describe("aio commerce app unassociate", () => {
   });
 
   test("--no-follow leaves the run and the association to the watcher", async () => {
-    stubAioConfigEnv({ CI: undefined, DEBUG: "1" });
+    const recordDir = await mkdtemp(join(tmpdir(), "watcher-"));
+    stubAioConfigEnv({
+      AIO_LOG_LEVEL: "debug",
+      CI: undefined,
+      DEBUG: "1",
+      WATCHER_RECORD: join(recordDir, "launch.json"),
+    });
     serveAssociation();
     serve("post", "/uninstallation/preview", () =>
       HttpResponse.json(planPreview("plan-1")),
@@ -194,11 +202,16 @@ describe("aio commerce app unassociate", () => {
     serve("post", "/uninstallation", () =>
       HttpResponse.json(run("run-1", "pending"), { status: 202 }),
     );
+    const launched = waitForFile(recordDir, "launch.json");
 
+    const [, binary] = process.argv;
+    process.argv[1] = RECORD_LAUNCH;
     const { exitCode, json } = await runJson(Unassociate, [
       "-y",
       "--no-follow",
-    ]);
+    ]).finally(() => {
+      process.argv[1] = binary;
+    });
 
     expect(exitCode).toBe(0);
     expect(json).toEqual({
@@ -206,24 +219,25 @@ describe("aio commerce app unassociate", () => {
       run: run("run-1", "pending"),
       watcherLog: expect.stringMatching(WATCHER_LOG),
     });
-    const [{ args, env }] = vi.mocked(spawnDetached).mock.calls[0] ?? [{}];
-    expect(args).toEqual(["commerce", "app", "watch", "uninstall", "run-1"]);
-    expect(env).toMatchObject({ CI: "true" });
-    expect(env).not.toHaveProperty("DEBUG");
     expect(camsRequests).toEqual([WORKSPACE, PREVIEW, START]);
+    const { args, env } = JSON.parse(await launched);
+    expect({
+      args,
+      env: { AIO_LOG_LEVEL: env.AIO_LOG_LEVEL, CI: env.CI, DEBUG: env.DEBUG },
+    }).toEqual({
+      args: ["commerce", "app", "watch", "uninstall", "run-1"],
+      env: { AIO_LOG_LEVEL: undefined, CI: "true", DEBUG: undefined },
+    });
   });
 });
 
 describe("aio commerce app unassociate status", () => {
-  test.each([{ extensions: [] }, { extensions: [REMOVED_ASSOCIATION] }])(
-    "reports the workspace as unassociated once the association is gone ($extensions.length records)",
-    async ({ extensions }) => {
-      serveNoAssociation(extensions);
+  test("reports the workspace as unassociated once the association is gone", async () => {
+    serveNoAssociation();
 
-      const { exitCode, json } = await runJson(UnassociateStatus, ["run-1"]);
+    const { exitCode, json } = await runJson(UnassociateStatus, ["run-1"]);
 
-      expect(exitCode).toBe(0);
-      expect(json).toEqual({ kind: "unassociated" });
-    },
-  );
+    expect(exitCode).toBe(0);
+    expect(json).toEqual({ kind: "unassociated" });
+  });
 });

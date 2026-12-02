@@ -53,155 +53,162 @@ async function collect(runs: AsyncIterable<unknown>) {
   return seen;
 }
 
-test.each([
-  {
-    follow: client.followInstallationRun,
-    get: client.getInstallationRun,
-    name: "installation",
-    path: "/v1/extensions/e%2F1/installation",
-    preview: client.previewInstallation,
-    start: client.startInstallation,
-    sync: client.syncInstallationRun,
-  },
-  {
-    follow: client.followUninstallationRun,
-    get: client.getUninstallationRun,
-    name: "uninstallation",
-    path: "/v1/extensions/e%2F1/uninstallation",
-    preview: client.previewUninstallation,
-    start: client.startUninstallation,
-    sync: client.syncUninstallationRun,
-  },
-  {
-    follow: client.followUpgradeRun,
-    get: client.getUpgradeRun,
-    name: "upgrade",
-    path: "/v1/extensions/e%2F1/upgrades",
-    preview: client.previewUpgrade,
-    start: client.startUpgrade,
-    sync: client.syncUpgradeRun,
-  },
-] as const)(
-  "the $name calls go to $path",
-  async ({ follow, get, path, preview, start, sync }) => {
-    const received = serve(({ request }) => {
-      const { pathname } = new URL(request.url);
-      if (pathname.endsWith("/preview")) {
-        return HttpResponse.json(PLAN_PREVIEW);
-      }
+describe("the lifecycle calls", () => {
+  test.each([
+    {
+      follow: client.followInstallationRun,
+      get: client.getInstallationRun,
+      name: "installation",
+      path: "/v1/extensions/e%2F1/installation",
+      preview: client.previewInstallation,
+      start: client.startInstallation,
+      sync: client.syncInstallationRun,
+    },
+    {
+      follow: client.followUninstallationRun,
+      get: client.getUninstallationRun,
+      name: "uninstallation",
+      path: "/v1/extensions/e%2F1/uninstallation",
+      preview: client.previewUninstallation,
+      start: client.startUninstallation,
+      sync: client.syncUninstallationRun,
+    },
+    {
+      follow: client.followUpgradeRun,
+      get: client.getUpgradeRun,
+      name: "upgrade",
+      path: "/v1/extensions/e%2F1/upgrades",
+      preview: client.previewUpgrade,
+      start: client.startUpgrade,
+      sync: client.syncUpgradeRun,
+    },
+  ] as const)(
+    "the $name calls go to $path",
+    async ({ follow, get, path, preview, start, sync }) => {
+      const received = serve(({ request }) => {
+        const { pathname } = new URL(request.url);
+        if (pathname.endsWith("/preview")) {
+          return HttpResponse.json(PLAN_PREVIEW);
+        }
 
-      return pathname.endsWith("/sync")
-        ? HttpResponse.json(SUCCEEDED)
-        : HttpResponse.json(RUN, { status: 202 });
-    });
-    const ids = { extensionId: "e/1", runId: "r/1" };
+        return pathname.endsWith("/sync")
+          ? HttpResponse.json(SUCCEEDED)
+          : HttpResponse.json(RUN, { status: 202 });
+      });
+      const ids = { extensionId: "e/1", runId: "r/1" };
 
-    await expect(preview({ extensionId: "e/1" })).resolves.toEqual({
-      kind: "planned",
-      preview: PLAN_PREVIEW,
-    });
-    await expect(
-      start({ extensionId: "e/1", planId: "plan-1" }),
-    ).resolves.toEqual({ kind: "started", run: RUN });
-    await expect(sync(ids)).resolves.toEqual(SUCCEEDED);
-    await expect(collect(follow(ids))).resolves.toEqual([SUCCEEDED]);
-    await expect(get(ids)).resolves.toEqual(RUN);
+      await expect(preview({ extensionId: "e/1" })).resolves.toEqual({
+        kind: "planned",
+        preview: PLAN_PREVIEW,
+      });
+      await expect(
+        start({ extensionId: "e/1", planId: "plan-1" }),
+      ).resolves.toEqual({ kind: "started", run: RUN });
+      await expect(sync(ids)).resolves.toEqual(SUCCEEDED);
+      await expect(collect(follow(ids))).resolves.toEqual([SUCCEEDED]);
+      await expect(get(ids)).resolves.toEqual(RUN);
 
-    expect(received).toMatchObject([
-      { body: "", method: "POST", path: `${path}/preview` },
-      { body: '{"planId":"plan-1"}', method: "POST", path },
-      { body: "", method: "POST", path: `${path}/r%2F1/sync` },
-      { body: "", method: "POST", path: `${path}/r%2F1/sync` },
-      { body: "", method: "GET", path: `${path}/r%2F1` },
-    ]);
-  },
-);
+      expect(received).toMatchObject([
+        { body: "", method: "POST", path: `${path}/preview` },
+        { body: '{"planId":"plan-1"}', method: "POST", path },
+        { body: "", method: "POST", path: `${path}/r%2F1/sync` },
+        { body: "", method: "POST", path: `${path}/r%2F1/sync` },
+        { body: "", method: "GET", path: `${path}/r%2F1` },
+      ]);
+    },
+  );
 
-test.each([
-  ["installation", client.previewInstallation],
-  ["uninstallation", client.previewUninstallation],
-] as const)("the %s preview returns no-plan for a 204", async (_, preview) => {
-  serveNoContent();
+  test.each([
+    ["installation", client.previewInstallation],
+    ["uninstallation", client.previewUninstallation],
+  ] as const)(
+    "the %s preview returns no-plan for a 204",
+    async (_, preview) => {
+      serveNoContent();
 
-  await expect(preview({ extensionId: "ext-1" })).resolves.toEqual({
-    kind: "no-plan",
-  });
-});
+      await expect(preview({ extensionId: "ext-1" })).resolves.toEqual({
+        kind: "no-plan",
+      });
+    },
+  );
 
-// Each code is in the call's own refusal list and missing from every other list that its outcome
-// type accepts, so passing the wrong list fails.
-test.each([
-  {
-    answer: () =>
-      problem(409, { code: "not-installable", detail: "Already installed." }),
-    call: () => client.previewInstallation({ extensionId: "ext-1" }),
-    expected: { kind: "not-installable", message: "Already installed." },
-    name: "previewInstallation",
-  },
-  {
-    answer: () =>
-      appError(409, {
-        code: "missing-required-configuration",
+  // Each code is in the call's own refusal list and missing from every other list that its outcome
+  // type accepts, so passing the wrong list fails.
+  test.each([
+    {
+      answer: () =>
+        problem(409, { code: "not-installable", detail: "Already installed." }),
+      call: () => client.previewInstallation({ extensionId: "ext-1" }),
+      expected: { kind: "not-installable", message: "Already installed." },
+      name: "previewInstallation",
+    },
+    {
+      answer: () =>
+        appError(409, {
+          code: "missing-required-configuration",
+          fields: ["api-key"],
+          message:
+            "Required global configuration is missing for install: api-key.",
+        }),
+      call: () =>
+        client.startInstallation({ extensionId: "ext-1", planId: "plan-1" }),
+      expected: {
         fields: ["api-key"],
+        kind: "missing-required-configuration",
         message:
           "Required global configuration is missing for install: api-key.",
-      }),
-    call: () =>
-      client.startInstallation({ extensionId: "ext-1", planId: "plan-1" }),
-    expected: {
-      fields: ["api-key"],
-      kind: "missing-required-configuration",
-      message: "Required global configuration is missing for install: api-key.",
+      },
+      name: "startInstallation",
     },
-    name: "startInstallation",
-  },
-  {
-    answer: () =>
-      problem(409, { code: "not-associated", detail: "Not associated." }),
-    call: () => client.previewUninstallation({ extensionId: "ext-1" }),
-    expected: { kind: "not-associated", message: "Not associated." },
-    name: "previewUninstallation",
-  },
-  {
-    answer: () =>
-      problem(409, {
-        code: "nothing-to-uninstall",
-        detail: "Start without a plan.",
-      }),
-    call: () =>
-      client.startUninstallation({ extensionId: "ext-1", planId: "plan-1" }),
-    expected: {
-      kind: "nothing-to-uninstall",
-      message: "Start without a plan.",
+    {
+      answer: () =>
+        problem(409, { code: "not-associated", detail: "Not associated." }),
+      call: () => client.previewUninstallation({ extensionId: "ext-1" }),
+      expected: { kind: "not-associated", message: "Not associated." },
+      name: "previewUninstallation",
     },
-    name: "startUninstallation",
-  },
-  {
-    answer: () =>
-      problem(409, {
-        code: "upgrade-conflict",
-        detail: "An upgrade runs.",
-        retryable: true,
-      }),
-    call: () => client.previewUpgrade({ extensionId: "ext-1" }),
-    expected: { kind: "upgrade-conflict", message: "An upgrade runs." },
-    name: "previewUpgrade",
-  },
-  {
-    answer: () =>
-      appError(409, { code: "stale-plan", message: "The plan is stale." }),
-    call: () => client.startUpgrade({ extensionId: "ext-1", planId: "plan-1" }),
-    expected: { kind: "stale-plan", message: "The plan is stale." },
-    name: "startUpgrade",
-  },
-])(
-  "$name returns the $expected.kind refusal",
-  async ({ answer, call, expected }) => {
-    serve(answer);
+    {
+      answer: () =>
+        problem(409, {
+          code: "nothing-to-uninstall",
+          detail: "Start without a plan.",
+        }),
+      call: () =>
+        client.startUninstallation({ extensionId: "ext-1", planId: "plan-1" }),
+      expected: {
+        kind: "nothing-to-uninstall",
+        message: "Start without a plan.",
+      },
+      name: "startUninstallation",
+    },
+    {
+      answer: () =>
+        problem(409, {
+          code: "upgrade-conflict",
+          detail: "An upgrade runs.",
+          retryable: true,
+        }),
+      call: () => client.previewUpgrade({ extensionId: "ext-1" }),
+      expected: { kind: "upgrade-conflict", message: "An upgrade runs." },
+      name: "previewUpgrade",
+    },
+    {
+      answer: () =>
+        appError(409, { code: "stale-plan", message: "The plan is stale." }),
+      call: () =>
+        client.startUpgrade({ extensionId: "ext-1", planId: "plan-1" }),
+      expected: { kind: "stale-plan", message: "The plan is stale." },
+      name: "startUpgrade",
+    },
+  ])(
+    "$name returns the $expected.kind refusal",
+    async ({ answer, call, expected }) => {
+      serve(answer);
 
-    await expect(call()).resolves.toEqual(expected);
-  },
-);
+      await expect(call()).resolves.toEqual(expected);
+    },
+  );
+});
 
 describe("previewInstallation", () => {
   test("returns the validation of an app without lifecycle plans", async () => {
@@ -404,7 +411,7 @@ describe("following a run", () => {
     const calls = serveInOrder("post", SYNC_PATH, [
       () => HttpResponse.json({}, { status: 502 }),
     ]);
-    const onRetry = vi.fn();
+    const onRetry = vi.fn<(error: CamsClientError) => void>();
 
     await expect(
       collect(client.followUpgradeRun(RUN_IDS, { onRetry, pollInterval: 0 })),

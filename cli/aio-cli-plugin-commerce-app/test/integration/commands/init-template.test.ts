@@ -10,8 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
-import { existsSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
-import { readdir, readFile } from "node:fs/promises";
+import { existsSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 
 import {
@@ -39,14 +38,20 @@ import {
   serveCatalog,
   serveRepository,
 } from "#test/fixtures/github";
-import { installLibApp } from "#test/fixtures/lib-app";
-import { readProjectFile } from "#test/fixtures/project";
+import { installLibApp, installPackage } from "#test/fixtures/lib-app";
+import {
+  fixtureFiles,
+  readFileTree,
+  readProjectFile,
+} from "#test/fixtures/project";
 import { runCommand } from "#test/fixtures/run-command";
 
 // Running the package manager spawns a process, which the tests replace: installing puts the fake lib-app and the SDK in place.
-vi.mock("#project/package-manager-process", () => ({
-  runPackageManagerProcess: vi.fn(),
+/* oxlint-disable landmines/no-test-doubles -- process boundary, see tests.md */
+vi.mock(import("#project/package-manager-process"), () => ({
+  runPackageManagerProcess: vi.fn<typeof runPackageManagerProcess>(),
 }));
+/* oxlint-enable landmines/no-test-doubles */
 
 const REPOSITORY = "adobe/commerce-checkout-starter-kit";
 
@@ -58,41 +63,17 @@ const DESCRIPTION = {
   },
 };
 
-/** The project's files and their contents, without `node_modules`. */
-async function readProjectFiles(projectDir: string) {
-  const entries = await readdir(projectDir, {
-    recursive: true,
-    withFileTypes: true,
-  });
-  const paths = entries
-    .filter((entry) => entry.isFile())
-    .map((entry) =>
-      join(entry.parentPath, entry.name).slice(projectDir.length + 1),
-    )
-    .filter((path) => !path.startsWith("node_modules"))
-    .sort();
-
-  return Object.fromEntries(
-    await Promise.all(
-      paths.map(async (path) => [
-        path,
-        await readFile(join(projectDir, path), "utf8"),
-      ]),
-    ),
-  ) as Record<string, string>;
-}
-
 const github = setupServer();
 
-function initIn(
-  files: Record<string, string>,
+async function initIn(
+  folders: string[],
   argv: string[],
   check: (
     projectDir: string,
     result: Awaited<ReturnType<typeof runCommand>>,
   ) => Promise<void> | void,
 ) {
-  return withTempFiles(files, async (projectDir) => {
+  return withTempFiles(await fixtureFiles(...folders), async (projectDir) => {
     const result = await withChdir(projectDir, () => runCommand(Init, argv));
     await check(projectDir, result);
   });
@@ -100,17 +81,15 @@ function initIn(
 
 describe("aio commerce app init --template", () => {
   beforeAll(() => github.listen({ onUnhandledFrame: "error" }));
-  afterAll(() => github.close());
 
   beforeEach(() => {
     vi.stubEnv("DEBUG", undefined);
     vi.mocked(runPackageManagerProcess).mockReset();
+    // oxlint-disable-next-line landmines/no-test-doubles -- process boundary, see tests.md
     vi.mocked(runPackageManagerProcess).mockImplementation(
       (_command, _args, cwd) => {
         installLibApp(cwd, { description: DESCRIPTION });
-        const sdkDir = join(cwd, "node_modules", "@adobe", "aio-commerce-sdk");
-        mkdirSync(sdkDir, { recursive: true });
-        writeFileSync(join(sdkDir, "package.json"), '{"version":"2.0.0"}');
+        installPackage(cwd, "aio-commerce-sdk", "@adobe/aio-commerce-sdk");
         return true;
       },
     );
@@ -121,16 +100,17 @@ describe("aio commerce app init --template", () => {
     vi.unstubAllEnvs();
   });
 
-  test("copies the template's folder, names the app, installs the template's dependencies and finishes the init", async () => {
+  afterAll(() => github.close());
+
+  test("copies the template's folder without the entries that point outside it and finishes the init", async () => {
     github.use(await serveCatalog(), await serveRepository(REPOSITORY));
 
     await initIn(
-      {},
+      [],
       ["--template", "remote-only", "--name", "My App"],
       async (projectDir, { exitCode }) => {
         expect(exitCode).toBe(0);
-        const files = await readProjectFiles(projectDir);
-        expect(Object.keys(files)).toEqual([
+        expect(Object.keys(await readFileTree(projectDir))).toEqual([
           ".env",
           "app.commerce.config.ts",
           "generated.js",
@@ -141,23 +121,49 @@ describe("aio commerce app init --template", () => {
         expect(existsSync(join(projectDir, "../../..", ESCAPED_FILE))).toBe(
           false,
         );
+      },
+    );
+  });
 
+  test("names the app in the template's config and package.json", async () => {
+    github.use(await serveCatalog(), await serveRepository(REPOSITORY));
+
+    await initIn(
+      [],
+      ["--template", "remote-only", "--name", "My App"],
+      async (projectDir) => {
+        const files = await readFileTree(projectDir);
         const config = files["app.commerce.config.ts"];
+
         expect(config).toContain('displayName: "My App",');
         expect(config).toContain('id: "my-app",');
         expect(config).toContain(
           'description: "Validates payments at checkout.",',
         );
         expect(config.endsWith("});\n")).toBe(true);
+        expect(JSON.parse(files["package.json"])).toMatchObject({
+          name: "my-app",
+        });
+      },
+    );
+  });
 
+  test("installs the template's dependencies with the package manager of its lock file", async () => {
+    github.use(await serveCatalog(), await serveRepository(REPOSITORY));
+
+    await initIn(
+      [],
+      ["--template", "remote-only", "--name", "My App"],
+      async (projectDir) => {
         expect(vi.mocked(runPackageManagerProcess).mock.calls).toEqual([
           ["npm", ["i"], realpathSync(projectDir)],
         ]);
-        expect(
-          JSON.parse((await readProjectFile(projectDir, "package.json")) ?? ""),
-        ).toMatchObject({
+        await expect(
+          readProjectFile(projectDir, "package.json").then((json) =>
+            JSON.parse(json ?? ""),
+          ),
+        ).resolves.toMatchObject({
           dependencies: { "@adobe/aio-commerce-lib-app": "^2.0.0" },
-          name: "my-app",
         });
       },
     );
@@ -170,13 +176,13 @@ describe("aio commerce app init --template", () => {
     );
 
     await initIn(
-      {},
+      [],
       ["--template", "payment-method", "--name", "My App"],
       async (projectDir, { exitCode }) => {
         expect(exitCode).toBe(0);
-        expect(
-          await readProjectFile(projectDir, "src/validate-payment.js"),
-        ).toContain("export function main()");
+        await expect(
+          readProjectFile(projectDir, "src/validate-payment.js"),
+        ).resolves.toContain("export function main()");
       },
     );
   });
@@ -185,7 +191,7 @@ describe("aio commerce app init --template", () => {
     github.use(await serveCatalog(), await serveRepository(REPOSITORY));
 
     await initIn(
-      { "package.json": "{}\n" },
+      ["projects/package-json"],
       ["--template", "remote-only", "--name", "My App"],
       async (projectDir, { exitCode, stderr }) => {
         expect(exitCode).toBe(1);
@@ -193,9 +199,9 @@ describe("aio commerce app init --template", () => {
           "The remote-only template would overwrite files in",
         );
         expect(stderr).toContain("- package.json");
-        expect(
-          await readProjectFile(projectDir, "app.commerce.config.ts"),
-        ).toBeUndefined();
+        await expect(
+          readProjectFile(projectDir, "app.commerce.config.ts"),
+        ).resolves.toBeUndefined();
         expect(runPackageManagerProcess).not.toHaveBeenCalled();
       },
     );
@@ -205,7 +211,7 @@ describe("aio commerce app init --template", () => {
     github.use(await serveCatalog(), await serveRepository(REPOSITORY));
 
     await initIn(
-      {},
+      [],
       ["--template", "missing", "--name", "My App"],
       (_projectDir, { exitCode, stderr }) => {
         expect(exitCode).toBe(3);
@@ -226,7 +232,7 @@ describe("aio commerce app init --template", () => {
     );
 
     await initIn(
-      {},
+      [],
       ["--template", "remote-only", "--name", "My App"],
       (_projectDir, { exitCode, stderr }) => {
         expect(exitCode).toBe(1);
@@ -241,7 +247,7 @@ describe("aio commerce app init --template", () => {
     github.use(await serveCatalog());
 
     await initIn(
-      {},
+      [],
       ["--template", "unknown", "--name", "My App"],
       (_projectDir, { exitCode, stderr }) => {
         expect(exitCode).toBe(3);
@@ -260,13 +266,13 @@ describe("aio commerce app init --template", () => {
     );
 
     await initIn(
-      {},
+      [],
       ["--template", "remote-only#feature/new-step", "--name", "My App"],
       async (projectDir, { exitCode }) => {
         expect(exitCode).toBe(0);
-        expect(
-          await readProjectFile(projectDir, "src/validate-payment.js"),
-        ).toContain("export function main()");
+        await expect(
+          readProjectFile(projectDir, "src/validate-payment.js"),
+        ).resolves.toContain("export function main()");
       },
     );
   });
@@ -275,7 +281,7 @@ describe("aio commerce app init --template", () => {
     github.use(await serveRepository("my-org/my-fork", "v1.2.0"));
 
     await initIn(
-      {},
+      [],
       [
         "--template",
         "github:my-org/my-fork/apps/payment-method#v1.2.0",
@@ -284,9 +290,9 @@ describe("aio commerce app init --template", () => {
       ],
       async (projectDir, { exitCode }) => {
         expect(exitCode).toBe(0);
-        expect(
-          await readProjectFile(projectDir, "src/validate-payment.js"),
-        ).toContain("export function main()");
+        await expect(
+          readProjectFile(projectDir, "src/validate-payment.js"),
+        ).resolves.toContain("export function main()");
       },
     );
   });
@@ -295,7 +301,7 @@ describe("aio commerce app init --template", () => {
     github.use(await serveCatalog());
 
     await initIn(
-      {},
+      [],
       ["--template", "remote-only"],
       (_projectDir, { exitCode, stderr }) => {
         expect(exitCode).toBe(2);
@@ -308,7 +314,7 @@ describe("aio commerce app init --template", () => {
     github.use(await serveCatalog(), await serveRepository(REPOSITORY));
 
     await initIn(
-      {},
+      [],
       ["--template", "outdated", "--name", "My App"],
       async (projectDir, { exitCode, stderr }) => {
         expect(exitCode).toBe(1);
@@ -318,7 +324,7 @@ describe("aio commerce app init --template", () => {
         expect(stderr).toContain(
           "The template must be updated to @adobe/aio-commerce-lib-app 2.3.0 or later.",
         );
-        expect(await readProjectFiles(projectDir)).toEqual({});
+        await expect(readFileTree(projectDir)).resolves.toEqual({});
         expect(runPackageManagerProcess).not.toHaveBeenCalled();
       },
     );
@@ -328,7 +334,7 @@ describe("aio commerce app init --template", () => {
     github.use(await serveCatalog());
 
     await withTempFiles(
-      { "app.commerce.config.ts": "", "src/index.js": "" },
+      await fixtureFiles("projects/app-with-src"),
       async (projectDir) => {
         const { exitCode, stderr } = await withChdir(
           join(projectDir, "src"),
@@ -348,10 +354,10 @@ describe("aio commerce app init --template", () => {
     github.use(await serveCatalog(), await serveRepository(REPOSITORY));
 
     await initIn(
-      {},
+      [],
       ["--template", "remote-only", "--name", "My App"],
       async (projectDir) => {
-        const files = await readProjectFiles(projectDir);
+        const files = await readFileTree(projectDir);
         vi.mocked(runPackageManagerProcess).mockClear();
 
         const { exitCode } = await withChdir(projectDir, () =>
@@ -359,7 +365,7 @@ describe("aio commerce app init --template", () => {
         );
 
         expect(exitCode).toBe(0);
-        expect(await readProjectFiles(projectDir)).toEqual(files);
+        await expect(readFileTree(projectDir)).resolves.toEqual(files);
         expect(runPackageManagerProcess).not.toHaveBeenCalled();
       },
     );

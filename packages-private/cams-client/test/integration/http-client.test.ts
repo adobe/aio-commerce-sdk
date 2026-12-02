@@ -19,7 +19,7 @@ import { apiServer, setupApiTestLifecycle } from "#test/setup/api";
 
 setupApiTestLifecycle();
 
-describe("CamsHttpClient", () => {
+describe(CamsHttpClient, () => {
   test("sends the requests to the production host when the config names no base URL", async () => {
     apiServer.use(
       http.get("https://app-management.api.commerce.adobe.com/ping", () =>

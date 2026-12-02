@@ -32,9 +32,9 @@ function status(
 
 const unreachable = () => new CamsClientError("down", { retryable: true });
 
-describe("whenStatusChanges", () => {
+describe(whenStatusChanges, () => {
   test("reports an unsettled status once, until it changes, and never a settled one", () => {
-    const report = vi.fn();
+    const report = vi.fn<(status: RunStatus) => void>();
     const onStatus = whenStatusChanges(report);
 
     for (const value of [
@@ -55,7 +55,7 @@ describe("whenStatusChanges", () => {
   });
 });
 
-describe("describeOutcome", () => {
+describe(describeOutcome, () => {
   const CHECK = "Check it later with upgrade status run-1.";
   const finished = (
     value: RunStatus["status"],

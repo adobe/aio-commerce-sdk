@@ -4,6 +4,11 @@
   "root": false,
   "extends": "//",
 
+  "files": {
+    // Generated files that the tests expect byte for byte, so Biome leaves them as they are.
+    "includes": ["**", "!test/fixtures/describe-project"]
+  },
+
   "overrides": [
     {
       "includes": ["**/*.ts"],

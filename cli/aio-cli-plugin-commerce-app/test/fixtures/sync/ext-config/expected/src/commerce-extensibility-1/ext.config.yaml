@@ -1,0 +1,32 @@
+# My extension
+hooks:
+  pre-app-build: aio commerce app hooks pre-app-build --extension commerce/extensibility/1
+  post-app-deploy: echo deployed
+operations:
+  workerProcess:
+    - type: action
+      impl: app-management/installation
+runtimeManifest:
+  packages:
+    app-management:
+      license: Apache-2.0
+      actions:
+        installation:
+          function: .generated/actions/app-management/installation.js
+          web: yes
+          runtime: nodejs:22
+          inputs:
+            MINE: mine
+            KEY: $KEY
+          annotations:
+            final: true
+          limits:
+            timeout: 600000
+      inputs:
+        LOG_LEVEL: $LOG_LEVEL
+    my-package:
+      actions:
+        mine:
+          function: actions/mine.js
+          inputs:
+            LOG_LEVEL: debug

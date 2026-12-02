@@ -10,8 +10,8 @@
  * governing permissions and limitations under the License.
  */
 
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { readdir, readFile } from "node:fs/promises";
+import { join, relative } from "node:path";
 
 import {
   withChdir,
@@ -22,19 +22,50 @@ import { installLibApp } from "#test/fixtures/lib-app";
 
 type LibAppOptions = Parameters<typeof installLibApp>[1];
 
+/** The `test/fixtures` folder. */
+export const FIXTURES_DIR = new URL(".", import.meta.url).pathname;
+
+/** Reads every file under `dir` but `node_modules` into a record of relative paths to contents. */
+export async function readFileTree(dir: string) {
+  const entries = await readdir(dir, { recursive: true, withFileTypes: true });
+  const paths = entries
+    .filter((entry) => entry.isFile())
+    .map((entry) => relative(dir, join(entry.parentPath, entry.name)))
+    .filter((path) => !path.startsWith("node_modules"))
+    .sort();
+
+  const contents = await Promise.all(
+    paths.map((path) => readFile(join(dir, path), "utf8")),
+  );
+  return Object.fromEntries(
+    paths.map((path, index) => [path, contents[index]]),
+  ) as Record<string, string>;
+}
+
 /**
- * Runs `callback` from the root of a new app project in a temporary folder, with `files` and a fake
- * lib-app installed. The project has an empty `package.json` unless `files` has one.
+ * Reads the files of the fixture folders under `test/fixtures` into one record of relative paths to
+ * contents, for `withTempFiles`. A later folder wins over an earlier one.
  */
-export function withProject<T>(
+export async function fixtureFiles(...folders: string[]) {
+  const trees = await Promise.all(
+    folders.map((folder) => readFileTree(join(FIXTURES_DIR, folder))),
+  );
+  return Object.assign({}, ...trees) as Record<string, string>;
+}
+
+/**
+ * Runs `callback` in a temporary app project, the `projects/app` fixture with `files` over it,
+ * with a fake lib-app installed.
+ */
+export async function withProject<T>(
   files: Record<string, string>,
   libApp: LibAppOptions,
   callback: (projectDir: string) => Promise<T>,
 ) {
   return withTempFiles(
-    { "app.commerce.config.ts": "", "package.json": "{}\n", ...files },
+    { ...(await fixtureFiles("projects/app")), ...files },
     async (projectDir) => {
-      await installLibApp(projectDir, libApp);
+      installLibApp(projectDir, libApp);
       return await withChdir(projectDir, () => callback(projectDir));
     },
   );
@@ -46,4 +77,24 @@ export function readProjectFile(
   path: string,
 ): Promise<string | undefined> {
   return readFile(join(projectDir, path), "utf8").catch(() => undefined);
+}
+
+/** Reads the project's files at `paths`, `undefined` for a missing one. */
+export async function readProjectFiles(projectDir: string, paths: string[]) {
+  const contents = await Promise.all(
+    paths.map((path) => readProjectFile(projectDir, path)),
+  );
+  return Object.fromEntries(
+    paths.map((path, index) => [path, contents[index]]),
+  );
+}
+
+/**
+ * Reads the files of the fixture folders as `expected` and the project's files at the same paths
+ * as `actual`, to compare a project with what a command should leave in it.
+ */
+export async function filesOf(projectDir: string, ...folders: string[]) {
+  const expected = await fixtureFiles(...folders);
+  const actual = await readProjectFiles(projectDir, Object.keys(expected));
+  return { actual, expected };
 }

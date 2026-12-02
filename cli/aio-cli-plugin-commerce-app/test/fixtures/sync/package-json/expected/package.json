@@ -1,0 +1,21 @@
+{
+    "dependencies": {
+        "added": "^1.0.0",
+        "declared": "^2.0.0"
+    },
+    "imports": {
+        "#mine": "./mine.js",
+        "#app.commerce.config": "./generated.js"
+    },
+    "name": "app",
+    "scripts": {
+        "typecheck": "tsc -p web && pnpm run typecheck:actions",
+        "typecheck:actions": "tsc --noEmit"
+    },
+    "devDependencies": {
+        "dev-added": "^3.0.0"
+    },
+    "@parcel/resolver-default": {
+        "packageExports": true
+    }
+}

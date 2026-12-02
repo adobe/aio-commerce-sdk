@@ -1,0 +1,6 @@
+{
+  "scripts": {
+    "build": "tsc",
+    "postinstall": "husky && npx aio-commerce-lib-app hooks postinstall"
+  }
+}

@@ -30,15 +30,23 @@ import {
   stubAioConfigEnv,
 } from "#test/fixtures/cams";
 import { APP_CONFIG, installLibApp } from "#test/fixtures/lib-app";
-import { readProjectFile, withProject } from "#test/fixtures/project";
+import {
+  filesOf,
+  fixtureFiles,
+  readProjectFile,
+  withProject,
+} from "#test/fixtures/project";
 import { runCommand } from "#test/fixtures/run-command";
 
 import type { ExtensionNeeds } from "@adobe/aio-commerce-lib-app/project";
+import type { runPackageManagerProcess } from "#project/package-manager-process";
 
 // Running the package manager spawns a process, which the tests replace.
-vi.mock("#project/package-manager-process", () => ({
-  runPackageManagerProcess: vi.fn(() => true),
+/* oxlint-disable landmines/no-test-doubles -- process boundary, see tests.md */
+vi.mock(import("#project/package-manager-process"), () => ({
+  runPackageManagerProcess: vi.fn<typeof runPackageManagerProcess>(() => true),
 }));
+/* oxlint-enable landmines/no-test-doubles */
 
 function extension(
   id: string,
@@ -85,12 +93,14 @@ describe("aio commerce app hooks pre-app-build", () => {
       ]);
 
       expect(exitCode).toBe(0);
-      expect(
-        await readProjectFile(projectDir, BACKEND_UI.extConfigPath),
-      ).toContain("web: web-src");
-      expect(await readProjectFile(projectDir, ".env")).toBe(
-        "NODE_ENV=production\n",
+      await expect(
+        readProjectFile(projectDir, BACKEND_UI.extConfigPath),
+      ).resolves.toContain("web: web-src");
+      const { actual, expected } = await filesOf(
+        projectDir,
+        "hooks/production/expected",
       );
+      expect(actual).toEqual(expected);
     });
   });
 
@@ -99,20 +109,20 @@ describe("aio commerce app hooks pre-app-build", () => {
     const description = { extensions: [BACKEND_UI, EXTENSIBILITY] };
 
     await withProject(
-      {
-        "app.config.yaml": `extensions:\n  commerce/backend-ui/2:\n    $include: ${BACKEND_UI.extConfigPath}\n  commerce/extensibility/1:\n    $include: ${EXTENSIBILITY.extConfigPath}\n`,
-      },
+      await fixtureFiles("hooks/two-extensions/project"),
       { description },
       async (projectDir) => {
         await runCommand(PreAppBuild);
 
-        expect(
-          await readProjectFile(projectDir, EXTENSIBILITY.extConfigPath),
-        ).toContain("pre-app-build:");
-        expect(
-          await readProjectFile(projectDir, BACKEND_UI.extConfigPath),
-        ).toBeUndefined();
-        expect(await readProjectFile(projectDir, ".env")).toBeUndefined();
+        await expect(
+          readProjectFile(projectDir, EXTENSIBILITY.extConfigPath),
+        ).resolves.toContain("pre-app-build:");
+        await expect(
+          readProjectFile(projectDir, BACKEND_UI.extConfigPath),
+        ).resolves.toBeUndefined();
+        await expect(
+          readProjectFile(projectDir, ".env"),
+        ).resolves.toBeUndefined();
       },
     );
   });
@@ -138,20 +148,8 @@ describe("aio commerce app hooks pre-app-build", () => {
   });
 
   test("copies the workspace's OAuth Server-to-Server credential to the legacy variables for commerce/extensibility/1", async () => {
-    const aio = JSON.stringify({
-      project: {
-        workspace: {
-          details: {
-            credentials: [
-              { integration_type: "oauth_server_to_server", name: "s2s" },
-            ],
-          },
-        },
-      },
-    });
-
     await withProject(
-      { ".aio": aio, ".env": "FOO=bar\n" },
+      await fixtureFiles("hooks/s2s/project"),
       { description: { extensions: [EXTENSIBILITY] } },
       async (projectDir) => {
         vi.stubEnv("AIO_IMS_CONTEXTS_S2S_CLIENT__ID", "client-1");
@@ -164,9 +162,11 @@ describe("aio commerce app hooks pre-app-build", () => {
 
         expect(exitCode).toBe(0);
         expect(stdout).toContain("Syncing IMS credentials...");
-        expect(await readProjectFile(projectDir, ".env")).toBe(
-          "FOO=bar\nAIO_COMMERCE_AUTH_IMS_CLIENT_ID=client-1\nAIO_COMMERCE_AUTH_IMS_ORG_ID=org-1@AdobeOrg\n",
+        const { actual, expected } = await filesOf(
+          projectDir,
+          "hooks/s2s/expected",
         );
+        expect(actual).toEqual(expected);
       },
     );
   });
@@ -196,7 +196,7 @@ describe.each([
 ])("aio commerce app hooks $hook", ({ command }) => {
   test("sets NODE_ENV=development and keeps the other variables", async () => {
     await withProject(
-      { ".env": "NODE_ENV=production\nFOO=bar\n" },
+      await fixtureFiles("hooks/node-env/project"),
       {},
       async (projectDir) => {
         const { exitCode } = await runCommand(command, [
@@ -205,9 +205,11 @@ describe.each([
         ]);
 
         expect(exitCode).toBe(0);
-        expect(await readProjectFile(projectDir, ".env")).toBe(
-          "NODE_ENV=development\nFOO=bar\n",
+        const { actual, expected } = await filesOf(
+          projectDir,
+          "hooks/node-env/expected",
         );
+        expect(actual).toEqual(expected);
       },
     );
   });
