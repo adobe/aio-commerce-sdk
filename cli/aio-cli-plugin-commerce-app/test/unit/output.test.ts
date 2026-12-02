@@ -15,14 +15,15 @@ import { stripVTControlCharacters } from "node:util";
 
 import { describe, expect, test } from "vitest";
 
-import { log } from "#output/log";
+import { createLog } from "#output/log";
 import { wrapText } from "#output/style";
 
 describe(wrapText, () => {
-  test("wraps each line, keeps the indent of a list item and cuts only a word longer than the line", () => {
+  test("wraps each line, keeps the indent and the trunk of a tree and cuts only a word longer than the line", () => {
     const text = [
       "Sync would change the files.",
-      "  - one two three four",
+      "  ├── one two three four",
+      "  └── five six seven",
       "path/to/a/very/long/file.json",
     ].join("\n");
 
@@ -30,9 +31,13 @@ describe(wrapText, () => {
       "Sync would",
       "change the",
       "files.",
-      "  - one two",
-      "    three",
-      "    four",
+      "  ├── one",
+      "  │   two",
+      "  │   three",
+      "  │   four",
+      "  └── five",
+      "      six",
+      "      seven",
       "path/to/a/ve",
       "ry/long/file",
       ".json",
@@ -40,7 +45,7 @@ describe(wrapText, () => {
   });
 });
 
-describe("log", () => {
+describe(createLog, () => {
   test("draws clack's empty guide line above a message, and none with spacing 0", () => {
     const written: string[] = [];
     const output = new Writable({
@@ -50,9 +55,11 @@ describe("log", () => {
       },
     });
 
-    log.info("Read the config.", { output });
-    log.success("Synced.", { output, spacing: 0 });
-    log.message("Changed:\n  - package.json", { output });
+    const log = createLog(output);
+
+    log.info("Read the config.");
+    log.success("Synced.", { spacing: 0 });
+    log.message("Changed:\n  └── package.json");
 
     expect(stripVTControlCharacters(written.join("")).split("\n")).toEqual([
       "│",
@@ -60,7 +67,7 @@ describe("log", () => {
       "◆  Synced.",
       "│",
       "│  Changed:",
-      "│    - package.json",
+      "│    └── package.json",
       "",
     ]);
   });

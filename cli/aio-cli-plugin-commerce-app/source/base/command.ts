@@ -13,17 +13,18 @@
 import { stripVTControlCharacters } from "node:util";
 
 import { stringifyError } from "@adobe/aio-commerce-lib-core/error";
-import { Command, Errors, Flags } from "@oclif/core";
+import { Command, Errors, Flags, ux } from "@oclif/core";
 import { Logger } from "tslog";
 
 import { CommandError, ExitCode } from "#base/error";
-import { log } from "#output/log";
+import { createLog } from "#output/log";
 import { ENCRYPTION_KEY_ENV_VAR } from "#project/encryption-key";
 import { enterProject } from "#project/root";
 
-import type { LogMessageOptions } from "@clack/prompts";
-import type { Interfaces } from "@oclif/core";
+import type { Config, Interfaces } from "@oclif/core";
 import type { ILogObj } from "tslog";
+import type { LogOptions } from "#output/log";
+import type { Output, OutputStream, OutputStreams } from "#output/streams";
 
 type CommandFlags<T extends typeof Command> = Interfaces.InferredFlags<
   (typeof BaseCommand)["baseFlags"] & T["flags"]
@@ -42,8 +43,8 @@ const SECRET_KEYS = [
   ENCRYPTION_KEY_ENV_VAR,
 ];
 
-/** Creates the diagnostics logger. It writes to stderr, and only when `enabled`. */
-function createLogger(enabled: boolean) {
+/** Creates the diagnostics logger. It writes to `stderr`, and only when `enabled`. */
+function createLogger(enabled: boolean, stderr: OutputStream) {
   const logger = new Logger<ILogObj>({
     mask: { caseInsensitive: true, keys: SECRET_KEYS },
     type: "hidden",
@@ -53,7 +54,7 @@ function createLogger(enabled: boolean) {
     logger.attachTransport({
       format: "pretty",
       write: (_record, line) => {
-        process.stderr.write(`${line}\n`);
+        stderr.write(`${line}\n`);
       },
     });
   }
@@ -90,6 +91,9 @@ export abstract class BaseCommand<T extends typeof Command> extends Command {
   /** Whether the command runs in an app project, whose root becomes the working directory. */
   public static requiresProject = true;
 
+  /** Where the command writes everything it prints. */
+  protected readonly output: Output;
+
   protected flags!: CommandFlags<T>;
   protected args!: CommandArgs<T>;
   protected logger!: Logger<ILogObj>;
@@ -97,10 +101,25 @@ export abstract class BaseCommand<T extends typeof Command> extends Command {
   /** The root of the app project the command runs in, which is also the working directory. Unset when the command doesn't require a project. */
   protected projectRoot!: string;
 
+  public constructor(
+    argv: string[],
+    config: Config,
+    streams: OutputStreams = { stderr: process.stderr, stdout: process.stdout },
+  ) {
+    super(argv, config);
+
+    this.output = {
+      ...streams,
+      log: createLog(streams.stdout),
+      stderrLog: createLog(streams.stderr),
+    };
+  }
+
   public override async init() {
     // Read from argv, as oclif's `jsonEnabled` does, so `catch` can log a failed parse.
     this.logger = createLogger(
       this.argv.includes("--verbose") || Boolean(process.env.DEBUG),
+      this.output.stderr,
     );
 
     await super.init();
@@ -150,20 +169,27 @@ export abstract class BaseCommand<T extends typeof Command> extends Command {
     } else {
       const lines = [commandError.message, commandError.hint].filter(Boolean);
 
-      log.error(lines.join("\n"), { output: process.stderr });
+      this.output.stderrLog.error(lines.join("\n"));
     }
 
     return this.exit(commandError.exitCode);
+  }
+
+  /** Prints the `--json` document on the command's stdout, as oclif does on the process's. */
+  protected override logJson(json: unknown) {
+    this.output.stdout.write(
+      `${ux.colorizeJson(json, { pretty: true, theme: this.config.theme?.json })}\n`,
+    );
   }
 
   /** Prints a line for people, unless `--json` is on. */
   protected report(
     message: string,
     level: "info" | "success" | "warn" = "info",
-    options?: LogMessageOptions,
+    options?: LogOptions,
   ) {
     if (!this.jsonEnabled()) {
-      log[level](message, options);
+      this.output.log[level](message, options);
     }
   }
 

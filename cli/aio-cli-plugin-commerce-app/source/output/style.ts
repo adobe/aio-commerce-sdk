@@ -55,29 +55,42 @@ export function formatMessage(message: string) {
   });
 }
 
-/** A list of items as indented bullets, one per line. */
-export function formatList(items: string[]) {
-  return items.map((item) => `  - ${item}`).join("\n");
+/** A list of items drawn as the branches of a tree, one per line. */
+export function formatTree(items: string[]) {
+  return items
+    .map(
+      (item, index) =>
+        `  ${index === items.length - 1 ? "└──" : "├──"} ${item}`,
+    )
+    .join("\n");
 }
 
-/** The indent of a line, and the `- ` of a list item. */
-const HANGING_INDENT = /^\s*(?:- )?/u;
+/** The indent of a line, and the branch of a tree item. */
+const HANGING_INDENT = /^(?<indent>\s*)(?<branch>[├└]── )?/u;
 
-/** Wraps each line of `text` to `width` columns, below the text past its indent and the `- ` of a list item, and cuts only a word longer than the line. */
+/**
+ * Wraps each line of `text` to `width` columns, below the text past its indent and the branch of a
+ * tree item, and cuts only a word longer than the line. A wrapped branch keeps the trunk of the
+ * tree going when more branches follow.
+ */
 export function wrapText(text: string, width: number) {
   return text
     .split("\n")
     .flatMap((line) => {
-      const indent = HANGING_INDENT.exec(line)?.[0] ?? "";
+      const { branch = "", indent = "" } =
+        HANGING_INDENT.exec(line)?.groups ?? {};
+      const prefix = `${indent}${branch}`;
+      const continuation = `${indent}${branch.startsWith("├") ? "│   " : " ".repeat(branch.length)}`;
+
       const [first, ...rest] = wrapAnsi(
-        line.slice(indent.length),
-        width - indent.length,
+        line.slice(prefix.length),
+        width - prefix.length,
         { hard: true },
       ).split("\n");
 
       return [
-        `${indent}${first}`,
-        ...rest.map((continued) => `${" ".repeat(indent.length)}${continued}`),
+        `${prefix}${first}`,
+        ...rest.map((continued) => `${continuation}${continued}`),
       ];
     })
     .join("\n");

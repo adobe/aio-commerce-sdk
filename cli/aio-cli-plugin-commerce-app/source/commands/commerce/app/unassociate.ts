@@ -79,6 +79,7 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
       hint: "Check the uninstallation with `aio commerce app unassociate preview`, then add -y to confirm it.",
       jsonEnabled: this.jsonEnabled(),
       message: `Uninstall the app from ${instance.baseUrl} (org ${value(readWorkspace().orgId)}) and remove the association ${value(extensionId)}?`,
+      output: this.output,
       yes: this.flags.yes,
     });
 
@@ -161,9 +162,10 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
       : await followRun({
           association,
           operation: "uninstall",
+          output: this.output,
           progress: this.jsonEnabled()
             ? undefined
-            : createProgress("uninstall"),
+            : createProgress("uninstall", this.output),
           run: started,
           timeoutMs: this.flags.timeout,
         });

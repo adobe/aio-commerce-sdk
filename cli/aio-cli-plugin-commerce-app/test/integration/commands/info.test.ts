@@ -43,13 +43,11 @@ import { runCommand } from "#test/fixtures/run-command";
 import type { runPackageManagerProcess } from "#project/package-manager-process";
 
 // Running the package manager spawns a process, which the tests replace.
-/* oxlint-disable landmines/no-test-doubles -- process boundary, see tests.md */
 vi.mock(import("#project/package-manager-process"), () => ({
   runPackageManagerProcess: vi.fn<typeof runPackageManagerProcess>(() =>
     Promise.resolve(true),
   ),
 }));
-/* oxlint-enable landmines/no-test-doubles */
 
 const AIO_CLI_VERSION: string = createRequire(import.meta.url)(
   "@adobe/aio-cli/package.json",
@@ -64,7 +62,6 @@ const AIO_APP_INFO_STEP = /^◇ .*`aio app info`$/mu;
 const BIN_DIR = new URL("../../../node_modules/.bin", import.meta.url).pathname;
 
 // The tests run the real `aio`, which takes seconds to start, longer still when other suites run.
-// oxlint-disable-next-line landmines/no-flake-masking -- the real aio CLI takes seconds to start, more on a busy CI runner.
 describe("aio commerce app info", { timeout: 30_000 }, () => {
   beforeEach(async () => {
     linkPackage(projectDir);

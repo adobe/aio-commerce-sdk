@@ -28,9 +28,8 @@ import { set } from "es-toolkit/compat";
 
 import { BaseCommand } from "#base/command";
 import { CommandError, ExitCode } from "#base/error";
-import { log } from "#output/log";
 import { answered, canPrompt } from "#output/prompts";
-import { formatList } from "#output/style";
+import { formatTree } from "#output/style";
 import {
   APP_CONFIG_FORMATS,
   appConfigFileName,
@@ -67,6 +66,7 @@ import { PACKAGE_JSON_PATH } from "#sync/package-json";
 import { syncProject } from "#sync/run";
 
 import type { PackageManager } from "@aio-commerce-sdk/scripting-utils/project";
+import type { Output } from "#output/streams";
 import type { AppConfigFormat } from "#project/app-config-file";
 import type { AppConfig, LibApp } from "#project/lib-app";
 import type { Template, TemplateSource } from "#project/templates";
@@ -138,7 +138,8 @@ async function setHookVariables(root: string) {
 }
 
 /** Sets the package's name, description and version from the app config, sets the hook variables and runs sync. */
-async function finishInit(root: string, config: AppConfig) {
+async function finishInit(root: string, config: AppConfig, output: Output) {
+  const { log } = output;
   const files = new ProjectFiles(root);
 
   await editJson(files, PACKAGE_JSON_PATH, (pkg) => {
@@ -165,11 +166,12 @@ async function finishInit(root: string, config: AppConfig) {
   });
 
   note(
-    formatList([
+    formatTree([
       `Review and customize ${CONFIG_NAME}.*`,
       "Build and deploy your app",
     ]),
     "Next steps",
+    { output: output.stdout },
   );
 }
 
@@ -177,7 +179,7 @@ async function finishInit(root: string, config: AppConfig) {
  * Creates `package.json` when the project has none.
  * @returns Whether it created the file.
  */
-async function ensurePackageJson(root: string) {
+async function ensurePackageJson(root: string, log: Output["log"]) {
   const files = new ProjectFiles(root);
 
   if (await files.exists(PACKAGE_JSON_PATH)) {
@@ -198,7 +200,11 @@ async function ensurePackageJson(root: string) {
   return true;
 }
 
-async function installLibraries(root: string, packageManager: PackageManager) {
+async function installLibraries(
+  root: string,
+  packageManager: PackageManager,
+  log: Output["log"],
+) {
   const missing =
     (await getInstalledPackageVersion(SDK, root)) === null ? [SDK] : [];
 
@@ -260,17 +266,22 @@ export default class Init extends BaseCommand<typeof Init> {
 
     process.chdir(root);
 
-    if (findAppConfigFile(root) === undefined && !canPrompt(false)) {
+    if (
+      findAppConfigFile(root) === undefined &&
+      !canPrompt(this.output, false)
+    ) {
       this.requireAnswerFlags();
     }
 
+    const { log } = this.output;
+
     log.step("Initializing app...");
 
-    const packageJsonCreated = await ensurePackageJson(root);
+    const packageJsonCreated = await ensurePackageJson(root, log);
 
     const packageManager = await detectPackageManager(root);
 
-    await installLibraries(root, packageManager);
+    await installLibraries(root, packageManager, log);
 
     const libApp = loadLibApp(root);
 
@@ -290,7 +301,7 @@ export default class Init extends BaseCommand<typeof Init> {
       });
     }
 
-    await finishInit(root, config);
+    await finishInit(root, config, this.output);
   }
 
   /**
@@ -308,7 +319,7 @@ export default class Init extends BaseCommand<typeof Init> {
       domain !== undefined ||
       format ||
       (await findProjectRoot(process.cwd())) ||
-      !canPrompt(false)
+      !canPrompt(this.output, false)
     ) {
       return;
     }
@@ -316,6 +327,7 @@ export default class Init extends BaseCommand<typeof Init> {
     const start = answered(
       await select({
         message: "How do you want to start?",
+        output: this.output.stdout,
         options: [
           {
             hint: "Pick the config file's format and features",
@@ -336,6 +348,7 @@ export default class Init extends BaseCommand<typeof Init> {
     return answered(
       await select<Template>({
         message: "Which one do you want to start from?",
+        output: this.output.stdout,
         options: catalog
           .filter(({ group }) => group === start)
           .map((entry) => ({
@@ -360,11 +373,13 @@ export default class Init extends BaseCommand<typeof Init> {
       });
     }
 
-    if (this.flags.name === undefined && !canPrompt(false)) {
+    if (this.flags.name === undefined && !canPrompt(this.output, false)) {
       throw missingInput("--name", "the app's name");
     }
 
     const name = await this.askName();
+
+    const { log } = this.output;
 
     log.step(`Initializing app from the ${template.name} template...`);
 
@@ -396,7 +411,7 @@ export default class Init extends BaseCommand<typeof Init> {
 
     const { config } = await readAppConfig(loadLibApp(root), root);
 
-    await finishInit(root, config);
+    await finishInit(root, config, this.output);
   }
 
   private async writeConfig(root: string, libApp: LibApp, isNew: boolean) {
@@ -418,6 +433,8 @@ export default class Init extends BaseCommand<typeof Init> {
     );
 
     const path = join(root, name);
+
+    const { log } = this.output;
 
     log.info(`Creating ${name}...`, { spacing: 0 });
 
@@ -482,6 +499,7 @@ export default class Init extends BaseCommand<typeof Init> {
       answered(
         await select<AppConfigFormat>({
           message: "What format do you want to use for the config file?",
+          output: this.output.stdout,
           options: [
             { hint: "Recommended", label: "TypeScript", value: "ts" },
             { hint: "ES module", label: "JavaScript", value: "esm" },
@@ -498,6 +516,7 @@ export default class Init extends BaseCommand<typeof Init> {
         await multiselect({
           message: `What features do you want to add to your app? ${styleText("gray", "Space to select/deselect, Enter to submit")}`,
           options: domainOptions,
+          output: this.output.stdout,
           required: true,
         }),
       );
@@ -513,6 +532,7 @@ export default class Init extends BaseCommand<typeof Init> {
         await text({
           defaultValue: "My Application",
           message: "What is the name of your app?",
+          output: this.output.stdout,
           placeholder: "Application Display Name",
         }),
       );

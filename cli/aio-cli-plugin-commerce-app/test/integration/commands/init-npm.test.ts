@@ -57,7 +57,6 @@ let registry: Registry;
 
 // npm installs from a local registry that serves the packed packages of this repository, and
 // fetches the rest from registry.npmjs.org, which takes tens of seconds.
-// oxlint-disable-next-line landmines/no-flake-masking -- real npm installs take tens of seconds, more on a busy CI runner.
 describe("aio commerce app init with npm", { timeout: 180_000 }, () => {
   beforeAll(async () => {
     github.listen({ onUnhandledFrame: "error" });

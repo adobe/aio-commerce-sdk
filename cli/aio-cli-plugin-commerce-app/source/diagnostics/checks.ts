@@ -17,8 +17,7 @@ import { listExtensionRuntimeActions } from "@aio-commerce-sdk/scripting-utils/a
 import { detectPackageManager } from "@aio-commerce-sdk/scripting-utils/project";
 
 import { toCommandError } from "#base/command";
-import { log } from "#output/log";
-import { formatList } from "#output/style";
+import { formatTree } from "#output/style";
 import {
   ENCRYPTION_KEY_ENV_VAR,
   requireValidEncryptionKey,
@@ -33,6 +32,7 @@ import type {
   ProjectDescription,
 } from "@adobe/aio-commerce-lib-app/project";
 import type { DeclaredRuntimeAction } from "@aio-commerce-sdk/scripting-utils/aio/app-config";
+import type { Output } from "#output/streams";
 import type { FileChange } from "#project/files";
 import type { WebpackTypeScript } from "#sync/webpack";
 
@@ -49,15 +49,15 @@ export type Check = {
 
 const SYNC_COMMAND = "aio commerce app sync";
 
-const REPORTERS: Record<CheckStatus, typeof log.info> = {
-  fail: log.error,
-  pass: log.success,
-  skip: log.info,
-  warn: log.warn,
-};
+const REPORTERS = {
+  fail: "error",
+  pass: "success",
+  skip: "info",
+  warn: "warn",
+} as const satisfies Record<CheckStatus, keyof Output["log"]>;
 
-/** Prints each check for people. */
-export function reportChecks(checks: Check[]) {
+/** Prints each check for people on `log`. */
+export function reportChecks(checks: Check[], log: Output["log"]) {
   const messages = checks.map((check) =>
     [`${check.name}: ${check.message}`, check.remediation]
       .filter(Boolean)
@@ -71,7 +71,7 @@ export function reportChecks(checks: Check[]) {
       !previous.includes("\n") &&
       !messages[index].includes("\n");
 
-    REPORTERS[check.status](messages[index], {
+    log[REPORTERS[check.status]](messages[index], {
       spacing: tight ? 0 : undefined,
     });
   }
@@ -119,7 +119,7 @@ function driftCheck(changes: FileChange[]) {
   }
 
   return {
-    message: `Sync would change ${paths.length} file(s):\n${formatList(paths)}`,
+    message: `Sync would change ${paths.length} file(s):\n${formatTree(paths)}`,
     name: "drift",
     remediation: `Run \`${SYNC_COMMAND}\`.`,
     scope: "local",
@@ -204,7 +204,7 @@ async function actionReferencesCheck(
   }
 
   return {
-    message: `app.commerce.config references runtime actions that don't work:\n${formatList(problems)}`,
+    message: `app.commerce.config references runtime actions that don't work:\n${formatTree(problems)}`,
     name,
     remediation: `Declare each action in the ext.config.yaml of its extension point, and write its file.${references.some((ref) => ref.configPath.startsWith(WEB_ACTION_SECTION)) ? " Webhook actions must be web actions." : ""}`,
     scope: "local",

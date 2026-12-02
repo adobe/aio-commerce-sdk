@@ -33,7 +33,6 @@ import {
   startWatcher,
 } from "#cams/lifecycle";
 import { createLineProgress } from "#cams/progress";
-import { log } from "#output/log";
 import { runStatus, value } from "#output/style";
 import { loadLibApp, readAppConfig } from "#project/lib-app";
 
@@ -99,6 +98,8 @@ export default class PostAppDeploy extends BaseCommand<typeof PostAppDeploy> {
   public static override flags = { extension: hookExtensionFlag };
 
   public async run() {
+    const { log } = this.output;
+
     if (getAioCliEnv() === "stage" && process.env[SKIP_VARIABLE]) {
       log.warn(
         `The post-app-deploy hook was skipped because ${value(SKIP_VARIABLE)} is set.\n`,
@@ -112,7 +113,7 @@ export default class PostAppDeploy extends BaseCommand<typeof PostAppDeploy> {
     const { config } = await readAppConfig(libApp, this.projectRoot);
 
     // A blank line sets the hook's output apart from aio's deploy output.
-    process.stdout.write("\n");
+    this.output.stdout.write("\n");
 
     log.step("Checking the status of the app...");
 
@@ -169,7 +170,7 @@ export default class PostAppDeploy extends BaseCommand<typeof PostAppDeploy> {
       case "not-associated":
       case "not-installed":
       case "upgrade-conflict": {
-        log.info(`${REFUSALS[preview.kind]("upgrade").message}\n`);
+        this.output.log.info(`${REFUSALS[preview.kind]("upgrade").message}\n`);
 
         return;
       }
@@ -182,6 +183,8 @@ export default class PostAppDeploy extends BaseCommand<typeof PostAppDeploy> {
 
   private async upgrade(association: Association, plan: Plan) {
     const { client, extensionId } = association;
+
+    const { log } = this.output;
 
     const started = await client.startUpgrade({ extensionId, planId: plan.id });
 
@@ -203,6 +206,7 @@ export default class PostAppDeploy extends BaseCommand<typeof PostAppDeploy> {
       ({ run } = await followRun({
         association,
         operation: "upgrade",
+        output: this.output,
         progress: createLineProgress(
           (current) => describeRun("upgrade", current),
           (line) => {

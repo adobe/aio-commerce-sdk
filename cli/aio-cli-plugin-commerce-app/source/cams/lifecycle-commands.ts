@@ -33,8 +33,7 @@ import {
   runFailedError,
   startWatcher,
 } from "#cams/lifecycle";
-import { log } from "#output/log";
-import { isLiveTerminal } from "#output/prompts";
+import { isLiveTerminal } from "#output/streams";
 import { value } from "#output/style";
 
 import type {
@@ -163,7 +162,7 @@ export abstract class LifecycleCommand<
     if (this.jsonEnabled()) {
       this.logJson(result);
     } else {
-      log.warn(`${message}\n${hint}`, { output: process.stderr });
+      this.output.stderrLog.warn(`${message}\n${hint}`);
     }
 
     return this.exit(ExitCode.NotReady);
@@ -181,13 +180,19 @@ export abstract class LifecycleCommand<
     let { kind, run } = options;
 
     const afterProgressLines =
-      follow && !isRunFinished(run) && !this.jsonEnabled() && !isLiveTerminal();
+      follow &&
+      !isRunFinished(run) &&
+      !this.jsonEnabled() &&
+      !isLiveTerminal(this.output);
 
     if (follow && !isRunFinished(run)) {
       const followed = await followRun({
         association,
         operation,
-        progress: this.jsonEnabled() ? undefined : createProgress(operation),
+        output: this.output,
+        progress: this.jsonEnabled()
+          ? undefined
+          : createProgress(operation, this.output),
         run,
         timeoutMs,
       });
@@ -271,15 +276,15 @@ export abstract class LifecycleCommand<
       .filter((version) => version !== null)
       .map(value);
 
-    log.info(
+    this.output.log.info(
       `Plan ${value(plan.id)}: ${[plan.operation, ...versions].join(", ")}.`,
     );
 
     for (const issue of plan.issues) {
       if (issue.blocking) {
-        log.error(`Blocking: ${issue.message}`, { spacing: 0 });
+        this.output.log.error(`Blocking: ${issue.message}`, { spacing: 0 });
       } else {
-        log.warn(issue.message, { spacing: 0 });
+        this.output.log.warn(issue.message, { spacing: 0 });
       }
     }
   }

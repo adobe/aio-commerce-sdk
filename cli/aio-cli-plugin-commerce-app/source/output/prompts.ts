@@ -14,15 +14,13 @@ import { confirm, isCancel } from "@clack/prompts";
 import { Errors } from "@oclif/core";
 
 import { CommandError, ExitCode } from "#base/error";
+import { isLiveTerminal } from "#output/streams";
 
-/** Whether someone watches the output: stdout is a terminal and `CI` is unset. */
-export function isLiveTerminal() {
-  return process.stdout.isTTY === true && !process.env.CI;
-}
+import type { Output } from "#output/streams";
 
 /** Whether the command may prompt: stdin is a terminal too, on a {@link isLiveTerminal live terminal}, and `--json` is off. */
-export function canPrompt(jsonEnabled: boolean) {
-  return process.stdin.isTTY === true && isLiveTerminal() && !jsonEnabled;
+export function canPrompt(output: Output, jsonEnabled: boolean) {
+  return process.stdin.isTTY === true && isLiveTerminal(output) && !jsonEnabled;
 }
 
 /** Ends the command with exit code 130 when the user cancelled a prompt with Ctrl-C, else returns the answer. */
@@ -44,13 +42,14 @@ export async function confirmStep(options: {
   hint: string;
   jsonEnabled: boolean;
   message: string;
+  output: Output;
   yes: boolean;
 }) {
   if (options.yes) {
     return;
   }
 
-  if (!canPrompt(options.jsonEnabled)) {
+  if (!canPrompt(options.output, options.jsonEnabled)) {
     throw new CommandError({
       code: "confirmation-required",
       exitCode: ExitCode.Usage,
@@ -60,7 +59,9 @@ export async function confirmStep(options: {
     });
   }
 
-  const answer = answered(await confirm({ message: options.message }));
+  const answer = answered(
+    await confirm({ message: options.message, output: options.output.stdout }),
+  );
 
   if (!answer) {
     throw new CommandError({

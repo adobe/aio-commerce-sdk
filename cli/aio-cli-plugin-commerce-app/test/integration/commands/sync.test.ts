@@ -35,13 +35,11 @@ import {
 import { runCommand } from "#test/fixtures/run-command";
 
 // Running the package manager spawns a process, which the tests replace.
-/* oxlint-disable landmines/no-test-doubles -- process boundary, see tests.md */
 vi.mock(import("#project/package-manager-process"), () => ({
   runPackageManagerProcess: vi.fn<typeof runPackageManagerProcess>(() =>
     Promise.resolve(true),
   ),
 }));
-/* oxlint-enable landmines/no-test-doubles */
 
 const VALID_KEY = "0123456789abcdef".repeat(4);
 const NEW_KEY_FILE = /^AIO_COMMERCE_CONFIG_ENCRYPTION_KEY=[\da-f]{64}\n$/u;
@@ -260,7 +258,6 @@ describe("aio commerce app sync", () => {
   });
 
   test("exits with 1 when the install fails", async () => {
-    // oxlint-disable-next-line landmines/no-test-doubles -- process boundary, see tests.md
     vi.mocked(runPackageManagerProcess).mockResolvedValueOnce(false);
 
     await withJsProject(

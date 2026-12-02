@@ -23,7 +23,7 @@ import { unpackTar } from "modern-tar";
 import * as v from "valibot";
 
 import { CommandError, ExitCode } from "#base/error";
-import { formatList } from "#output/style";
+import { formatTree } from "#output/style";
 import {
   isLibAppTooOld,
   LIB_APP,
@@ -251,7 +251,7 @@ export async function prepareTemplate(template: TemplateSource, root: string) {
   if (conflicts.length > 0) {
     throw new CommandError({
       code: "would-overwrite",
-      hint: `Run the command in an empty folder, or move these files away:\n${formatList(conflicts)}`,
+      hint: `Run the command in an empty folder, or move these files away:\n${formatTree(conflicts)}`,
       message: `The ${template.name} template would overwrite files in ${root}.`,
     });
   }

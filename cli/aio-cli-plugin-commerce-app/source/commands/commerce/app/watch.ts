@@ -35,18 +35,12 @@ import {
   runFailedError,
 } from "#cams/lifecycle";
 import { createLineProgress } from "#cams/progress";
-import { log as outputLog } from "#output/log";
 
 /** How long the watcher waits for a token. It has no terminal to answer a login. */
 const TOKEN_TIMEOUT_MS = 30_000;
 
 /** How many syncs in a row may fail before the watcher stops: an hour, for a laptop that sleeps. */
 const MAX_CONSECUTIVE_FAILURES = 1800;
-
-/** Writes a line with a timestamp to the watcher's log, which is its standard output. */
-function log(line: string) {
-  outputLog.message(`${new Date().toISOString()} ${line}`, { spacing: 0 });
-}
 
 export default class Watch extends BaseCommand<typeof Watch> {
   public static override hidden = true;
@@ -69,6 +63,13 @@ export default class Watch extends BaseCommand<typeof Watch> {
   public async run() {
     const { operation } = this.args;
     const runId = this.args["run-id"];
+
+    // Writes a line with a timestamp to the watcher's log, which is its stdout.
+    const log = (line: string) => {
+      this.output.log.message(`${new Date().toISOString()} ${line}`, {
+        spacing: 0,
+      });
+    };
 
     if (process.env[OWNER_PID_ENV]) {
       await waitForOwnerExit();
@@ -95,6 +96,7 @@ export default class Watch extends BaseCommand<typeof Watch> {
           association,
           maxConsecutiveFailures: MAX_CONSECUTIVE_FAILURES,
           operation,
+          output: this.output,
           progress: createLineProgress(
             (current) => describeRun(operation, current),
             log,

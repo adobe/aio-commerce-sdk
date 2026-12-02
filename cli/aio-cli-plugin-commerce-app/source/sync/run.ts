@@ -18,7 +18,7 @@ import {
 import { build } from "esbuild";
 
 import { CommandError } from "#base/error";
-import { formatList, value } from "#output/style";
+import { formatTree, value } from "#output/style";
 import {
   ENCRYPTION_KEY_ENV_VAR,
   ensureEncryptionKey,
@@ -40,7 +40,7 @@ import type {
   PackageNeeds,
 } from "@adobe/aio-commerce-lib-app/project";
 import type { PackageManager } from "@aio-commerce-sdk/scripting-utils/project";
-import type { LogMessageOptions } from "@clack/prompts";
+import type { LogOptions } from "#output/log";
 import type { FileChange } from "#project/files";
 import type { Reconciliation } from "#sync/reconcile";
 
@@ -48,7 +48,7 @@ import type { Reconciliation } from "#sync/reconcile";
 export type SyncReport = (
   message: string,
   level: "info" | "step" | "success" | "warn",
-  options?: LogMessageOptions,
+  options?: LogOptions,
 ) => void;
 
 /** The packages that `needs` names and the project doesn't resolve at the range `package.json` declares. */
@@ -142,7 +142,7 @@ function reportChanges(
 
     if (paths.length > 0) {
       report(
-        `${CHANGE_HEADLINES[kind](paths.length)}\n${formatList(paths)}`,
+        `${CHANGE_HEADLINES[kind](paths.length)}\n${formatTree(paths)}`,
         "success",
       );
     }
@@ -150,7 +150,7 @@ function reportChanges(
 
   if (webpack.status === "manual") {
     report(
-      `${webpack.path} doesn't export an object literal, so sync can't add the rule that compiles TypeScript actions. Make sure it compiles .ts files, as this config does:\n\n${TYPESCRIPT_WEBPACK_CONFIG}`,
+      `${webpack.path} doesn't export an object literal, so sync can't add the rule that compiles TypeScript actions. Make sure it compiles .ts files, as this config does:\n\n${TYPESCRIPT_WEBPACK_CONFIG.trimEnd()}`,
       "warn",
     );
   }

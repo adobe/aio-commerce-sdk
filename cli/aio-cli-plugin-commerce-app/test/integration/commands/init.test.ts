@@ -27,11 +27,9 @@ import {
 import { runCommand } from "#test/fixtures/run-command";
 
 // Running the package manager spawns a process, which the tests replace: adding packages links the packed lib-app.
-/* oxlint-disable landmines/no-test-doubles -- process boundary, see tests.md */
 vi.mock(import("#project/package-manager-process"), () => ({
   runPackageManagerProcess: vi.fn<typeof runPackageManagerProcess>(),
 }));
-/* oxlint-enable landmines/no-test-doubles */
 
 function initIn(
   files: Record<string, string>,
@@ -51,7 +49,6 @@ describe("aio commerce app init", () => {
   beforeEach(() => {
     vi.stubEnv("DEBUG", undefined);
     vi.mocked(runPackageManagerProcess).mockReset();
-    // oxlint-disable-next-line landmines/no-test-doubles -- process boundary, see tests.md
     vi.mocked(runPackageManagerProcess).mockImplementation(
       (_command, args, cwd) => {
         if (args[0] !== "i" || args.length > 1) {

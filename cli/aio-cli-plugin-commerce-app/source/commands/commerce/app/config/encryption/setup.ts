@@ -14,7 +14,6 @@ import { join } from "node:path";
 
 import { BaseCommand } from "#base/command";
 import { dryRunFlag } from "#base/flags";
-import { log } from "#output/log";
 import { value } from "#output/style";
 import {
   ENCRYPTION_KEY_ENV_VAR,
@@ -44,13 +43,13 @@ export default class EncryptionSetup extends BaseCommand<
     const libConfig = loadLibConfig(this.projectRoot);
 
     if (await readEncryptionKey(this.projectRoot)) {
-      log.info(`${value(ENCRYPTION_KEY_ENV_VAR)} is already set.`);
+      this.output.log.info(`${value(ENCRYPTION_KEY_ENV_VAR)} is already set.`);
 
       return;
     }
 
     if (this.flags["dry-run"]) {
-      log.info(
+      this.output.log.info(
         `Would add a new ${value(ENCRYPTION_KEY_ENV_VAR)} to ${envPath}.`,
       );
 
@@ -59,6 +58,8 @@ export default class EncryptionSetup extends BaseCommand<
 
     await writeNewEncryptionKey(this.projectRoot, libConfig);
 
-    log.success(`Added a new ${value(ENCRYPTION_KEY_ENV_VAR)} to ${envPath}.`);
+    this.output.log.success(
+      `Added a new ${value(ENCRYPTION_KEY_ENV_VAR)} to ${envPath}.`,
+    );
   }
 }

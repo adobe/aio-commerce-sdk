@@ -54,11 +54,9 @@ import {
 import { runCommand } from "#test/fixtures/run-command";
 
 // Running the package manager spawns a process, which the tests replace: installing links the packed lib-app and writes a package.json for every other declared package.
-/* oxlint-disable landmines/no-test-doubles -- process boundary, see tests.md */
 vi.mock(import("#project/package-manager-process"), () => ({
   runPackageManagerProcess: vi.fn<typeof runPackageManagerProcess>(),
 }));
-/* oxlint-enable landmines/no-test-doubles */
 
 const REPOSITORY = "adobe/commerce-checkout-starter-kit";
 
@@ -108,7 +106,6 @@ describe("aio commerce app init --template", () => {
   beforeEach(() => {
     vi.stubEnv("DEBUG", undefined);
     vi.mocked(runPackageManagerProcess).mockReset();
-    // oxlint-disable-next-line landmines/no-test-doubles -- process boundary, see tests.md
     vi.mocked(runPackageManagerProcess).mockImplementation(
       (_command, _args, cwd) => {
         installDeclared(cwd);

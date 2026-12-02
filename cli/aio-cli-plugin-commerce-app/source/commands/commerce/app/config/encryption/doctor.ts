@@ -13,7 +13,6 @@
 import { join } from "node:path";
 
 import { BaseCommand } from "#base/command";
-import { log } from "#output/log";
 import { value } from "#output/style";
 import {
   ENCRYPTION_KEY_ENV_VAR,
@@ -38,6 +37,6 @@ export default class EncryptionDoctor extends BaseCommand<
       loadLibConfig(this.projectRoot),
     );
 
-    log.success(`${value(ENCRYPTION_KEY_ENV_VAR)} is valid.`);
+    this.output.log.success(`${value(ENCRYPTION_KEY_ENV_VAR)} is valid.`);
   }
 }

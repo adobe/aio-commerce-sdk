@@ -16,6 +16,7 @@ import { stripVTControlCharacters } from "node:util";
 import { RUN_STATUS_STYLES, runStatus } from "#output/style";
 
 import type { CamsClientError, RunStatus } from "@aio-commerce-sdk/cams-client";
+import type { OutputStream } from "#output/streams";
 
 type RunStep = NonNullable<RunStatus["step"]>;
 
@@ -88,7 +89,7 @@ function clock(now: Date) {
  */
 export function createLiveProgress(
   title: (run: RunStatus) => string,
-  stream: NodeJS.WritableStream & { columns?: number } = process.stdout,
+  stream: OutputStream,
 ) {
   let run: RunStatus | undefined;
   let retryLine: string | undefined;

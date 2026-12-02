@@ -42,13 +42,11 @@ import { runCommand } from "#test/fixtures/run-command";
 import type { runPackageManagerProcess } from "#project/package-manager-process";
 
 // Running the package manager spawns a process, which the tests replace.
-/* oxlint-disable landmines/no-test-doubles -- process boundary, see tests.md */
 vi.mock(import("#project/package-manager-process"), () => ({
   runPackageManagerProcess: vi.fn<typeof runPackageManagerProcess>(() =>
     Promise.resolve(true),
   ),
 }));
-/* oxlint-enable landmines/no-test-doubles */
 
 const EXTENSIBILITY_EXT_CONFIG = "src/commerce-extensibility-1/ext.config.yaml";
 const BACKEND_UI_EXT_CONFIG = "src/commerce-backend-ui-2/ext.config.yaml";

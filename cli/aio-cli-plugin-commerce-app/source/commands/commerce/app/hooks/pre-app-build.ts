@@ -19,7 +19,6 @@ import { BaseCommand } from "#base/command";
 import { ExitCode } from "#base/error";
 import { hookExtensionFlag } from "#base/flags";
 import { projectChecks, reportChecks } from "#diagnostics/checks";
-import { log } from "#output/log";
 import { syncProject } from "#sync/run";
 
 /** The extension point whose actions read the IMS credentials from legacy inputs. */
@@ -39,6 +38,7 @@ export default class PreAppBuild extends BaseCommand<typeof PreAppBuild> {
   public async run() {
     const root = this.projectRoot;
     const scope = this.flags.extension;
+    const { log } = this.output;
 
     const { description, webpack } = await syncProject(root, {
       report: (message, level, options) => {
@@ -75,7 +75,7 @@ export default class PreAppBuild extends BaseCommand<typeof PreAppBuild> {
 
     const problems = checks.filter(({ status }) => status !== "pass");
 
-    reportChecks(problems);
+    reportChecks(problems, log);
 
     if (problems.some(({ status }) => status === "fail")) {
       this.exit(ExitCode.Failed);
@@ -83,6 +83,8 @@ export default class PreAppBuild extends BaseCommand<typeof PreAppBuild> {
   }
 
   private async syncLegacyImsCredentials() {
+    const { log } = this.output;
+
     log.info("Syncing IMS credentials...");
 
     log.warn(

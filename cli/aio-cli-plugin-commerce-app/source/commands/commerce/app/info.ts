@@ -16,11 +16,11 @@ import { box, spinner } from "@clack/prompts";
 
 import { BaseCommand, toCommandError } from "#base/command";
 import { collectInfo } from "#diagnostics/info";
-import { log } from "#output/log";
-import { isLiveTerminal } from "#output/prompts";
-import { formatList, formatMessage, value, wrapText } from "#output/style";
+import { isLiveTerminal } from "#output/streams";
+import { formatMessage, formatTree, value, wrapText } from "#output/style";
 
 import type { AppInfo, InfoStep } from "#diagnostics/info";
+import type { Output } from "#output/streams";
 
 /** The plugins whose versions `info` reports. */
 const PLUGINS = [
@@ -88,6 +88,13 @@ function unknownLine(reason: unknown) {
   return `Unknown: ${toCommandError(reason).message}`;
 }
 
+/** A list under its label, or `<label>: none` without items, as the report shows other empty facts. */
+function labeledTree(label: string, items: string[]) {
+  return items.length > 0
+    ? [`${label}:`, formatTree(items)]
+    : [`${label}: none`];
+}
+
 function versionLines({ versions }: AppInfo) {
   const { aio, libraries, node, packageManager, plugins } = versions;
 
@@ -100,8 +107,8 @@ function versionLines({ versions }: AppInfo) {
     ...(aio.status === "fulfilled"
       ? [
           `aio ${aio.value.version ? value(aio.value.version) : "(version unknown)"} on ${aio.value.os ?? "an unknown OS"}`,
-          "aio plugins:",
-          formatList(
+          ...labeledTree(
+            "aio plugins",
             aio.value.plugins.map(
               ({ name, type, version }) =>
                 `${name} ${value(version)}${type ? ` (${type})` : ""}`,
@@ -109,14 +116,14 @@ function versionLines({ versions }: AppInfo) {
           ),
         ]
       : [unknownLine(aio.reason)]),
-    "Libraries:",
-    libraries.status === "fulfilled"
-      ? formatList(
+    ...(libraries.status === "fulfilled"
+      ? labeledTree(
+          "Libraries",
           Object.entries(libraries.value).map(
             ([name, version]) => `${name} ${value(version)}`,
           ),
         )
-      : unknownLine(libraries.reason),
+      : ["Libraries:", unknownLine(libraries.reason)]),
   ];
 }
 
@@ -149,9 +156,9 @@ function appBuilderLines({ appBuilder }: AppInfo) {
       : unknownLine(workspace.reason),
     ...(extensionPoints.status === "rejected"
       ? [unknownLine(extensionPoints.reason)]
-      : extensionPoints.value.flatMap(({ id, packages }) => [
-          id,
-          formatList(
+      : extensionPoints.value.flatMap(({ id, packages }) =>
+          labeledTree(
+            id,
             packages.flatMap(({ actions, name }) =>
               actions.map(
                 ({ name: action, web }) =>
@@ -159,7 +166,7 @@ function appBuilderLines({ appBuilder }: AppInfo) {
               ),
             ),
           ),
-        ])),
+        )),
   ];
 }
 
@@ -196,7 +203,7 @@ function doctorLines({ doctor: { counts, problems } }: AppInfo) {
     `${counts.pass} passed, ${counts.warn} warned, ${counts.fail} failed, ${counts.skip} skipped. Run \`aio commerce app doctor\` for details.`,
     ...(problems.length > 0
       ? [
-          formatList(
+          formatTree(
             problems.map(
               ({ message, name, status }) =>
                 `${name} (${status}): ${message.split("\n")[0]}`,
@@ -216,7 +223,8 @@ const SECTIONS = [
 ] as const;
 
 /** Shows a line for each step of the collection that ended, in the order they end, and on a live terminal a spinner on the first step that still runs. */
-function showSteps(live: boolean) {
+function showSteps(output: Output) {
+  const live = isLiveTerminal(output);
   const running: InfoStep[] = [];
   let progress: ReturnType<typeof spinner> | undefined;
   let ended = 0;
@@ -226,7 +234,10 @@ function showSteps(live: boolean) {
     const [first] = running;
 
     if (live && first) {
-      progress = spinner({ withGuide: progress === undefined });
+      progress = spinner({
+        output: output.stdout,
+        withGuide: progress === undefined,
+      });
       progress.start(formatMessage(first.running));
     }
   };
@@ -259,12 +270,12 @@ function showSteps(live: boolean) {
         if (live) {
           progress?.stop(formatMessage(step.done));
         } else {
-          log.step(step.done, { spacing });
+          output.log.step(step.done, { spacing });
         }
       } else if (live) {
         progress?.error(formatMessage(line));
       } else {
-        log.error(line, { spacing });
+        output.log.error(line, { spacing });
       }
 
       spinFirst();
@@ -272,15 +283,15 @@ function showSteps(live: boolean) {
   };
 }
 
-/** The report for people on a live terminal: a section per kind of fact, wrapped to fit in a box. */
-function formatReport(info: AppInfo) {
+/** The report for people on a live terminal: a section per kind of fact, wrapped to fit in a box `columns` wide. */
+function formatReport(info: AppInfo, columns: number) {
   const report = SECTIONS.map(([title, describe]) =>
     [styleText("bold", title), ...describe(info)].join("\n"),
   ).join("\n\n");
 
   // The 9 columns of clack's box that are not text: the guide line and a space, a border and two
   // spaces on each side, and one column clack may drop to keep the width even.
-  return wrapText(formatMessage(report), process.stdout.columns - 9);
+  return wrapText(formatMessage(report), columns - 9);
 }
 
 export default class Info extends BaseCommand<typeof Info> {
@@ -301,17 +312,21 @@ export default class Info extends BaseCommand<typeof Info> {
       }),
     );
 
-    const live = isLiveTerminal();
+    const { log, stdout } = this.output;
 
     const info = await collectInfo(
       this.projectRoot,
       plugins,
-      this.jsonEnabled() ? undefined : showSteps(live),
+      this.jsonEnabled() ? undefined : showSteps(this.output),
     );
 
     if (!this.jsonEnabled()) {
-      if (live) {
-        box(formatReport(info), "", { rounded: true, width: "auto" });
+      if (isLiveTerminal(this.output)) {
+        box(formatReport(info, stdout.columns ?? 80), "", {
+          output: stdout,
+          rounded: true,
+          width: "auto",
+        });
       } else {
         for (const [title, describe] of SECTIONS) {
           log.step(title);

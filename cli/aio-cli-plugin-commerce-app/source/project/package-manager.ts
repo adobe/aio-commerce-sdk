@@ -23,7 +23,7 @@ import { dependencyTypes, parse as parseLock } from "lockparse";
 import { LOCKS } from "package-manager-detector/constants";
 
 import { CommandError } from "#base/error";
-import { formatList } from "#output/style";
+import { formatTree } from "#output/style";
 import { runPackageManagerProcess } from "#project/package-manager-process";
 
 import type { PackageManager } from "@aio-commerce-sdk/scripting-utils/project";
@@ -132,7 +132,7 @@ export function installingMessage(
   packageManager: PackageManager,
   packages: string[],
 ) {
-  return `Installing the following dependencies with ${packageManager}:\n${formatList(packages)}\n\nThis may take a few seconds...\n`;
+  return `Installing the following dependencies with ${packageManager}:\n${formatTree(packages)}\n\nThis may take a few seconds...`;
 }
 
 /** What a command prints after the package manager succeeded. */

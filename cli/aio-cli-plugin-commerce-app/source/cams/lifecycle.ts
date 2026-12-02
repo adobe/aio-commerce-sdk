@@ -23,9 +23,8 @@ import { Errors } from "@oclif/core";
 import { CommandError, ExitCode } from "#base/error";
 import { ASSOCIATE_HINT, NOT_ASSOCIATED } from "#cams/association";
 import { createLineProgress, createLiveProgress } from "#cams/progress";
-import { log } from "#output/log";
-import { isLiveTerminal } from "#output/prompts";
-import { formatList, runStatus, value } from "#output/style";
+import { isLiveTerminal } from "#output/streams";
+import { formatTree, runStatus, value } from "#output/style";
 import { childEnv } from "#process";
 
 import type {
@@ -43,6 +42,7 @@ import type {
 import type { Association } from "#cams/association";
 import type { RunProgress } from "#cams/progress";
 import type { Check } from "#diagnostics/checks";
+import type { Output } from "#output/streams";
 
 /** A lifecycle operation of an app, as CAMS names it. */
 export type Operation = (typeof LIFECYCLE_OPERATIONS)[number];
@@ -266,7 +266,7 @@ export function refusalError(operation: Operation, refusal: LifecycleRefusal) {
         .filter((issue) => issue.blocking)
         .map((issue) => issue.message);
 
-      details = blocking.length > 0 ? formatList(blocking) : undefined;
+      details = blocking.length > 0 ? formatTree(blocking) : undefined;
       break;
     }
 
@@ -460,6 +460,9 @@ export async function followRun(options: {
   association: Association;
   maxConsecutiveFailures?: number;
   operation: Operation;
+
+  /** The output that gets the warning when the user stops following the run. */
+  output: Output;
   progress?: RunProgress;
   run: RunStatus;
   timeoutMs?: number;
@@ -468,6 +471,7 @@ export async function followRun(options: {
     association,
     maxConsecutiveFailures = DEFAULT_MAX_CONSECUTIVE_FAILURES,
     operation,
+    output,
     progress,
     timeoutMs,
   } = options;
@@ -521,9 +525,8 @@ export async function followRun(options: {
     }
 
     if (controller.signal.reason === INTERRUPTED) {
-      log.warn(
+      output.stderrLog.warn(
         `Stopped following the ${OPERATIONS[operation].noun} run ${value(latest.id)}. It keeps running.`,
-        { output: process.stderr },
       );
 
       Errors.exit(ExitCode.Interrupted);
@@ -541,13 +544,13 @@ export async function followRun(options: {
  * The progress of a followed run for people: redrawn in place on a terminal, line by line in CI or
  * when the output is not a terminal.
  */
-export function createProgress(operation: Operation) {
+export function createProgress(operation: Operation, output: Output) {
   const title = (run: RunStatus) => describeRun(operation, run);
 
-  return isLiveTerminal()
-    ? createLiveProgress(title)
+  return isLiveTerminal(output)
+    ? createLiveProgress(title, output.stdout)
     : createLineProgress(title, (line) => {
-        log.message(line, { spacing: 0 });
+        output.log.message(line, { spacing: 0 });
       });
 }
 

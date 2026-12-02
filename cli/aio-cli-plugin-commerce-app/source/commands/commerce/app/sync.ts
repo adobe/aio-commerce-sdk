@@ -12,7 +12,6 @@
 
 import { BaseCommand } from "#base/command";
 import { extensionFlag } from "#base/flags";
-import { log } from "#output/log";
 import { syncProject } from "#sync/run";
 
 export default class Sync extends BaseCommand<typeof Sync> {
@@ -27,6 +26,8 @@ export default class Sync extends BaseCommand<typeof Sync> {
   public static override flags = { extension: extensionFlag };
 
   public async run() {
+    const { log } = this.output;
+
     const result = await syncProject(this.projectRoot, {
       report: (message, level, options) => {
         log[level](message, options);

@@ -47,7 +47,7 @@ export default class Doctor extends BaseCommand<typeof Doctor> {
     }
 
     if (!this.jsonEnabled()) {
-      reportChecks(checks);
+      reportChecks(checks, this.output.log);
     }
 
     if (checks.some((check) => check.status === "fail")) {
