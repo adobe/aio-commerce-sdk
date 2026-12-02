@@ -13,14 +13,74 @@
 import { createTokenReader } from "#aio/auth";
 import { readWorkspace } from "#aio/config";
 import { instanceMismatch } from "#aio/instance";
-import { findAssociation, NOT_ASSOCIATED } from "#cams/association";
-import { EXTENSION_STATES } from "#cams/lifecycle";
+import {
+  ASSOCIATE_HINT,
+  findAssociation,
+  NOT_ASSOCIATED_MESSAGE,
+} from "#cams/association";
+import { INSTALL_HINT } from "#cams/lifecycle";
 import { failedCheck, skippedCheck } from "#diagnostics/checks";
 
-import type { Extension } from "@aio-commerce-sdk/cams-client";
+import type { Extension, ExtensionStatus } from "@aio-commerce-sdk/cams-client";
 import type { Workspace } from "#aio/config";
 import type { Association } from "#cams/association";
 import type { Check } from "#diagnostics/checks";
+
+/** How `doctor` reports each status of the app's extension. */
+const LIFECYCLE_CHECKS: Record<
+  ExtensionStatus,
+  Pick<Check, "message" | "remediation" | "status">
+> = {
+  ASSOCIATED: {
+    message: "The app is not installed.",
+    remediation: INSTALL_HINT,
+    status: "warn",
+  },
+  INSTALLED: { message: "The app is installed.", status: "pass" },
+  INSTALLING: {
+    message: "An installation is in progress.",
+    remediation: "Run `aio commerce app install status --follow`.",
+    status: "warn",
+  },
+  PARTIALLY_INSTALLED: {
+    message: "The last installation or uninstallation failed.",
+    remediation:
+      "Run `aio commerce app install` or `aio commerce app unassociate` to try again.",
+    status: "fail",
+  },
+  UNASSOCIATED: {
+    message: "The association was removed.",
+    remediation: ASSOCIATE_HINT,
+    status: "fail",
+  },
+  UNINSTALLED: {
+    message: "The app is not installed.",
+    remediation: INSTALL_HINT,
+    status: "warn",
+  },
+  UNINSTALLING: {
+    message: "An uninstallation is in progress.",
+    remediation: "Run `aio commerce app unassociate status --follow`.",
+    status: "warn",
+  },
+  UPGRADE_AVAILABLE: {
+    message: "The app is installed, and an upgrade is available.",
+    remediation:
+      "Run `aio commerce app upgrade preview`, then `aio commerce app upgrade`.",
+    status: "warn",
+  },
+  UPGRADE_FAILED: {
+    message: "The last upgrade failed.",
+    remediation: "Run `aio commerce app upgrade` to try again.",
+    status: "fail",
+  },
+  UPGRADE_SUCCEEDED: { message: "The app is installed.", status: "pass" },
+  UPGRADING: {
+    message: "An upgrade is in progress.",
+    remediation: "Run `aio commerce app upgrade status --follow`.",
+    status: "warn",
+  },
+};
 
 function lifecycleCheck(extension: Extension) {
   const status = extension.currentStatus;
@@ -35,7 +95,7 @@ function lifecycleCheck(extension: Extension) {
     } satisfies Check;
   }
 
-  const { check } = EXTENSION_STATES[status];
+  const check = LIFECYCLE_CHECKS[status];
   return {
     ...check,
     fixable: false,
@@ -159,9 +219,9 @@ export async function diagnoseLive(instanceFlag: URL | undefined) {
         ...checks,
         {
           fixable: false,
-          message: NOT_ASSOCIATED.message,
+          message: NOT_ASSOCIATED_MESSAGE,
           name: "association",
-          remediation: NOT_ASSOCIATED.hint,
+          remediation: ASSOCIATE_HINT,
           scope: "live",
           status: "fail",
         },

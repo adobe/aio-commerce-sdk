@@ -13,9 +13,10 @@
 import { Args } from "@oclif/core";
 
 import { associatedInstanceFlag } from "#aio/instance";
-import { requireAssociation } from "#cams/association";
-import { adoptRunInProgress, REFUSALS, refusalError } from "#cams/lifecycle";
+import { ALREADY_INSTALLED, refusalError } from "#cams/lifecycle";
 import { followFlags, LifecycleCommand } from "#cams/lifecycle-commands";
+
+import type { Association } from "#cams/association";
 
 export default class Install extends LifecycleCommand<typeof Install> {
   public static override summary =
@@ -37,36 +38,18 @@ export default class Install extends LifecycleCommand<typeof Install> {
   };
 
   public async run() {
-    const association = await requireAssociation(this.flags);
-
-    let outcome = await this.startWithPlan(
-      association,
-      "install",
-      this.args["plan-id"],
-    );
-
-    if (outcome.kind === "validated" || outcome.kind === "no-plan") {
-      outcome = await association.client.startInstallation({
-        extensionId: association.extensionId,
-      });
-    }
+    const association = await this.requireAssociation(this.flags);
+    const outcome = await this.start(association);
 
     switch (outcome.kind) {
       case "started":
       case "in-progress": {
-        const run =
-          outcome.kind === "started"
-            ? outcome.run
-            : await adoptRunInProgress(association, "install", outcome);
-
-        return await this.settleStartedRun({
+        return await this.settleStart(
           association,
-          follow: this.flags.follow,
-          kind: outcome.kind,
-          operation: "install",
-          run,
-          timeoutMs: this.flags.timeout,
-        });
+          "install",
+          outcome,
+          this.flags,
+        );
       }
 
       case "installed": {
@@ -79,7 +62,7 @@ export default class Install extends LifecycleCommand<typeof Install> {
       }
 
       case "already-current": {
-        this.report(REFUSALS[outcome.kind]("install").message);
+        this.report(ALREADY_INSTALLED);
         return outcome;
       }
 
@@ -91,5 +74,29 @@ export default class Install extends LifecycleCommand<typeof Install> {
         throw refusalError("install", outcome);
       }
     }
+  }
+
+  /**
+   * Starts the installation with PLAN-ID, else with the plan of a new preview, which it prints,
+   * else without a plan when the app has none.
+   *
+   * @param association - The association whose app to install.
+   * @returns The start's outcome, or the preview's refusal.
+   */
+  private async start({ client, extensionId }: Association) {
+    let planId = this.args["plan-id"];
+
+    if (planId === undefined) {
+      const preview = await client.previewInstallation({ extensionId });
+
+      if (preview.kind === "planned") {
+        this.reportPlan(preview.preview);
+        planId = preview.preview.plan.id;
+      } else if (preview.kind !== "validated" && preview.kind !== "no-plan") {
+        return preview;
+      }
+    }
+
+    return await client.startInstallation({ extensionId, planId });
   }
 }

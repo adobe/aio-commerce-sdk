@@ -179,28 +179,21 @@ async function finishInit(root: string, config: AppConfig, output: Output) {
   );
 }
 
-/**
- * Creates `package.json` when the project has none.
- * @returns Whether it created the file.
- */
+/** Creates `package.json` when the project has none. */
 async function ensurePackageJson(root: string, log: Output["log"]) {
   const files = new ProjectFiles(root);
 
   if (await files.exists(PACKAGE_JSON_PATH)) {
-    return false;
+    return;
   }
 
+  log.warn.tight("package.json not found. Creating one...");
   await files.write(
     PACKAGE_JSON_PATH,
     `${JSON.stringify(NEW_PACKAGE_JSON, null, 2)}\n`,
   );
-
-  log.warn.tight("package.json not found. Creating one...");
-
   await files.commit();
   log.success.tight("Wrote package.json");
-
-  return true;
 }
 
 async function installLibraries(
@@ -219,14 +212,12 @@ async function installLibraries(
 
   if (missing.length > 0) {
     log.step(installingMessage(packageManager, missing));
-
     await addPackages(packageManager, missing, root);
     log.success(INSTALLED_MESSAGE);
   }
 }
 
 export default class Init extends BaseCommand<typeof Init> {
-  public static override requiresProject = false;
   public static override summary =
     "Set up an App Management app in the current folder.";
 
@@ -254,6 +245,8 @@ export default class Init extends BaseCommand<typeof Init> {
     }),
   };
 
+  protected override readonly requiresProject = false;
+
   public async run() {
     const template = await this.chooseTemplate();
 
@@ -268,7 +261,7 @@ export default class Init extends BaseCommand<typeof Init> {
     const { log } = this.output;
     log.step("Initializing app...");
 
-    const packageJsonCreated = await ensurePackageJson(root, log);
+    await ensurePackageJson(root, log);
     const packageManager = await detectPackageManager(root);
     await installLibraries(root, packageManager, log);
 
@@ -282,7 +275,7 @@ export default class Init extends BaseCommand<typeof Init> {
         this.requireAnswerFlags();
       }
 
-      await this.writeConfig(root, libApp, packageJsonCreated);
+      await this.writeConfig(root, libApp);
     }
 
     const { config } = await readAppConfig(libApp, root);
@@ -370,7 +363,6 @@ export default class Init extends BaseCommand<typeof Init> {
     const { log } = this.output;
 
     log.step(`Initializing app from the ${template.name} template...`);
-
     const writeTemplate = await prepareTemplate(template, root);
     const count = await writeTemplate();
 
@@ -380,13 +372,14 @@ export default class Init extends BaseCommand<typeof Init> {
     log.step.tight(
       `Installing the template's dependencies with ${packageManager}...`,
     );
-
     await installDeclared(packageManager, root);
     log.success.tight(INSTALLED_MESSAGE);
 
     const configFile = await findAppConfigFile(root);
+    const renamed =
+      configFile !== undefined && (await renameApp(configFile, name));
 
-    if (!(configFile !== undefined && (await renameApp(configFile, name)))) {
+    if (!renamed) {
       log.warn.tight(
         `Could not set the app's name in ${CONFIG_NAME}. Set metadata.displayName and metadata.id in it yourself.`,
       );
@@ -396,7 +389,7 @@ export default class Init extends BaseCommand<typeof Init> {
     await finishInit(root, config, this.output);
   }
 
-  private async writeConfig(root: string, libApp: LibApp, isNew: boolean) {
+  private async writeConfig(root: string, libApp: LibApp) {
     const answers = await this.ask(libApp);
     const config = buildConfig(libApp, answers);
 
@@ -407,11 +400,7 @@ export default class Init extends BaseCommand<typeof Init> {
     }
 
     const pkg = await readPackageJson(root);
-    const name = appConfigFileName(
-      answers.format,
-      !isNew && pkg?.type === "module",
-    );
-
+    const name = appConfigFileName(answers.format, pkg?.type === "module");
     const path = join(root, name);
     const { log } = this.output;
 
@@ -426,27 +415,20 @@ export default class Init extends BaseCommand<typeof Init> {
 
   /**
    * Checks that every answer has its flag, for a run without a terminal to ask in.
+   *
    * @throws A {@link CommandError} If an answer has no flag.
    */
   private requireAnswerFlags() {
-    const answers = [
-      { flag: "--name", value: this.flags.name, what: "the app's name" },
-      {
-        flag: "--format",
-        value: this.flags.format,
-        what: "the config file's format",
-      },
-      {
-        flag: "--domain",
-        value: this.flags.domain,
-        what: "the app's features",
-      },
-    ];
+    if (this.flags.name === undefined) {
+      throw missingInput("--name", "the app's name");
+    }
 
-    const missing = answers.find(({ value }) => value === undefined);
+    if (this.flags.format === undefined) {
+      throw missingInput("--format", "the config file's format");
+    }
 
-    if (missing) {
-      throw missingInput(missing.flag, missing.what);
+    if (this.flags.domain === undefined) {
+      throw missingInput("--domain", "the app's features");
     }
   }
 

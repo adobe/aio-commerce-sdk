@@ -249,13 +249,11 @@ function showSteps(output: Output) {
       return await read();
     } catch (error) {
       failure = toCommandError(error).message;
-
       throw error;
     } finally {
       running.splice(running.indexOf(step), 1);
 
       const line = failure?.split("\n")[0];
-
       const { log } = output;
 
       if (line === undefined) {
@@ -299,13 +297,11 @@ export default class Info extends BaseCommand<typeof Info> {
     const plugins = Object.fromEntries(
       PLUGINS.flatMap((name) => {
         const plugin = this.config.plugins.get(name);
-
         return plugin ? [[name, plugin.version] as const] : [];
       }),
     );
 
     const { log, stdout } = this.output;
-
     const info = await collectInfo(
       this.projectRoot,
       plugins,
@@ -322,7 +318,6 @@ export default class Info extends BaseCommand<typeof Info> {
       } else {
         for (const [title, describe] of SECTIONS) {
           log.step(title);
-
           log.message(describe(info).join("\n"));
         }
       }

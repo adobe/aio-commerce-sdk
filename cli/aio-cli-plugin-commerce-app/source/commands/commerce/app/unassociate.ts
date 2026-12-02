@@ -13,14 +13,11 @@
 import { isRunFinished } from "@aio-commerce-sdk/cams-client";
 import { Args, Flags } from "@oclif/core";
 
-import { readWorkspace } from "#aio/config";
 import { associatedInstanceFlag } from "#aio/instance";
-import { NOT_ASSOCIATED } from "#cams/association";
+import { NOT_ASSOCIATED_MESSAGE } from "#cams/association";
 import {
   adoptRunInProgress,
-  createProgress,
   describeRun,
-  followRun,
   refusalError,
   removeAssociation,
   runFailedError,
@@ -77,19 +74,23 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
     await confirmStep({
       hint: "Check the uninstallation with `aio commerce app unassociate preview`, then add -y to confirm it.",
       jsonEnabled: this.jsonEnabled(),
-      message: `Uninstall the app from ${instance.baseUrl} (org ${value(readWorkspace().orgId)}) and remove the association ${value(extensionId)}?`,
+      message: `Uninstall the app from ${instance.baseUrl} (org ${value(association.orgId)}) and remove the association ${value(extensionId)}?`,
       output: this.output,
       yes: this.flags.yes,
     });
 
-    const started = await this.uninstall(association, this.args["plan-id"]);
+    const started = await this.uninstall(association);
+    const watcherLog = started && startWatcher("uninstall", started.run);
 
-    if (started && !isRunFinished(started.run)) {
-      const watcherLog = startWatcher("uninstall", started.run.id);
+    if (started && !isRunFinished(started.run) && !this.flags.follow) {
+      const state = describeRun("uninstall", started.run);
+      this.report(
+        watcherLog === undefined
+          ? `${state}\nNothing removes the association in the background. ${AGAIN_HINT}`
+          : `${state}\nA background process removes the association once it succeeds. Its log is ${watcherLog}.`,
+      );
 
-      if (!this.flags.follow) {
-        return this.reportLeftToWatcher(started, watcherLog);
-      }
+      return { ...started, watcherLog };
     }
 
     const run = started && (await this.follow(association, started.run));
@@ -98,7 +99,7 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
     this.report(
       removed.kind === "unassociated"
         ? `Removed the association with ${instance.baseUrl}.`
-        : NOT_ASSOCIATED.message,
+        : NOT_ASSOCIATED_MESSAGE,
       this.output.log.success,
     );
 
@@ -107,20 +108,13 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
 
   /**
    * Starts the uninstallation, or finds the one in progress.
+   *
+   * @param association - The association whose app to uninstall.
    * @returns How the run began and the run, or `undefined` when there was nothing to run.
    * @throws A {@link CommandError} If CAMS refused the uninstallation.
    */
-  private async uninstall(
-    association: Association,
-    planId: string | undefined,
-  ) {
-    let outcome = await this.startWithPlan(association, "uninstall", planId);
-
-    if (outcome.kind === "no-plan" || outcome.kind === "nothing-to-uninstall") {
-      outcome = await association.client.startUninstallation({
-        extensionId: association.extensionId,
-      });
-    }
+  private async uninstall(association: Association) {
+    const outcome = await this.start(association);
 
     switch (outcome.kind) {
       case "started": {
@@ -147,22 +141,48 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
   }
 
   /**
-   * Follows the run until it ends.
+   * Starts the uninstallation with PLAN-ID, else with the plan of a new preview, which it prints,
+   * else without a plan.
+   *
+   * @param association - The association whose app to uninstall.
+   * @returns The start's outcome, or the preview's refusal.
+   */
+  private async start({ client, extensionId }: Association) {
+    let planId = this.args["plan-id"];
+
+    if (planId === undefined) {
+      const preview = await client.previewUninstallation({ extensionId });
+
+      if (preview.kind === "planned") {
+        this.reportPlan(preview.preview);
+        planId = preview.preview.plan.id;
+      } else if (preview.kind !== "no-plan") {
+        return preview;
+      }
+    }
+
+    const outcome = await client.startUninstallation({ extensionId, planId });
+
+    // The app needs no plan to uninstall after all.
+    if (planId !== undefined && outcome.kind === "nothing-to-uninstall") {
+      return await client.startUninstallation({ extensionId });
+    }
+
+    return outcome;
+  }
+
+  /**
+   * Follows the run until it ends, and exits with 4 when the timeout passes first.
+   *
    * @throws A {@link CommandError} If the run failed.
    */
   private async follow(association: Association, started: RunStatus) {
-    const { run, timedOut } = isRunFinished(started)
-      ? { run: started, timedOut: false }
-      : await followRun({
-          association,
-          operation: "uninstall",
-          output: this.output,
-          progress: this.jsonEnabled()
-            ? undefined
-            : createProgress("uninstall", this.output),
-          run: started,
-          timeoutMs: this.flags.timeout,
-        });
+    const { run, timedOut } = await this.followWithProgress(
+      association,
+      "uninstall",
+      started,
+      this.flags.timeout,
+    );
 
     if (timedOut) {
       this.exitNotReady(
@@ -177,18 +197,5 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
     }
 
     return run;
-  }
-
-  private reportLeftToWatcher(
-    started: { kind: "started" | "in-progress"; run: RunStatus },
-    watcherLog: string | undefined,
-  ) {
-    this.report(
-      watcherLog
-        ? `${describeRun("uninstall", started.run)}\nA background process removes the association once it succeeds. Its log is ${watcherLog}.`
-        : `${describeRun("uninstall", started.run)}\nNothing removes the association in the background. ${AGAIN_HINT}`,
-    );
-
-    return watcherLog ? { ...started, watcherLog } : started;
   }
 }

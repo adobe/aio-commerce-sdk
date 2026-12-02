@@ -67,9 +67,9 @@ function describeStepChanges(previous: RunStatus | undefined, next: RunStatus) {
 
 function describeRetry(error: CamsClientError, attempt: number, limit: number) {
   const failure =
-    error.status !== undefined && error.status !== 0
-      ? `CAMS answered with HTTP ${error.status}`
-      : "CAMS did not answer";
+    error.status === undefined
+      ? "CAMS did not answer"
+      : `CAMS answered with HTTP ${error.status}`;
 
   return `${failure} (${attempt}/${limit}), trying again.`;
 }
@@ -101,7 +101,6 @@ export function createLiveProgress(
     }
 
     const width = Math.max((stream.columns ?? 80) - 1, 20);
-
     const lines = [
       title(run),
       ...renderStepTree(run),
@@ -109,25 +108,19 @@ export function createLiveProgress(
     ].map((line) => truncate(line, width));
 
     moveCursor(stream, 0, -drawnLines);
-
     clearScreenDown(stream);
-
     stream.write(`${lines.join("\n")}\n`);
-
     drawnLines = lines.length;
   };
 
   return {
     retry: (error, attempt, limit) => {
       retryLine = describeRetry(error, attempt, limit);
-
       draw();
     },
     update: (next) => {
       run = next;
-
       retryLine = undefined;
-
       draw();
     },
   } satisfies RunProgress;
@@ -173,9 +166,7 @@ export function createLineProgress(
       ];
 
       run = next;
-
       printLines(lines);
-
       heartbeat();
     },
   } satisfies RunProgress;

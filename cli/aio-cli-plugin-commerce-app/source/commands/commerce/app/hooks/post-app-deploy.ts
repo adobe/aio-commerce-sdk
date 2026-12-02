@@ -24,13 +24,16 @@ import { readWorkspace } from "#aio/config";
 import { BaseCommand } from "#base/command";
 import { CommandError } from "#base/error";
 import { hookExtensionFlag } from "#base/flags";
-import { findAssociation, NOT_ASSOCIATED } from "#cams/association";
+import { findAssociation, NOT_ASSOCIATED_MESSAGE } from "#cams/association";
 import {
   describeRun,
+  describeRunInProgress,
   followRun,
-  REFUSALS,
+  NOT_INSTALLED,
   refusalError,
   startWatcher,
+  UP_TO_DATE,
+  UPGRADE_CONFLICT,
 } from "#cams/lifecycle";
 import { createLineProgress } from "#cams/progress";
 import { runStatus, value } from "#output/style";
@@ -40,12 +43,6 @@ import type { Plan, RunStatus } from "@aio-commerce-sdk/cams-client";
 import type { Association } from "#cams/association";
 
 const SKIP_VARIABLE = "AIO_COMMERCE_APP_SKIP_POST_DEPLOY_HOOK";
-const UPGRADE_MODE = value("metadata.upgradeMode");
-
-/** The command that shows the run, as a `code` span. */
-function statusCommand(runId: string) {
-  return `\`aio commerce app upgrade status ${runId}\``;
-}
 
 /** The error of a run that ended `failed`, with its activation and reason. */
 function upgradeFailedError(run: RunStatus) {
@@ -56,8 +53,8 @@ function upgradeFailedError(run: RunStatus) {
 
   const reason = run.error?.message ?? run.error?.key ?? "No reason was given";
   return new CommandError({
-    code: run.error ? { passthrough: run.error.key } : "run-failed",
-    hint: `Check it later with ${statusCommand(run.id)}.`,
+    code: run.error ? run.error.key : "run-failed",
+    hint: `Check it later with \`aio commerce app upgrade status ${run.id}\`.`,
     message: `App upgrade ${runStatus("failed")} (run ${value(run.id)}${activation}): ${reason}`,
   });
 }
@@ -66,16 +63,14 @@ function upgradeFailedError(run: RunStatus) {
 function followFailedError(runId: string, error: unknown) {
   const run = `run ${value(runId)}`;
   const message =
-    error instanceof CommandError &&
-    error.cause instanceof CamsClientError &&
-    error.cause.retryable
+    error instanceof CamsClientError && error.retryable
       ? `Stopped following the app upgrade (${run}): the service did not answer ${styleText("yellow", String(DEFAULT_MAX_CONSECUTIVE_FAILURES))} times in a row.`
       : `Could not read the status of the app upgrade (${run}): ${stringifyError(error)}.`;
 
   return new CommandError(
     {
       code: "upgrade-not-followed",
-      hint: `Check it later with ${statusCommand(runId)}.`,
+      hint: `Check it later with \`aio commerce app upgrade status ${runId}\`.`,
       message,
     },
     { cause: error },
@@ -97,7 +92,7 @@ export default class PostAppDeploy extends BaseCommand<typeof PostAppDeploy> {
 
     if (getAioCliEnv() === "stage" && process.env[SKIP_VARIABLE]) {
       log.warn(
-        `The post-app-deploy hook was skipped because ${value(SKIP_VARIABLE)} is set.\n`,
+        `The post-app-deploy hook was skipped because ${value(SKIP_VARIABLE)} is set.`,
       );
 
       return;
@@ -106,17 +101,15 @@ export default class PostAppDeploy extends BaseCommand<typeof PostAppDeploy> {
     const libApp = loadLibApp(this.projectRoot);
     const { config } = await readAppConfig(libApp, this.projectRoot);
 
-    // A blank line sets the hook's output apart from aio's deploy output.
-    this.output.stdout.write("\n");
-
     log.step("Checking the status of the app...");
     const association = await findAssociation(readWorkspace());
 
     if (!association) {
-      log.info(`${NOT_ASSOCIATED.message}\n`);
-
+      log.info(NOT_ASSOCIATED_MESSAGE);
       return;
     }
+
+    this.instance = association.instance;
 
     log.step.tight("Checking if the app needs an upgrade...");
     const plan = await this.planUpgrade(association);
@@ -127,14 +120,14 @@ export default class PostAppDeploy extends BaseCommand<typeof PostAppDeploy> {
 
     if (config.metadata.upgradeMode === "manual") {
       log.success(
-        `Upgrade detected. A plan has been created but will not be executed since ${UPGRADE_MODE} is set to ${value("manual")}.\n`,
+        `Upgrade detected. A plan has been created but will not be executed since ${value("metadata.upgradeMode")} is set to ${value("manual")}.`,
       );
 
       return;
     }
 
     log.success(
-      `Upgrade detected. A plan has been created and execution will begin shortly since ${UPGRADE_MODE} is set to ${value("auto")}.\n`,
+      `Upgrade detected. A plan has been created and execution will begin shortly since ${value("metadata.upgradeMode")} is set to ${value("auto")}.`,
     );
 
     if (plan.issues.some((issue) => !issue.blocking)) {
@@ -146,31 +139,43 @@ export default class PostAppDeploy extends BaseCommand<typeof PostAppDeploy> {
     await this.upgrade(association, plan);
   }
 
-  /** @returns The plan, or `undefined` when the upgrade doesn't apply. */
+  /**
+   * Asks the app for an upgrade plan, and prints why there is none.
+   *
+   * @returns The plan, or `undefined` when the upgrade doesn't apply.
+   */
   private async planUpgrade({ client, extensionId }: Association) {
+    const { log } = this.output;
     const preview = await client.previewUpgrade({ extensionId });
 
     switch (preview.kind) {
       case "planned": {
         this.logger.debug("Upgrade plan", preview.preview.plan);
-
         return preview.preview.plan;
       }
 
       case "in-progress": {
-        this.output.log.info(
-          `${REFUSALS[preview.kind]("upgrade", preview).message}\n`,
-        );
-
+        log.info(describeRunInProgress(preview));
         return;
       }
 
-      case "already-current":
-      case "not-associated":
-      case "not-installed":
-      case "upgrade-conflict": {
-        this.output.log.info(`${REFUSALS[preview.kind]("upgrade").message}\n`);
+      case "already-current": {
+        log.info(UP_TO_DATE);
+        return;
+      }
 
+      case "not-associated": {
+        log.info(NOT_ASSOCIATED_MESSAGE);
+        return;
+      }
+
+      case "not-installed": {
+        log.info(NOT_INSTALLED);
+        return;
+      }
+
+      case "upgrade-conflict": {
+        log.info(UPGRADE_CONFLICT);
         return;
       }
 
@@ -183,7 +188,6 @@ export default class PostAppDeploy extends BaseCommand<typeof PostAppDeploy> {
   private async upgrade(association: Association, plan: Plan) {
     const { client, extensionId } = association;
     const { log } = this.output;
-
     const started = await client.startUpgrade({ extensionId, planId: plan.id });
 
     if (started.kind !== "started") {
@@ -191,7 +195,7 @@ export default class PostAppDeploy extends BaseCommand<typeof PostAppDeploy> {
     }
 
     log.info(`App upgrade started (run ${value(started.run.id)}).`);
-    const watcherLog = startWatcher("upgrade", started.run.id);
+    const watcherLog = startWatcher("upgrade", started.run);
 
     if (watcherLog) {
       this.logger.debug(`The watcher logs to ${watcherLog}`);
@@ -225,7 +229,7 @@ export default class PostAppDeploy extends BaseCommand<typeof PostAppDeploy> {
 
     const version = run.result?.appVersion;
     log.success(
-      `App upgrade ${runStatus("succeeded", "completed")}.${version ? ` The app is now at version ${value(version)}.` : ""}\n`,
+      `App upgrade ${runStatus("succeeded", "completed")}.${version ? ` The app is now at version ${value(version)}.` : ""}`,
     );
   }
 }

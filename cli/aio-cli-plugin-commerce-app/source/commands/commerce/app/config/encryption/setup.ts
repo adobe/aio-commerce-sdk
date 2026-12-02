@@ -44,7 +44,6 @@ export default class EncryptionSetup extends BaseCommand<
 
     if (await readEncryptionKey(this.projectRoot)) {
       this.output.log.info(`${value(ENCRYPTION_KEY_ENV_VAR)} is already set.`);
-
       return;
     }
 

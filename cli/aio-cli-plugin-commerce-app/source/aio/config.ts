@@ -44,6 +44,7 @@ export type Workspace = {
 /**
  * Reads the App Builder workspace from aio's config: the `.aio` file of the folder, or the
  * `AIO_PROJECT_*` variables in CI.
+ *
  * @throws A {@link CommandError} If no workspace is selected.
  */
 export function readWorkspace(): Workspace {
@@ -58,7 +59,6 @@ export function readWorkspace(): Workspace {
   }
 
   const { id, org, workspace } = project.output;
-
   return {
     orgId: org.ims_org_id,
     projectId: id,

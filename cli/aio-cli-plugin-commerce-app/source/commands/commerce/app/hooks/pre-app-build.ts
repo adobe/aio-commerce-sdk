@@ -38,7 +38,6 @@ export default class PreAppBuild extends BaseCommand<typeof PreAppBuild> {
     const root = this.projectRoot;
     const scope = this.flags.extension;
     const { log } = this.output;
-
     const { description, webpack } = await syncProject(root, {
       log,
       scope,

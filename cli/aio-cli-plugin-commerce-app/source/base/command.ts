@@ -13,14 +13,19 @@
 import { stripVTControlCharacters } from "node:util";
 
 import { stringifyError } from "@adobe/aio-commerce-lib-core/error";
+import { HTTP_NOT_FOUND } from "@adobe/aio-commerce-lib-core/responses";
+import { CamsClientError } from "@aio-commerce-sdk/cams-client";
 import { Command, Errors, Flags, ux } from "@oclif/core";
 import { Logger } from "tslog";
 
+import { LOGIN_HINT } from "#aio/auth";
 import { CommandError, ExitCode } from "#base/error";
 import { createLog } from "#output/log";
 import { ENCRYPTION_KEY_ENV_VAR } from "#project/encryption-key";
 import { enterProject } from "#project/root";
 
+import type { CommerceEnv } from "@adobe/aio-commerce-lib-core/commerce";
+import type { CommerceInstance } from "@aio-commerce-sdk/cams-client";
 import type { Config, Interfaces } from "@oclif/core";
 import type { ILogObj } from "tslog";
 import type { Output, OutputStream, OutputStreams } from "#output/streams";
@@ -61,12 +66,68 @@ function createLogger(enabled: boolean, stderr: OutputStream) {
   return logger;
 }
 
-/** Turns any error into the {@link CommandError} that the command reports: the first one in the error and its causes, else `unexpected-error`. */
-export function toCommandError(error: unknown) {
+/** How to give the credential access to a Commerce instance of each deployment type. */
+const COMMERCE_ACCESS_HINTS: Record<CommerceEnv, string> = {
+  paas: "Create the credential's technical account as an admin user in the Commerce instance, with the permissions the app needs.",
+  saas: "Add the Adobe Commerce as a Cloud Service API to the credential and assign it a profile for the Commerce instance.",
+};
+
+/**
+ * What the user can do about a failed call to CAMS.
+ *
+ * @param error - The failed call's error.
+ * @param commerceEnv - The deployment type of the instance the call was about, when known.
+ */
+function camsHint(
+  error: CamsClientError,
+  commerceEnv: CommerceEnv | undefined,
+) {
+  switch (error.code) {
+    case "commerce-access-denied": {
+      return commerceEnv
+        ? COMMERCE_ACCESS_HINTS[commerceEnv]
+        : `On PaaS: ${COMMERCE_ACCESS_HINTS.paas} On SaaS: ${COMMERCE_ACCESS_HINTS.saas}`;
+    }
+
+    case "invalid-token": {
+      return LOGIN_HINT;
+    }
+
+    case "project-access-denied": {
+      return "Add the I/O Management API to the workspace credential.";
+    }
+
+    default: {
+      return error.retryable ? "Try again in a moment." : undefined;
+    }
+  }
+}
+
+/**
+ * Turns any error into the {@link CommandError} that the command reports: the first one in the
+ * error and its causes, else a failed call to CAMS with CAMS's code, else `unexpected-error`.
+ *
+ * @param commerceEnv - The deployment type of the Commerce instance the command acts on, which
+ * picks the hint of a CAMS error about access to it.
+ */
+export function toCommandError(error: unknown, commerceEnv?: CommerceEnv) {
   for (let current = error; current instanceof Error; current = current.cause) {
     if (current instanceof CommandError) {
       return current;
     }
+  }
+
+  if (error instanceof CamsClientError) {
+    return new CommandError(
+      {
+        code: error.code ?? "cams-request-failed",
+        exitCode:
+          error.status === HTTP_NOT_FOUND ? ExitCode.NotFound : ExitCode.Failed,
+        hint: camsHint(error, commerceEnv),
+        message: error.message,
+      },
+      { cause: error },
+    );
   }
 
   return new CommandError({
@@ -87,9 +148,6 @@ export abstract class BaseCommand<T extends typeof Command> extends Command {
     }),
   };
 
-  /** Whether the command runs in an app project, whose root becomes the working directory. */
-  public static requiresProject = true;
-
   /** Where the command writes everything it prints. */
   protected readonly output: Output;
 
@@ -97,8 +155,20 @@ export abstract class BaseCommand<T extends typeof Command> extends Command {
   protected args!: CommandArgs<T>;
   protected logger!: Logger<ILogObj>;
 
-  /** The root of the app project the command runs in, which is also the working directory. Unset when the command doesn't require a project. */
+  /** Whether the command runs in an app project, whose root becomes the working directory. */
+  protected readonly requiresProject: boolean = true;
+
+  /**
+   * The root of the app project the command runs in, which is also the working directory. Unset
+   * when the command doesn't require a project.
+   */
   protected projectRoot!: string;
+
+  /**
+   * The Commerce instance the command acts on, once the command knows it. A CAMS error about access
+   * to the instance tells what its deployment type needs.
+   */
+  protected instance?: CommerceInstance;
 
   public constructor(
     argv: string[],
@@ -132,10 +202,8 @@ export abstract class BaseCommand<T extends typeof Command> extends Command {
         strict: this.ctor.strict,
       });
 
-      // SAFETY: oclif parsed the flags of this.ctor, which are the ones of T.
+      // oclif types what it parsed from `this.ctor` loosely; the flags and args are the ones of T.
       this.flags = flags as CommandFlags<T>;
-
-      // SAFETY: oclif parsed the args of this.ctor, which are the ones of T.
       this.args = args as CommandArgs<T>;
     } catch (error) {
       throw new CommandError(
@@ -148,8 +216,7 @@ export abstract class BaseCommand<T extends typeof Command> extends Command {
       );
     }
 
-    // SAFETY: every command of this plugin extends BaseCommand.
-    if ((this.ctor as typeof BaseCommand).requiresProject) {
+    if (this.requiresProject) {
       this.projectRoot = await enterProject();
     }
   }
@@ -161,13 +228,12 @@ export abstract class BaseCommand<T extends typeof Command> extends Command {
 
     this.logger.debug(error);
 
-    const commandError = toCommandError(error);
+    const commandError = toCommandError(error, this.instance?.env);
 
     if (this.jsonEnabled()) {
       this.logJson(this.toErrorJson(commandError));
     } else {
       const lines = [commandError.message, commandError.hint].filter(Boolean);
-
       this.output.stderrLog.error(lines.join("\n"));
     }
 
@@ -194,7 +260,6 @@ export abstract class BaseCommand<T extends typeof Command> extends Command {
   // biome-ignore lint/style/useThisInClassMethods: overrides oclif's instance method.
   protected override toErrorJson(error: unknown) {
     const { code, message, hint } = toCommandError(error);
-
     return {
       error: {
         code,

@@ -15,10 +15,29 @@ import { instanceFlags, selectInstance } from "#aio/instance";
 import { BaseCommand } from "#base/command";
 import { CommandError } from "#base/error";
 import { dryRunFlag } from "#base/flags";
-import { createCamsClients } from "#cams/client";
+import { createInstanceClient } from "#cams/association";
 import { value } from "#output/style";
 
 import type { CommerceInstance } from "@aio-commerce-sdk/cams-client";
+
+/** The error of an association that CAMS refused, which the preview and the creation both report. */
+function refusedError(code: string, message: string | undefined) {
+  if (code === "workspace-already-associated") {
+    return new CommandError({
+      code,
+      hint: "Run `aio commerce app unassociate` first, then associate the app again.",
+      message:
+        message ||
+        "The workspace is already associated with another Commerce instance.",
+    });
+  }
+
+  return new CommandError({
+    code,
+    hint: "Run `aio commerce app doctor` to check the app.",
+    message: message || `The app can't be associated: ${code}.`,
+  });
+}
 
 export default class Associate extends BaseCommand<typeof Associate> {
   public static override summary =
@@ -36,7 +55,8 @@ export default class Associate extends BaseCommand<typeof Associate> {
   public async run() {
     const workspace = readWorkspace();
     const instance = selectInstance(this.flags);
-    const client = createCamsClients(workspace).forInstance(instance);
+    const client = createInstanceClient(workspace, instance);
+    this.instance = instance;
 
     const params = {
       projectId: workspace.projectId,
@@ -95,20 +115,4 @@ export default class Associate extends BaseCommand<typeof Associate> {
     this.report("The workspace is already associated with this instance.");
     return { associationId, kind: "already-associated" as const };
   }
-}
-
-/** The error of an association that CAMS refused, which the preview and the creation both report. */
-function refusedError(code: string, message: string | undefined) {
-  const isAssociated = code === "workspace-already-associated";
-  return new CommandError({
-    code: { passthrough: code },
-    hint: isAssociated
-      ? "Run `aio commerce app unassociate` first, then associate the app again."
-      : "Run `aio commerce app doctor` to check the app.",
-    message:
-      message ||
-      (isAssociated
-        ? "The workspace is already associated with another Commerce instance."
-        : `The app can't be associated: ${code}.`),
-  });
 }

@@ -21,8 +21,11 @@ export const ExitCode = {
 
 type ExitCodeValue = (typeof ExitCode)[keyof typeof ExitCode];
 
-/** The codes the plugin defines, which the table in the README documents. */
-type ErrorCode =
+/**
+ * The codes the plugin defines, which the table in the README documents. A command error carries
+ * one of them, or a code that another service sent, such as a CAMS refusal's.
+ */
+export type ErrorCode =
   | "aio-command-failed"
   | "association-incomplete"
   | "bundle-failed"
@@ -58,8 +61,8 @@ type ErrorCode =
   | "would-overwrite";
 
 type CommandErrorOptions = {
-  /** Printed as `error.code` under `--json`. A code that another service sent, such as a CAMS refusal's, passes through as `{ passthrough }`. */
-  code: ErrorCode | { passthrough: string };
+  /** Printed as `error.code` under `--json`: an {@link ErrorCode}, or a code another service sent. */
+  code: string;
   message: string;
   /** What the user can do next, printed on its own line. */
   hint?: string;
@@ -79,7 +82,7 @@ export class CommandError extends Error {
     super(message, options);
 
     this.name = "CommandError";
-    this.code = typeof code === "string" ? code : code.passthrough;
+    this.code = code;
     this.hint = hint;
     this.exitCode = exitCode;
   }

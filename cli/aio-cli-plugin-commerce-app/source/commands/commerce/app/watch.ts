@@ -10,16 +10,14 @@
  * governing permissions and limitations under the License.
  */
 
-import {
-  isRunFinished,
-  LIFECYCLE_OPERATIONS,
-} from "@aio-commerce-sdk/cams-client";
+import { LIFECYCLE_OPERATIONS } from "@aio-commerce-sdk/cams-client";
 import { parseOrThrow } from "@aio-commerce-sdk/common-utils/valibot";
 import {
   OWNER_PID_ENV,
   waitForOwnerExit,
 } from "@aio-commerce-sdk/scripting-utils/process";
 import { Args } from "@oclif/core";
+import { maxBy } from "es-toolkit";
 import * as v from "valibot";
 
 import { createTokenReader } from "#aio/auth";
@@ -29,7 +27,6 @@ import { findAssociation } from "#cams/association";
 import {
   describeRun,
   followRun,
-  newestStatusEntry,
   readRun,
   removeAssociation,
   runFailedError,
@@ -63,7 +60,6 @@ export default class Watch extends BaseCommand<typeof Watch> {
     const { operation } = this.args;
     const runId = this.args["run-id"];
 
-    // Writes a line with a timestamp to the watcher's log, which is its stdout.
     const log = (line: string) => {
       this.output.log.message.tight(`${new Date().toISOString()} ${line}`);
     };
@@ -83,20 +79,19 @@ export default class Watch extends BaseCommand<typeof Watch> {
       return;
     }
 
-    const started = await readRun(association, operation, runId);
-    const { run } = isRunFinished(started)
-      ? { run: started }
-      : await followRun({
-          association,
-          maxConsecutiveFailures: MAX_CONSECUTIVE_FAILURES,
-          operation,
-          output: this.output,
-          progress: createLineProgress(
-            (current) => describeRun(operation, current),
-            log,
-          ),
-          run: started,
-        });
+    this.instance = association.instance;
+
+    const { run } = await followRun({
+      association,
+      maxConsecutiveFailures: MAX_CONSECUTIVE_FAILURES,
+      operation,
+      output: this.output,
+      progress: createLineProgress(
+        (current) => describeRun(operation, current),
+        log,
+      ),
+      run: await readRun(association, operation, runId),
+    });
 
     if (run.status === "failed") {
       throw runFailedError(operation, run);
@@ -113,7 +108,7 @@ export default class Watch extends BaseCommand<typeof Watch> {
       extensionId: association.extensionId,
     });
 
-    const newest = newestStatusEntry(extension);
+    const newest = maxBy(extension.configuration.status, (entry) => entry.seq);
 
     if (!(newest?.status === "UNINSTALLED" && newest.attemptId === runId)) {
       log(

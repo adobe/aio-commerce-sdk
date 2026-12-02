@@ -59,6 +59,7 @@ function normalizeBaseUrl(url: string) {
 
 /**
  * Reads the global default instance from aio's config.
+ *
  * @returns The instance, or `undefined` when no default is set.
  * @throws A {@link CommandError} If the default has a URL but no valid deployment type.
  */
@@ -93,6 +94,7 @@ function readDefaultInstance(): CommerceInstance | undefined {
 
 /**
  * The instance for a new association: `--instance` with `--instance-env`, else the global default.
+ *
  * @throws A {@link CommandError} If there is neither.
  */
 export function selectInstance(flags: {
