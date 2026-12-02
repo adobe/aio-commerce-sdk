@@ -10,8 +10,8 @@
  * governing permissions and limitations under the License.
  */
 
-import { NOT_ASSOCIATED_MESSAGE } from "#cams";
-import { PreviewCommand } from "#lifecycle/command";
+import { NOT_ASSOCIATED_MESSAGE } from "#lib/cams";
+import { PreviewCommand } from "#lib/lifecycle/command";
 
 export default class UnassociatePreview extends PreviewCommand {
   public static override summary =

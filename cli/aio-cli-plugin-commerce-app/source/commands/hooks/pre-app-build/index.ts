@@ -15,11 +15,12 @@ import {
   syncImsCredentials,
 } from "@aio-commerce-sdk/scripting-utils/env";
 
-import { BaseCommand } from "#base/command";
-import { ExitCode } from "#base/error";
-import { hookExtensionFlag } from "#base/flags";
-import { problemAfterSync, reportChecks } from "#checks";
-import { syncProject } from "#project/reconcile";
+import { reportChecks } from "#lib/checks/common";
+import { problemAfterSync } from "#lib/checks/local";
+import { BaseCommand } from "#lib/command";
+import { ExitCode } from "#lib/errors";
+import { hookExtensionFlag } from "#lib/flags";
+import { syncProject } from "#lib/sync/reconcile";
 
 /** The extension point whose actions read the IMS credentials from legacy inputs. */
 const EXTENSIBILITY_EXTENSION_POINT_ID = "commerce/extensibility/1";

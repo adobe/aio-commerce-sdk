@@ -10,7 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
-import { PreviewCommand } from "#lifecycle/command";
+import { PreviewCommand } from "#lib/lifecycle/command";
 
 export default class UpgradePreview extends PreviewCommand {
   public static override summary = "Preview the upgrade of the app.";

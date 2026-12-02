@@ -1,0 +1,168 @@
+/*
+ * Copyright 2026 Adobe. All rights reserved.
+ * This file is licensed to you under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License. You may obtain a copy
+ * of the License at http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software distributed under
+ * the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR REPRESENTATIONS
+ * OF ANY KIND, either express or implied. See the License for the specific language
+ * governing permissions and limitations under the License.
+ */
+
+import { HTTP_NOT_FOUND } from "@adobe/aio-commerce-lib-core/responses";
+import { CamsClientError, isRunFinished } from "@aio-commerce-sdk/cams-client";
+
+import { ASSOCIATE_HINT, NOT_ASSOCIATED_MESSAGE } from "#lib/cams";
+import { CommandError } from "#lib/errors";
+import { describeRun, findLatestRun, OPERATIONS } from "#lib/lifecycle/run";
+import { formatTree } from "#lib/output/style";
+
+import type {
+  InProgressRefusal,
+  LifecycleRefusal,
+  RunStatus,
+  UpgradeConflictRefusal,
+} from "@aio-commerce-sdk/cams-client";
+import type { Association } from "#lib/cams";
+import type { Operation, RunCalls } from "#lib/lifecycle/run";
+
+/** What to do when the app needs to be installed. */
+export const INSTALL_HINT = "Run `aio commerce app install`.";
+
+export const ALREADY_INSTALLED = "The app is already installed.";
+
+export const UP_TO_DATE = "The app is already up to date.";
+
+export const NOT_INSTALLED =
+  "The app is not installed on the Commerce instance.";
+
+export const UPGRADE_CONFLICT =
+  "Another upgrade of this app is in progress or an automatic upgrade is pending.";
+
+/**
+ * One sentence about the run that an `in-progress` refusal names, or about another run when it
+ * names none that is still running.
+ */
+export function describeRunInProgress(refusal: InProgressRefusal) {
+  const { run } = refusal;
+  return run && !isRunFinished(run)
+    ? describeRun(run.operation, run)
+    : "Another run is in progress.";
+}
+
+/**
+ * The error of a CAMS refusal: its code passes through, with CAMS's message, else one of ours, and
+ * a hint about what to do next.
+ *
+ * @param operation - The operation that CAMS refused.
+ * @param refusal - The refusal.
+ */
+export function refusalError(operation: Operation, refusal: LifecycleRefusal) {
+  const { command, noun } = OPERATIONS[operation];
+  const refused = (message: string, hint?: string) =>
+    new CommandError({
+      code: refusal.kind,
+      hint,
+      message: refusal.message || message,
+    });
+
+  const fallback = `The ${noun} was refused with ${refusal.kind}.`;
+
+  switch (refusal.kind) {
+    case "already-current": {
+      return refused(operation === "install" ? ALREADY_INSTALLED : UP_TO_DATE);
+    }
+
+    case "in-progress": {
+      return new CommandError({
+        code: refusal.kind,
+        hint: `Wait for it to end, then run \`${command}\` again.`,
+        message: refusal.run ? describeRunInProgress(refusal) : refusal.message,
+      });
+    }
+
+    case "missing-required-configuration": {
+      return refused(
+        fallback,
+        refusal.fields.length > 0
+          ? `Set these configuration fields first: ${refusal.fields.join(", ")}.`
+          : undefined,
+      );
+    }
+
+    case "not-associated": {
+      return refused(NOT_ASSOCIATED_MESSAGE, ASSOCIATE_HINT);
+    }
+
+    case "not-installed": {
+      return refused(NOT_INSTALLED, INSTALL_HINT);
+    }
+
+    case "plan-blocked": {
+      const blocking = refusal.issues
+        .filter((issue) => issue.blocking)
+        .map((issue) => issue.message);
+
+      return refused(
+        fallback,
+        blocking.length > 0 ? formatTree(blocking) : undefined,
+      );
+    }
+
+    case "stale-plan": {
+      return refused(
+        fallback,
+        `Run \`${command} preview\` again and start the new plan.`,
+      );
+    }
+
+    case "upgrade-conflict": {
+      return refused(
+        UPGRADE_CONFLICT,
+        "Follow it with `aio commerce app upgrade status --follow`.",
+      );
+    }
+
+    default: {
+      return refused(fallback);
+    }
+  }
+}
+
+/**
+ * Finds the run that a start refused as already in progress, so the command follows it instead.
+ *
+ * @throws A {@link CommandError} If no run of this operation is in progress.
+ */
+export async function adoptRunInProgress(
+  association: Association,
+  operation: Operation,
+  getRun: RunCalls["getRun"],
+  refusal: InProgressRefusal | UpgradeConflictRefusal,
+) {
+  let run: RunStatus | null;
+
+  try {
+    run =
+      (refusal.kind === "in-progress" ? refusal.run : null) ??
+      (await findLatestRun(association, operation, getRun));
+  } catch (error) {
+    // An older app no longer reports a run that the status history names.
+    if (error instanceof CamsClientError && error.status === HTTP_NOT_FOUND) {
+      throw refusalError(operation, refusal);
+    }
+
+    throw error;
+  }
+
+  if (
+    !run ||
+    isRunFinished(run) ||
+    (run.operation !== undefined && run.operation !== operation)
+  ) {
+    throw refusalError(operation, refusal);
+  }
+
+  return run;
+}

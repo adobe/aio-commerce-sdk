@@ -12,11 +12,11 @@
 
 import { Args } from "@oclif/core";
 
-import { associatedInstanceFlag } from "#aio/instance";
-import { followFlags, LifecycleCommand } from "#lifecycle/command";
-import { ALREADY_INSTALLED, refusalError } from "#lifecycle/run";
+import { associatedInstanceFlag } from "#lib/aio/instance";
+import { followFlags, LifecycleCommand } from "#lib/lifecycle/command";
+import { ALREADY_INSTALLED, refusalError } from "#lib/lifecycle/refusals";
 
-import type { Association } from "#cams";
+import type { Association } from "#lib/cams";
 
 export default class Install extends LifecycleCommand<typeof Install> {
   public static override summary =

@@ -20,16 +20,12 @@ import { Args } from "@oclif/core";
 import { maxBy } from "es-toolkit";
 import * as v from "valibot";
 
-import { LifecycleCommand } from "#lifecycle/command";
-import { createLineProgress } from "#lifecycle/progress";
-import {
-  describeRunEnd,
-  followRun,
-  readRun,
-  removeAssociation,
-} from "#lifecycle/run";
+import { LifecycleCommand } from "#lib/lifecycle/command";
+import { createLineProgress } from "#lib/lifecycle/progress";
+import { describeRunEnd, followRun, readRun } from "#lib/lifecycle/run";
+import { removeAssociation } from "#lib/lifecycle/watcher";
 
-import type { RunCalls } from "#lifecycle/run";
+import type { RunCalls } from "#lib/lifecycle/run";
 
 /** How long the watcher waits for a token. It has no terminal to answer a login. */
 const TOKEN_TIMEOUT_MS = 30_000;

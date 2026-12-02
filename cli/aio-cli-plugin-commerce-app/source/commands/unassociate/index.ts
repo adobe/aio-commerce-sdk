@@ -13,21 +13,17 @@
 import { isRunFinished } from "@aio-commerce-sdk/cams-client";
 import { Args, Flags } from "@oclif/core";
 
-import { associatedInstanceFlag } from "#aio/instance";
-import { NOT_ASSOCIATED_MESSAGE } from "#cams";
-import { followFlags, LifecycleCommand } from "#lifecycle/command";
-import {
-  adoptRunInProgress,
-  describeRun,
-  refusalError,
-  removeAssociation,
-  startWatcher,
-} from "#lifecycle/run";
-import { confirmStep } from "#output/prompts";
-import { value } from "#output/style";
+import { associatedInstanceFlag } from "#lib/aio/instance";
+import { NOT_ASSOCIATED_MESSAGE } from "#lib/cams";
+import { followFlags, LifecycleCommand } from "#lib/lifecycle/command";
+import { adoptRunInProgress, refusalError } from "#lib/lifecycle/refusals";
+import { describeRun } from "#lib/lifecycle/run";
+import { removeAssociation, startWatcher } from "#lib/lifecycle/watcher";
+import { confirmStep } from "#lib/output/prompts";
+import { value } from "#lib/output/style";
 
 import type { RunStatus } from "@aio-commerce-sdk/cams-client";
-import type { Association } from "#cams";
+import type { Association } from "#lib/cams";
 
 const AGAIN_HINT =
   "Run `aio commerce app unassociate` again to keep following the run and remove the association.";

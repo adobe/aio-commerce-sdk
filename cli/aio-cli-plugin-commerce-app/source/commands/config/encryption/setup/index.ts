@@ -12,14 +12,14 @@
 
 import { join } from "node:path";
 
-import { BaseCommand } from "#base/command";
-import { dryRunFlag } from "#base/flags";
-import { value } from "#output/style";
+import { BaseCommand } from "#lib/command";
 import {
   ENCRYPTION_KEY_ENV_VAR,
   readEncryptionKey,
   writeNewEncryptionKey,
-} from "#project/encryption-key";
+} from "#lib/encryption";
+import { dryRunFlag } from "#lib/flags";
+import { value } from "#lib/output/style";
 
 export default class EncryptionSetup extends BaseCommand<
   typeof EncryptionSetup

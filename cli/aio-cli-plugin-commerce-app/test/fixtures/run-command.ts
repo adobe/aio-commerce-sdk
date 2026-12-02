@@ -18,7 +18,7 @@ import { Config, Errors, settings } from "@oclif/core";
 import { expect, vi } from "vitest";
 
 import type { Command } from "@oclif/core";
-import type { OutputStreams } from "#output/streams";
+import type { OutputStreams } from "#lib/output/streams";
 
 const PLUGIN_ROOT = fileURLToPath(new URL("../..", import.meta.url));
 

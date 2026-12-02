@@ -27,7 +27,7 @@ import { fileURLToPath } from "node:url";
 import { withChdir } from "@aio-commerce-sdk/scripting-utils/filesystem";
 import { expect, inject } from "vitest";
 
-import { LIB_APP } from "#project/lib-app";
+import { LIB_APP } from "#lib/project";
 
 /** The `test/fixtures` folder. */
 export const FIXTURES_DIR = fileURLToPath(new URL(".", import.meta.url));

@@ -21,13 +21,11 @@ import {
 import { multiselect, select, text } from "@clack/prompts";
 import { Flags } from "@oclif/core";
 
-import { BaseCommand } from "#base/command";
-import { CommandError, ExitCode } from "#base/error";
-import { answerOrExit, canPrompt } from "#output/prompts";
-import { readAppConfig } from "#project/app-config-file";
-import { LIB_APP, SDK } from "#project/lib-app";
-import { installLibraries, runPackageManager } from "#project/package-manager";
-import { findAppConfigFile } from "#project/root";
+import { BaseCommand } from "#lib/command";
+import { CommandError, ExitCode } from "#lib/errors";
+import { answerOrExit, canPrompt } from "#lib/output/prompts";
+import { installLibraries, runPackageManager } from "#lib/packages";
+import { findAppConfigFile, LIB_APP, readAppConfig, SDK } from "#lib/project";
 
 import {
   APP_CONFIG_FORMATS,
@@ -35,18 +33,18 @@ import {
   CONFIG_NAME,
   createAppConfig,
   renameApp,
-} from "./lib/app-config-file";
-import { missingInput } from "./lib/errors";
-import { ensurePackageJson, finishInit } from "./lib/project-setup";
+} from "./config";
+import { missingInput } from "./errors";
+import { ensurePackageJson, finishInit } from "./setup";
 import {
   copyTemplate,
   loadTemplateCatalog,
   resolveTemplate,
   TEMPLATE_GROUPS,
-} from "./lib/templates";
+} from "./templates";
 
-import type { AppConfigFormat } from "./lib/app-config-file";
-import type { Template, TemplateSource } from "./lib/templates";
+import type { AppConfigFormat } from "./config";
+import type { Template, TemplateSource } from "./templates";
 
 export default class Init extends BaseCommand<typeof Init> {
   public static override summary =

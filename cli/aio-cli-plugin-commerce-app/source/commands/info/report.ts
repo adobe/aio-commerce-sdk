@@ -1,0 +1,184 @@
+/*
+ * Copyright 2026 Adobe. All rights reserved.
+ * This file is licensed to you under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License. You may obtain a copy
+ * of the License at http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software distributed under
+ * the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR REPRESENTATIONS
+ * OF ANY KIND, either express or implied. See the License for the specific language
+ * governing permissions and limitations under the License.
+ */
+
+import { styleText } from "node:util";
+
+import { formatMessage, formatTree, value, wrapText } from "#lib/output/style";
+
+import { readFacts, Unreadable } from "./facts";
+
+import type { Config } from "@oclif/core";
+import type { Facts } from "./facts";
+
+function unknownLine({ error }: Unreadable) {
+  return `Unknown: ${error.message}`;
+}
+
+/** A list under its label, or `<label>: none` without items, as the report shows other empty facts. */
+function labeledTree(label: string, items: string[]) {
+  return items.length > 0
+    ? [`${label}:`, formatTree(items)]
+    : [`${label}: none`];
+}
+
+function versionLines({ versions }: Facts) {
+  const { aio, libraries, node, packageManager, plugins } = versions;
+  return [
+    ...Object.entries(plugins).map(
+      ([name, version]) => `${name} ${value(version)}`,
+    ),
+    `Node ${value(node)}`,
+    `Package manager: ${packageManager}`,
+    `aio ${aio.version ? value(aio.version) : "(version unknown)"} on ${aio.os}`,
+    ...labeledTree(
+      "aio plugins",
+      aio.plugins.map(
+        ({ name, type, version }) => `${name} ${value(version)} (${type})`,
+      ),
+    ),
+    ...(libraries instanceof Unreadable
+      ? ["Libraries:", unknownLine(libraries)]
+      : labeledTree(
+          "Libraries",
+          Object.entries(libraries).map(
+            ([name, version]) => `${name} ${value(version)}`,
+          ),
+        )),
+  ];
+}
+
+function projectLines({ appConfig, project }: Facts) {
+  const format =
+    project.format instanceof Unreadable ? "" : ` (${project.format})`;
+
+  return [
+    `Root: ${project.root}`,
+    `Config: ${project.appConfigFile}${format}`,
+    ...(appConfig instanceof Unreadable
+      ? [unknownLine(appConfig)]
+      : [
+          `Domains: ${appConfig.domains.join(", ") || "none"}`,
+          ...Object.entries(appConfig.counts).map(
+            ([path, count]) => `${path}: ${count}`,
+          ),
+        ]),
+  ];
+}
+
+function appBuilderLines({ appBuilder }: Facts) {
+  const { extensionPoints, workspace } = appBuilder;
+  return [
+    workspace instanceof Unreadable
+      ? unknownLine(workspace)
+      : `Org ${value(workspace.orgId)}, project ${value(workspace.projectId)}, workspace ${value(workspace.workspaceId)}`,
+    ...(extensionPoints instanceof Unreadable
+      ? [unknownLine(extensionPoints)]
+      : extensionPoints.flatMap(({ id, packages }) =>
+          labeledTree(
+            id,
+            packages.flatMap(({ actions, name }) =>
+              actions.map(
+                ({ name: action, web }) =>
+                  `${name}/${action}${web ? " (web action)" : ""}`,
+              ),
+            ),
+          ),
+        )),
+  ];
+}
+
+function camsLines({ cams }: Facts) {
+  if (cams instanceof Unreadable) {
+    return [unknownLine(cams)];
+  }
+
+  if (!cams.associated) {
+    return ["The workspace is not associated with a Commerce instance."];
+  }
+
+  const { extensionId, instance, latestRuns, status, version } = cams;
+  const runs: string[] = [];
+
+  if (latestRuns.install) {
+    runs.push(`install ${value(latestRuns.install)}`);
+  }
+
+  if (latestRuns.uninstall) {
+    runs.push(`uninstall ${value(latestRuns.uninstall)}`);
+  }
+
+  if (latestRuns.upgrade instanceof Unreadable) {
+    runs.push(`upgrade unknown (${latestRuns.upgrade.error.message})`);
+  } else if (latestRuns.upgrade) {
+    runs.push(`upgrade ${value(latestRuns.upgrade)}`);
+  }
+
+  return [
+    `Extension ${value(extensionId)}, associated with ${instance.baseUrl} (${instance.env})`,
+    `Status ${status ?? "unknown"}${version ? `, version ${value(version)}` : ""}`,
+    `Latest runs: ${runs.join(", ") || "none"}`,
+  ];
+}
+
+function doctorLines({ doctor: { counts, problems } }: Facts) {
+  return [
+    `${counts.pass} passed, ${counts.warn} warned, ${counts.fail} failed, ${counts.skip} skipped. Run \`aio commerce app doctor\` for details.`,
+    ...(problems.length > 0
+      ? [
+          formatTree(
+            problems.map(
+              ({ message, name, status }) =>
+                `${name} (${status}): ${message.split("\n")[0]}`,
+            ),
+          ),
+        ]
+      : []),
+  ];
+}
+
+/**
+ * Reads what `aio commerce app info` shows about the plugins, the system, the project and its app.
+ * A fact that can't be read becomes its error: in the conventions' shape in `json`, and an
+ * "Unknown: ..." line in `sections`.
+ *
+ * @param root - The project root.
+ * @param config - The configuration of the running CLI, with its plugins.
+ * @returns The `--json` document, and the same facts as titled sections of lines for people.
+ * @throws If the package manager can't be detected.
+ */
+export async function collectInfo(root: string, config: Config) {
+  const facts = await readFacts(root, config);
+  return {
+    json: facts,
+    sections: [
+      { lines: versionLines(facts), title: "Versions" },
+      { lines: projectLines(facts), title: "Project" },
+      { lines: appBuilderLines(facts), title: "App Builder" },
+      { lines: camsLines(facts), title: "Commerce App Management" },
+      { lines: doctorLines(facts), title: "Doctor" },
+    ],
+  };
+}
+
+/** The report for people on a live terminal: a section per kind of fact, wrapped to fit in a box `columns` wide. */
+export function formatReport(
+  sections: { lines: string[]; title: string }[],
+  columns: number,
+) {
+  const report = sections
+    .map(({ lines, title }) => [styleText("bold", title), ...lines].join("\n"))
+    .join("\n\n");
+
+  // The 9 columns of clack's box that are not text: the guide line and a space, a border and two
+  // spaces on each side, and one column clack may drop to keep the width even.
+  return wrapText(formatMessage(report), columns - 9);
+}

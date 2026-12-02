@@ -10,8 +10,8 @@
  * governing permissions and limitations under the License.
  */
 
-import { NOT_ASSOCIATED_MESSAGE } from "#cams";
-import { RunStatusCommand } from "#lifecycle/command";
+import { NOT_ASSOCIATED_MESSAGE } from "#lib/cams";
+import { RunStatusCommand } from "#lib/lifecycle/command";
 
 export default class UnassociateStatus extends RunStatusCommand {
   public static override summary =

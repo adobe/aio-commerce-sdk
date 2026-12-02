@@ -16,8 +16,8 @@ import { join } from "node:path";
 
 import { getPackageInfo } from "local-pkg";
 
-import { run } from "#process";
-import { LIB_APP } from "#project/lib-app";
+import { run } from "#lib/process";
+import { LIB_APP } from "#lib/project";
 import { packedPackages, startRegistry } from "#test/fixtures/registry";
 
 import type { TestProject } from "vitest/node";

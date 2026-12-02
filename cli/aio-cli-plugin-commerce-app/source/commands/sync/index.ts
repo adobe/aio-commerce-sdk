@@ -10,9 +10,9 @@
  * governing permissions and limitations under the License.
  */
 
-import { BaseCommand } from "#base/command";
-import { extensionFlag } from "#base/flags";
-import { syncProject } from "#project/reconcile";
+import { BaseCommand } from "#lib/command";
+import { extensionFlag } from "#lib/flags";
+import { syncProject } from "#lib/sync/reconcile";
 
 export default class Sync extends BaseCommand<typeof Sync> {
   public static override summary =

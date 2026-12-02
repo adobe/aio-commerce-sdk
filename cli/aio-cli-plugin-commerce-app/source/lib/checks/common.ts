@@ -1,0 +1,108 @@
+/*
+ * Copyright 2026 Adobe. All rights reserved.
+ * This file is licensed to you under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License. You may obtain a copy
+ * of the License at http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software distributed under
+ * the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR REPRESENTATIONS
+ * OF ANY KIND, either express or implied. See the License for the specific language
+ * governing permissions and limitations under the License.
+ */
+
+import { toCommandError } from "#lib/command";
+import { formatTree } from "#lib/output/style";
+
+import type { CommerceEnv } from "@adobe/aio-commerce-lib-core/commerce";
+import type { Log } from "#lib/output/log";
+
+/**
+ * One check of a diagnosis. `remediation` says what to do when it did not pass, and `fixable`
+ * whether `aio commerce app sync` fixes it, as a linter's fixable findings.
+ */
+export type Check = {
+  fixable: boolean;
+  message: string;
+  name: string;
+  remediation?: string;
+  scope: "live" | "local";
+  status: "fail" | "pass" | "skip" | "warn";
+};
+
+const SYNC_COMMAND = "aio commerce app sync";
+export const SKIPPED = "Skipped because an earlier check failed.";
+
+/**
+ * A failed check with the error's message and hint. `commerceEnv`, the deployment type of the
+ * Commerce instance the check reads, picks the hint of a CAMS error about access to it.
+ */
+export function failedCheck(
+  scope: Check["scope"],
+  name: string,
+  error: unknown,
+  commerceEnv?: CommerceEnv,
+) {
+  const { hint, message } = toCommandError(error, commerceEnv);
+  return {
+    fixable: false,
+    message,
+    name,
+    remediation: hint,
+    scope,
+    status: "fail",
+  } satisfies Check;
+}
+
+export function skippedChecks(scope: Check["scope"], names: string[]) {
+  return names.map(
+    (name) =>
+      ({
+        fixable: false,
+        message: SKIPPED,
+        name,
+        scope,
+        status: "skip",
+      }) satisfies Check,
+  );
+}
+
+/** Prints each check for people on `log`, then the checks that sync fixes. */
+export function reportChecks(checks: Check[], log: Log) {
+  for (const { message, name, remediation, status } of checks) {
+    const text =
+      remediation === undefined
+        ? `${name}: ${message}`
+        : `${name}: ${message}\n${remediation}`;
+
+    switch (status) {
+      case "fail": {
+        log.error.tight(text);
+        break;
+      }
+
+      case "pass": {
+        log.success.tight(text);
+        break;
+      }
+
+      case "skip": {
+        log.info.tight(text);
+        break;
+      }
+
+      default: {
+        log.warn.tight(text);
+      }
+    }
+  }
+
+  const fixable = checks
+    .filter((item) => item.fixable)
+    .map((item) => item.name);
+
+  if (fixable.length > 0) {
+    log.info(
+      `Run \`${SYNC_COMMAND}\` to fix these checks:\n${formatTree(fixable)}`,
+    );
+  }
+}

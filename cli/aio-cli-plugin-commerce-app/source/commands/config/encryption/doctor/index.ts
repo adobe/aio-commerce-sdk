@@ -12,12 +12,12 @@
 
 import { join } from "node:path";
 
-import { BaseCommand } from "#base/command";
-import { value } from "#output/style";
+import { BaseCommand } from "#lib/command";
 import {
   ENCRYPTION_KEY_ENV_VAR,
   requireValidEncryptionKey,
-} from "#project/encryption-key";
+} from "#lib/encryption";
+import { value } from "#lib/output/style";
 
 export default class EncryptionDoctor extends BaseCommand<
   typeof EncryptionDoctor

@@ -12,8 +12,8 @@
 
 import { setNodeEnv } from "@aio-commerce-sdk/scripting-utils/env";
 
-import { BaseCommand } from "#base/command";
-import { hookExtensionFlag } from "#base/flags";
+import { BaseCommand } from "#lib/command";
+import { hookExtensionFlag } from "#lib/flags";
 
 export default class PreAppDev extends BaseCommand<typeof PreAppDev> {
   public static override hidden = true;

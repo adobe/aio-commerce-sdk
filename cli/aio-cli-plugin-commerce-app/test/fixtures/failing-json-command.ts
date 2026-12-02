@@ -12,8 +12,8 @@
 
 import { Flags } from "@oclif/core";
 
-import { BaseCommand } from "#base/command";
-import { CommandError } from "#base/error";
+import { BaseCommand } from "#lib/command";
+import { CommandError } from "#lib/errors";
 
 /**
  * A command with `--json` that fails the way `--fail` says.

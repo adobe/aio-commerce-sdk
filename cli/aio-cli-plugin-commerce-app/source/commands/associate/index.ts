@@ -10,15 +10,15 @@
  * governing permissions and limitations under the License.
  */
 
-import { createTokenReader } from "#aio/auth";
-import { readWorkspace } from "#aio/config";
-import { instanceFlags, selectInstance } from "#aio/instance";
-import { BaseCommand } from "#base/command";
-import { dryRunFlag } from "#base/flags";
-import { createInstanceClient } from "#cams";
-import { value } from "#output/style";
+import { createTokenReader } from "#lib/aio/auth";
+import { readWorkspace } from "#lib/aio/config";
+import { instanceFlags, selectInstance } from "#lib/aio/instance";
+import { createInstanceClient } from "#lib/cams";
+import { BaseCommand } from "#lib/command";
+import { dryRunFlag } from "#lib/flags";
+import { value } from "#lib/output/style";
 
-import { associationRefusedError } from "./lib/errors";
+import { associationRefusedError } from "./errors";
 
 import type { CommerceInstance } from "@aio-commerce-sdk/cams-client";
 

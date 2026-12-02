@@ -14,7 +14,7 @@ import { join } from "node:path";
 
 import { inject } from "vitest";
 
-import { LIB_APP } from "#project/lib-app";
+import { LIB_APP } from "#lib/project";
 import { writeProjectFiles } from "#test/fixtures/project";
 
 import type { ProjectDescription } from "@adobe/aio-commerce-lib-app/project";

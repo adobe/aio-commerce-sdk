@@ -12,10 +12,10 @@
 
 import { box } from "@clack/prompts";
 
-import { BaseCommand } from "#base/command";
-import { isLiveTerminal } from "#output/streams";
+import { BaseCommand } from "#lib/command";
+import { isLiveTerminal } from "#lib/output/streams";
 
-import { collectInfo, formatReport } from "./lib/collect";
+import { collectInfo, formatReport } from "./report";
 
 export default class Info extends BaseCommand<typeof Info> {
   public static override summary =

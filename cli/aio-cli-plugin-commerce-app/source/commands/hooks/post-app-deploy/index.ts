@@ -12,25 +12,24 @@
 
 import { getAioCliEnv } from "@aio-commerce-sdk/scripting-utils/aio/context";
 
-import { hookExtensionFlag } from "#base/flags";
-import { NOT_ASSOCIATED_MESSAGE } from "#cams";
-import { LifecycleCommand } from "#lifecycle/command";
-import { createLineProgress } from "#lifecycle/progress";
+import { NOT_ASSOCIATED_MESSAGE } from "#lib/cams";
+import { hookExtensionFlag } from "#lib/flags";
+import { LifecycleCommand } from "#lib/lifecycle/command";
+import { createLineProgress } from "#lib/lifecycle/progress";
 import {
-  describeRunEnd,
   describeRunInProgress,
-  followRun,
   NOT_INSTALLED,
   refusalError,
-  startWatcher,
   UP_TO_DATE,
   UPGRADE_CONFLICT,
-} from "#lifecycle/run";
-import { value } from "#output/style";
-import { readAppConfig } from "#project/app-config-file";
+} from "#lib/lifecycle/refusals";
+import { describeRunEnd, followRun } from "#lib/lifecycle/run";
+import { startWatcher } from "#lib/lifecycle/watcher";
+import { value } from "#lib/output/style";
+import { readAppConfig } from "#lib/project";
 
 import type { Plan } from "@aio-commerce-sdk/cams-client";
-import type { Association } from "#cams";
+import type { Association } from "#lib/cams";
 
 const SKIP_VARIABLE = "AIO_COMMERCE_APP_SKIP_POST_DEPLOY_HOOK";
 
