@@ -35,9 +35,12 @@ export {
   AppDbQueryError,
   DEFAULT_APP_DB_LIMIT,
   deleteAppDbDocument,
+  exportAppDbDocuments,
   findAppDbDocuments,
+  importAppDbDocuments,
   listAppDbCollections,
   MAX_APP_DB_LIMIT,
+  MAX_APP_DB_SNAPSHOT_BATCH,
   replaceAppDbDocument,
 } from "./app-db";
 export { createCombinedStore } from "./combined-store";
@@ -62,8 +65,12 @@ export type {
   AppDbConnectionOptions,
   AppDbDocument,
   AppDbDocuments,
+  AppDbExport,
+  AppDbImport,
   DeleteAppDbDocumentInput,
+  ExportAppDbDocumentsQuery,
   FindAppDbDocumentsQuery,
+  ImportAppDbDocumentsInput,
   ReplaceAppDbDocumentInput,
 } from "./app-db";
 export type {

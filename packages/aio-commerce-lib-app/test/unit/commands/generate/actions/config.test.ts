@@ -215,6 +215,13 @@ describe("buildAppManagementExtConfig", () => {
     expect(installAction?.inputs?.AIO_COMMERCE_CONFIG_ENCRYPTION_KEY).toBe(
       "$AIO_COMMERCE_CONFIG_ENCRYPTION_KEY",
     );
+
+    const appDataAction =
+      result.runtimeManifest?.packages?.[PACKAGE_NAME]?.actions?.["app-data"];
+    expect(appDataAction?.inputs).toMatchObject({
+      AIO_CLI_ENV: "$AIO_CLI_ENV",
+      AIO_COMMERCE_CONFIG_ENCRYPTION_KEY: "$AIO_COMMERCE_CONFIG_ENCRYPTION_KEY",
+    });
   });
 
   test("installation action omits encryption key input when no password fields", () => {
@@ -224,6 +231,10 @@ describe("buildAppManagementExtConfig", () => {
 
     expect(
       installAction?.inputs?.AIO_COMMERCE_CONFIG_ENCRYPTION_KEY,
+    ).toBeUndefined();
+    expect(
+      result.runtimeManifest?.packages?.[PACKAGE_NAME]?.actions?.["app-data"]
+        ?.inputs?.AIO_COMMERCE_CONFIG_ENCRYPTION_KEY,
     ).toBeUndefined();
   });
 

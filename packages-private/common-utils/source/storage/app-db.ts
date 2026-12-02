@@ -23,6 +23,9 @@ export const DEFAULT_APP_DB_LIMIT = 20;
 /** The maximum number of documents returned by a query. */
 export const MAX_APP_DB_LIMIT = 100;
 
+/** The maximum number of documents exported or imported in one request. */
+export const MAX_APP_DB_SNAPSHOT_BATCH = 100;
+
 /** The maximum time a query may run on the database service. */
 const MAX_QUERY_TIME_MS = 10_000;
 
@@ -89,6 +92,42 @@ export type DeleteAppDbDocumentInput = {
 export type AppDbDocument = {
   collection: string;
   document: unknown;
+};
+
+/** A page of documents to export, sorted by `_id`. */
+export type ExportAppDbDocumentsQuery = {
+  collection: string;
+  skip?: number;
+  limit?: number;
+};
+
+/**
+ * A page of exported documents, in canonical Extended JSON.
+ * Encrypted values are kept as stored, so the snapshot can be restored faithfully.
+ */
+export type AppDbExport = {
+  collection: string;
+  documents: Record<string, unknown>[];
+  total: number;
+  skip: number;
+  limit: number;
+};
+
+/** A batch of documents to import, in canonical Extended JSON. */
+export type ImportAppDbDocumentsInput = {
+  collection: string;
+  documents: Record<string, unknown>[];
+
+  /** Whether to delete every document of the collection before importing. */
+  clear?: boolean;
+};
+
+/** The outcome of importing a batch of documents. */
+export type AppDbImport = {
+  collection: string;
+  deleted: number;
+  inserted: number;
+  replaced: number;
 };
 
 /** Thrown when a database query is not valid. */
@@ -289,5 +328,121 @@ export async function deleteAppDbDocument(
   return await withClient(options, async (client) => {
     const result = await client.collection(input.collection).deleteOne(filter);
     return Number(result.deletedCount ?? 0) > 0;
+  });
+}
+
+/**
+ * Clamps the page of a snapshot batch.
+ * @param skip - The number of documents to skip.
+ * @param limit - The number of documents to return.
+ */
+function toSnapshotPage(skip = 0, limit = MAX_APP_DB_SNAPSHOT_BATCH) {
+  return {
+    limit: Math.min(MAX_APP_DB_SNAPSHOT_BATCH, Math.max(1, Math.trunc(limit))),
+    skip: Math.max(0, Math.trunc(skip)),
+  };
+}
+
+/**
+ * Exports a page of documents of a collection, sorted by `_id` so pages are stable.
+ * @param options - How to reach the database.
+ * @param query - The collection and the page to export.
+ */
+export async function exportAppDbDocuments(
+  options: AppDbConnectionOptions,
+  query: ExportAppDbDocumentsQuery,
+): Promise<AppDbExport> {
+  const { skip, limit } = toSnapshotPage(query.skip, query.limit);
+
+  return await withClient(options, async (client) => {
+    const collection = client.collection(query.collection);
+    const [documents, total] = await Promise.all([
+      collection.findArray(
+        {},
+        { limit, maxTimeMS: MAX_QUERY_TIME_MS, skip, sort: { _id: 1 } },
+      ),
+      collection.countDocuments({}, { maxTimeMS: MAX_QUERY_TIME_MS }),
+    ]);
+
+    return {
+      collection: query.collection,
+      documents: documents.map(
+        (document) =>
+          EJSON.serialize(document, { relaxed: false }) as Record<
+            string,
+            unknown
+          >,
+      ),
+      limit,
+      skip,
+      total,
+    };
+  });
+}
+
+/**
+ * Converts an imported document to a write: documents with an `_id` replace the stored
+ * one or are inserted, the rest are inserted.
+ * @param document - The document, in canonical Extended JSON.
+ */
+function toImportOperation(document: Record<string, unknown>) {
+  const parsed = EJSON.deserialize(document, { relaxed: false }) as Document;
+
+  if (parsed._id === undefined) {
+    return { insertOne: { document: parsed } };
+  }
+
+  return {
+    replaceOne: {
+      filter: { _id: parsed._id },
+      replacement: parsed,
+      upsert: true,
+    },
+  };
+}
+
+/**
+ * Imports a batch of documents into a collection of the App Builder Database.
+ * @param options - How to reach the database.
+ * @param input - The collection, the documents and whether to clear the collection first.
+ */
+export async function importAppDbDocuments(
+  options: AppDbConnectionOptions,
+  input: ImportAppDbDocumentsInput,
+): Promise<AppDbImport> {
+  if (input.documents.length > MAX_APP_DB_SNAPSHOT_BATCH) {
+    throw new AppDbQueryError(
+      `A batch cannot have more than ${MAX_APP_DB_SNAPSHOT_BATCH} documents`,
+    );
+  }
+
+  const operations = input.documents.map(toImportOperation);
+
+  return await withClient(options, async (client) => {
+    const collection = client.collection(input.collection);
+    let deleted = 0;
+
+    if (input.clear) {
+      const result = await collection.deleteMany({});
+      deleted = Number(result.deletedCount ?? 0);
+    }
+
+    if (operations.length === 0) {
+      return {
+        collection: input.collection,
+        deleted,
+        inserted: 0,
+        replaced: 0,
+      };
+    }
+
+    const result = await collection.bulkWrite(operations, { ordered: true });
+    return {
+      collection: input.collection,
+      deleted,
+      inserted:
+        Number(result.insertedCount ?? 0) + Number(result.upsertedCount ?? 0),
+      replaced: Number(result.matchedCount ?? 0),
+    };
   });
 }

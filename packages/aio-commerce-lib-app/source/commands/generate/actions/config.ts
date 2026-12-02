@@ -106,6 +106,10 @@ export function buildAppManagementExtConfig(
   appConfig: CommerceAppConfigOutputModel,
   options: AppManagementExtConfigOptions = {},
 ) {
+  const hasPasswordFieldsInSchema =
+    hasBusinessConfigSchema(appConfig) &&
+    appConfig.businessConfig.schema.some((field) => field.type === "password");
+
   const extConfig = {
     hooks: {
       "post-app-deploy":
@@ -138,7 +142,10 @@ export function buildAppManagementExtConfig(
             "app-config": createActionDefinition("app-config"),
             "app-data": createActionDefinition(
               "app-data",
-              { requiresImsCredentials: true },
+              {
+                requiresEncryptionKey: hasPasswordFieldsInSchema,
+                requiresImsCredentials: true,
+              },
               {
                 inputs: {
                   AIO_CLI_ENV: "$AIO_CLI_ENV",
@@ -160,10 +167,6 @@ export function buildAppManagementExtConfig(
       },
     },
   } satisfies ExtConfig;
-
-  const hasPasswordFieldsInSchema =
-    hasBusinessConfigSchema(appConfig) &&
-    appConfig.businessConfig.schema.some((field) => field.type === "password");
 
   extConfig.operations.workerProcess.push({
     impl: `${PACKAGE_NAME}/installation`,

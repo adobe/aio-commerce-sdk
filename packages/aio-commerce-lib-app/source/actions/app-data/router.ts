@@ -25,7 +25,9 @@ import {
   AppDbQueryError,
   deleteAppData,
   deleteAppDbDocument,
+  exportAppDbDocuments,
   findAppDbDocuments,
+  importAppDbDocuments,
   listAppData,
   listAppDbCollections,
   readAppData,
@@ -34,9 +36,30 @@ import {
 } from "@aio-commerce-sdk/common-utils/storage";
 import * as v from "valibot";
 
+import { readImsUserId } from "#actions/ims-user";
 import { SDK_LIB_VERSIONS_HEADERS } from "#actions/version";
 
+import {
+  ConfigHistoryRestoreBodySchema,
+  developerZoneActor,
+  parseConfigHistoryQuery,
+  readConfigHistory,
+  rejectRedactedValues,
+  restoreConfigValues,
+  toConfigHistoryErrorResponse,
+} from "./app-config-history";
 import { resolveAppDbConnection, toAppDbErrorResponse } from "./app-db";
+import {
+  listStateKeys,
+  readStateStats,
+  readStateValue,
+  resolveAppState,
+  StateKeySchema,
+  StateMatchSchema,
+  StateRegionSchema,
+  StateTtlSchema,
+  toAppStateErrorResponse,
+} from "./app-state";
 import {
   requireDeveloperAccess,
   resolveDeveloperConsoleUrl,
@@ -145,6 +168,11 @@ async function withDeveloperAccess(
       return dbError;
     }
 
+    const stateError = toAppStateErrorResponse(error);
+    if (stateError) {
+      return stateError;
+    }
+
     throw error;
   }
 }
@@ -164,6 +192,24 @@ async function withDeveloperAccess(
  * - PUT /db/documents    Replace the document with the `_id` of `{ collection, document }`.
  *                        Masked values are restored from the stored document.
  * - DELETE /db/documents Delete the document in `?collection=` with the Extended JSON `?id=`.
+ * - GET /db/export       Export a page of `?collection=` (`?skip=`, `?limit=`) as canonical
+ *                        Extended JSON, unmasked, for a snapshot.
+ * - POST /db/import      Import `{ collection, documents, clear? }` from a snapshot. Documents
+ *                        with an `_id` are upserted. `clear` empties the collection first.
+ * - GET /state/keys      List the App Builder State keys matching the `?match=` glob (`*` by
+ *                        default), sorted and capped at 5000, with the container stats.
+ * - GET /state/value     Read the state value of `?key=`.
+ * - PUT /state/value     Write `{ key, value, ttl? }` (`ttl` in seconds) to the state.
+ * - DELETE /state/value  Delete the state value of `?key=`.
+ * - GET /config/history  Read a page of the configuration audit log, filtered by the optional
+ *                        `?scopeId=`, `?userId=`, `?startDate=` and `?endDate=` (ISO dates),
+ *                        with `?limit=` (1 to 1000, 50 by default) and `?offset=`.
+ * - PUT /config/history/restore  Write `{ scopeId, values: [{ name, value }] }` to the scope
+ *                        as a new change, attributed to the developer zone. A `null` value
+ *                        removes the override. Redacted secrets can not be restored.
+ *
+ * The state routes accept an optional `region` (`amer`, `emea`, `apac` or `aus`) and default
+ * to the region the SDK uses where the action runs.
  */
 export const router = new HttpActionRouter<AppDataActionContext>({
   headers: SDK_LIB_VERSIONS_HEADERS,
@@ -311,4 +357,164 @@ router.delete("/db/documents", {
     collection: v.pipe(v.string(), v.minLength(1)),
     id: JsonValueSchema,
   }),
+});
+
+/** GET /db/export - Export a page of a collection for a snapshot */
+router.get("/db/export", {
+  handler: (req, { logger, rawParams }) =>
+    withDeveloperAccess(req.headers, rawParams, async () => {
+      logger.info(
+        `Exporting app database documents from "${req.query.collection}"`,
+      );
+      const connection = await resolveAppDbConnection(rawParams);
+      return ok({ body: await exportAppDbDocuments(connection, req.query) });
+    }),
+  query: v.object({
+    collection: v.pipe(v.string(), v.minLength(1)),
+    limit: v.optional(IntegerSchema),
+    skip: v.optional(IntegerSchema),
+  }),
+});
+
+/** POST /db/import - Import a batch of snapshot documents into a collection */
+router.post("/db/import", {
+  body: v.object({
+    clear: v.optional(v.boolean()),
+    collection: v.pipe(v.string(), v.minLength(1)),
+    documents: v.array(v.record(v.string(), v.unknown())),
+  }),
+  handler: (req, { logger, rawParams }) =>
+    withDeveloperAccess(req.headers, rawParams, async () => {
+      logger.info(
+        `Importing ${req.body.documents.length} app database documents into "${req.body.collection}"${req.body.clear ? " after clearing it" : ""}`,
+      );
+      const connection = await resolveAppDbConnection(rawParams);
+      return ok({ body: await importAppDbDocuments(connection, req.body) });
+    }),
+});
+
+/** GET /state/keys - List the state keys */
+router.get("/state/keys", {
+  handler: (req, { logger, rawParams }) =>
+    withDeveloperAccess(req.headers, rawParams, async () => {
+      const { region, state } = await resolveAppState(req.query.region);
+      const match = req.query.match ?? "*";
+      logger.debug(`Listing app state keys matching "${match}" in ${region}`);
+      const [listing, stats] = await Promise.all([
+        listStateKeys(state, match),
+        readStateStats(state),
+      ]);
+
+      return ok({ body: { region, ...listing, stats } });
+    }),
+  query: v.object({
+    match: v.optional(StateMatchSchema),
+    region: StateRegionSchema,
+  }),
+});
+
+/** GET /state/value - Read a state value */
+router.get("/state/value", {
+  handler: (req, { logger, rawParams }) =>
+    withDeveloperAccess(req.headers, rawParams, async () => {
+      const { key } = req.query;
+      const { region, state } = await resolveAppState(req.query.region);
+      logger.debug(`Reading app state "${key}" in ${region}`);
+      const result = await readStateValue(state, key);
+
+      if (!result) {
+        return notFound({
+          body: { code: "not-found", message: "The key does not exist" },
+        });
+      }
+
+      return ok({
+        body: { expiration: result.expiration, key, value: result.value },
+      });
+    }),
+  query: v.object({ key: StateKeySchema, region: StateRegionSchema }),
+});
+
+/** PUT /state/value - Write a state value */
+router.put("/state/value", {
+  body: v.object({
+    key: StateKeySchema,
+    region: StateRegionSchema,
+    ttl: v.optional(StateTtlSchema),
+    value: v.string(),
+  }),
+  handler: (req, { logger, rawParams }) =>
+    withDeveloperAccess(req.headers, rawParams, async () => {
+      const { key, ttl, value } = req.body;
+      const { region, state } = await resolveAppState(req.body.region);
+      logger.info(`Writing app state "${key}" in ${region}`);
+      await state.put(key, value, ttl === undefined ? undefined : { ttl });
+      const written = await readStateValue(state, key);
+
+      return ok({ body: { expiration: written?.expiration ?? null, key } });
+    }),
+});
+
+/** DELETE /state/value - Delete a state value */
+router.delete("/state/value", {
+  handler: (req, { logger, rawParams }) =>
+    withDeveloperAccess(req.headers, rawParams, async () => {
+      const { key } = req.query;
+      const { region, state } = await resolveAppState(req.query.region);
+      logger.info(`Deleting app state "${key}" in ${region}`);
+      const deleted = await state.delete(key);
+
+      return ok({ body: { deleted: deleted !== null, key } });
+    }),
+  query: v.object({ key: StateKeySchema, region: StateRegionSchema }),
+});
+
+/**
+ * Runs a configuration history operation and maps its failures, unknown ones to a 502.
+ * @param operation - The operation to run.
+ */
+async function withConfigHistoryErrors(
+  operation: () => Promise<ActionResponse>,
+) {
+  try {
+    return await operation();
+  } catch (error) {
+    return toConfigHistoryErrorResponse(error);
+  }
+}
+
+/** GET /config/history - Read a page of the configuration audit log */
+router.get("/config/history", {
+  handler: (req, { logger, rawParams }) =>
+    withDeveloperAccess(req.headers, rawParams, async () => {
+      const parsed = parseConfigHistoryQuery(req.query);
+      if (parsed.error) {
+        return parsed.error;
+      }
+
+      logger.debug("Reading the configuration history");
+      return await withConfigHistoryErrors(async () =>
+        ok({ body: await readConfigHistory(parsed.query) }),
+      );
+    }),
+});
+
+/** PUT /config/history/restore - Write previous configuration values as a new change */
+router.put("/config/history/restore", {
+  body: ConfigHistoryRestoreBodySchema,
+  handler: (req, { logger, rawParams }) =>
+    withDeveloperAccess(req.headers, rawParams, async () => {
+      const redacted = rejectRedactedValues(req.body.values);
+      if (redacted) {
+        return redacted;
+      }
+
+      logger.info(
+        `Restoring ${req.body.values.length} configuration value(s) in scope "${req.body.scopeId}"`,
+      );
+      const actor = developerZoneActor(readImsUserId(req.headers));
+      return await withConfigHistoryErrors(async () =>
+        ok({ body: await restoreConfigValues(rawParams, req.body, actor) }),
+      );
+    }),
 });

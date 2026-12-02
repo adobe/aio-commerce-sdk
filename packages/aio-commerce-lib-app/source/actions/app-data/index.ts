@@ -12,5 +12,26 @@
 
 import { router } from "./router";
 
+import type { BusinessConfigSchema } from "@adobe/aio-commerce-lib-config";
+import type { RuntimeActionParams } from "@adobe/aio-commerce-lib-core/params";
+
 /** The handler method for the `app-data` action. */
 export const appDataRuntimeAction = router.handler();
+
+/** The arguments of {@link createAppDataRuntimeAction}. */
+export type AppDataActionFactoryArgs = {
+  /** The business configuration schema of the app, required to restore configuration values. */
+  configSchema?: BusinessConfigSchema;
+};
+
+/**
+ * Factory to create the route handler for the `app-data` action with the app configuration.
+ * @param args - The arguments required to create the runtime action.
+ */
+export const createAppDataRuntimeAction =
+  (args: AppDataActionFactoryArgs) => (params: RuntimeActionParams) =>
+    appDataRuntimeAction(
+      args.configSchema
+        ? { ...params, configSchema: args.configSchema }
+        : params,
+    );

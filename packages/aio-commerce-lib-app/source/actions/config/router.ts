@@ -24,6 +24,7 @@ import {
   logger as withLogger,
 } from "@aio-commerce-sdk/common-utils/actions";
 
+import { readImsUserId } from "#actions/ims-user";
 import { SDK_LIB_VERSIONS_HEADERS } from "#actions/version";
 import { filterSchemaByEnv } from "#config/lib/environment";
 
@@ -55,6 +56,9 @@ interface ConfigActionContext extends BaseContext {
 
 // Placeholder value for password fields.
 const MASKED_PASSWORD_VALUE = "*****";
+
+/** The audit actor source recorded for configuration changes made through this action. */
+const CONFIG_ACTOR_SOURCE = "commerce-app-management";
 
 /**
  * Masks non-empty password values. Empty values are returned as-is so clients can tell
@@ -147,9 +151,17 @@ router.patch("/", {
 
     let result: Awaited<ReturnType<typeof setConfiguration>>;
     try {
-      result = await setConfiguration({ config }, byScopeId(scopeId), {
-        encryptionKey: rawParams.AIO_COMMERCE_CONFIG_ENCRYPTION_KEY,
-      });
+      const userId = readImsUserId(req.headers);
+      result = await setConfiguration(
+        {
+          config,
+          metadata: {
+            actor: { source: CONFIG_ACTOR_SOURCE, ...(userId && { userId }) },
+          },
+        },
+        byScopeId(scopeId),
+        { encryptionKey: rawParams.AIO_COMMERCE_CONFIG_ENCRYPTION_KEY },
+      );
     } catch (error) {
       if (error instanceof CommerceSdkValidationError) {
         return badRequest({

@@ -17,9 +17,12 @@ import { MASKED_VALUE } from "#storage/app-data";
 import {
   AppDbQueryError,
   deleteAppDbDocument,
+  exportAppDbDocuments,
   findAppDbDocuments,
+  importAppDbDocuments,
   listAppDbCollections,
   MAX_APP_DB_LIMIT,
+  MAX_APP_DB_SNAPSHOT_BATCH,
   replaceAppDbDocument,
 } from "#storage/app-db";
 
@@ -48,11 +51,19 @@ function mockClient(collections: Record<string, unknown[]>) {
   const deleteOne = vi.fn((_filter: unknown) =>
     Promise.resolve({ deletedCount: 1 }),
   );
+  const deleteMany = vi.fn((_filter: unknown) =>
+    Promise.resolve({ deletedCount: 3 }),
+  );
+  const bulkWrite = vi.fn((_operations: unknown, _options?: unknown) =>
+    Promise.resolve({ insertedCount: 1, matchedCount: 1, upsertedCount: 1 }),
+  );
 
   const client = {
     close: vi.fn(() => Promise.resolve()),
     collection: vi.fn(() => ({
+      bulkWrite,
       countDocuments,
+      deleteMany,
       deleteOne,
       findArray,
       findOne,
@@ -64,10 +75,12 @@ function mockClient(collections: Record<string, unknown[]>) {
   };
 
   return {
+    bulkWrite,
     client: client as unknown as DbClient,
     close: client.close,
     collection: client.collection,
     countDocuments,
+    deleteMany,
     deleteOne,
     findArray,
     findOne,
@@ -207,7 +220,7 @@ describe("app-db", () => {
       });
 
       const result = await replaceAppDbDocument(
-        { client },
+        { client, token: "token" },
         {
           collection: "customers",
           document: { _id: { $oid: ID }, name: "b", token: MASKED_VALUE },
@@ -230,7 +243,7 @@ describe("app-db", () => {
 
       await expect(
         replaceAppDbDocument(
-          { client },
+          { client, token: "token" },
           { collection: "customers", document: { _id: 1 } },
         ),
       ).resolves.toBeNull();
@@ -242,7 +255,7 @@ describe("app-db", () => {
 
       await expect(
         replaceAppDbDocument(
-          { client },
+          { client, token: "token" },
           { collection: "customers", document: { name: "a" } },
         ),
       ).rejects.toBeInstanceOf(AppDbQueryError);
@@ -255,7 +268,7 @@ describe("app-db", () => {
 
       await expect(
         deleteAppDbDocument(
-          { client },
+          { client, token: "token" },
           { collection: "customers", id: { $oid: ID } },
         ),
       ).resolves.toBe(true);
@@ -267,8 +280,118 @@ describe("app-db", () => {
       deleteOne.mockResolvedValue({ deletedCount: 0 });
 
       await expect(
-        deleteAppDbDocument({ client }, { collection: "customers", id: 1 }),
+        deleteAppDbDocument(
+          { client, token: "token" },
+          { collection: "customers", id: 1 },
+        ),
       ).resolves.toBe(false);
+    });
+  });
+
+  describe("exportAppDbDocuments", () => {
+    test("returns a page sorted by _id in canonical Extended JSON, unmasked", async () => {
+      const { client, findArray } = mockClient({
+        customers: [{ _id: new ObjectId(ID), age: 3, secret: "enc:abc" }],
+      });
+
+      await expect(
+        exportAppDbDocuments(
+          { client, token: "token" },
+          { collection: "customers", limit: 500, skip: 10 },
+        ),
+      ).resolves.toEqual({
+        collection: "customers",
+        documents: [
+          {
+            _id: { $oid: ID },
+            age: { $numberInt: "3" },
+            secret: "enc:abc",
+          },
+        ],
+        limit: MAX_APP_DB_SNAPSHOT_BATCH,
+        skip: 10,
+        total: 7,
+      });
+      expect(findArray).toHaveBeenCalledWith(
+        {},
+        expect.objectContaining({
+          limit: MAX_APP_DB_SNAPSHOT_BATCH,
+          skip: 10,
+          sort: { _id: 1 },
+        }),
+      );
+    });
+  });
+
+  describe("importAppDbDocuments", () => {
+    test("upserts documents with an _id and inserts the rest", async () => {
+      const { bulkWrite, client, deleteMany } = mockClient({ customers: [] });
+
+      await expect(
+        importAppDbDocuments(
+          { client, token: "token" },
+          {
+            collection: "customers",
+            documents: [
+              { _id: { $oid: ID }, age: { $numberInt: "3" } },
+              { a: "x" },
+            ],
+          },
+        ),
+      ).resolves.toEqual({
+        collection: "customers",
+        deleted: 0,
+        inserted: 2,
+        replaced: 1,
+      });
+      expect(deleteMany).not.toHaveBeenCalled();
+
+      const [operations] = bulkWrite.mock.calls[0] as [
+        Record<string, { replacement?: Record<string, unknown> }>[],
+      ];
+      expect(operations[0]?.replaceOne).toMatchObject({
+        filter: { _id: new ObjectId(ID) },
+        upsert: true,
+      });
+      expect(operations[0]?.replaceOne?.replacement?.age).toEqual(
+        expect.objectContaining({ value: 3 }),
+      );
+      expect(operations[1]).toEqual({ insertOne: { document: { a: "x" } } });
+    });
+
+    test("clears the collection first when asked", async () => {
+      const { bulkWrite, client, deleteMany } = mockClient({ customers: [] });
+
+      await expect(
+        importAppDbDocuments(
+          { client, token: "token" },
+          { clear: true, collection: "customers", documents: [] },
+        ),
+      ).resolves.toEqual({
+        collection: "customers",
+        deleted: 3,
+        inserted: 0,
+        replaced: 0,
+      });
+      expect(deleteMany).toHaveBeenCalledWith({});
+      expect(bulkWrite).not.toHaveBeenCalled();
+    });
+
+    test("rejects batches that are too large", async () => {
+      const { client } = mockClient({ customers: [] });
+
+      await expect(
+        importAppDbDocuments(
+          { client, token: "token" },
+          {
+            collection: "customers",
+            documents: Array.from(
+              { length: MAX_APP_DB_SNAPSHOT_BATCH + 1 },
+              () => ({}),
+            ),
+          },
+        ),
+      ).rejects.toBeInstanceOf(AppDbQueryError);
     });
   });
 });

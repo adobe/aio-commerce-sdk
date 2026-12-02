@@ -362,7 +362,46 @@ describe("configRuntimeAction", () => {
       );
 
       expect(setConfigurationMock).toHaveBeenCalledWith(
-        { config: [{ name: "apiKey", value: null }] },
+        {
+          config: [{ name: "apiKey", value: null }],
+          metadata: { actor: { source: "commerce-app-management" } },
+        },
+        expect.any(Object),
+        expect.any(Object),
+      );
+    });
+
+    test("records the IMS user of the bearer token as the audit actor", async () => {
+      setConfigurationMock.mockResolvedValue({
+        config: [],
+        scopeId: "store-1",
+      });
+      const payload = Buffer.from(
+        JSON.stringify({ user_id: "user@AdobeID" }),
+      ).toString("base64url");
+
+      const handler = configRuntimeAction({ configSchema });
+
+      await handler(
+        createRuntimeActionParams({
+          body: {
+            config: [{ name: "apiKey", value: null }],
+            scopeId: "store-1",
+          },
+          headers: { authorization: `Bearer header.${payload}.signature` },
+          method: "patch",
+        }),
+      );
+
+      expect(setConfigurationMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          metadata: {
+            actor: {
+              source: "commerce-app-management",
+              userId: "user@AdobeID",
+            },
+          },
+        }),
         expect.any(Object),
         expect.any(Object),
       );
