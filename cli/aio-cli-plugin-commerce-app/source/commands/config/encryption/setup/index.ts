@@ -52,7 +52,6 @@ export default class EncryptionSetup extends BaseCommand<
     }
 
     await writeNewEncryptionKey(this.projectRoot);
-
     this.output.log.success(
       `Added a new ${value(ENCRYPTION_KEY_ENV_VAR)} to ${envPath}.`,
     );
