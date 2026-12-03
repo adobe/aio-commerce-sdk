@@ -24,17 +24,42 @@
       "ignoreDependencies": ["typedoc-plugin-markdown"]
     },
 
+    "cli/aio-cli-plugin-commerce-app": {
+      // oclif runs bin/run.js, and bin/dev.js names bin/dev-commands.ts as its
+      // command target. The commands come in through tsdown's entries.
+      "entry": ["bin/run.js", "bin/dev.js", "bin/dev-commands.ts"],
+
+      // Projects and scripts the tests copy or run by path.
+      "ignore": ["test/fixtures/**"],
+
+      // Dependencies of the bundled scripting-utils, which the build adds to
+      // the packed dependencies. They are devDependencies only so the built
+      // plugin loads in the repository when packing writes the oclif manifest.
+      "ignoreDependencies": [
+        "@adobe/aio-cli-lib-app-config",
+        "@npmcli/package-json"
+      ]
+    },
+
     "packages/aio-commerce-lib-app": {
       // Files copied verbatim into the user's project by the CLI. They are
       // never imported by this package.
-      "ignore": ["source/commands/generate/actions/templates/**"],
+      "ignore": [
+        "source/deprecated/commands/templates/**",
+        // `init` copies these into the projects it creates.
+        "source/project/templates/**"
+      ],
 
       // @adobe/aio-lib-files is only reached through vi.mock in the tests.
       // @adobe/aio-cli-lib-app-config is imported by the bundled scripting-utils
       // and stays external in the build, so consumers need it installed.
+      // Nothing imports the babel packages: build.variables.ts reads their
+      // catalog versions for the projects it generates.
       "ignoreDependencies": [
         "@adobe/aio-lib-files",
-        "@adobe/aio-cli-lib-app-config"
+        "@adobe/aio-cli-lib-app-config",
+        "@babel/core",
+        "@babel/preset-react"
       ]
     },
 
