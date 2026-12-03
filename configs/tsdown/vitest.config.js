@@ -10,4 +10,8 @@
  * governing permissions and limitations under the License.
  */
 
-export { baseConfig as default } from "@aio-commerce-sdk/config-vitest/vitest.config.base";
+import { baseConfig } from "@aio-commerce-sdk/config-vitest/vitest.config.base";
+import { defineConfig } from "vitest/config";
+
+// Knip finds the test files only through a config it can read, not a re-export.
+export default defineConfig(baseConfig);
