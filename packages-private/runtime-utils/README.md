@@ -1,11 +1,11 @@
-# `@aio-commerce-sdk/common-utils`
+# `@aio-commerce-sdk/runtime-utils`
 
 Utility functions for Adobe Commerce SDK packages and applications. This package provides reusable helpers for common tasks, code consistency, and reducing duplication across the Adobe Commerce SDK monorepo. It is intended for internal use by other SDK packages and tools.
 
 ## Installation
 
 ```bash
-pnpm add @aio-commerce-sdk/common-utils
+pnpm add @aio-commerce-sdk/runtime-utils
 ```
 
 ## Usage

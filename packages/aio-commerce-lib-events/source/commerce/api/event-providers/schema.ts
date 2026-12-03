@@ -10,7 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
-import { stringValueSchema } from "@aio-commerce-sdk/common-utils/valibot";
+import { stringValueSchema } from "@aio-commerce-sdk/runtime-utils/valibot";
 import * as v from "valibot";
 
 import { workspaceConfigurationSchema } from "#commerce/lib/schema";

@@ -28,7 +28,7 @@ import {
   createOrchestrationStateStore,
 } from "#management/lifecycle/storage";
 
-import type { BaseContext } from "@aio-commerce-sdk/common-utils/actions";
+import type { BaseContext } from "@aio-commerce-sdk/runtime-utils/actions";
 import type {
   CommerceAppConfig,
   CommerceAppConfigOutputModel,

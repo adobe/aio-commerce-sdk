@@ -19,7 +19,7 @@ import {
 import {
   parseOrThrow,
   stringValueSchema,
-} from "@aio-commerce-sdk/common-utils/valibot";
+} from "@aio-commerce-sdk/runtime-utils/valibot";
 import * as v from "valibot";
 
 import { buildImsHeaders } from "./utils";
