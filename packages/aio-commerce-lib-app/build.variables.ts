@@ -91,22 +91,3 @@ export async function getVariables() {
     __TYPESCRIPT_VERSION__: getPeerDependencySpecifier("typescript"),
   };
 }
-
-declare global {
-  const __BABEL_CORE_VERSION__: string;
-  const __BABEL_PRESET_REACT_VERSION__: string;
-  const __NODE_TYPES_VERSION__: string;
-  const __REACT_VERSION__: string;
-  const __REACT_DOM_VERSION__: string;
-  const __REACT_DOM_TYPES_VERSION__: string;
-  const __REACT_TYPES_VERSION__: string;
-  const __SPECTRUM_S2_VERSION__: string;
-  const __TSCONFIG_BASES_VERSION__: string;
-  const __TS_LOADER_VERSION__: string;
-  const __TYPESCRIPT_VERSION__: string;
-
-  const __LIB_ADMIN_UI_RANGE__: string;
-  const __LIB_CONFIG_RANGE__: string;
-  const __PKG_VERSION__: string;
-  const __OPENAPI_VERSION__: string;
-}

@@ -15,7 +15,6 @@ import {
   CommerceEnvSchema,
 } from "@adobe/aio-commerce-lib-core/commerce";
 import { CommerceSdkValidationError } from "@adobe/aio-commerce-lib-core/error";
-// @ts-expect-error - The library doesn't export types.
 import aioConfig from "@adobe/aio-lib-core-config";
 import { Flags } from "@oclif/core";
 import * as v from "valibot";
@@ -67,7 +66,7 @@ function normalizeBaseUrl(url: string) {
  */
 function readDefaultInstance(): CommerceInstance | undefined {
   const keys = { env: "commerce.instance.env", url: "commerce.instance.url" };
-  const url: unknown = aioConfig.get(keys.url);
+  const url = aioConfig.get(keys.url);
 
   // An unset CI variable reaches aio's config as an empty AIO_COMMERCE_INSTANCE_URL.
   if (url === undefined || url === "") {

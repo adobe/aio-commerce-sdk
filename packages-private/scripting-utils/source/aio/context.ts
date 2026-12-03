@@ -10,7 +10,8 @@
  * governing permissions and limitations under the License.
  */
 
-// @ts-expect-error - The library doesn't export types.
+/// <reference path="./aio-lib-core-config.d.ts" />
+
 import config from "@adobe/aio-lib-core-config";
 
 /** Shape of the `project` entry in the local AIO CLI config (`.aio`/`aio` config store). */
@@ -58,6 +59,5 @@ export type AioCliEnv = "stage" | "prod";
 
 /** Reads the configured AIO CLI environment, defaulting to `"prod"`. */
 export function getAioCliEnv(): AioCliEnv {
-  const env = config.get("cli.env") as AioCliEnv | undefined;
-  return env === "stage" ? "stage" : "prod";
+  return config.get("cli.env") === "stage" ? "stage" : "prod";
 }

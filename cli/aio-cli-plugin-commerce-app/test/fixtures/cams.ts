@@ -15,7 +15,6 @@ import { mkdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-// @ts-expect-error - The library doesn't export types.
 import aioConfig from "@adobe/aio-lib-core-config";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";

@@ -22,11 +22,7 @@ import { dirname, join } from "node:path";
 
 import { minVersion } from "semver";
 
-// Stands in for the package manager that the first argument names. It appends the command line it
-// got, as a JSON line, to the file that PACKAGE_MANAGER_RECORD names, and exits with
-// PACKAGE_MANAGER_EXIT_CODE. With PACKAGE_MANAGER_INSTALL_DIR, the `node_modules` folder the tests
-// installed the packed lib-app into, it also links that lib-app into the project and writes a
-// package.json at the lowest version of its range for every other package the project declares.
+// Stands in for the package manager the first argument names, as `useFakePackageManager` describes.
 const LIB_APP = "@adobe/aio-commerce-lib-app";
 const [command, ...args] = process.argv.slice(2);
 const {

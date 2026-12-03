@@ -10,21 +10,17 @@
  * governing permissions and limitations under the License.
  */
 
-// @ts-expect-error - The library doesn't export types.
 import aioConfig from "@adobe/aio-lib-core-config";
 import { afterEach, beforeEach, vi } from "vitest";
 
 const { env } = process;
 
-// DEBUG turns on the diagnostics of every command, so no test inherits it from the shell.
+// A DEBUG from the shell would turn on every command's diagnostics.
 beforeEach(() => {
   vi.stubEnv("DEBUG", undefined);
 });
 
-// Commands reload aio's config in the project, which copies the project's `.env` into a new
-// `process.env` object that `vi.stubEnv` doesn't reach. Put the original object back, where
-// `unstubEnvs` undoes the stubs before the next test, and reload aio's config outside any project
-// so it forgets the variables it copied.
+// aio's config copies a project's `.env` into a new `process.env`, out of `vi.stubEnv`'s reach.
 afterEach(() => {
   process.env = env;
   aioConfig.reload();

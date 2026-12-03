@@ -10,6 +10,8 @@
  * governing permissions and limitations under the License.
  */
 
+/// <reference path="./aio/aio-lib-core-config.d.ts" />
+
 /**
  * This module exports shared environment utilities for the AIO Commerce SDK.
  * @packageDocumentation
@@ -19,7 +21,6 @@ import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parseEnv } from "node:util";
 
-// @ts-expect-error - The library doesn't export types.
 import config from "@adobe/aio-lib-core-config";
 import aioIms from "@adobe/aio-lib-ims";
 import { parseOrThrow } from "@aio-commerce-sdk/common-utils/valibot";

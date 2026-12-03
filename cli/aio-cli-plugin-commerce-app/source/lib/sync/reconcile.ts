@@ -48,11 +48,12 @@ import type {
   ProjectDescription,
   Scaffold,
 } from "@adobe/aio-commerce-lib-app/project";
+import type { AsyncReturnType } from "type-fest";
 import type { FileChange } from "#lib/files";
 import type { Log } from "#lib/output/log";
 
 /** What {@link reconcileProject} works out for a project. */
-export type Reconciliation = Awaited<ReturnType<typeof reconcileProject>>;
+export type Reconciliation = AsyncReturnType<typeof reconcileProject>;
 
 /**
  * Creates the files of a scaffold that don't exist, unless one of its `unlessExists` paths does.

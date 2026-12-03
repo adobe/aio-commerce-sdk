@@ -10,6 +10,8 @@
  * governing permissions and limitations under the License.
  */
 
+/// <reference path="./raw.d.ts" />
+
 import webSrcIndexCss from "./templates/admin-ui/web-src/index.css?raw";
 import webSrcIndexHtml from "./templates/admin-ui/web-src/index.html?raw";
 import webSrcApp from "./templates/admin-ui/web-src/src/app.jsx?raw";

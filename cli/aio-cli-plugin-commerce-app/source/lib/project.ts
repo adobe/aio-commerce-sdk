@@ -14,7 +14,6 @@ import { createRequire } from "node:module";
 import { dirname, extname, relative } from "node:path";
 
 import { stringifyError } from "@adobe/aio-commerce-lib-core/error";
-// @ts-expect-error - The library doesn't export types.
 import aioConfig from "@adobe/aio-lib-core-config";
 import { findUp } from "@aio-commerce-sdk/scripting-utils/project";
 import { getPackageInfoSync } from "local-pkg";
@@ -24,10 +23,7 @@ import * as v from "valibot";
 import { CommandError } from "#lib/errors";
 
 import type * as LibAppConfig from "@adobe/aio-commerce-lib-app/config";
-import type {
-  ConfigSource,
-  ProjectDescription,
-} from "@adobe/aio-commerce-lib-app/project";
+import type * as LibAppProject from "@adobe/aio-commerce-lib-app/project";
 import type { PackageJson } from "#lib/files";
 
 /** The package name of lib-app. */
@@ -60,12 +56,7 @@ type LibConfigModule = {
 /** The lib-app the project installed. */
 type LibApp = {
   config: typeof LibAppConfig;
-  project: {
-    describeProject: (
-      config: ReturnType<typeof LibAppConfig.validateCommerceAppConfig>,
-      source: ConfigSource,
-    ) => ProjectDescription;
-  };
+  project: typeof LibAppProject;
 };
 
 /** The hint of a project without a lib-app the plugin can read. */

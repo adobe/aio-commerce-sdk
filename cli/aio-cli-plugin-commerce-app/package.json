@@ -106,6 +106,7 @@
     "es-toolkit": "^1.53.2",
     "msw": "catalog:",
     "oclif": "^4.22.0",
+    "type-fest": "catalog:",
     "typescript": "catalog:"
   },
   "engines": {

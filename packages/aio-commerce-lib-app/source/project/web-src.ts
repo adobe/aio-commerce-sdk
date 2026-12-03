@@ -10,6 +10,8 @@
  * governing permissions and limitations under the License.
  */
 
+/// <reference path="../build-variables.d.ts" />
+
 import { posix } from "node:path";
 
 import { BACKEND_UI_V2_EXTENSION_POINT_ID, extensionFolder } from "./paths";

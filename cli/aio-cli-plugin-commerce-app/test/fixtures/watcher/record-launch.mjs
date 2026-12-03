@@ -12,8 +12,7 @@
 
 import { renameSync, writeFileSync } from "node:fs";
 
-// Stands in for the plugin's binary as the detached watcher: it writes the arguments and the
-// environment it got to the file that WATCHER_RECORD names, then exits.
+// Stands in for the detached watcher: records its arguments and environment to WATCHER_RECORD.
 const record = process.env.WATCHER_RECORD;
 const launch = { args: process.argv.slice(2), env: process.env };
 

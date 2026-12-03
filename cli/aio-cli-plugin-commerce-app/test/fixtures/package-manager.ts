@@ -27,15 +27,12 @@ export type PackageManagerRun = {
 };
 
 /**
- * Puts the scripts that stand in for npm and pnpm (`package-manager/bin`) first on `PATH` for every
- * test of the file, so the plugin's real spawn runs them. Each test gets a record of its own, in a
- * folder that is removed after the file's tests.
+ * Puts a fake npm first on `PATH` for every test of the file. It records each command line and exits
+ * with `PACKAGE_MANAGER_EXIT_CODE` (0 by default).
  *
- * @param options.install - Whether a run installs: it links the packed lib-app into the project
- * and writes a `package.json` at the lowest version of its range for every other package the
- * project declares.
- * @returns `runs`, which reads the command lines that the package manager ran in the running test,
- * in order.
+ * @param options.install - Whether a run also installs: it links the packed lib-app into the
+ * project and writes a `package.json` at the lowest version of its range for every other package.
+ * @returns `runs`, which reads the running test's command lines, in order.
  */
 export function useFakePackageManager({ install = false } = {}) {
   let recordDir = "";

@@ -39,6 +39,7 @@ import {
 } from "#lib/project";
 
 import type { Config } from "@oclif/core";
+import type { AsyncReturnType } from "type-fest";
 import type { Check } from "#lib/checks/common";
 import type { LiveDiagnosis } from "#lib/checks/live";
 import type { PackageJson } from "#lib/files";
@@ -298,4 +299,4 @@ export async function readFacts(root: string, config: Config) {
 }
 
 /** Everything `info` reports, as {@link readFacts} collects it. */
-export type Facts = Awaited<ReturnType<typeof readFacts>>;
+export type Facts = AsyncReturnType<typeof readFacts>;

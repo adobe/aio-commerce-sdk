@@ -10,6 +10,8 @@
  * governing permissions and limitations under the License.
  */
 
+import type { LiteralUnion, ValueOf } from "type-fest";
+
 /** The exit codes of the CLI conventions that the commands use. */
 export const ExitCode = {
   Failed: 1,
@@ -20,7 +22,7 @@ export const ExitCode = {
 } as const;
 
 /** An exit code of {@link ExitCode}. */
-type ExitCodeValue = (typeof ExitCode)[keyof typeof ExitCode];
+type ExitCodeValue = ValueOf<typeof ExitCode>;
 
 /**
  * The codes the plugin defines. A command error carries one of them, or a code that another service
@@ -62,7 +64,7 @@ export type ErrorCode =
 /** The fields of a {@link CommandError}. */
 type CommandErrorOptions = {
   /** Printed as `error.code` under `--json`: an {@link ErrorCode}, or a code another service sent. */
-  code: string;
+  code: LiteralUnion<ErrorCode, string>;
   /** What went wrong, for people. */
   message: string;
   /** What the user can do next, printed on its own line. */

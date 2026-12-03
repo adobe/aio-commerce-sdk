@@ -10,6 +10,8 @@
  * governing permissions and limitations under the License.
  */
 
+/// <reference path="../build-variables.d.ts" />
+
 import { isTypeScriptConfig } from "#config/lib/parser";
 import { hasBackendUiV2Components } from "#config/schema/admin-ui";
 import { hasBusinessConfigSchema } from "#config/schema/business-configuration";

@@ -10,6 +10,8 @@
  * governing permissions and limitations under the License.
  */
 
+/// <reference path="../build-variables.d.ts" />
+
 import type { PackageNeeds, Scaffold } from "./types";
 
 /** The content of the root `tsconfig.json`. */

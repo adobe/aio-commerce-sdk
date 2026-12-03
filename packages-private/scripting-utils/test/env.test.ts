@@ -14,7 +14,6 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseEnv } from "node:util";
 
-// @ts-expect-error - The library doesn't export types.
 import config from "@adobe/aio-lib-core-config";
 import aioIms from "@adobe/aio-lib-ims";
 import { withTempFiles } from "@aio-commerce-sdk/test-utils/filesystem";

@@ -41,10 +41,7 @@
       "default": "./source/config/index.node.ts"
     },
     "./management": "./source/management/index.ts",
-    "./project": {
-      "types": "./source/project/types.ts",
-      "default": "./source/project/index.ts"
-    },
+    "./project": "./source/project/index.ts",
     "./package.json": "./package.json"
   },
   "bin": {

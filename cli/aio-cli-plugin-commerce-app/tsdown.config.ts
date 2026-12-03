@@ -10,23 +10,8 @@
  * governing permissions and limitations under the License.
  */
 
-import { createRequire } from "node:module";
-
 import { baseConfig } from "@aio-commerce-sdk/config-tsdown/tsdown.config.base";
 import { mergeConfig } from "tsdown";
-
-const LIB_CORE = "@adobe/aio-commerce-lib-core/";
-const requireFromCamsClient = createRequire(
-  import.meta.resolve("@aio-commerce-sdk/cams-client/package.json"),
-);
-
-// The selective bundle plugin keeps the dependencies of private packages external, but the workspace
-// exports of lib-core point at its TypeScript source, which `./bin/run.js` can't load.
-const bundleLibCore = {
-  name: "bundle-lib-core",
-  resolveId: (source: string) =>
-    source.startsWith(LIB_CORE) ? requireFromCamsClient.resolve(source) : null,
-};
 
 // oclif takes a command's id from its path under dist/commands, and a folder's `index` is the folder's command.
 export default {
@@ -36,5 +21,7 @@ export default {
     format: "esm",
     outDir: "dist",
   }),
-  plugins: [bundleLibCore, baseConfig.plugins],
+  // The base's selective bundle plugin would keep lib-core external, and its workspace exports point
+  // at TypeScript source with extensionless imports, which Node can't load.
+  plugins: [],
 };

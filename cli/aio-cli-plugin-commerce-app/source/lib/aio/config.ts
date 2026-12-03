@@ -10,7 +10,6 @@
  * governing permissions and limitations under the License.
  */
 
-// @ts-expect-error - The library doesn't export types.
 import aioConfig from "@adobe/aio-lib-core-config";
 import { PROD_CAMS_URL, STAGE_CAMS_URL } from "@aio-commerce-sdk/cams-client";
 import { getAioCliEnv } from "@aio-commerce-sdk/scripting-utils/aio/context";
