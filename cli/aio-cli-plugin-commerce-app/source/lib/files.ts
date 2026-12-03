@@ -14,14 +14,13 @@ import { mkdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
 import { stringifyError } from "@adobe/aio-commerce-lib-core/error";
+import { CommandError } from "@aio-cli-plugin-commerce/common/errors";
 import { parseOrThrow } from "@aio-commerce-sdk/common-utils/valibot";
 import { readOptionalFile } from "@aio-commerce-sdk/scripting-utils/filesystem/helpers";
 import { isPlainObject } from "es-toolkit";
 import { format, getFileInfo, resolveConfig } from "prettier";
 import * as v from "valibot";
 import { parseDocument, YAMLMap } from "yaml";
-
-import { CommandError } from "#lib/errors";
 
 import type { CommerceSdkValidationError } from "@adobe/aio-commerce-lib-core/error";
 import type { Document, ToStringOptions } from "yaml";

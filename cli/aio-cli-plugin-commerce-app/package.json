@@ -87,7 +87,7 @@
     "@npmcli/package-json": "catalog:",
     "@oclif/core": "^4.14.0",
     "esbuild": "^0.28.2",
-    "fast-wrap-ansi": "^0.2.0",
+    "fast-wrap-ansi": "^0.2.2",
     "ky": "catalog:",
     "local-pkg": "catalog:",
     "lockparse": "catalog:",
@@ -103,6 +103,7 @@
   "devDependencies": {
     "@adobe/aio-commerce-lib-app": "workspace:*",
     "@adobe/aio-commerce-lib-core": "workspace:*",
+    "@aio-cli-plugin-commerce/common": "github:adobe-commerce/aio-cli-plugin-commerce#aio-commerce-cli&path:/packages/common",
     "@aio-commerce-sdk/cams-client": "workspace:*",
     "@aio-commerce-sdk/common-utils": "workspace:*",
     "@aio-commerce-sdk/config-tsdown": "workspace:*",

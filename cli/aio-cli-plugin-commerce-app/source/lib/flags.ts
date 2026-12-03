@@ -12,11 +12,6 @@
 
 import { Flags } from "@oclif/core";
 
-export const dryRunFlag = Flags.boolean({
-  description:
-    "Run every read and check, and show what would change, without changing it.",
-});
-
 const EXTENSION_DESCRIPTION =
   "The extension point to update, such as commerce/extensibility/1, besides the files every extension point shares. Defaults to every extension point.";
 

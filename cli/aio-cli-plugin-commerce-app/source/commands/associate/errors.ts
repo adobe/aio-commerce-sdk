@@ -10,7 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
-import { CommandError } from "#lib/errors";
+import { CommandError } from "@aio-cli-plugin-commerce/common/errors";
 
 /**
  * Creates the error of an association that CAMS refused.

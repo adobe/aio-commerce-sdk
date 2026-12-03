@@ -10,6 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
+import { CommandError } from "@aio-cli-plugin-commerce/common/errors";
 import {
   createCamsInstanceApiClient,
   createCamsWorkspaceApiClient,
@@ -17,7 +18,6 @@ import {
 
 import { readCamsBaseUrl, readWorkspace } from "#lib/aio/config";
 import { assertSameInstance } from "#lib/aio/instance";
-import { CommandError } from "#lib/errors";
 
 import type {
   CamsInstanceApiClient,

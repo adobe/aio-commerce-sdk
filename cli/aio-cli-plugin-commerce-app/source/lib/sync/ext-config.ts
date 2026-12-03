@@ -10,6 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
+import { CommandError } from "@aio-cli-plugin-commerce/common/errors";
 import {
   appendCommand,
   COMMAND_SEPARATOR,
@@ -22,8 +23,6 @@ import {
   getOrCreateSeq,
 } from "@aio-commerce-sdk/scripting-utils/yaml/helpers";
 import { isMap, isScalar, YAMLMap } from "yaml";
-
-import { CommandError } from "#lib/errors";
 
 import type {
   ActionNeeds,

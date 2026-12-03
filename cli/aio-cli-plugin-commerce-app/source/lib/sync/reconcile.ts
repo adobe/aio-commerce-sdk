@@ -11,6 +11,8 @@
  */
 
 import { stringifyError } from "@adobe/aio-commerce-lib-core/error";
+import { CommandError } from "@aio-cli-plugin-commerce/common/errors";
+import { formatTree } from "@aio-cli-plugin-commerce/common/output/style";
 import {
   detectPackageManager,
   getPackageDependencyInstallPlan,
@@ -19,14 +21,12 @@ import {
 import { build } from "esbuild";
 
 import { ensureEncryptionKey } from "#lib/encryption";
-import { CommandError } from "#lib/errors";
 import {
   APP_CONFIG_PATH,
   ProjectFiles,
   readProjectPackageJson,
   writeChanges,
 } from "#lib/files";
-import { formatTree } from "#lib/output/style";
 import { installPackages } from "#lib/packages";
 import { describeProject } from "#lib/project";
 import {
@@ -51,9 +51,9 @@ import type {
   ProjectDescription,
   Scaffold,
 } from "@adobe/aio-commerce-lib-app/project";
+import type { Log } from "@aio-cli-plugin-commerce/common/output/log";
 import type { AsyncReturnType } from "type-fest";
 import type { FileChange } from "#lib/files";
-import type { Log } from "#lib/output/log";
 
 /** What {@link reconcileProject} works out for a project. */
 export type Reconciliation = AsyncReturnType<typeof reconcileProject>;

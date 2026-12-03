@@ -10,13 +10,14 @@
  * governing permissions and limitations under the License.
  */
 
+import { PassThrough } from "node:stream";
 import { stripVTControlCharacters } from "node:util";
 
+import { createLog } from "@aio-cli-plugin-commerce/common/output/log";
 import { CamsClientError } from "@aio-commerce-sdk/cams-client";
 import { describe, expect, test, vi } from "vitest";
 
 import { createLineProgress, createProgress } from "#lib/lifecycle/progress";
-import { createLog } from "#lib/output/log";
 import { run } from "#test/fixtures/cams";
 import { collect } from "#test/fixtures/run-command";
 
@@ -68,6 +69,7 @@ describe(createProgress, () => {
 
     createProgress("install", {
       log: createLog(stdout),
+      stdin: new PassThrough(),
       stderr: stderr.stream,
       stderrLog: createLog(stderr.stream),
       stdout,

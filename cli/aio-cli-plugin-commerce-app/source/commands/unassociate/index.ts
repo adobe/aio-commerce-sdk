@@ -10,23 +10,23 @@
  * governing permissions and limitations under the License.
  */
 
+import { CommandError } from "@aio-cli-plugin-commerce/common/errors";
+import { followFlags, yesFlag } from "@aio-cli-plugin-commerce/common/flags";
+import { value } from "@aio-cli-plugin-commerce/common/output/style";
+import {
+  answerOrExit,
+  requireConfirmation,
+} from "@aio-cli-plugin-commerce/common/prompts";
 import { isRunFinished } from "@aio-commerce-sdk/cams-client";
 import { confirm } from "@clack/prompts";
 import { Args, Flags } from "@oclif/core";
 
 import { associatedInstanceFlag } from "#lib/aio/instance";
 import { NOT_ASSOCIATED_MESSAGE } from "#lib/cams";
-import { CommandError, EXIT_CODES } from "#lib/errors";
-import {
-  followFlags,
-  LifecycleCommand,
-  removeAssociation,
-} from "#lib/lifecycle/command";
+import { LifecycleCommand, removeAssociation } from "#lib/lifecycle/command";
 import { adoptRunInProgress, toRefusalError } from "#lib/lifecycle/refusals";
 import { describeRun } from "#lib/lifecycle/run";
 import { startWatcher } from "#lib/lifecycle/watcher";
-import { answerOrExit, canPrompt } from "#lib/output/prompts";
-import { value } from "#lib/output/style";
 
 import type { RunStatus } from "@aio-commerce-sdk/cams-client";
 import type { Association } from "#lib/cams";
@@ -58,10 +58,7 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
     }),
     instance: associatedInstanceFlag,
     timeout: followFlags.timeout,
-    yes: Flags.boolean({
-      char: "y",
-      description: "Confirm the uninstallation without asking.",
-    }),
+    ...yesFlag,
   };
 
   public async run() {
@@ -82,7 +79,11 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
     let run: RunStatus | undefined;
 
     if (started) {
-      const watcherLog = startWatcher("uninstall", started.run, this.logger);
+      const watcherLog = startWatcher(
+        "uninstall",
+        started.run,
+        this.diagnostics,
+      );
 
       if (!(isRunFinished(started.run) || this.flags.follow)) {
         const state = describeRun("uninstall", started.run);
@@ -140,15 +141,10 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
       return;
     }
 
-    if (this.jsonEnabled() || !canPrompt(this.output)) {
-      throw new CommandError({
-        code: "confirmation-required",
-        exitCode: EXIT_CODES.USAGE,
-        hint: "Check the uninstallation with `aio commerce app unassociate preview`, then add -y to confirm it.",
-        message:
-          "This step needs a confirmation, and there is no terminal to ask in.",
-      });
-    }
+    requireConfirmation(
+      this.promptContext,
+      "Check the uninstallation with `aio commerce app unassociate preview`, then add -y to confirm it.",
+    );
 
     const answer = answerOrExit(
       await confirm({

@@ -10,6 +10,8 @@
  * governing permissions and limitations under the License.
  */
 
+import { createTokenReader } from "@aio-cli-plugin-commerce/common/auth";
+import { EXIT_CODES } from "@aio-cli-plugin-commerce/common/errors";
 import { Flags } from "@oclif/core";
 
 import { associatedInstanceFlag } from "#lib/aio/instance";
@@ -17,7 +19,6 @@ import { reportChecks } from "#lib/checks/common";
 import { runLiveChecks } from "#lib/checks/live";
 import { runLocalChecks } from "#lib/checks/local";
 import { BaseCommand } from "#lib/command";
-import { EXIT_CODES } from "#lib/errors";
 
 import type { Check } from "#lib/checks/common";
 
@@ -41,7 +42,10 @@ export default class Doctor extends BaseCommand<typeof Doctor> {
     const checks: Check[] = await runLocalChecks(this.projectRoot);
 
     if (!this.flags.local) {
-      const live = await runLiveChecks(this.flags.instance);
+      const live = await runLiveChecks(
+        createTokenReader(this.promptContext),
+        this.flags.instance,
+      );
       checks.push(...live.checks);
     }
 

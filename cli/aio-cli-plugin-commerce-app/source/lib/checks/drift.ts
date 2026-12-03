@@ -10,9 +10,8 @@
  * governing permissions and limitations under the License.
  */
 
+import { formatTree } from "@aio-cli-plugin-commerce/common/output/style";
 import { parse as parseYaml } from "yaml";
-
-import { formatTree } from "#lib/output/style";
 
 import type { Check } from "#lib/checks/common";
 import type { FileChange } from "#lib/files";

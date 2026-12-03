@@ -14,6 +14,15 @@ import { dirname } from "node:path";
 import { styleText } from "node:util";
 
 import {
+  CommandError,
+  EXIT_CODES,
+} from "@aio-cli-plugin-commerce/common/errors";
+import {
+  answerOrExit,
+  canPrompt,
+  requireInput,
+} from "@aio-cli-plugin-commerce/common/prompts";
+import {
   detectPackageManager,
   findNearestPackageJson,
   getProjectInstallCommand,
@@ -22,8 +31,6 @@ import { multiselect, select, text } from "@clack/prompts";
 import { Flags } from "@oclif/core";
 
 import { BaseCommand } from "#lib/command";
-import { CommandError, EXIT_CODES } from "#lib/errors";
-import { answerOrExit, canPrompt } from "#lib/output/prompts";
 import {
   DEPENDENCIES_INSTALLED,
   installLibraries,
@@ -45,7 +52,6 @@ import {
   listAppConfigDomains,
   renameApp,
 } from "./config";
-import { createMissingInputError } from "./errors";
 import { ensurePackageJson, finishInit } from "./setup";
 import {
   copyTemplate,
@@ -110,10 +116,7 @@ export default class Init extends BaseCommand<typeof Init> {
       const { config: libAppConfig } = loadLibApp(root);
       const domains = listAppConfigDomains(libAppConfig);
 
-      if (!canPrompt(this.output)) {
-        this.requireAnswerFlags();
-      }
-
+      this.requireAnswerFlags();
       await createAppConfig(root, libAppConfig, await this.ask(domains), log);
     }
 
@@ -136,14 +139,14 @@ export default class Init extends BaseCommand<typeof Init> {
     const { domain, format, template } = this.flags;
 
     if (template !== undefined) {
-      return await resolveTemplate(template, this.logger);
+      return await resolveTemplate(template, this.diagnostics);
     }
 
     if (
       domain !== undefined ||
       format ||
       (await findAppConfigFile(process.cwd())) !== null ||
-      !canPrompt(this.output)
+      !canPrompt(this.promptContext)
     ) {
       return;
     }
@@ -167,7 +170,7 @@ export default class Init extends BaseCommand<typeof Init> {
       return;
     }
 
-    const catalog = await loadTemplateCatalog(this.logger);
+    const catalog = await loadTemplateCatalog(this.diagnostics);
     return answerOrExit(
       await select<Template>({
         message: "Which one do you want to start from?",
@@ -204,8 +207,8 @@ export default class Init extends BaseCommand<typeof Init> {
       });
     }
 
-    if (this.flags.name === undefined && !canPrompt(this.output)) {
-      throw createMissingInputError("--name", "the app's name");
+    if (this.flags.name === undefined) {
+      requireInput(this.promptContext, "name");
     }
 
     const name = await this.askName();
@@ -234,21 +237,15 @@ export default class Init extends BaseCommand<typeof Init> {
   }
 
   /**
-   * Checks that every answer has its flag, for a run without a terminal to ask in.
+   * Checks that every answer has its flag, or that there is a terminal to ask in.
    *
-   * @throws A {@link CommandError} If an answer has no flag.
+   * @throws A {@link CommandError} If an answer has no flag and there is no terminal.
    */
   private requireAnswerFlags() {
-    if (this.flags.name === undefined) {
-      throw createMissingInputError("--name", "the app's name");
-    }
-
-    if (this.flags.format === undefined) {
-      throw createMissingInputError("--format", "the config file's format");
-    }
-
-    if (this.flags.domain === undefined) {
-      throw createMissingInputError("--domain", "the app's features");
+    for (const flag of ["name", "format", "domain"] as const) {
+      if (this.flags[flag] === undefined) {
+        requireInput(this.promptContext, flag);
+      }
     }
   }
 

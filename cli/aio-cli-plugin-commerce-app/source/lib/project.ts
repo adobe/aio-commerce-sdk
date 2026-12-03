@@ -15,12 +15,11 @@ import { dirname, relative } from "node:path";
 
 import { stringifyError } from "@adobe/aio-commerce-lib-core/error";
 import aioConfig from "@adobe/aio-lib-core-config";
+import { CommandError } from "@aio-cli-plugin-commerce/common/errors";
 import { findNearestPackageJson } from "@aio-commerce-sdk/scripting-utils/project";
 import { getPackageInfoSync } from "local-pkg";
 import { satisfies } from "semver";
 import * as v from "valibot";
-
-import { CommandError } from "#lib/errors";
 
 import type * as LibAppConfig from "@adobe/aio-commerce-lib-app/config";
 import type * as LibAppProject from "@adobe/aio-commerce-lib-app/project";

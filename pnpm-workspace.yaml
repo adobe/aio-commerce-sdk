@@ -12,7 +12,7 @@ catalog:
   "@adobe/aio-lib-core-config": ^5.0.1
   "@adobe/aio-lib-core-logging": ^3.0.2
   "@adobe/aio-lib-files": ^4.1.2
-  "@adobe/aio-lib-ims": ^8.1.1
+  "@adobe/aio-lib-ims": ^8.1.2
   "@adobe/aio-lib-state": ^5.3.1
   "@clack/prompts": ^1.9.0
   "@npmcli/package-json": ^8.0.0
@@ -30,7 +30,7 @@ catalog:
   semver: ^7.8.6
   type-fest: ^6.0.0
   typescript: ^6.0.0
-  valibot: ^1.1.0
+  valibot: ^1.5.0
   yaml: ^2.8.1
 
 catalogs:

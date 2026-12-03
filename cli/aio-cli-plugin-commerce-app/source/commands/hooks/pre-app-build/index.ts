@@ -10,6 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
+import { EXIT_CODES } from "@aio-cli-plugin-commerce/common/errors";
 import {
   setNodeEnv,
   syncImsCredentials,
@@ -18,7 +19,6 @@ import {
 import { reportChecks } from "#lib/checks/common";
 import { checkActionReferences } from "#lib/checks/references";
 import { BaseCommand } from "#lib/command";
-import { EXIT_CODES } from "#lib/errors";
 import { APP_CONFIG_PATH } from "#lib/files";
 import { hookExtensionFlag } from "#lib/flags";
 import { syncProject } from "#lib/sync/reconcile";

@@ -13,10 +13,10 @@
 import { existsSync } from "node:fs";
 import { relative } from "node:path";
 
+import { formatTree } from "@aio-cli-plugin-commerce/common/output/style";
 import { listExtensionRuntimeActions } from "@aio-commerce-sdk/scripting-utils/aio/app-config";
 
 import { createFailedCheck } from "#lib/checks/common";
-import { formatTree } from "#lib/output/style";
 
 import type { ActionReference } from "@adobe/aio-commerce-lib-app/project";
 import type { DeclaredRuntimeAction } from "@aio-commerce-sdk/scripting-utils/aio/app-config";

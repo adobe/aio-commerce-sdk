@@ -10,14 +10,14 @@
  * governing permissions and limitations under the License.
  */
 
+import { CommandError } from "@aio-cli-plugin-commerce/common/errors";
+import { formatTree } from "@aio-cli-plugin-commerce/common/output/style";
 import {
   detectPackageManager,
   getInstallCommand,
   getInstalledPackageVersion,
 } from "@aio-commerce-sdk/scripting-utils/project";
 
-import { CommandError } from "#lib/errors";
-import { formatTree } from "#lib/output/style";
 import { spawnCommand } from "#lib/process";
 import {
   hasUsableLibApp,
@@ -26,8 +26,8 @@ import {
   SDK,
 } from "#lib/project";
 
+import type { Log } from "@aio-cli-plugin-commerce/common/output/log";
 import type { PackageManager } from "@aio-commerce-sdk/scripting-utils/project";
-import type { Log } from "#lib/output/log";
 
 /** The message of a successful install. */
 export const DEPENDENCIES_INSTALLED = "Dependencies installed successfully";

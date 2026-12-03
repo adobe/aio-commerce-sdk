@@ -10,11 +10,12 @@
  * governing permissions and limitations under the License.
  */
 
+import { formatTree } from "@aio-cli-plugin-commerce/common/output/style";
+
 import { toCommandError } from "#lib/command";
-import { formatTree } from "#lib/output/style";
 
 import type { CommerceEnv } from "@adobe/aio-commerce-lib-core/commerce";
-import type { Log } from "#lib/output/log";
+import type { Log } from "@aio-cli-plugin-commerce/common/output/log";
 
 /**
  * One check of a diagnosis. `remediation` says what to do when it did not pass, and `fixable`

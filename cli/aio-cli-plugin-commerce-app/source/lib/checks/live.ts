@@ -10,7 +10,6 @@
  * governing permissions and limitations under the License.
  */
 
-import { createTokenReader } from "#lib/aio/auth";
 import { readWorkspace } from "#lib/aio/config";
 import { assertSameInstance } from "#lib/aio/instance";
 import {
@@ -147,9 +146,13 @@ function associationCheck(association: Association, instance?: URL) {
  * associated, with `instance` when given, and the app is installed. A check that fails skips the
  * ones after it, but a mismatched `instance` still reads the lifecycle. Never throws.
  *
+ * @param getToken - Reads the user's access token.
  * @param instance - The instance that `--instance` names, which the association must match.
  */
-export async function runLiveChecks(instance?: URL) {
+export async function runLiveChecks(
+  getToken: () => Promise<string>,
+  instance?: URL,
+) {
   const checks: Check[] = [];
   let workspace: Workspace;
   try {
@@ -174,7 +177,6 @@ export async function runLiveChecks(instance?: URL) {
     status: "pass",
   });
 
-  const getToken = createTokenReader();
   try {
     await getToken();
   } catch (error) {

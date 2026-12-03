@@ -22,10 +22,10 @@ import { LIB_APP, toAppConfigError } from "#lib/project";
 
 import type * as LibAppConfig from "@adobe/aio-commerce-lib-app/config";
 import type { CommerceSdkValidationError } from "@adobe/aio-commerce-lib-core/error";
+import type { CommandError } from "@aio-cli-plugin-commerce/common/errors";
+import type { Log } from "@aio-cli-plugin-commerce/common/output/log";
 import type { ProxifiedModule } from "magicast";
-import type { CommandError } from "#lib/errors";
 import type { PackageJson } from "#lib/files";
-import type { Log } from "#lib/output/log";
 
 /** The base name of an app config file, without its extension. */
 export const CONFIG_NAME = "app.commerce.config";

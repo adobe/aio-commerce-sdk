@@ -10,10 +10,18 @@
  * governing permissions and limitations under the License.
  */
 
+import { createTokenReader } from "@aio-cli-plugin-commerce/common/auth";
+import {
+  CommandError,
+  EXIT_CODES,
+} from "@aio-cli-plugin-commerce/common/errors";
+import {
+  DEFAULT_FOLLOW_TIMEOUT_MS,
+  followFlags,
+} from "@aio-cli-plugin-commerce/common/flags";
+import { value } from "@aio-cli-plugin-commerce/common/output/style";
 import { isRunFinished } from "@aio-commerce-sdk/cams-client";
-import { Flags } from "@oclif/core";
 
-import { createTokenReader } from "#lib/aio/auth";
 import { associatedInstanceFlag } from "#lib/aio/instance";
 import {
   ASSOCIATE_HINT,
@@ -21,7 +29,6 @@ import {
   readAssociation,
 } from "#lib/cams";
 import { BaseCommand } from "#lib/command";
-import { CommandError, EXIT_CODES } from "#lib/errors";
 import { createProgress } from "#lib/lifecycle/progress";
 import { adoptRunInProgress, toRefusalError } from "#lib/lifecycle/refusals";
 import {
@@ -32,7 +39,6 @@ import {
   OPERATIONS,
 } from "#lib/lifecycle/run";
 import { startWatcher } from "#lib/lifecycle/watcher";
-import { value } from "#lib/output/style";
 
 import type {
   ExtensionStatus,
@@ -46,53 +52,6 @@ import type {
 import type { Command } from "@oclif/core";
 import type { Association } from "#lib/cams";
 
-/** A duration such as `90s`, `20m` or `1h`. */
-const DURATION = /^(?<amount>\d+)(?<unit>[smh])$/u;
-
-/** The milliseconds of each unit of a duration. */
-const UNIT_MS = new Map([
-  ["h", 3_600_000],
-  ["m", 60_000],
-  ["s", 1000],
-]);
-
-/**
- * Parses a duration such as `90s`, `20m` or `1h` into milliseconds.
- *
- * @param input - The duration as the user wrote it.
- *
- * @throws An {@link Error} If the duration is not a positive whole number followed by `s`, `m` or
- * `h`.
- */
-function parseDuration(input: string) {
-  const groups = DURATION.exec(input.trim())?.groups;
-  const amount = Number(groups?.amount);
-  const unitMs = groups && UNIT_MS.get(groups.unit);
-
-  if (!(unitMs && amount > 0)) {
-    throw new Error(
-      `Expected a duration such as 90s, 20m or 1h, but got "${input}".`,
-    );
-  }
-
-  return amount * unitMs;
-}
-
-/** `--follow` and `--timeout` of a command that can follow a run. */
-export const followFlags = {
-  follow: Flags.boolean({
-    description: "Follow the run until it succeeds or fails.",
-  }),
-  timeout: Flags.custom<number>({
-    default: 300_000,
-    defaultHelp: async () => "5m",
-    description:
-      "How long to follow the run before exiting with 4, such as 90s, 20m or 1h. The run keeps going.",
-    helpValue: "<duration>",
-    parse: async (input) => parseDuration(input),
-  })(),
-};
-
 /** `--follow`, `--timeout` and `--instance` of a command that starts or shows a run. */
 export const runFlags = { ...followFlags, instance: associatedInstanceFlag };
 
@@ -100,7 +59,7 @@ export const runFlags = { ...followFlags, instance: associatedInstanceFlag };
 const SENTENCE_END = /[.!?]$/u;
 
 /** `--follow` and `--timeout`, as a command parsed them. */
-type FollowOptions = { follow: boolean; timeout: number };
+type FollowOptions = { follow: boolean; timeout?: number };
 
 /** The statuses of an extension whose app is installed. */
 const INSTALLED_STATUSES = new Set<ExtensionStatus>([
@@ -163,7 +122,9 @@ export abstract class LifecycleCommand<
     options: { instance?: URL; tokenTimeoutMs?: number } = {},
   ) {
     const association = await readAssociation(
-      createTokenReader(options.tokenTimeoutMs),
+      createTokenReader(this.promptContext, {
+        timeoutMs: options.tokenTimeoutMs,
+      }),
       options.instance,
     );
 
@@ -218,7 +179,7 @@ export abstract class LifecycleCommand<
    * @param association - The association whose app runs the operation.
    * @param operation - The operation of the run.
    * @param run - The run to follow.
-   * @param timeoutMs - How long to follow it.
+   * @param timeoutMs - How long to follow it, 5 minutes by default.
    *
    * @returns The run that succeeded, or the latest state with `timedOut` when the timeout passed
    * first.
@@ -228,12 +189,11 @@ export abstract class LifecycleCommand<
     association: Association,
     operation: LifecycleOperation,
     run: RunStatus,
-    timeoutMs: number,
+    timeoutMs = DEFAULT_FOLLOW_TIMEOUT_MS,
   ) {
     return await followRun({
       association,
       operation,
-      output: this.output,
       progress: this.jsonEnabled()
         ? undefined
         : createProgress(operation, this.output),
@@ -324,7 +284,7 @@ export abstract class LifecycleCommand<
         ? outcome.run
         : await adoptRunInProgress(association, operation, outcome);
 
-    const watcherLog = startWatcher(operation, started, this.logger);
+    const watcherLog = startWatcher(operation, started, this.diagnostics);
 
     if (!(flags.follow || isRunFinished(started))) {
       this.output.log.info.tight(

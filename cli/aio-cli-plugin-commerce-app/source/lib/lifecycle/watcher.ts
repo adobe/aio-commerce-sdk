@@ -19,27 +19,27 @@ import { omit } from "es-toolkit";
 
 import { buildChildEnv } from "#lib/process";
 
+import type { Diagnostics } from "@aio-cli-plugin-commerce/common/diagnostics";
 import type {
   LifecycleOperation,
   RunStatus,
 } from "@aio-commerce-sdk/cams-client";
-import type { ILogObj, Logger } from "tslog";
 
 /**
  * Starts the detached watcher that follows the run after the command ends, and for an
  * uninstallation then removes the association. It is not started for a run that ended, nor in CI,
- * and it logs the path of its log on `logger`.
+ * and it logs the path of its log on `diagnostics`.
  *
  * @param operation - The operation of the run.
  * @param run - The run to follow.
- * @param logger - The command's diagnostics logger.
+ * @param diagnostics - The command's diagnostics.
  *
  * @returns The path of the watcher's log, or `undefined` when no watcher started.
  */
 export function startWatcher(
   operation: LifecycleOperation,
   run: RunStatus,
-  logger: Logger<ILogObj>,
+  diagnostics: Diagnostics,
 ) {
   const [, script] = process.argv;
 
@@ -61,6 +61,6 @@ export function startWatcher(
     return;
   }
 
-  logger.debug(`The watcher logs to ${logPath}`);
+  diagnostics.debug(`The watcher logs to ${logPath}`);
   return logPath;
 }

@@ -10,6 +10,8 @@
  * governing permissions and limitations under the License.
  */
 
+import { CommandError } from "@aio-cli-plugin-commerce/common/errors";
+
 import { createFailedCheck, createSkippedChecks } from "#lib/checks/common";
 import { checkDrift } from "#lib/checks/drift";
 import { checkActionReferences } from "#lib/checks/references";
@@ -17,7 +19,6 @@ import {
   ENCRYPTION_KEY_ENV_VAR,
   requireValidEncryptionKey,
 } from "#lib/encryption";
-import { CommandError } from "#lib/errors";
 import { describeProject } from "#lib/project";
 import { reconcileProject } from "#lib/sync/reconcile";
 import { describeMissingTypeScriptRule } from "#lib/sync/webpack";

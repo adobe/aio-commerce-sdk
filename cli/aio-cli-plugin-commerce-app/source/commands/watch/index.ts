@@ -74,7 +74,6 @@ export default class Watch extends LifecycleCommand<typeof Watch> {
       association,
       maxConsecutiveFailures: MAX_CONSECUTIVE_FAILURES,
       operation,
-      output: this.output,
       progress: createLineProgress(operation, log),
       run: await readRun(association, operation, runId),
     });

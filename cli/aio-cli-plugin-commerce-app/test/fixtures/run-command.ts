@@ -10,15 +10,15 @@
  * governing permissions and limitations under the License.
  */
 
-import { Writable } from "node:stream";
+import { PassThrough, Writable } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { format, stripVTControlCharacters } from "node:util";
 
 import { Config, Errors, settings } from "@oclif/core";
 import { expect, vi } from "vitest";
 
+import type { CommandStreams } from "@aio-cli-plugin-commerce/common/output/streams";
 import type { Command } from "@oclif/core";
-import type { OutputStreams } from "#lib/output/streams";
 
 const PLUGIN_ROOT = fileURLToPath(new URL("../..", import.meta.url));
 
@@ -32,7 +32,7 @@ settings.enableAutoTranspile = false;
 type CommandClass = new (
   argv: string[],
   config: Config,
-  streams: OutputStreams,
+  streams: CommandStreams,
 ) => Command & { run: () => Promise<unknown> };
 
 /** A stream that keeps what is written to it, and `read` gives it back without ANSI codes. */
@@ -80,6 +80,7 @@ export async function runCommand(command: CommandClass, argv: string[] = []) {
 
   try {
     await new TestCommand(argv, config, {
+      stdin: new PassThrough(),
       stderr: stderr.stream,
       stdout: stdout.stream,
     }).runInTest();

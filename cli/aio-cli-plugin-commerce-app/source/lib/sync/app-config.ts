@@ -12,13 +12,13 @@
 
 import { posix } from "node:path";
 
+import { CommandError } from "@aio-cli-plugin-commerce/common/errors";
 import {
   getOrCreateMap,
   getOrCreateSeq,
 } from "@aio-commerce-sdk/scripting-utils/yaml/helpers";
 import { isMap, isNode } from "yaml";
 
-import { CommandError } from "#lib/errors";
 import { APP_CONFIG_PATH } from "#lib/files";
 import { getPairKey, removeObsoleteHookCommands } from "#lib/sync/ext-config";
 

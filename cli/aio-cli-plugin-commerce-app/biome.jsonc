@@ -18,7 +18,7 @@
             "paths": {
               "@clack/prompts": {
                 "importNames": ["log"],
-                "message": "Use the command's output.log from #lib/output/streams, which writes to the command's stdout and styles and wraps each message."
+                "message": "Use the command's output.log, which writes to the command's stdout and styles and wraps each message."
               }
             }
           }

@@ -35,11 +35,11 @@ import { findHistoryRunId } from "#lib/lifecycle/run";
 import { parseAppConfig, requireAppConfigFile } from "#lib/project";
 
 import type { CommerceAppConfig } from "@adobe/aio-commerce-lib-app/config";
+import type { CommandError } from "@aio-cli-plugin-commerce/common/errors";
 import type { Config } from "@oclif/core";
 import type { AsyncReturnType } from "type-fest";
 import type { Check } from "#lib/checks/common";
 import type { LiveDiagnosis } from "#lib/checks/live";
-import type { CommandError } from "#lib/errors";
 import type { PackageJson } from "#lib/files";
 
 /** The name prefix of the SDK libraries whose versions `info` reports. */
@@ -273,13 +273,18 @@ function summarizeChecks(checks: Check[]) {
  *
  * @param root - The project root.
  * @param config - The configuration of the running CLI, with its plugins.
+ * @param getToken - Reads the user's access token, for the live checks.
  *
  * @throws A {@link CommandError} If the project has no lib-app or no app config file.
  */
-export async function readFacts(root: string, config: Config) {
+export async function readFacts(
+  root: string,
+  config: Config,
+  getToken: () => Promise<string>,
+) {
   const appConfigFile = relative(root, await requireAppConfigFile(root));
   const pkg = readProjectPackageJson(root);
-  const live = runLiveChecks();
+  const live = runLiveChecks(getToken);
   const extensionPoints = readFact(readExtensionPoints);
   const libraries = readFact(async () => await readLibraries(root, await pkg));
   const appConfig = readFact(async () =>

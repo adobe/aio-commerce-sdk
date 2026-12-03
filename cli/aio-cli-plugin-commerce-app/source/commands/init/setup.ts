@@ -14,6 +14,7 @@ import { existsSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
+import { formatTree } from "@aio-cli-plugin-commerce/common/output/style";
 import {
   readEnvFile,
   writeEnvValues,
@@ -21,12 +22,11 @@ import {
 import { note } from "@clack/prompts";
 
 import { ProjectFiles, writeChanges } from "#lib/files";
-import { formatTree } from "#lib/output/style";
 import { syncProject } from "#lib/sync/reconcile";
 
 import { CONFIG_NAME } from "./config";
 
-import type { Output } from "#lib/output/streams";
+import type { Output } from "@aio-cli-plugin-commerce/common/output/streams";
 
 /**
  * The variables that make aio reload the config after pre-app-build and fail the build when the

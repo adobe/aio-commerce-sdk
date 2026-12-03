@@ -19,6 +19,11 @@ import { gunzipSync } from "node:zlib";
 import { stringifyError } from "@adobe/aio-commerce-lib-core/error";
 import { HTTP_NOT_FOUND } from "@adobe/aio-commerce-lib-core/responses";
 import {
+  CommandError,
+  EXIT_CODES,
+} from "@aio-cli-plugin-commerce/common/errors";
+import { formatTree } from "@aio-cli-plugin-commerce/common/output/style";
+import {
   nonEmptyStringValueSchema,
   parseOrThrow,
 } from "@aio-commerce-sdk/common-utils/valibot";
@@ -29,15 +34,13 @@ import { unpackTar } from "modern-tar";
 import { LOCKS } from "package-manager-detector/constants";
 import * as v from "valibot";
 
-import { CommandError, EXIT_CODES } from "#lib/errors";
 import { PackageJsonSchema } from "#lib/files";
-import { formatTree } from "#lib/output/style";
 import { isLibAppTooOld, LIB_APP, MINIMUM_LIB_APP_VERSION } from "#lib/project";
 import shippedCatalog from "#templates.json" with { type: "json" };
 
+import type { Diagnostics } from "@aio-cli-plugin-commerce/common/diagnostics";
 import type { PackageManager } from "@aio-commerce-sdk/scripting-utils/project";
 import type { ParsedTarEntryWithData } from "modern-tar";
-import type { ILogObj, Logger } from "tslog";
 
 /** The template catalog on the SDK repository's default branch. */
 const CATALOG_URL =
@@ -87,9 +90,9 @@ export type TemplateSource = Pick<Template, "name" | "path" | "repository"> & {
 /**
  * Loads the template catalog from GitHub, else the copy shipped with the plugin.
  *
- * @param logger - The command's diagnostics logger, which says when the shipped copy is used.
+ * @param diagnostics - The command's diagnostics, which says when the shipped copy is used.
  */
-export async function loadTemplateCatalog(logger: Logger<ILogObj>) {
+export async function loadTemplateCatalog(diagnostics: Diagnostics) {
   try {
     const remote = await ky
       .get(CATALOG_URL, { retry: 0, timeout: CATALOG_TIMEOUT_MS })
@@ -101,7 +104,10 @@ export async function loadTemplateCatalog(logger: Logger<ILogObj>) {
       "The template catalog on GitHub is invalid.",
     ).templates;
   } catch (error) {
-    logger.debug("Using the template catalog shipped with the plugin.", error);
+    diagnostics.debug(
+      "Using the template catalog shipped with the plugin.",
+      error,
+    );
 
     return parseOrThrow(
       CatalogSchema,
@@ -137,14 +143,14 @@ function findTemplate(catalog: Template[], name: string) {
  * for a branch, tag or commit.
  *
  * @param value - The value of `--template`.
- * @param logger - The command's diagnostics logger.
+ * @param diagnostics - The command's diagnostics.
  *
  * @throws A {@link CommandError} If the catalog has no template of that name, or the repository
  * isn't `<owner>/<repo>`.
  */
 export async function resolveTemplate(
   value: string,
-  logger: Logger<ILogObj>,
+  diagnostics: Diagnostics,
 ): Promise<TemplateSource> {
   const separator = value.indexOf("#");
   const spec = separator === -1 ? value : value.slice(0, separator);
@@ -152,7 +158,10 @@ export async function resolveTemplate(
     separator === -1 ? undefined : value.slice(separator + 1) || undefined;
 
   if (!spec.startsWith(GITHUB_PREFIX)) {
-    return { ...findTemplate(await loadTemplateCatalog(logger), spec), ref };
+    return {
+      ...findTemplate(await loadTemplateCatalog(diagnostics), spec),
+      ref,
+    };
   }
 
   const [owner = "", repo = "", ...path] = spec

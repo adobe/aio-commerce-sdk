@@ -15,6 +15,7 @@ import { LifecycleCommand } from "#lib/lifecycle/command";
 import { describeRunInProgress, toRefusalError } from "#lib/lifecycle/refusals";
 import { OPERATIONS } from "#lib/lifecycle/run";
 
+import type { CommandError } from "@aio-cli-plugin-commerce/common/errors";
 import type {
   InstallationPreviewOutcome,
   LifecycleOperation,
@@ -22,7 +23,6 @@ import type {
   UpgradePreviewOutcome,
 } from "@aio-commerce-sdk/cams-client";
 import type { Association } from "#lib/cams";
-import type { CommandError } from "#lib/errors";
 
 /**
  * Base of the `preview` commands, which ask the app for a plan of their operation without starting

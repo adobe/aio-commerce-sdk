@@ -10,10 +10,11 @@
  * governing permissions and limitations under the License.
  */
 
+import { createTokenReader } from "@aio-cli-plugin-commerce/common/auth";
+import { isLiveTerminal } from "@aio-cli-plugin-commerce/common/output/streams";
 import { box } from "@clack/prompts";
 
 import { BaseCommand } from "#lib/command";
-import { isLiveTerminal } from "#lib/output/streams";
 
 import { collectInfo, formatReport } from "./report";
 
@@ -28,7 +29,11 @@ export default class Info extends BaseCommand<typeof Info> {
 
   public async run() {
     const { log, stdout } = this.output;
-    const { json, sections } = await collectInfo(this.projectRoot, this.config);
+    const { json, sections } = await collectInfo(
+      this.projectRoot,
+      this.config,
+      createTokenReader(this.promptContext),
+    );
 
     if (!this.jsonEnabled()) {
       if (isLiveTerminal(this.output)) {

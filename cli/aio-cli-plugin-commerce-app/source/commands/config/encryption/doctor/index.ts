@@ -12,12 +12,13 @@
 
 import { join } from "node:path";
 
+import { value } from "@aio-cli-plugin-commerce/common/output/style";
+
 import { BaseCommand } from "#lib/command";
 import {
   ENCRYPTION_KEY_ENV_VAR,
   requireValidEncryptionKey,
 } from "#lib/encryption";
-import { value } from "#lib/output/style";
 
 export default class EncryptionDoctor extends BaseCommand<
   typeof EncryptionDoctor
@@ -29,7 +30,9 @@ export default class EncryptionDoctor extends BaseCommand<
     `Reads ${ENCRYPTION_KEY_ENV_VAR} from the environment, else from the .env file at the project root, and checks it with the project's @adobe/aio-commerce-lib-config. Exits with 1 when the key is missing or invalid.`;
 
   public async run() {
-    this.logger.debug(`Using the env file ${join(this.projectRoot, ".env")}`);
+    this.diagnostics.debug(
+      `Using the env file ${join(this.projectRoot, ".env")}`,
+    );
 
     await requireValidEncryptionKey(this.projectRoot);
 

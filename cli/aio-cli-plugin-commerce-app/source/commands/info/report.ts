@@ -12,13 +12,19 @@
 
 import { styleText } from "node:util";
 
+import {
+  formatMessage,
+  formatTree,
+  value,
+  wrapText,
+} from "@aio-cli-plugin-commerce/common/output/style";
+
 import { NOT_ASSOCIATED_MESSAGE } from "#lib/cams";
-import { formatMessage, formatTree, value, wrapText } from "#lib/output/style";
 
 import { readFacts, Unreadable } from "./facts";
 
+import type { CommandError } from "@aio-cli-plugin-commerce/common/errors";
 import type { Config } from "@oclif/core";
-import type { CommandError } from "#lib/errors";
 import type { Facts } from "./facts";
 
 /** The line of a fact that could not be read. */
@@ -162,12 +168,17 @@ function doctorLines({ doctor: { counts, problems } }: Facts) {
  *
  * @param root - The project root.
  * @param config - The configuration of the running CLI, with its plugins.
+ * @param getToken - Reads the user's access token, for the live checks.
  *
  * @returns The `--json` document, and the same facts as titled sections of lines for people.
  * @throws A {@link CommandError} If the project has no lib-app or no app config file.
  */
-export async function collectInfo(root: string, config: Config) {
-  const facts = await readFacts(root, config);
+export async function collectInfo(
+  root: string,
+  config: Config,
+  getToken: () => Promise<string>,
+) {
+  const facts = await readFacts(root, config, getToken);
   return {
     json: facts,
     sections: [

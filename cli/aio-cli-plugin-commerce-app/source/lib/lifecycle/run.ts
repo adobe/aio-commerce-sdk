@@ -10,16 +10,21 @@
  * governing permissions and limitations under the License.
  */
 
+import { styleText } from "node:util";
+
+import {
+  CommandError,
+  EXIT_CODES,
+} from "@aio-cli-plugin-commerce/common/errors";
+import { value } from "@aio-cli-plugin-commerce/common/output/style";
 import {
   CamsClientError,
   DEFAULT_MAX_CONSECUTIVE_FAILURES,
   isRunFinished,
 } from "@aio-commerce-sdk/cams-client";
-import { Errors } from "@oclif/core";
+import { unicodeOr } from "@clack/prompts";
 
 import { toCommandError } from "#lib/command";
-import { CommandError, EXIT_CODES } from "#lib/errors";
-import { runStatus, value } from "#lib/output/style";
 
 import type {
   Extension,
@@ -28,7 +33,37 @@ import type {
 } from "@aio-commerce-sdk/cams-client";
 import type { Association } from "#lib/cams";
 import type { RunProgress } from "#lib/lifecycle/progress";
-import type { Output } from "#lib/output/streams";
+
+/** The color and the symbol of each status of a run or step. */
+const RUN_STATUS_STYLES: Record<
+  RunStatus["status"],
+  { style: Parameters<typeof styleText>[0]; symbol: string }
+> = {
+  failed: { style: "redBright", symbol: unicodeOr("✖", "x") },
+  "in-progress": { style: "yellow", symbol: unicodeOr("◐", "~") },
+  pending: { style: "yellow", symbol: unicodeOr("○", "-") },
+  succeeded: { style: "greenBright", symbol: unicodeOr("✔", "+") },
+};
+
+/**
+ * Styles the status of a run or step: yellow while it runs, green when it succeeded and red when it
+ * failed.
+ *
+ * @param status - The status, which picks the color.
+ * @param text - The text to style, the status by default.
+ */
+export function runStatus(status: RunStatus["status"], text: string = status) {
+  return styleText(RUN_STATUS_STYLES[status].style, text);
+}
+
+/**
+ * The symbol of a run or step's status, in the status's color.
+ *
+ * @param status - The status, which picks the symbol and its color.
+ */
+export function runStatusSymbol(status: RunStatus["status"]) {
+  return runStatus(status, RUN_STATUS_STYLES[status].symbol);
+}
 
 /**
  * The command, noun and running status of each operation, and its message for `already-current`.
@@ -243,7 +278,6 @@ type FollowRunOptions = {
   /** How many polls in a row may fail before following stops. */
   maxConsecutiveFailures?: number;
   operation: LifecycleOperation;
-  output: Output;
   /** Prints the run after each poll, and each poll that is tried again. */
   progress?: RunProgress;
   /** The run to follow. */
@@ -253,21 +287,20 @@ type FollowRunOptions = {
 };
 
 /**
- * Follows the run until it ends, the timeout passes or the user presses Ctrl-C, which exits with
- * 130 and prints the run id on stderr.
+ * Follows the run until it ends, the timeout passes or the user presses Ctrl-C.
  *
  * @param options - What to follow and how.
  *
  * @returns The run that succeeded, or the latest state with `timedOut` when the timeout passed
  * first.
- * @throws A {@link CommandError} If the run failed, or reading it failed.
+ * @throws A {@link CommandError} If the run failed, reading it failed, or the user pressed Ctrl-C,
+ * which exits with 130 and names the run.
  */
 export async function followRun(options: FollowRunOptions) {
   const {
     association,
     maxConsecutiveFailures = DEFAULT_MAX_CONSECUTIVE_FAILURES,
     operation,
-    output,
     progress,
     timeoutMs,
   } = options;
@@ -318,11 +351,14 @@ export async function followRun(options: FollowRunOptions) {
     if (controller.signal.reason === TIMED_OUT) {
       timedOut = true;
     } else if (controller.signal.reason === INTERRUPTED) {
-      output.stderrLog.warn(
-        `Stopped following the ${noun} run ${value(latest.id)}. It keeps running.`,
+      throw new CommandError(
+        {
+          code: "cancelled",
+          exitCode: EXIT_CODES.INTERRUPTED,
+          message: `Stopped following the ${noun} run ${value(latest.id)}. It keeps running.`,
+        },
+        { cause: error },
       );
-
-      Errors.exit(EXIT_CODES.INTERRUPTED);
     } else {
       const failure = toCommandError(error, association.instance.env);
       const checkLater = `Check it later with \`${command} status ${latest.id}\`.`;

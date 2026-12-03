@@ -10,13 +10,14 @@
  * governing permissions and limitations under the License.
  */
 
-import { createTokenReader } from "#lib/aio/auth";
+import { createTokenReader } from "@aio-cli-plugin-commerce/common/auth";
+import { dryRunFlag } from "@aio-cli-plugin-commerce/common/flags";
+import { value } from "@aio-cli-plugin-commerce/common/output/style";
+
 import { readWorkspace } from "#lib/aio/config";
 import { instanceFlags, selectInstance } from "#lib/aio/instance";
 import { createInstanceClient } from "#lib/cams";
 import { BaseCommand } from "#lib/command";
-import { dryRunFlag } from "#lib/flags";
-import { value } from "#lib/output/style";
 
 import { createAssociationRefusedError } from "./errors";
 
@@ -31,7 +32,7 @@ export default class Associate extends BaseCommand<typeof Associate> {
 
   public static override enableJsonFlag = true;
   public static override flags = {
-    "dry-run": dryRunFlag,
+    ...dryRunFlag,
     ...instanceFlags,
   };
 
@@ -41,7 +42,7 @@ export default class Associate extends BaseCommand<typeof Associate> {
     const client = createInstanceClient(
       workspace,
       instance,
-      createTokenReader(),
+      createTokenReader(this.promptContext),
     );
     this.instance = instance;
 

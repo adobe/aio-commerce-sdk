@@ -13,16 +13,19 @@
 import { clearScreenDown, moveCursor } from "node:readline";
 import { stripVTControlCharacters } from "node:util";
 
-import { describeRun } from "#lib/lifecycle/run";
-import { isLiveTerminal } from "#lib/output/streams";
-import { runStatus, runStatusSymbol } from "#lib/output/style";
+import { isLiveTerminal } from "@aio-cli-plugin-commerce/common/output/streams";
 
+import { describeRun, runStatus, runStatusSymbol } from "#lib/lifecycle/run";
+
+import type {
+  Output,
+  OutputStream,
+} from "@aio-cli-plugin-commerce/common/output/streams";
 import type {
   CamsClientError,
   LifecycleOperation,
   RunStatus,
 } from "@aio-commerce-sdk/cams-client";
-import type { Output, OutputStream } from "#lib/output/streams";
 
 /** A step of a run. */
 type RunStep = NonNullable<RunStatus["step"]>;
