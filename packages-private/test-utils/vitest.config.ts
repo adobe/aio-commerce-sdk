@@ -11,7 +11,11 @@
  */
 
 import { baseConfig } from "@aio-commerce-sdk/config-vitest/vitest.config.base";
-import { defineConfig } from "vitest/config";
+import { defineConfig, mergeConfig } from "vitest/config";
 
-// Knip can't find the test files through a re-exported config.
-export default defineConfig(baseConfig);
+export default mergeConfig(
+  baseConfig,
+  defineConfig({
+    // Write your Vitest configuration here.
+  }),
+);
