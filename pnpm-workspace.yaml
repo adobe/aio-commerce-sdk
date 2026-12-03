@@ -52,15 +52,7 @@ allowBuilds:
   msw: true
   playwright: true
   protobufjs: true
-  # Dependencies of @adobe/aio-cli that the app plugin's tests don't need built.
-  "@parcel/watcher": false
-  "@scarf/scarf": false
+  # An optional peer of webpack's minimizer, which lib-app's ts-loader brings in. No build or test here uses it.
   "@swc/core": false
-  "@tree-sitter-grammars/tree-sitter-yaml": false
-  lmdb: false
-  msgpackr-extract: false
-  tree-sitter: false
-  tree-sitter-json: false
-  yarn: false
 minimumReleaseAgeExclude:
   - "@adobe/aio-lib-core-auth@1.2.0"

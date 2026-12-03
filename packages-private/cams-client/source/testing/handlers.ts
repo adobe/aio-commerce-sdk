@@ -20,6 +20,7 @@ import type { HttpResponseResolver } from "msw";
 export type CamsHandlerOptions = {
   /**
    * The URL of CAMS.
+   *
    * @default "https://app-management.api.commerce.adobe.com"
    */
   baseUrl?: string;

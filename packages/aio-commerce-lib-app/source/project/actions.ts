@@ -35,14 +35,12 @@ const CUSTOM_SCRIPTS_MAP = "// {{CUSTOM_SCRIPTS_MAP}}";
 const CUSTOM_SCRIPTS_LOADER = "// {{CUSTOM_SCRIPTS_LOADER}}";
 
 /**
- * The installation action, with a loader for the custom installation scripts when the config has
- * any.
+ * Renders the source of the installation action, with a loader for the custom installation scripts
+ * when the config has any.
  *
  * @param config - The app config, which lists the custom installation steps.
  */
-export function describeInstallationAction(
-  config: CommerceAppConfigOutputModel,
-) {
+export function renderInstallationAction(config: CommerceAppConfigOutputModel) {
   const template = INSTALLATION_ACTION_TEMPLATE;
 
   if (!hasCustomInstallationSteps(config)) {

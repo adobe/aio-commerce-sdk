@@ -12,6 +12,8 @@
 
 /// <reference path="../build-variables.d.ts" />
 
+import { typeScriptConfigPaths } from "#config/lib/parser";
+
 import type { PackageNeeds, Scaffold } from "./types";
 
 /** The content of the root `tsconfig.json`. */
@@ -31,9 +33,7 @@ const ROOT_TYPESCRIPT_CONFIG = {
   ],
   include: [
     "src/**/.generated/actions/**/*.js",
-    "app.commerce.config.ts",
-    "app.commerce.config.mts",
-    "app.commerce.config.cts",
+    ...typeScriptConfigPaths,
     "src/**/*.ts",
     "src/**/*.mts",
     "src/**/*.cts",

@@ -21,38 +21,25 @@ import {
   WEB_SRC_TEMPLATES,
 } from "#project/templates";
 
-export const templates = {
-  appConfig: APP_CONFIG_ACTION_TEMPLATE,
-  association: ASSOCIATION_ACTION_TEMPLATE,
-  businessConfig: CONFIG_ACTION_TEMPLATE,
-  customScripts: CUSTOM_SCRIPTS_TEMPLATE,
-  installation: INSTALLATION_ACTION_TEMPLATE,
-  scopeTree: SCOPE_TREE_ACTION_TEMPLATE,
-  webSrcApp: WEB_SRC_TEMPLATES["src/app.jsx"],
-  webSrcBabelConfig: WEB_SRC_BABEL_CONFIG,
-  webSrcIndexCss: WEB_SRC_TEMPLATES["index.css"],
-  webSrcIndexHtml: WEB_SRC_TEMPLATES["index.html"],
-  webSrcMainPage: WEB_SRC_TEMPLATES["src/pages/main-page.jsx"],
-  webSrcWelcome: WEB_SRC_TEMPLATES["src/components/welcome.jsx"],
-};
-
 /**
  * Creates a temp file structure for the action templates directory.
  * Use with `withTempFiles` to create an ephemeral templates dir for integration tests.
  */
 export function makeTemplateFiles(): Record<string, string> {
   return {
-    "admin-ui/web-src/.babelrc": templates.webSrcBabelConfig,
-    "admin-ui/web-src/index.css": templates.webSrcIndexCss,
-    "admin-ui/web-src/index.html": templates.webSrcIndexHtml,
-    "admin-ui/web-src/src/app.jsx": templates.webSrcApp,
-    "admin-ui/web-src/src/components/welcome.jsx": templates.webSrcWelcome,
-    "admin-ui/web-src/src/pages/main-page.jsx": templates.webSrcMainPage,
-    "app-management/app-config.js.template": templates.appConfig,
-    "app-management/association.js.template": templates.association,
-    "app-management/custom-scripts.js.template": templates.customScripts,
-    "app-management/installation.js.template": templates.installation,
-    "business-configuration/config.js.template": templates.businessConfig,
-    "business-configuration/scope-tree.js.template": templates.scopeTree,
+    "admin-ui/web-src/.babelrc": WEB_SRC_BABEL_CONFIG,
+    "admin-ui/web-src/index.css": WEB_SRC_TEMPLATES["index.css"],
+    "admin-ui/web-src/index.html": WEB_SRC_TEMPLATES["index.html"],
+    "admin-ui/web-src/src/app.jsx": WEB_SRC_TEMPLATES["src/app.jsx"],
+    "admin-ui/web-src/src/components/welcome.jsx":
+      WEB_SRC_TEMPLATES["src/components/welcome.jsx"],
+    "admin-ui/web-src/src/pages/main-page.jsx":
+      WEB_SRC_TEMPLATES["src/pages/main-page.jsx"],
+    "app-management/app-config.js.template": APP_CONFIG_ACTION_TEMPLATE,
+    "app-management/association.js.template": ASSOCIATION_ACTION_TEMPLATE,
+    "app-management/custom-scripts.js.template": CUSTOM_SCRIPTS_TEMPLATE,
+    "app-management/installation.js.template": INSTALLATION_ACTION_TEMPLATE,
+    "business-configuration/config.js.template": CONFIG_ACTION_TEMPLATE,
+    "business-configuration/scope-tree.js.template": SCOPE_TREE_ACTION_TEMPLATE,
   };
 }

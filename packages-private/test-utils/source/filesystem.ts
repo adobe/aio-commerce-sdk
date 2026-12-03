@@ -16,6 +16,7 @@ import { join } from "node:path";
 
 /**
  * Create a temporary directory with files and execute a callback with the directory path
+ *
  * @param files - Object mapping file paths to file contents
  * @param callback - Callback to execute with the temporary directory path
  */
@@ -52,8 +53,7 @@ export async function withTempFiles<T>(
   }
 }
 
-// Captured before any caller mutates the CWD, so restores have a directory
-// that still exists to fall back to.
+// Read once, before a test changes the working directory.
 const stableRoot = process.cwd();
 
 /**
@@ -86,6 +86,7 @@ function restoreCwd(target: string) {
 
 /**
  * Change the current working directory and execute a callback with the temporary directory path
+ *
  * @param tempDir - Temporary directory path
  * @param callback - Callback to execute with the temporary directory path
  */

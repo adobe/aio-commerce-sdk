@@ -21,6 +21,7 @@ export type ConfigSource = {
 
 /** What a project needs to work with this version of lib-app, as a function of its app config. */
 export type ProjectDescription = {
+  /** The files lib-app writes, scaffolds or removes. */
   files: ProjectFiles;
 
   /**
@@ -29,6 +30,7 @@ export type ProjectDescription = {
    */
   extensions: ExtensionNeeds[];
 
+  /** What the project's `package.json` needs. */
   package: PackageNeeds;
 
   /**
@@ -109,10 +111,13 @@ export type ExtensionNeeds = {
 
 /** A runtime package in an `ext.config.yaml`. */
 export type RuntimePackageNeeds = {
+  /** The package's license, as an SPDX id. */
   license: string;
 
   /** Inputs the package must have. Other inputs stay. */
   inputs: Record<string, string>;
+
+  /** The package's actions, by name. They replace the package's `actions` map. */
   actions: Record<string, ActionNeeds>;
 };
 
@@ -120,11 +125,17 @@ export type RuntimePackageNeeds = {
 export type ActionNeeds = {
   /** The action's file, relative to the `ext.config.yaml`. */
   function: string;
+
+  /** The action is always a web action. */
   web: "yes";
+
+  /** The action's annotations, such as `require-adobe-auth`. */
   annotations: Record<string, boolean>;
 
   /** Inputs the action must have. Other inputs the user added stay. */
   inputs: Record<string, string>;
+
+  /** The action's limits. The timeout is in milliseconds. */
   limits?: { timeout: number };
 
   /** Values used only when the action has none. */
@@ -135,7 +146,11 @@ export type ActionNeeds = {
 export type ObsoleteInput = {
   /** The action, as `<package>/<action>`. */
   action: string;
+
+  /** The input's name. */
   input: string;
+
+  /** Remove the input only when it has this value. */
   value?: string;
 };
 
@@ -155,6 +170,8 @@ export type PackageNeeds = {
    * declares them.
    */
   dependencies?: Record<string, string>;
+
+  /** As `dependencies`, for `devDependencies`. */
   devDependencies?: Record<string, string>;
 
   /** Values `package.json` must have at a key path. */
@@ -163,8 +180,13 @@ export type PackageNeeds = {
 
 /** A `package.json` script. */
 export type PackageScript = {
+  /** The script's name under `scripts`. */
   name: string;
+
+  /** The command the script runs. */
   command: string;
+
+  /** The script this one runs from, as `<package manager> run <name>`. */
   partOf?: "typecheck";
 };
 

@@ -122,19 +122,11 @@ export const syncUpgradeRun = upgradeRuns.syncRun;
 /**
  * Syncs an upgrade run until it succeeds or fails, and yields its status after each sync. A
  * retryable failure, such as a timeout or a 503, is synced again after the poll interval, until too
- * many syncs in a row failed.
- *
- * @example
- * ```ts
- * for await (const run of client.followUpgradeRun({ extensionId, runId })) {
- *   console.log(run.status);
- * }
- * ```
+ * many syncs in a row failed. An aborted signal ends it with the signal's reason.
  *
  * @throws A {@link CommerceSdkValidationError} If the parameters are in the wrong format.
  * @throws A {@link CamsClientError} If a sync fails with a failure that is not retryable, or too
  * many syncs in a row failed.
- * @throws The reason of the signal once it aborts.
  */
 export const followUpgradeRun = upgradeRuns.followRun;
 /**

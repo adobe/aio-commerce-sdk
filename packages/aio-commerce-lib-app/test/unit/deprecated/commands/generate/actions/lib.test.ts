@@ -31,7 +31,10 @@ import {
   removeLegacyLogLevelInputs,
   updateExtConfig,
 } from "#deprecated/commands/generate/actions/lib";
-import { templates } from "#test/fixtures/commands";
+import {
+  CUSTOM_SCRIPTS_TEMPLATE,
+  INSTALLATION_ACTION_TEMPLATE,
+} from "#project/templates";
 import {
   configWithCustomInstallationSteps,
   minimalValidConfig,
@@ -251,13 +254,13 @@ describe("applyCustomScripts", () => {
   describe("when no custom installation steps are configured", () => {
     test("should not replace args or import customScriptsLoader", async () => {
       const scriptsTemplate = await generateCustomScriptsTemplate(
-        templates.customScripts,
+        CUSTOM_SCRIPTS_TEMPLATE,
         minimalValidConfig,
         "/fake/project/root",
       );
 
       const result = applyCustomScripts(
-        templates.installation,
+        INSTALLATION_ACTION_TEMPLATE,
         scriptsTemplate,
       );
 
@@ -271,13 +274,13 @@ describe("applyCustomScripts", () => {
   describe("when custom installation steps are configured", () => {
     test("should replace args with customScriptsLoader and import the loader", async () => {
       const scriptsTemplate = await generateCustomScriptsTemplate(
-        templates.customScripts,
+        CUSTOM_SCRIPTS_TEMPLATE,
         configWithCustomInstallationSteps,
         "/fake/project/root",
       );
 
       const result = applyCustomScripts(
-        templates.installation,
+        INSTALLATION_ACTION_TEMPLATE,
         scriptsTemplate,
       );
 
@@ -297,13 +300,13 @@ describe("applyCustomScripts", () => {
       };
 
       const scriptsTemplate = await generateCustomScriptsTemplate(
-        templates.customScripts,
+        CUSTOM_SCRIPTS_TEMPLATE,
         appManifest as CommerceAppConfigOutputModel,
         "/fake/project/root",
       );
 
       const result = applyCustomScripts(
-        templates.installation,
+        INSTALLATION_ACTION_TEMPLATE,
         scriptsTemplate,
       );
 
@@ -318,7 +321,7 @@ describe("generateCustomScriptsTemplate", () => {
   describe("when no custom installation steps are configured", () => {
     test("should return null", async () => {
       const result = await generateCustomScriptsTemplate(
-        templates.customScripts,
+        CUSTOM_SCRIPTS_TEMPLATE,
         minimalValidConfig,
         "/fake/project/root",
       );
@@ -330,7 +333,7 @@ describe("generateCustomScriptsTemplate", () => {
   describe("when custom installation steps are configured", () => {
     test("should generate import statements for each script and script map", async () => {
       const result = await generateCustomScriptsTemplate(
-        templates.customScripts,
+        CUSTOM_SCRIPTS_TEMPLATE,
         configWithCustomInstallationSteps,
         "/fake/project/root",
       );
@@ -365,7 +368,7 @@ describe("generateCustomScriptsTemplate", () => {
       };
 
       const result = await generateCustomScriptsTemplate(
-        templates.customScripts,
+        CUSTOM_SCRIPTS_TEMPLATE,
         appManifest as CommerceAppConfigOutputModel,
         "/fake/project/root",
       );
@@ -388,7 +391,7 @@ describe("generateCustomScriptsTemplate", () => {
       };
 
       const result = await generateCustomScriptsTemplate(
-        templates.customScripts,
+        CUSTOM_SCRIPTS_TEMPLATE,
         appManifest as CommerceAppConfigOutputModel,
         "/fake/project/root",
       );

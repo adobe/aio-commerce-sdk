@@ -30,7 +30,8 @@ const javaScriptConfigPaths = Object.freeze([
   "app.commerce.config.mjs",
 ]);
 
-const typeScriptConfigPaths = Object.freeze([
+/** The names of a TypeScript app config file. */
+export const typeScriptConfigPaths = Object.freeze([
   "app.commerce.config.ts",
   "app.commerce.config.mts",
   "app.commerce.config.cts",

@@ -12,7 +12,7 @@
 
 import { hasAdminUiView } from "#config/schema/admin-ui";
 
-import { describeInstallationAction } from "./actions";
+import { renderInstallationAction } from "./actions";
 import {
   BACKEND_UI_V2_EXTENSION_POINT_ID,
   CONFIGURATION_EXTENSION_POINT_ID,
@@ -198,7 +198,7 @@ export function describeExtensibilityExtension(
       association: action("association", ASSOCIATION_ACTION_TEMPLATE, {
         imsCredentials: true,
       }),
-      installation: action("installation", describeInstallationAction(config), {
+      installation: action("installation", renderInstallationAction(config), {
         encryptionKey: needsEncryptionKey,
         imsCredentials: true,
         timeout: 600_000,

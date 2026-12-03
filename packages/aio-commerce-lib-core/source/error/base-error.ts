@@ -199,6 +199,7 @@ export abstract class CommerceSdkErrorBase extends Error {
 
   /**
    * Returns a pretty string representation of the error. Outside Node.js, or on Node.js versions without `process.getBuiltinModule`, it returns the plain `Error` string.
+   *
    * @param inspect - Whether to inspect the error (returns a more detailed string, useful for debugging).
    */
   public toString(inspect = true) {

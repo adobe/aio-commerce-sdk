@@ -307,9 +307,10 @@ export function splitCommands(chain: string | undefined) {
 }
 
 /**
- * Append a command to an existing `&&` command chain without duplicating it.
- * @param existingCommand Existing command chain.
- * @param command Command to append.
+ * Appends a command to an `&&` command chain unless the chain has it.
+ *
+ * @param existingCommand - The command chain.
+ * @param command - The command to append.
  */
 export function appendCommand(
   existingCommand: string | undefined,
@@ -336,9 +337,9 @@ function isValidPackageManager(
 }
 
 /**
- * Detect the package manager for a project.
- * @param projectRoot - Resolved project root containing package-manager metadata.
- * @param options - Detection options.
+ * Detects the package manager of a project.
+ *
+ * @param projectRoot - The project root.
  * @param options.stopDir - The last folder to look for a lock file in, from `projectRoot` up.
  */
 export async function detectPackageManager(

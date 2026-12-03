@@ -63,7 +63,7 @@ export function getExtConfigPath(id: string) {
  * @param id - The extension point id, such as `commerce/extensibility/1`.
  * @param path - The file, relative to the extension point's `.generated` folder.
  */
-export function getGeneratedPath(id: string, path: string) {
+function getGeneratedPath(id: string, path: string) {
   return posix.join(getExtensionFolder(id), ".generated", path);
 }
 

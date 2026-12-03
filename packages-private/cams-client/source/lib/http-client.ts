@@ -132,8 +132,6 @@ export class CamsHttpClient {
   public readonly patch: KyInstance["patch"];
 
   /**
-   * Creates a new CAMS HTTP client instance.
-   *
    * @param params - The authentication, configuration and fetch options.
    */
   public constructor(params: CamsHttpClientParams) {

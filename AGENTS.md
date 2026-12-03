@@ -49,6 +49,7 @@
 - Every public package must declare `"sideEffects"` in `package.json`: `false` if no side effects, or an array of files that do have side effects
 - `package.json` has two exports configs: `exports` (source paths, for local dev) and `publishConfig.exports` (dist paths, for consumers)
 - Format code and Markdown with `pnpm format` (Biome)
+- The aio CLI plugins in `cli/` differ from the libraries: they ship ESM only, and oclif finds their commands through `oclif.commands` instead of `exports`
 
 ## Workflow
 

@@ -81,14 +81,15 @@ export async function readEnvFile(envPath: string) {
 }
 
 /**
- * A value as a `.env` file must hold it to read back as written. Single quotes keep everything
- * literal for `util.parseEnv` and dotenv, but can't hold a single quote.
+ * Quotes a value so a `.env` file reads it back as written: as is when it needs no quotes, else in
+ * single quotes, else in double quotes when it holds a single quote.
  */
 function envValue(value: string) {
   if (UNQUOTED_VALUE.test(value)) {
     return value;
   }
 
+  // `util.parseEnv` and dotenv keep single-quoted values literal.
   return value.includes("'") ? JSON.stringify(value) : `'${value}'`;
 }
 
@@ -155,6 +156,7 @@ export type SyncImsCredentialsResult =
  * `@adobe/aio-commerce-lib-auth` reads.
  *
  * @param projectRoot - Resolved project root containing the `.env` file.
+ *
  * @throws A {@link CommerceSdkValidationError} If the workspace credentials or the IMS context in
  * aio's config are invalid.
  */
