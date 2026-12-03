@@ -14,14 +14,12 @@ import { readConfig } from "@changesets/config";
 import { readChangesets } from "@changesets/read";
 import { getPackages } from "@manypkg/get-packages";
 
-import { runGitHubScript } from "../release/utils.ts";
+import { runGitHubScript } from "#ci/release/utils";
 
-import type { AsyncFunctionArguments } from "../release/types.ts";
+import type { AsyncFunctionArguments } from "#ci/release/types";
 
 const PRIVATE_PACKAGES_FOLDER = "packages-private";
-
 const UNVERSIONED = "0.0.0";
-
 const PATH_SEPARATOR = /[\\/]/u;
 
 function section(heading: string, lines: string[]) {

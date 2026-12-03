@@ -15,7 +15,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
-import { readJson, replaceInJson } from "./ci/release/utils.ts";
+import { readJson, replaceInJson } from "#ci/release/utils";
 
 type PackageJson = { version: string };
 
