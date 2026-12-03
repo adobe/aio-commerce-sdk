@@ -27,8 +27,6 @@ import pkg from "./package.json" with { type: "json" };
 const WorkspaceCatalogsSchema = v.object({
   catalogs: v.object({
     react: v.object({
-      "@babel/core": v.string(),
-      "@babel/preset-react": v.string(),
       "@react-spectrum/s2": v.string(),
       "@types/react": v.string(),
       "@types/react-dom": v.string(),
@@ -74,8 +72,10 @@ export async function getVariables() {
   const { react } = v.parse(WorkspaceCatalogsSchema, parse(workspace)).catalogs;
 
   return {
-    __BABEL_CORE_VERSION__: defineString(react["@babel/core"]),
-    __BABEL_PRESET_REACT_VERSION__: defineString(react["@babel/preset-react"]),
+    __BABEL_CORE_VERSION__: getPeerDependencySpecifier("@babel/core"),
+    __BABEL_PRESET_REACT_VERSION__: getPeerDependencySpecifier(
+      "@babel/preset-react",
+    ),
     __LIB_ADMIN_UI_RANGE__: defineString(`^${adminUiPkg.version}`),
     __LIB_CONFIG_RANGE__: defineString(`^${libConfigPkg.version}`),
     __NODE_TYPES_VERSION__: getPeerDependencySpecifier("@types/node"),
