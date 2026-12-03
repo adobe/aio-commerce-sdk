@@ -63,11 +63,28 @@ export function collectSurvivingExternals(bundle) {
 }
 
 /**
+ * @typedef {Object} ManifestEntry
+ * @property {"dependencies" | "peerDependencies"} field - Where to declare the dependency
+ * @property {string} source - Name of the bundled package whose range is declared
+ * @property {string} version - The range to declare
+ */
+
+/**
+ * Sorts the entries of a dependency map by name.
+ * @param {Record<string, string>} dependencies
+ */
+function sortByName(dependencies) {
+  return Object.fromEntries(
+    Object.entries(dependencies).sort(([a], [b]) => a.localeCompare(b)),
+  );
+}
+
+/**
  * Creates a copy of the package's package.json with the manifest deps
- * merged in (skipping any it already declares as a dependency or peer).
+ * merged in, each in its field (skipping any it already declares as a dependency or peer).
  *
  * @param {string} packageRoot
- * @param {Record<string, { source: string; version: string }>} manifest
+ * @param {Record<string, ManifestEntry>} manifest
  */
 export function buildEnrichedPackageJson(packageRoot, manifest) {
   const pkg = JSON.parse(
@@ -76,15 +93,16 @@ export function buildEnrichedPackageJson(packageRoot, manifest) {
 
   pkg.dependencies ??= {};
 
-  for (const [name, info] of Object.entries(manifest)) {
+  for (const [name, { field, version }] of Object.entries(manifest)) {
     if (!(name in pkg.dependencies || name in (pkg.peerDependencies ?? {}))) {
-      pkg.dependencies[name] = info.version;
+      pkg[field] = { ...pkg[field], [name]: version };
     }
   }
 
-  pkg.dependencies = Object.fromEntries(
-    Object.entries(pkg.dependencies).sort(([a], [b]) => a.localeCompare(b)),
-  );
+  pkg.dependencies = sortByName(pkg.dependencies);
+  if (pkg.peerDependencies) {
+    pkg.peerDependencies = sortByName(pkg.peerDependencies);
+  }
 
   return pkg;
 }
@@ -93,7 +111,7 @@ export function buildEnrichedPackageJson(packageRoot, manifest) {
  * Writes the manifest and enriched package.json to the .build/ directory.
  *
  * @param {string} buildDir
- * @param {Record<string, { source: string; version: string }>} manifest
+ * @param {Record<string, ManifestEntry>} manifest
  * @param {object} enrichedPkg
  */
 export function writeBuildArtifacts(buildDir, manifest, enrichedPkg) {

@@ -258,6 +258,58 @@ describe("selectiveBundlePlugin", () => {
     });
   });
 
+  test("declares a dependency that a bundled package lists as a peer as a peer", async () => {
+    const { files, links } = targetPackage(
+      {},
+      { "@fx/alpha": "packages-private/alpha" },
+    );
+
+    const pkg = await buildTarget({
+      files: {
+        ...files,
+        ...fixturePackage(
+          "packages-private/alpha",
+          { name: "@fx/alpha", peerDependencies: { "dep-a": "^1.0.0" } },
+          ["dep-a"],
+        ),
+      },
+      links,
+    });
+
+    expect(pkg.dependencies).toEqual({});
+    expect(pkg.peerDependencies).toEqual({ "dep-a": "^1.0.0" });
+  });
+
+  test("declares a dependency as a peer when one bundled package lists it as a peer and another as a dependency", async () => {
+    const { files, links } = targetPackage(
+      {},
+      {
+        "@fx/alpha": "packages-private/alpha",
+        "@fx/beta": "packages-private/beta",
+      },
+    );
+
+    const pkg = await buildTarget({
+      files: {
+        ...files,
+        ...fixturePackage(
+          "packages-private/alpha",
+          { name: "@fx/alpha", peerDependencies: { "dep-a": "^1.0.0" } },
+          ["dep-a"],
+        ),
+        ...fixturePackage(
+          "packages-private/beta",
+          { dependencies: { "dep-a": "^1.2.0" }, name: "@fx/beta" },
+          ["dep-a"],
+        ),
+      },
+      links,
+    });
+
+    expect(pkg.dependencies).toEqual({});
+    expect(pkg.peerDependencies).toEqual({ "dep-a": "^1.2.0" });
+  });
+
   test("fails when a bundled package declares a dependency and a peer that disagree", async () => {
     const { files, links } = targetPackage(
       {},

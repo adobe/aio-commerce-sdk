@@ -64,7 +64,8 @@ async function readBuildContext(packageRoot, privatePackages) {
 }
 
 /**
- * Lists the dependencies of the bundled packages that survived tree-shaking, each with the range to declare for it.
+ * Lists the dependencies of the bundled packages that survived tree-shaking, each with the range to declare for it and
+ * whether to declare it as a peer: it is one when any bundled package declares it as a peer.
  *
  * @param {BuildContext} context
  * @param {import("rolldown").OutputBundle} bundle
@@ -72,7 +73,7 @@ async function readBuildContext(packageRoot, privatePackages) {
  * @throws {Error} With code `DEPENDENCY_RANGE_CONFLICT`, if the ranges of a dependency cannot be reconciled.
  */
 function buildManifest(context, bundle, externalized) {
-  /** @type {Record<string, { source: string; version: string }>} */
+  /** @type {Record<string, import("./helpers.js").ManifestEntry>} */
   const manifest = {};
   const surviving = [...collectSurvivingExternals(bundle)]
     .filter((dependency) => externalized.has(dependency))
@@ -90,7 +91,14 @@ function buildManifest(context, bundle, externalized) {
 
     const own = readDeclarations(context.target, dependency, context.catalogs);
     const { source, specifier } = reconcileRanges(dependency, bundled, own);
-    manifest[dependency] = { source, version: specifier };
+    // A peer needs the one copy the consumer installs, so a dependency of another bundled package can't replace it.
+    const field = bundled.some(
+      (declaration) => declaration.field === "peerDependencies",
+    )
+      ? "peerDependencies"
+      : "dependencies";
+
+    manifest[dependency] = { field, source, version: specifier };
   }
 
   return manifest;
