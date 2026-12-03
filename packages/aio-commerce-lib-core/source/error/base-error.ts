@@ -12,6 +12,8 @@
 
 import util from "node:util";
 
+import * as v from "valibot";
+
 /**
  * Key of the static property that holds the brand of an error class. A subclass that declares its
  * own brand under this key is recognized by `instanceof` even when the error comes from another copy
@@ -34,18 +36,15 @@ const BRANDS: unique symbol = Symbol.for(
   "@adobe/aio-commerce-sdk/error-brands",
 );
 
-/**
- * Checks whether the value can be read as a set of brands.
- * @param value - The value to check.
- */
-function isBrandSet(value: unknown): value is ReadonlySet<symbol> {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "has" in value &&
-    typeof value.has === "function"
-  );
-}
+// Both schemas accept values from another realm, where `instanceof Error` and `instanceof Set` are false.
+
+/** An error, from any realm. */
+const ErrorSchema = v.custom<object>(
+  (input) => Object.prototype.toString.call(input) === "[object Error]",
+);
+
+/** A value that can be read as a set of brands, from any realm. */
+const BrandSetSchema = v.object({ has: v.function() });
 
 /** Defines the base options for {@link CommerceSdkErrorBase}. */
 export type CommerceSdkErrorBaseOptions = ErrorOptions & {
@@ -141,15 +140,13 @@ export abstract class CommerceSdkErrorBase extends Error {
       return true;
     }
 
-    // `toString` and the duck-typed set work for errors from another realm, unlike `instanceof`.
+    if (!(Object.hasOwn(this, ERROR_BRAND) && v.is(ErrorSchema, value))) {
+      return false;
+    }
+
+    const brands: unknown = Reflect.get(value, BRANDS);
     return (
-      Object.hasOwn(this, ERROR_BRAND) &&
-      Object.prototype.toString.call(value) === "[object Error]" &&
-      typeof value === "object" &&
-      value !== null &&
-      BRANDS in value &&
-      isBrandSet(value[BRANDS]) &&
-      value[BRANDS].has(this[ERROR_BRAND])
+      v.is(BrandSetSchema, brands) && brands.has(this[ERROR_BRAND]) === true
     );
   }
   // biome-ignore-end lint/complexity/noThisInStatic: see above
