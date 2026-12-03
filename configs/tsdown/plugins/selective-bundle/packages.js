@@ -19,16 +19,16 @@ import { BUNDLED_PACKAGE_FOLDERS } from "./constants.js";
 
 /**
  * @typedef {Object} PackageInfo
- * @property {string} name - npm package name (e.g. `@aio-commerce-sdk/runtime-utils`)
- * @property {string} path - Real path of the package directory
- * @property {Record<string, string>} dependencies - The `dependencies` of its `package.json`
- * @property {Record<string, string>} peerDependencies - The `peerDependencies` of its `package.json`
+ * @property {string} name
+ * @property {string} path - With symlinks resolved.
+ * @property {Record<string, string>} dependencies
+ * @property {Record<string, string>} peerDependencies
  */
 
 /**
- * Finds the real path of an installed package, searching the `node_modules` folders Node would search from a directory.
- * @param {string} fromDir - The directory to search from.
- * @param {string} name - The package name.
+ * Returns the real path of the package that Node resolves from `fromDir`, or `undefined` when it finds none.
+ * @param {string} fromDir
+ * @param {string} name
  */
 export function findInstalledPackage(fromDir, name) {
   const searchPaths =
@@ -41,9 +41,9 @@ export function findInstalledPackage(fromDir, name) {
 }
 
 /**
- * Finds the root of the pnpm workspace that holds a directory.
- * @param {string} fromDir - A directory inside the workspace.
- * @throws {Error} If no `pnpm-workspace.yaml` is found above the directory.
+ * Returns the closest folder at or above `fromDir` that has a `pnpm-workspace.yaml`.
+ * @param {string} fromDir
+ * @throws {Error} When no folder has one.
  */
 export function findWorkspaceRoot(fromDir) {
   for (let directory = fromDir; ; directory = dirname(directory)) {
@@ -58,8 +58,7 @@ export function findWorkspaceRoot(fromDir) {
 }
 
 /**
- * Reads the `package.json` of a package directory.
- * @param {string} directory - The package directory.
+ * @param {string} directory
  * @returns {Promise<PackageInfo>}
  */
 export async function readPackageInfo(directory) {
@@ -81,14 +80,13 @@ export async function readPackageInfo(directory) {
 }
 
 /**
- * Reads the packages that get bundled into the package being built: every package in the workspace's bundled folders,
- * plus the packages listed by name, resolved from the package being built. Each package appears once, and folders
- * without a `package.json` are skipped.
- * @param {string} packageRoot - The directory of the package being built.
- * @param {string} workspaceRoot - The root of the workspace.
- * @param {string[]} privatePackages - Names of other packages to bundle.
- * @throws {Error} With code `PRIVATE_PACKAGE_NOT_FOUND` and the `packageName`, if a listed package cannot be resolved.
- * @returns {Promise<PackageInfo[]>} The packages, sorted by name.
+ * Returns the packages in the bundled folders and the packages in `privatePackages`, once each and sorted by name.
+ * It leaves out folders without a `package.json`.
+ * @param {string} packageRoot - The package being built.
+ * @param {string} workspaceRoot
+ * @param {string[]} privatePackages - Resolved from `packageRoot`.
+ * @throws {Error} With code `PRIVATE_PACKAGE_NOT_FOUND` and the `packageName` when a listed package doesn't resolve.
+ * @returns {Promise<PackageInfo[]>}
  */
 export async function readBundledPackages(
   packageRoot,

@@ -1,6 +1,6 @@
 # `@aio-commerce-sdk/test-utils`
 
-Test helpers shared by the Adobe Commerce SDK packages. It is private and only used as a `devDependency`.
+Test helpers for the Adobe Commerce SDK packages. Packages list it only as a `devDependency`.
 
 ## Usage
 

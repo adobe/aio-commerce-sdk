@@ -64,13 +64,12 @@ export function collectSurvivingExternals(bundle) {
 
 /**
  * @typedef {Object} ManifestEntry
- * @property {"dependencies" | "peerDependencies"} field - Where to declare the dependency
- * @property {string} source - Name of the bundled package whose range is declared
- * @property {string} version - The range to declare
+ * @property {"dependencies" | "peerDependencies"} field
+ * @property {string} source - The bundled package whose range is declared.
+ * @property {string} version
  */
 
 /**
- * Sorts the entries of a dependency map by name.
  * @param {Record<string, string>} dependencies
  */
 function sortByName(dependencies) {
@@ -80,8 +79,8 @@ function sortByName(dependencies) {
 }
 
 /**
- * Creates a copy of the package's package.json with the manifest deps
- * merged in, each in its field (skipping any it already declares as a dependency or peer).
+ * Returns the package's `package.json` with each manifest entry added to its field, unless the package already
+ * declares that dependency or peer.
  *
  * @param {string} packageRoot
  * @param {Record<string, ManifestEntry>} manifest

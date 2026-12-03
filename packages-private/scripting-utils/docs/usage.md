@@ -5,7 +5,7 @@
 This package provides utility functions for Adobe Commerce SDK scripts and build tools. It includes helpers for:
 
 - **[Project Utilities](#project-utilities)**: Package detection, file finding, and project structure helpers
-- **[Filesystem Utilities](#filesystem-utilities)**: File helpers
+- **[Filesystem Utilities](#filesystem-utilities)**: Creating empty files
 - **[YAML Utilities](#yaml-utilities)**: YAML document manipulation and code generation
 - **[Process Utilities](#process-utilities)**: Detached background processes that outlive their starter
 

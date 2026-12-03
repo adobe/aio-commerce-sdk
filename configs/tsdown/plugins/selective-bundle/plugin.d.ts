@@ -12,17 +12,15 @@
 
 import type { Plugin } from "rolldown";
 
-/** Options for {@link selectiveBundlePlugin}. */
 export type SelectiveBundleOptions = {
-  /** Names of packages outside the workspace's bundled folders to bundle the same way, resolved from the package being built. */
+  /** Packages outside the bundled folders to bundle too. Each name resolves from the package being built. */
   privatePackages?: string[];
 };
 
 /**
- * Rolldown plugin that bundles the source of the workspace's private packages (and of the packages listed in
- * `privatePackages`) while externalizing their third-party dependencies. After tree-shaking, it writes an enriched
- * `package.json` to `.build/` that declares the surviving dependencies, with ranges reconciled across the packages
- * that declare them.
+ * Bundles the code of the packages in the bundled folders and in `privatePackages`, and keeps their third-party
+ * dependencies external. Writes `.build/package.json` with the dependencies that survive tree-shaking, and fails the
+ * build when their ranges conflict.
  */
 export declare function selectiveBundlePlugin(
   options?: SelectiveBundleOptions,

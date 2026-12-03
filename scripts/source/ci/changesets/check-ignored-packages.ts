@@ -18,28 +18,19 @@ import { runGitHubScript } from "../release/utils.ts";
 
 import type { AsyncFunctionArguments } from "../release/types.ts";
 
-/** The folder whose packages must all be ignored by Changesets. */
 const PRIVATE_PACKAGES_FOLDER = "packages-private";
 
-/** The version every ignored package keeps. */
 const UNVERSIONED = "0.0.0";
 
-/** Splits a relative path into its segments, on POSIX and Windows. */
 const PATH_SEPARATOR = /[\\/]/u;
 
-/**
- * Formats a list of problems under a heading, or returns nothing when there are none.
- * @param heading - What the problems have in common.
- * @param lines - One line per problem.
- */
 function section(heading: string, lines: string[]) {
   return lines.length > 0 ? [[heading, ...lines].join("\n")] : [];
 }
 
 /**
- * Fails the job unless the workspace follows the rule for packages that Changesets ignores: no pending changeset names
- * one, every package in `packages-private/` is one, and each has version `0.0.0`. The `ignore` option is read the way
- * Changesets reads it, globs included.
+ * Fails the job when a pending changeset names an ignored package, when a package in `packages-private/` isn't
+ * ignored, or when an ignored package's version isn't `0.0.0`. It expands `ignore` globs the way Changesets does.
  */
 export default async function main(core: AsyncFunctionArguments["core"]) {
   return await runGitHubScript(core, async () => {
@@ -82,15 +73,15 @@ export default async function main(core: AsyncFunctionArguments["core"]) {
 
     const problems = [
       ...section(
-        "These changesets name packages that are never released. Put each change on the published packages it affects:",
+        "These changesets name ignored packages, which are never released. Move each change to the published packages it affects:",
         namingIgnored,
       ),
       ...section(
-        `These packages in ${PRIVATE_PACKAGES_FOLDER}/ are missing from the ignore option of .changeset/config.json:`,
+        `Add these packages in ${PRIVATE_PACKAGES_FOLDER}/ to ignore in .changeset/config.json:`,
         notIgnored,
       ),
       ...section(
-        `These ignored packages must have version ${UNVERSIONED}:`,
+        `Set the version of these ignored packages to ${UNVERSIONED}:`,
         versioned,
       ),
     ];
@@ -100,6 +91,8 @@ export default async function main(core: AsyncFunctionArguments["core"]) {
       return;
     }
 
-    core.info("Changesets and the ignored packages follow the rule.");
+    core.info(
+      `No changeset names an ignored package, every package in ${PRIVATE_PACKAGES_FOLDER}/ is ignored, and every ignored package is at ${UNVERSIONED}.`,
+    );
   });
 }

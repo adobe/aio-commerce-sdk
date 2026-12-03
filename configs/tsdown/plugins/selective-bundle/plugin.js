@@ -34,22 +34,21 @@ import {
 
 /**
  * @typedef {Object} SelectiveBundleOptions
- * @property {string[]} [privatePackages] - Names of packages outside the workspace's bundled folders to bundle the same
- * way, resolved from the package being built.
+ * @property {string[]} [privatePackages] - Packages outside the bundled folders to bundle too. Each name resolves from
+ * the package being built.
  */
 
 /**
  * @typedef {Object} BuildContext
- * @property {string} packageRoot - The directory of the package being built
- * @property {import("./packages.js").PackageInfo} target - The package being built
- * @property {import("./packages.js").PackageInfo[]} bundled - The packages bundled into it, sorted by name
- * @property {import("./dependencies.js").Catalogs} catalogs - The workspace catalogs
+ * @property {string} packageRoot
+ * @property {import("./packages.js").PackageInfo} target - The package being built.
+ * @property {import("./packages.js").PackageInfo[]} bundled - Sorted by name.
+ * @property {import("./dependencies.js").Catalogs} catalogs
  */
 
 /**
- * Reads the package being built, the packages bundled into it and the workspace catalogs.
- * @param {string} packageRoot - The directory of the package being built.
- * @param {string[]} privatePackages - Names of other packages to bundle.
+ * @param {string} packageRoot
+ * @param {string[]} privatePackages
  * @returns {Promise<BuildContext>}
  */
 async function readBuildContext(packageRoot, privatePackages) {
@@ -64,13 +63,9 @@ async function readBuildContext(packageRoot, privatePackages) {
 }
 
 /**
- * Lists the dependencies of the bundled packages that survived tree-shaking, each with the range to declare for it and
- * whether to declare it as a peer: it is one when any bundled package declares it as a peer.
- *
  * @param {BuildContext} context
  * @param {import("rolldown").OutputBundle} bundle
- * @param {Map<string, Set<string>>} externalized - Each externalized dependency, with the bundled packages that import it.
- * @throws {Error} With code `DEPENDENCY_RANGE_CONFLICT`, if the ranges of a dependency cannot be reconciled.
+ * @param {Map<string, Set<string>>} externalized - The bundled packages that import each external dependency.
  */
 function buildManifest(context, bundle, externalized) {
   /** @type {Record<string, import("./helpers.js").ManifestEntry>} */
@@ -91,7 +86,6 @@ function buildManifest(context, bundle, externalized) {
 
     const own = readDeclarations(context.target, dependency, context.catalogs);
     const { source, specifier } = reconcileRanges(dependency, bundled, own);
-    // A peer needs the one copy the consumer installs, so a dependency of another bundled package can't replace it.
     const field = bundled.some(
       (declaration) => declaration.field === "peerDependencies",
     )
@@ -105,10 +99,9 @@ function buildManifest(context, bundle, externalized) {
 }
 
 /**
- * Rolldown plugin that bundles the source of the workspace's private packages (and of the packages listed in
- * `privatePackages`) while externalizing their third-party dependencies. After tree-shaking, it writes an enriched
- * `package.json` to `.build/` that declares the surviving dependencies, with ranges reconciled across the packages
- * that declare them.
+ * Bundles the code of the packages in the bundled folders and in `privatePackages`, and keeps their third-party
+ * dependencies external. Writes `.build/package.json` with the dependencies that survive tree-shaking, and fails the
+ * build when their ranges conflict.
  *
  * @param {SelectiveBundleOptions} [options]
  * @returns {import('rolldown').Plugin}
@@ -146,7 +139,6 @@ export function selectiveBundlePlugin({ privatePackages = [] } = {}) {
           return null;
         }
 
-        // Internal references — always bundle
         if (
           source.startsWith(".") ||
           source.startsWith("#") ||
@@ -155,7 +147,6 @@ export function selectiveBundlePlugin({ privatePackages = [] } = {}) {
           return null;
         }
 
-        // Not coming from a bundled package — not our concern
         const resolved = resolveRealPath(importer);
         const pkg = context.bundled.find(
           ({ path }) => resolved === path || resolved.startsWith(path + sep),
@@ -165,20 +156,18 @@ export function selectiveBundlePlugin({ privatePackages = [] } = {}) {
           return null;
         }
 
-        // Another bundled package — let the bundler handle it
         const bare = getBareModuleName(source);
         if (context.bundled.some(({ name }) => name === bare)) {
           return null;
         }
 
-        // Third-party dep from inside a bundled package — externalize
         const importers = externalized.get(bare) ?? new Set();
         externalized.set(bare, importers.add(pkg.name));
 
         return { external: true, id: source };
       },
-      // Before tsdown's deps plugin, which externalizes the dependencies of the package being built without
-      // telling other plugins, so their ranges would never be reconciled.
+      // tsdown's deps plugin externalizes the dependencies of the package being built and hides them from later
+      // plugins. Running first lets this one record them.
       order: "pre",
     },
   };

@@ -78,26 +78,26 @@ dist/
 - **Legal Comments**: Preserved inline in the output
 - **Source Maps**: Not included by default
 
-## Selective Bundling
+## Selective bundling
 
-The base configuration bundles the source of the workspace's private packages into the package being built, and keeps their third-party dependencies external. After tree-shaking, it writes `.build/package.json`, a copy of the package's `package.json` that also declares those surviving dependencies; `sdk-prepack` swaps it in when the package is packed. Every build removes `.build` first, so a package never gets packed with a file left by an older build.
+The base configuration bundles the code of the workspace's private packages into the package being built and keeps their third-party dependencies external. After tree-shaking, it writes `.build/package.json`, a copy of the package's `package.json` that also declares the dependencies the bundled code still imports. `sdk-prepack` puts that file in place of `package.json` when pnpm packs the package. Each build deletes `.build` first, so a pack never picks up a file from an older build.
 
-- Every package in `packages-private/` and `packages-internal/` is bundled this way, whether it is `private` or not.
-- A package that lives elsewhere can be bundled the same way by listing its name, resolved from the package being built:
+The plugin bundles every package in `packages-private/` and `packages-internal/`, private or not. To bundle a package from somewhere else, list its name in `privatePackages`. The name resolves from the package being built.
 
-  ```typescript
-  import { baseConfig } from "@aio-commerce-sdk/config-tsdown/tsdown.config.base";
-  import { selectiveBundlePlugin } from "@aio-commerce-sdk/config-tsdown/selective-bundle";
-  import { mergeConfig } from "tsdown";
+```typescript
+import { baseConfig } from "@aio-commerce-sdk/config-tsdown/tsdown.config.base";
+import { selectiveBundlePlugin } from "@aio-commerce-sdk/config-tsdown/selective-bundle";
+import { mergeConfig } from "tsdown";
 
-  export default {
-    ...mergeConfig(baseConfig, { entry: ["source/index.ts"] }),
-    plugins: [selectiveBundlePlugin({ privatePackages: ["@scope/shared"] })],
-  };
-  ```
+export default {
+  ...mergeConfig(baseConfig, { entry: ["source/index.ts"] }),
+  plugins: [selectiveBundlePlugin({ privatePackages: ["@scope/shared"] })],
+};
+```
 
-- When several bundled packages declare the same dependency, the narrowest range is declared, and every other range must contain it. When the package being built declares the dependency itself, as a dependency or a peer, its own range is kept and must fit inside that one. A wider range, such as `*` against `^1.0.0`, fails the build by design: the package being built publishes its own range, so a wider one would let a consumer install a version the bundled code doesn't support. Prerelease versions count as inside a range that contains them, so `1.2.0-beta.1` fits inside `^1.0.0`. `catalog:` and `workspace:` specifiers are resolved before comparing. The build fails when the ranges can't be reconciled.
-- A dependency that any bundled package declares as a peer is declared as a peer of the package being built, so the consumer installs the one copy every package shares. Otherwise it is declared as a dependency.
+When several bundled packages declare the same dependency, `.build/package.json` gets the narrowest range, and every other range must contain it. When the package being built declares the dependency too, as a dependency or a peer, its own range stays and must fit inside the narrowest one. A wider own range, for example `*` against `^1.0.0`, fails the build on purpose, because consumers could then install a version the bundled code doesn't support. A prerelease counts as inside a range that contains it, so `1.2.0-beta.1` fits `^1.0.0`. The plugin resolves `catalog:` and `workspace:` specifiers before it compares them, and fails the build when a range doesn't fit.
+
+If any bundled package declares the dependency as a peer, `.build/package.json` declares it as a peer too, so the consumer installs one copy that every package shares. Otherwise it declares it as a dependency.
 
 ## Customization
 

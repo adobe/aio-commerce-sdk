@@ -13,5 +13,5 @@
 import { baseConfig } from "@aio-commerce-sdk/config-vitest/vitest.config.base";
 import { defineConfig } from "vitest/config";
 
-// Knip finds the test files only through a config it can read, not a re-export.
+// Knip can't find the test files through a re-exported config.
 export default defineConfig(baseConfig);

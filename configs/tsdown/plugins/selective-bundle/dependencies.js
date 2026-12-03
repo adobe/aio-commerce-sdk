@@ -26,15 +26,15 @@ import { findInstalledPackage } from "./packages.js";
 
 /**
  * @typedef {Object} RangeDeclaration
- * @property {string} source - Name of the package that declares the dependency
- * @property {"dependencies" | "peerDependencies"} field - Where the package declares it
- * @property {string} specifier - The specifier as written (e.g. `catalog:`, `workspace:*`, `^1.2.0`)
- * @property {string | null} range - The semver range the specifier resolves to, or `null` when it has none
+ * @property {string} source - The package that declares the dependency.
+ * @property {"dependencies" | "peerDependencies"} field
+ * @property {string} specifier - As written, for example `catalog:` or `^1.2.0`.
+ * @property {string | null} range - `null` when the specifier has no semver range.
  */
 
 /**
- * Reads the default and named catalogs of the workspace.
- * @param {string} workspaceRoot - The root of the workspace.
+ * Returns the named catalogs, with the default catalog under `default`.
+ * @param {string} workspaceRoot
  * @returns {Promise<Catalogs>}
  */
 export async function readCatalogs(workspaceRoot) {
@@ -47,12 +47,10 @@ export async function readCatalogs(workspaceRoot) {
 }
 
 /**
- * Resolves a dependency specifier to a semver range: `catalog:` from the workspace catalogs and `workspace:` from the
- * version of the workspace package it points to.
- * @param {string} specifier - The specifier as written.
- * @param {string} dependency - The dependency name.
- * @param {PackageInfo} pkg - The package that declares it.
- * @param {Catalogs} catalogs - The workspace catalogs.
+ * @param {string} specifier
+ * @param {string} dependency
+ * @param {PackageInfo} pkg
+ * @param {Catalogs} catalogs
  */
 function resolveRange(specifier, dependency, pkg, catalogs) {
   if (specifier.startsWith("catalog:")) {
@@ -82,10 +80,9 @@ function resolveRange(specifier, dependency, pkg, catalogs) {
 }
 
 /**
- * Lists where a package declares a dependency, in `dependencies` and `peerDependencies`.
- * @param {PackageInfo} pkg - The package.
- * @param {string} dependency - The dependency name.
- * @param {Catalogs} catalogs - The workspace catalogs.
+ * @param {PackageInfo} pkg
+ * @param {string} dependency
+ * @param {Catalogs} catalogs
  * @returns {RangeDeclaration[]}
  */
 export function readDeclarations(pkg, dependency, catalogs) {
@@ -110,7 +107,6 @@ export function readDeclarations(pkg, dependency, catalogs) {
 }
 
 /**
- * Checks whether a declaration accepts only versions that another one accepts too.
  * @param {RangeDeclaration} declaration
  * @param {RangeDeclaration} other
  */
@@ -122,19 +118,19 @@ function isWithin(declaration, other) {
   return (
     declaration.range !== null &&
     other.range !== null &&
-    // Without it, a prerelease such as `1.2.0-beta.1` would not count as inside `^1.0.0`.
+    // semver.subset leaves prereleases out of every range unless this option is set.
     semver.subset(declaration.range, other.range, { includePrerelease: true })
   );
 }
 
 /**
- * Picks the range of a dependency to declare for the bundled packages: the narrowest of their ranges, which every
- * other one must contain. The package being built may declare the dependency itself, with a range inside that one.
- * @param {string} dependency - The dependency name.
- * @param {RangeDeclaration[]} bundled - The declarations of the bundled packages that import it.
- * @param {RangeDeclaration[]} own - The declarations of the package being built.
- * @throws {Error} With code `DEPENDENCY_RANGE_CONFLICT`, the `dependency` and every `declarations` involved, if the
- * ranges cannot be reconciled.
+ * Returns the narrowest bundled declaration. Every other bundled declaration must contain it, and every declaration of
+ * the package being built must fit inside it.
+ * @param {string} dependency
+ * @param {RangeDeclaration[]} bundled - From the bundled packages that import the dependency.
+ * @param {RangeDeclaration[]} own - From the package being built.
+ * @throws {Error} With code `DEPENDENCY_RANGE_CONFLICT`, the `dependency` and all the `declarations`, when a range
+ * doesn't fit.
  */
 export function reconcileRanges(dependency, bundled, own) {
   const narrowest = bundled.find((declaration) =>
@@ -147,13 +143,11 @@ export function reconcileRanges(dependency, bundled, own) {
   ) {
     const declarations = [...own, ...bundled];
     const ranges = declarations.map(
-      ({ source, field, specifier }) => `${specifier} (${source} ${field})`,
+      ({ source, field, specifier }) => `${specifier} in ${source} ${field}`,
     );
 
     throw Object.assign(
-      new Error(
-        `Cannot reconcile the ranges of "${dependency}": ${ranges.join(", ")}`,
-      ),
+      new Error(`Conflicting ranges for "${dependency}": ${ranges.join(", ")}`),
       { code: "DEPENDENCY_RANGE_CONFLICT", declarations, dependency },
     );
   }

@@ -29,7 +29,6 @@ const WORKSPACE = [
 ].join("\n");
 
 /**
- * The files of a fixture package whose default export uses every dependency it imports.
  * @param {string} directory
  * @param {Record<string, unknown>} manifest
  * @param {string[]} [imports]
@@ -54,10 +53,10 @@ function fixturePackage(directory, manifest, imports = []) {
 }
 
 /**
- * Builds `packages/target` of a fixture workspace with tsdown, as the SDK packages build, and returns the `.build/package.json` the plugin writes.
+ * Builds `packages/target` with tsdown and returns the `.build/package.json` the plugin writes.
  * @param {Object} fixture
- * @param {Record<string, string>} fixture.files - The workspace files.
- * @param {Record<string, string>} fixture.links - Symlinks to create, from a `node_modules` path to a package folder.
+ * @param {Record<string, string>} fixture.files
+ * @param {Record<string, string>} fixture.links - Maps each `node_modules` path to the package folder it links to.
  * @param {import("#plugins/selective-bundle/plugin.js").SelectiveBundleOptions} [fixture.options]
  */
 async function buildTarget({ files, links, options }) {
@@ -91,9 +90,8 @@ async function buildTarget({ files, links, options }) {
 }
 
 /**
- * A target package that imports the given packages, with each one linked from its `node_modules`.
  * @param {Record<string, unknown>} manifest
- * @param {Record<string, string>} imports - Package names mapped to their folders.
+ * @param {Record<string, string>} imports - Maps each package name to its folder.
  */
 function targetPackage(manifest, imports) {
   const source = Object.keys(imports)
@@ -120,7 +118,7 @@ function targetPackage(manifest, imports) {
 }
 
 describe("selectiveBundlePlugin", () => {
-  test("declares the dependencies of the packages in every bundled folder and of the listed ones", async () => {
+  test("declares the dependencies of the packages in each bundled folder and in privatePackages", async () => {
     const { files, links } = targetPackage(
       { dependencies: { zeta: "^1.0.0" } },
       {
@@ -170,7 +168,7 @@ describe("selectiveBundlePlugin", () => {
     ]);
   });
 
-  test("reads a listed package that also lives in a bundled folder once", async () => {
+  test("reads a listed package that is also in a bundled folder once", async () => {
     const { files, links } = targetPackage(
       {},
       {
@@ -232,7 +230,7 @@ describe("selectiveBundlePlugin", () => {
     expect(pkg.dependencies).toEqual({ "dep-a": "^1.0.0" });
   });
 
-  test("fails when a listed package cannot be resolved", async () => {
+  test("fails when a listed package doesn't resolve", async () => {
     const { files, links } = targetPackage({}, {});
 
     await expect(
@@ -349,7 +347,7 @@ describe("selectiveBundlePlugin", () => {
     });
   });
 
-  test("declares a dependency that a bundled package lists as a peer as a peer", async () => {
+  test("declares the peer of a bundled package as a peer", async () => {
     const { files, links } = targetPackage(
       {},
       { "@fx/alpha": "packages-private/alpha" },
@@ -498,7 +496,7 @@ describe("selectiveBundlePlugin", () => {
     });
   });
 
-  test("leaves a dependency that the package being built lists only as a peer out of its dependencies", async () => {
+  test("doesn't add a dependency that the package being built lists as a peer", async () => {
     const { files, links } = targetPackage(
       { peerDependencies: { "dep-a": "^1.2.0" } },
       { "@fx/alpha": "packages-private/alpha" },

@@ -1,8 +1,8 @@
 # `@aio-commerce-sdk/test-utils` Documentation
 
-## Filesystem Utilities
+## Filesystem utilities
 
-`withTempFiles` creates a temporary directory with the given files, runs the callback with its path and removes the directory afterwards, even when the callback throws. `withChdir` runs a callback with the working directory changed to the given path and restores it afterwards.
+`withTempFiles` writes the given files to a temporary directory, runs the callback with its path, and deletes the directory afterwards, even when the callback throws. `withChdir` runs a callback in the given directory and then restores the working directory.
 
 ```typescript
 import { withChdir, withTempFiles } from "@aio-commerce-sdk/test-utils/filesystem";

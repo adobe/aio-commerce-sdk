@@ -10,7 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
-/** Workspace folders whose packages are bundled into the packages that import them. A missing folder is skipped. */
+/** The plugin bundles the packages in these workspace folders. It skips a folder that doesn't exist. */
 export const BUNDLED_PACKAGE_FOLDERS = [
   "packages-private",
   "packages-internal",

@@ -64,11 +64,6 @@ const MIXED_CHANGESET = [
   "A change.",
 ].join("\n");
 
-/**
- * Runs the check on the fixture workspace.
- * @param options.ignore - The `ignore` option of `.changeset/config.json`.
- * @param options.files - Changesets, by id, and files that replace the fixture's.
- */
 async function runCheck({
   changesets = {},
   files = {},
