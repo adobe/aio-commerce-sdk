@@ -96,7 +96,7 @@ The base configuration bundles the source of the workspace's private packages in
   };
   ```
 
-- When several bundled packages declare the same dependency, the narrowest range is declared, and every other range must contain it. When the package being built declares the dependency itself, as a dependency or a peer, its own range is kept and must fit inside that one. `catalog:` and `workspace:` specifiers are resolved before comparing. The build fails when the ranges can't be reconciled.
+- When several bundled packages declare the same dependency, the narrowest range is declared, and every other range must contain it. When the package being built declares the dependency itself, as a dependency or a peer, its own range is kept and must fit inside that one. A wider range, such as `*` against `^1.0.0`, fails the build by design: the package being built publishes its own range, so a wider one would let a consumer install a version the bundled code doesn't support. Prerelease versions count as inside a range that contains them, so `1.2.0-beta.1` fits inside `^1.0.0`. `catalog:` and `workspace:` specifiers are resolved before comparing. The build fails when the ranges can't be reconciled.
 - A dependency that any bundled package declares as a peer is declared as a peer of the package being built, so the consumer installs the one copy every package shares. Otherwise it is declared as a dependency.
 
 ## Customization

@@ -280,6 +280,35 @@ describe("selectiveBundlePlugin", () => {
     expect(pkg.dependencies).toEqual({ "dep-a": "^1.2.0" });
   });
 
+  test("declares a prerelease version that another bundled range contains", async () => {
+    const { files, links } = targetPackage(
+      {},
+      {
+        "@fx/alpha": "packages-private/alpha",
+        "@fx/beta": "packages-private/beta",
+      },
+    );
+
+    const pkg = await buildTarget({
+      files: {
+        ...files,
+        ...fixturePackage(
+          "packages-private/alpha",
+          { dependencies: { "dep-a": "^1.0.0" }, name: "@fx/alpha" },
+          ["dep-a"],
+        ),
+        ...fixturePackage(
+          "packages-private/beta",
+          { dependencies: { "dep-a": "1.2.0-beta.1" }, name: "@fx/beta" },
+          ["dep-a"],
+        ),
+      },
+      links,
+    });
+
+    expect(pkg.dependencies).toEqual({ "dep-a": "1.2.0-beta.1" });
+  });
+
   test("fails when bundled packages declare ranges where neither contains the other", async () => {
     const { files, links } = targetPackage(
       {},

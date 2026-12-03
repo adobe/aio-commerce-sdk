@@ -122,7 +122,8 @@ function isWithin(declaration, other) {
   return (
     declaration.range !== null &&
     other.range !== null &&
-    semver.subset(declaration.range, other.range)
+    // Without it, a prerelease such as `1.2.0-beta.1` would not count as inside `^1.0.0`.
+    semver.subset(declaration.range, other.range, { includePrerelease: true })
   );
 }
 
