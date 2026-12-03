@@ -1,13 +1,10 @@
 # `resolveCommerceHttpClientParams()`
 
 ```ts
-function resolveCommerceHttpClientParams(
-  params: Record<string, unknown>,
-  options?: ResolveCommerceHttpClientParamsOptions,
-): CommerceHttpClientParams;
+function resolveCommerceHttpClientParams(params: Record<string, unknown>, options?: ResolveCommerceHttpClientParamsOptions): CommerceHttpClientParams;
 ```
 
-Defined in: [aio-commerce-lib-api/source/lib/commerce/helpers.ts:234](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-api/source/lib/commerce/helpers.ts#L234)
+Defined in: [aio-commerce-lib-api/source/lib/commerce/helpers.ts:234](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-api/source/lib/commerce/helpers.ts#L234)
 
 Resolves the [CommerceHttpClientParams](../type-aliases/CommerceHttpClientParams.md) from the given App Builder action inputs.
 
@@ -29,10 +26,7 @@ If the base API URL or the authentication parameters cannot be resolved.
 ## Example
 
 ```typescript
-import {
-  resolveCommerceHttpClientParams,
-  AdobeCommerceHttpClient,
-} from "@adobe/aio-commerce-lib-api/commerce";
+import { resolveCommerceHttpClientParams, AdobeCommerceHttpClient } from "@adobe/aio-commerce-lib-api/commerce";
 
 // Some App Builder runtime action that needs the Commerce HTTP client
 export function main(params) {

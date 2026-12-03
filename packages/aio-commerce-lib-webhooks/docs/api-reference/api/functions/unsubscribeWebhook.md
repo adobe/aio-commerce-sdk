@@ -2,18 +2,18 @@
 
 ```ts
 function unsubscribeWebhook(
-  httpClient: AdobeCommerceHttpClient,
-  params: {
-    batch_name: string;
-    hook_name: string;
-    webhook_method: string;
-    webhook_type: string;
-  },
-  fetchOptions?: Options,
+   httpClient: AdobeCommerceHttpClient, 
+   params: {
+  batch_name: string;
+  hook_name: string;
+  webhook_method: string;
+  webhook_type: string;
+}, 
+   fetchOptions?: Options
 ): Promise<void>;
 ```
 
-Defined in: [api/webhooks/endpoints.ts:85](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-webhooks/source/api/webhooks/endpoints.ts#L85)
+Defined in: [api/webhooks/endpoints.ts:85](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-webhooks/source/api/webhooks/endpoints.ts#L85)
 
 Unsubscribes a webhook from the Commerce instance.
 

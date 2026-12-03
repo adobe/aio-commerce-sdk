@@ -2,15 +2,15 @@
 
 ```ts
 function getEventProviderById(
-  httpClient: AdobeCommerceHttpClient,
-  params: {
-    provider_id: string;
-  },
-  fetchOptions?: Options,
+   httpClient: AdobeCommerceHttpClient, 
+   params: {
+  provider_id: string;
+}, 
+   fetchOptions?: Options
 ): Promise<CommerceEventProvider>;
 ```
 
-Defined in: [commerce/api/event-providers/endpoints.ts:65](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-events/source/commerce/api/event-providers/endpoints.ts#L65)
+Defined in: [commerce/api/event-providers/endpoints.ts:65](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-events/source/commerce/api/event-providers/endpoints.ts#L65)
 
 Gets the info of the event provider with the given ID of the Commerce instance bound to the given [AdobeCommerceHttpClient](https://github.com/adobe/aio-commerce-sdk/blob/main/packages/aio-commerce-lib-api/docs/api-reference/classes/AdobeCommerceHttpClient.md).
 

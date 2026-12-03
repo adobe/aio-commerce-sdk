@@ -2,20 +2,20 @@
 
 ```ts
 function getGridColumnAclResourceId(
-  metadataId: string,
-  entity:
-    | "order"
-    | "product"
-    | "customer"
-    | "invoice"
-    | "creditmemo"
-    | "shipment"
-    | "newsletter",
-  columnId: string,
+   metadataId: string, 
+   entity: 
+  | "order"
+  | "product"
+  | "customer"
+  | "invoice"
+  | "creditmemo"
+  | "shipment"
+  | "newsletter", 
+   columnId: string
 ): string;
 ```
 
-Defined in: [aio-commerce-lib-admin-ui/source/grid-columns/acl-resource-id.ts:41](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-admin-ui/source/grid-columns/acl-resource-id.ts#L41)
+Defined in: [aio-commerce-lib-admin-ui/source/grid-columns/acl-resource-id.ts:41](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-admin-ui/source/grid-columns/acl-resource-id.ts#L41)
 
 Derives the deterministic Commerce ACL resource id for a grid column.
 

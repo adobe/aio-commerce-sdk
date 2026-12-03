@@ -1,19 +1,13 @@
 # `buildErrorResponse()`
 
 ```ts
-function buildErrorResponse<
-  TBody extends BodyRecordWithMessage = BodyRecordWithMessage,
-  THeaders extends HeadersRecord = HeadersRecord,
->(
-  statusCode: number,
-  payload: {
-    body: TBody;
-    headers?: THeaders;
-  },
-): ErrorResponse<TBody, THeaders>;
+function buildErrorResponse<TBody extends BodyRecordWithMessage = BodyRecordWithMessage, THeaders extends HeadersRecord = HeadersRecord>(statusCode: number, payload: {
+  body: TBody;
+  headers?: THeaders;
+}): ErrorResponse<TBody, THeaders>;
 ```
 
-Defined in: [responses/helpers.ts:195](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-core/source/responses/helpers.ts#L195)
+Defined in: [responses/helpers.ts:195](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-core/source/responses/helpers.ts#L195)
 
 Creates a standardized error response for runtime actions
 
@@ -48,18 +42,18 @@ https://developer.adobe.com/app-builder/docs/guides/runtime_guides/creating-acti
 ```typescript
 // Simple error with just a message
 const error = buildErrorResponse(404, {
-  message: "Resource not found",
+  message: 'Resource not found'
 });
 
 // Error with additional body data
 const error = buildErrorResponse(400, {
-  message: "Invalid request",
-  body: { field: "email", code: "INVALID_FORMAT" },
+  message: 'Invalid request',
+  body: { field: 'email', code: 'INVALID_FORMAT' }
 });
 
 // Error with custom headers
 const error = buildErrorResponse(429, {
-  message: "Rate limit exceeded",
-  headers: { "Retry-After": "60" },
+  message: 'Rate limit exceeded',
+  headers: { 'Retry-After': '60' }
 });
 ```

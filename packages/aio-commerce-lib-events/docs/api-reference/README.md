@@ -1,4 +1,4 @@
-# `@adobe/aio-commerce-lib-events`: `v1.6.0`
+# `@adobe/aio-commerce-lib-events`: `v1.6.1`
 
 ## Modules
 

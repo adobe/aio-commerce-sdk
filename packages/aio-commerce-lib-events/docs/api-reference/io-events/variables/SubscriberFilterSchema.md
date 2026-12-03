@@ -1,42 +1,13 @@
 # `SubscriberFilterSchema`
 
 ```ts
-const SubscriberFilterSchema: ObjectSchema<
-  {
-    description: OptionalSchema<
-      SchemaWithPipe<
-        readonly [
-          StringSchema<`Expected a string value for '${string}'`>,
-          MaxLengthAction<
-            string,
-            250,
-            "Expected subscriber filter description to be at most 250 characters"
-          >,
-        ]
-      >,
-      undefined
-    >;
-    name: SchemaWithPipe<
-      readonly [
-        StringSchema<`Expected a string value for '${string}'`>,
-        MinLengthAction<
-          string,
-          3,
-          "Expected subscriber filter name to be at least 3 characters"
-        >,
-        MaxLengthAction<
-          string,
-          80,
-          "Expected subscriber filter name to be at most 80 characters"
-        >,
-      ]
-    >;
-    subscriberFilter: StringSchema<`Expected a string value for '${string}'`>;
-  },
-  undefined
->;
+const SubscriberFilterSchema: ObjectSchema<{
+  description: OptionalSchema<SchemaWithPipe<readonly [StringSchema<`Expected a string value for '${string}'`>, MaxLengthAction<string, 250, "Expected subscriber filter description to be at most 250 characters">]>, undefined>;
+  name: SchemaWithPipe<readonly [StringSchema<`Expected a string value for '${string}'`>, MinLengthAction<string, 3, "Expected subscriber filter name to be at least 3 characters">, MaxLengthAction<string, 80, "Expected subscriber filter name to be at most 80 characters">]>;
+  subscriberFilter: StringSchema<`Expected a string value for '${string}'`>;
+}, undefined>;
 ```
 
-Defined in: [io-events/api/event-registrations/schema.ts:68](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-events/source/io-events/api/event-registrations/schema.ts#L68)
+Defined in: [io-events/api/event-registrations/schema.ts:68](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-events/source/io-events/api/event-registrations/schema.ts#L68)
 
 Schema for subscriber-defined filter.

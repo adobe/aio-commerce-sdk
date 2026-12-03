@@ -1,12 +1,10 @@
 # `getAdminUiPermissionClient()`
 
 ```ts
-function getAdminUiPermissionClient(
-  options: AdminUiPermissionClientOptions,
-): AdminUiPermissionClient;
+function getAdminUiPermissionClient(options: AdminUiPermissionClientOptions): AdminUiPermissionClient;
 ```
 
-Defined in: [aio-commerce-lib-admin-ui/source/api/lib/permission-client.ts:101](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-admin-ui/source/api/lib/permission-client.ts#L101)
+Defined in: [aio-commerce-lib-admin-ui/source/api/lib/permission-client.ts:101](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-admin-ui/source/api/lib/permission-client.ts#L101)
 
 Creates a client for checking Admin UI SDK ACL resources.
 

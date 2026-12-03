@@ -32,6 +32,6 @@ const ExternalEventSourceSchema: ObjectSchema<{
 }, undefined>;
 ```
 
-Defined in: [aio-commerce-lib-app/source/config/schema/eventing.ts:269](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-app/source/config/schema/eventing.ts#L269)
+Defined in: [aio-commerce-lib-app/source/config/schema/eventing.ts:265](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-app/source/config/schema/eventing.ts#L265)
 
 Schema for external event source configuration

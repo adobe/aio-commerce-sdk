@@ -1,12 +1,12 @@
 # `validateCommerceAppConfigDomain()`
 
 ```ts
-function validateCommerceAppConfigDomain<T extends
+function validateCommerceAppConfigDomain<T extends 
   | "metadata"
+  | "installation"
   | "adminUi"
   | "businessConfig"
   | "eventing"
-  | "installation"
   | "webhooks"
   | "businessConfig.schema"
   | "eventing.commerce"
@@ -19,6 +19,11 @@ function validateCommerceAppConfigDomain<T extends
         label: string;
      }[];
      creditMemo?: {
+        customAttributeGridColumns?: {
+           columns: ...[];
+           description?: ... | ...;
+           label?: ... | ...;
+        };
         gridColumns?: {
            columns: ...[];
            description: string;
@@ -120,6 +125,7 @@ function validateCommerceAppConfigDomain<T extends
            label: ...;
            value: ...;
         }[];
+        requiredFor?: ...[];
         selectionMode: "single";
         type: "list";
       }
@@ -133,8 +139,27 @@ function validateCommerceAppConfigDomain<T extends
            label: ...;
            value: ...;
         }[];
+        requiredFor?: ...[];
         selectionMode: "multiple";
         type: "list";
+      }
+        | {
+        default: string;
+        description?: string;
+        env?: ...[];
+        label?: string;
+        name: string;
+        requiredFor?: ...[];
+        type: "text";
+      }
+        | {
+        default: boolean;
+        description?: string;
+        env?: ...[];
+        label?: string;
+        name: string;
+        requiredFor?: ...[];
+        type: "boolean";
       }
         | {
         default: SingleDefaultFactory;
@@ -143,6 +168,7 @@ function validateCommerceAppConfigDomain<T extends
         label?: string;
         name: string;
         options: OptionsFactory;
+        requiredFor?: ...[];
         selectionMode: "single";
         type: "dynamicList";
       }
@@ -153,16 +179,9 @@ function validateCommerceAppConfigDomain<T extends
         label?: string;
         name: string;
         options: OptionsFactory;
+        requiredFor?: ...[];
         selectionMode: "multiple";
         type: "dynamicList";
-      }
-        | {
-        default: string;
-        description?: string;
-        env?: ...[];
-        label?: string;
-        name: string;
-        type: "text";
       }
         | {
         default: "";
@@ -170,6 +189,7 @@ function validateCommerceAppConfigDomain<T extends
         env?: ...[];
         label?: string;
         name: string;
+        requiredFor?: ...[];
         type: "password";
       }
         | {
@@ -178,6 +198,7 @@ function validateCommerceAppConfigDomain<T extends
         env?: ...[];
         label?: string;
         name: string;
+        requiredFor?: ...[];
         type: "email";
       }
         | {
@@ -186,6 +207,7 @@ function validateCommerceAppConfigDomain<T extends
         env?: ...[];
         label?: string;
         name: string;
+        requiredFor?: ...[];
         type: "url";
       }
         | {
@@ -194,15 +216,8 @@ function validateCommerceAppConfigDomain<T extends
         env?: ...[];
         label?: string;
         name: string;
+        requiredFor?: ...[];
         type: "tel";
-      }
-        | {
-        default: boolean;
-        description?: string;
-        env?: ...[];
-        label?: string;
-        name: string;
-        type: "boolean";
      })[];
   };
   eventing?: {
@@ -315,7 +330,7 @@ function validateCommerceAppConfigDomain<T extends
 }, T>>;
 ```
 
-Defined in: [aio-commerce-lib-app/source/config/lib/validate.ts:140](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-app/source/config/lib/validate.ts#L140)
+Defined in: [aio-commerce-lib-app/source/config/lib/validate.ts:140](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-app/source/config/lib/validate.ts#L140)
 
 Validates a specific domain configuration within the commerce app config.
 
@@ -328,7 +343,7 @@ schema for that specific domain.
 
 | Type Parameter                                                                                                                                                                                                                                                                  | Description                                                |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| <a id="type-parameter-t"></a> `T` _extends_ \| `"metadata"` \| `"adminUi"` \| `"businessConfig"` \| `"eventing"` \| `"installation"` \| `"webhooks"` \| `"businessConfig.schema"` \| `"eventing.commerce"` \| `"eventing.external"` \| `"installation.customInstallationSteps"` | The type of the domain, constrained to valid domain names. |
+| <a id="type-parameter-t"></a> `T` _extends_ \| `"metadata"` \| `"installation"` \| `"adminUi"` \| `"businessConfig"` \| `"eventing"` \| `"webhooks"` \| `"businessConfig.schema"` \| `"eventing.commerce"` \| `"eventing.external"` \| `"installation.customInstallationSteps"` | The type of the domain, constrained to valid domain names. |
 
 ## Parameters
 
@@ -347,6 +362,11 @@ schema for that specific domain.
 `label`: `string`;
 \}[];
 `creditMemo?`: \{
+`customAttributeGridColumns?`: \{
+`columns`: ...[];
+`description?`: ... \| ...;
+`label?`: ... \| ...;
+\};
 `gridColumns?`: \{
 `columns`: ...[];
 `description`: `string`;
@@ -448,6 +468,7 @@ schema for that specific domain.
 `label`: ...;
 `value`: ...;
 \}[];
+`requiredFor?`: ...[];
 `selectionMode`: `"single"`;
 `type`: `"list"`;
 \}
@@ -461,8 +482,27 @@ schema for that specific domain.
 `label`: ...;
 `value`: ...;
 \}[];
+`requiredFor?`: ...[];
 `selectionMode`: `"multiple"`;
 `type`: `"list"`;
+\}
+\| \{
+`default`: `string`;
+`description?`: `string`;
+`env?`: ...[];
+`label?`: `string`;
+`name`: `string`;
+`requiredFor?`: ...[];
+`type`: `"text"`;
+\}
+\| \{
+`default`: `boolean`;
+`description?`: `string`;
+`env?`: ...[];
+`label?`: `string`;
+`name`: `string`;
+`requiredFor?`: ...[];
+`type`: `"boolean"`;
 \}
 \| \{
 `default`: `SingleDefaultFactory`;
@@ -471,6 +511,7 @@ schema for that specific domain.
 `label?`: `string`;
 `name`: `string`;
 `options`: `OptionsFactory`;
+`requiredFor?`: ...[];
 `selectionMode`: `"single"`;
 `type`: `"dynamicList"`;
 \}
@@ -481,16 +522,9 @@ schema for that specific domain.
 `label?`: `string`;
 `name`: `string`;
 `options`: `OptionsFactory`;
+`requiredFor?`: ...[];
 `selectionMode`: `"multiple"`;
 `type`: `"dynamicList"`;
-\}
-\| \{
-`default`: `string`;
-`description?`: `string`;
-`env?`: ...[];
-`label?`: `string`;
-`name`: `string`;
-`type`: `"text"`;
 \}
 \| \{
 `default`: `""`;
@@ -498,6 +532,7 @@ schema for that specific domain.
 `env?`: ...[];
 `label?`: `string`;
 `name`: `string`;
+`requiredFor?`: ...[];
 `type`: `"password"`;
 \}
 \| \{
@@ -506,6 +541,7 @@ schema for that specific domain.
 `env?`: ...[];
 `label?`: `string`;
 `name`: `string`;
+`requiredFor?`: ...[];
 `type`: `"email"`;
 \}
 \| \{
@@ -514,6 +550,7 @@ schema for that specific domain.
 `env?`: ...[];
 `label?`: `string`;
 `name`: `string`;
+`requiredFor?`: ...[];
 `type`: `"url"`;
 \}
 \| \{
@@ -522,15 +559,8 @@ schema for that specific domain.
 `env?`: ...[];
 `label?`: `string`;
 `name`: `string`;
+`requiredFor?`: ...[];
 `type`: `"tel"`;
-\}
-\| \{
-`default`: `boolean`;
-`description?`: `string`;
-`env?`: ...[];
-`label?`: `string`;
-`name`: `string`;
-`type`: `"boolean"`;
 \})[];
 \};
 `eventing?`: \{
@@ -655,22 +685,22 @@ configuration doesn't match the domain's schema.
 const businessConfig = {
   fields: [
     {
-      name: "category",
-      type: "dropdown",
+      name: 'category',
+      type: 'dropdown',
       // ... field configuration
-    },
-  ],
+    }
+  ]
 };
 
 try {
   const validatedConfig = validateCommerceAppConfigDomain(
     businessConfig,
-    "businessConfig",
+    'businessConfig'
   );
   // Use validatedConfig safely
 } catch (error) {
   if (error instanceof CommerceSdkValidationError) {
-    console.error("Domain validation failed:", error.issues);
+    console.error('Domain validation failed:', error.issues);
   }
 }
 ```

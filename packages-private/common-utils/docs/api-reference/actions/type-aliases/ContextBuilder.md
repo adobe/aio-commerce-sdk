@@ -1,13 +1,10 @@
 # `ContextBuilder\<TExisting *extends* [`BaseContext`](BaseContext.md) = [`BaseContext`](BaseContext.md), TNew *extends* `Record`\<`string`, `unknown`\> = `Record`\<`string`, `unknown`\>\>`
 
 ```ts
-type ContextBuilder<
-  TExisting extends BaseContext = BaseContext,
-  TNew extends Record<string, unknown> = Record<string, unknown>,
-> = (ctx: TExisting) => Promisable<TNew | undefined>;
+type ContextBuilder<TExisting extends BaseContext = BaseContext, TNew extends Record<string, unknown> = Record<string, unknown>> = (ctx: TExisting) => Promisable<TNew | undefined>;
 ```
 
-Defined in: [actions/http/types.ts:55](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages-private/common-utils/source/actions/http/types.ts#L55)
+Defined in: [actions/http/types.ts:55](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages-private/common-utils/source/actions/http/types.ts#L55)
 
 Context builder function type.
 Receives current context and returns additional context properties (sync or async).

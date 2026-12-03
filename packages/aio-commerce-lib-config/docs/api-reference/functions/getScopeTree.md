@@ -3,13 +3,10 @@
 ## Call Signature
 
 ```ts
-function getScopeTree(
-  params?: GetCachedScopeTreeParams,
-  options?: OperationOptions,
-): Promise<GetScopeTreeResult>;
+function getScopeTree(params?: GetCachedScopeTreeParams, options?: OperationOptions): Promise<GetScopeTreeResult>;
 ```
 
-Defined in: [config-manager.ts:212](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-config/source/config-manager.ts#L212)
+Defined in: [config-manager.ts:270](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-config/source/config-manager.ts#L270)
 
 Gets the scope tree from cache or Commerce API.
 
@@ -53,7 +50,7 @@ const commerceConfig: CommerceHttpClientParams = {
 
 const result = await getScopeTree(
   { refreshData: true, commerceConfig },
-  { cacheTimeout: 600 }, // 10 minutes
+  { cacheTimeout: 600 } // 10 minutes
 );
 console.log(result.scopeTree); // Fresh data from Commerce API
 console.log(result.isCachedData); // false
@@ -72,13 +69,10 @@ const result = await getScopeTree(undefined, { cacheTimeout: 600 }); // 10 minut
 ## Call Signature
 
 ```ts
-function getScopeTree(
-  params: GetFreshScopeTreeParams,
-  options?: OperationOptions,
-): Promise<GetScopeTreeResult>;
+function getScopeTree(params: GetFreshScopeTreeParams, options?: OperationOptions): Promise<GetScopeTreeResult>;
 ```
 
-Defined in: [config-manager.ts:218](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-config/source/config-manager.ts#L218)
+Defined in: [config-manager.ts:276](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-config/source/config-manager.ts#L276)
 
 Gets the scope tree from cache or Commerce API.
 
@@ -122,7 +116,7 @@ const commerceConfig: CommerceHttpClientParams = {
 
 const result = await getScopeTree(
   { refreshData: true, commerceConfig },
-  { cacheTimeout: 600 }, // 10 minutes
+  { cacheTimeout: 600 } // 10 minutes
 );
 console.log(result.scopeTree); // Fresh data from Commerce API
 console.log(result.isCachedData); // false

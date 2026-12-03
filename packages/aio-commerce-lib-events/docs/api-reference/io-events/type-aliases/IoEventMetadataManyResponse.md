@@ -6,7 +6,7 @@ type IoEventMetadataManyResponse = {
 };
 ```
 
-Defined in: [io-events/api/event-metadata/types.ts:47](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-events/source/io-events/api/event-metadata/types.ts#L47)
+Defined in: [io-events/api/event-metadata/types.ts:47](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-events/source/io-events/api/event-metadata/types.ts#L47)
 
 Defines the fields of many event metadata entities returned by the Adobe I/O Events API.
 
@@ -18,4 +18,4 @@ Defines the fields of many event metadata entities returned by the Adobe I/O Eve
 _embedded: IoEventMetadataHalModel[];
 ```
 
-Defined in: [io-events/api/event-metadata/types.ts:48](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-events/source/io-events/api/event-metadata/types.ts#L48)
+Defined in: [io-events/api/event-metadata/types.ts:48](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-events/source/io-events/api/event-metadata/types.ts#L48)

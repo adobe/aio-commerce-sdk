@@ -1,12 +1,10 @@
 # `isErrorResponse()`
 
 ```ts
-function isErrorResponse(
-  response: unknown,
-): response is ErrorResponse<BodyRecordWithMessage, HeadersRecord>;
+function isErrorResponse(response: unknown): response is ErrorResponse<BodyRecordWithMessage, HeadersRecord>;
 ```
 
-Defined in: [responses/helpers.ts:132](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-core/source/responses/helpers.ts#L132)
+Defined in: [responses/helpers.ts:132](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-core/source/responses/helpers.ts#L132)
 
 Determines whether a value is a standardized SDK error response.
 

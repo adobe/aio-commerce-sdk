@@ -1,28 +1,28 @@
 # `resolveAuthParams()`
 
 ```ts
-function resolveAuthParams(params: Record<string, unknown>):
+function resolveAuthParams(params: Record<string, unknown>): 
   | {
-      clientId: string;
-      clientSecrets: string[];
-      context?: string;
-      environment?: "prod" | "stage";
-      imsOrgId: string;
-      scopes: string[];
-      strategy: "ims";
-      technicalAccountEmail?: string;
-      technicalAccountId?: string;
-    }
+  clientId: string;
+  clientSecrets: string[];
+  context?: string;
+  environment?: "prod" | "stage";
+  imsOrgId: string;
+  scopes: string[];
+  strategy: "ims";
+  technicalAccountEmail?: string;
+  technicalAccountId?: string;
+}
   | {
-      accessToken: string;
-      accessTokenSecret: string;
-      consumerKey: string;
-      consumerSecret: string;
-      strategy: "integration";
-    };
+  accessToken: string;
+  accessTokenSecret: string;
+  consumerKey: string;
+  consumerSecret: string;
+  strategy: "integration";
+};
 ```
 
-Defined in: [utils.ts:55](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-auth/source/lib/utils.ts#L55)
+Defined in: [utils.ts:55](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-auth/source/lib/utils.ts#L55)
 
 Automatically detects and resolves authentication parameters from App Builder action inputs.
 Attempts to resolve IMS authentication first, then falls back to Integration authentication.

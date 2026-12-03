@@ -1,12 +1,10 @@
 # `hasMetadata()`
 
 ```ts
-function hasMetadata<T extends AnyCommerceAppConfig>(
-  config: T,
-): config is T & { metadata: NonNullable<T["metadata"]> };
+function hasMetadata<T extends AnyCommerceAppConfig>(config: T): config is T & { metadata: NonNullable<T["metadata"]> };
 ```
 
-Defined in: [aio-commerce-lib-app/source/config/schema/metadata.ts:86](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-app/source/config/schema/metadata.ts#L86)
+Defined in: [aio-commerce-lib-app/source/config/schema/metadata.ts:87](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-app/source/config/schema/metadata.ts#L87)
 
 Check if config has metadata.
 

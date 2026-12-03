@@ -1,13 +1,10 @@
 # `appendCommand()`
 
 ```ts
-function appendCommand(
-  existingCommand: string | undefined,
-  command: string,
-): string;
+function appendCommand(existingCommand: string | undefined, command: string): string;
 ```
 
-Defined in: [project.ts:305](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages-private/scripting-utils/source/project.ts#L305)
+Defined in: [project.ts:301](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages-private/scripting-utils/source/project.ts#L301)
 
 Append a command to an existing `&&` command chain without duplicating it.
 

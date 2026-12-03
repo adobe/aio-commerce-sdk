@@ -20,15 +20,59 @@ const CommerceAppConfigSchemas: {
         id: string;
         label: string;
      }[], "Custom ACL resource ids must stay unique after Commerce derivation: a top-level resource id must not equal a group's \"<group>_<child>\" combination.">]>, undefined>;
-     creditMemo: OptionalSchema<ObjectSchema<{
-        gridColumns: OptionalSchema<ObjectSchema<{
-           columns: SchemaWithPipe<readonly [..., ..., ...]>;
-           description: SchemaWithPipe<readonly [..., ...]>;
-           label: SchemaWithPipe<readonly [..., ...]>;
-           runtimeAction: SchemaWithPipe<readonly [..., ...]>;
+     creditMemo: OptionalSchema<SchemaWithPipe<readonly [ObjectSchema<{
+        customAttributeGridColumns: OptionalSchema<StrictObjectSchema<{
+           columns: ...;
+           description: ...;
+           label: ...;
         }, undefined>, undefined>;
-        viewButtons: OptionalSchema<SchemaWithPipe<readonly [ArraySchema<VariantSchema<..., ..., ...>, undefined>, CheckAction<...[], "Credit memo view button ids must be unique after Commerce id sanitization.">]>, undefined>;
-     }, undefined>, undefined>;
+        gridColumns: OptionalSchema<ObjectSchema<{
+           columns: ...;
+           description: ...;
+           label: ...;
+           runtimeAction: ...;
+        }, undefined>, undefined>;
+        viewButtons: OptionalSchema<SchemaWithPipe<readonly [..., ...]>, undefined>;
+      }, undefined>, BaseValidation<{
+        customAttributeGridColumns?: {
+           columns: ...[];
+           description?: ... | ...;
+           label?: ... | ...;
+        };
+        gridColumns?: {
+           columns: ...[];
+           description: string;
+           label: string;
+           runtimeAction: string;
+        };
+        viewButtons?: (... | ...)[];
+      }, {
+        customAttributeGridColumns?: {
+           columns: ...[];
+           description?: ... | ...;
+           label?: ... | ...;
+        };
+        gridColumns?: {
+           columns: ...[];
+           description: string;
+           label: string;
+           runtimeAction: string;
+        };
+        viewButtons?: (... | ...)[];
+      }, CheckIssue<{
+        customAttributeGridColumns?: {
+           columns: ...;
+           description?: ...;
+           label?: ...;
+        };
+        gridColumns?: {
+           columns: ...;
+           description: ...;
+           label: ...;
+           runtimeAction: ...;
+        };
+        viewButtons?: ...[];
+     }>>]>, undefined>;
      customer: OptionalSchema<ObjectSchema<{
         gridColumns: OptionalSchema<ObjectSchema<{
            columns: SchemaWithPipe<readonly [..., ..., ...]>;
@@ -115,6 +159,7 @@ const CommerceAppConfigSchemas: {
         env: ...;
         label: ...;
         name: ...;
+        requiredFor: ...;
         type: ...;
       }, undefined>], undefined>, "Expected an array of configuration fields">, MinLengthAction<(
         | {
@@ -124,6 +169,7 @@ const CommerceAppConfigSchemas: {
         label?: ... | ...;
         name: string;
         options: ...[];
+        requiredFor?: ... | ...;
         selectionMode: "single";
         type: "list";
       }
@@ -134,8 +180,27 @@ const CommerceAppConfigSchemas: {
         label?: ... | ...;
         name: string;
         options: ...[];
+        requiredFor?: ... | ...;
         selectionMode: "multiple";
         type: "list";
+      }
+        | {
+        default: string;
+        description?: ... | ...;
+        env?: ... | ...;
+        label?: ... | ...;
+        name: string;
+        requiredFor?: ... | ...;
+        type: "text";
+      }
+        | {
+        default: boolean;
+        description?: ... | ...;
+        env?: ... | ...;
+        label?: ... | ...;
+        name: string;
+        requiredFor?: ... | ...;
+        type: "boolean";
       }
         | {
         default: SingleDefaultFactory;
@@ -144,6 +209,7 @@ const CommerceAppConfigSchemas: {
         label?: ... | ...;
         name: string;
         options: OptionsFactory;
+        requiredFor?: ... | ...;
         selectionMode: "single";
         type: "dynamicList";
       }
@@ -154,16 +220,9 @@ const CommerceAppConfigSchemas: {
         label?: ... | ...;
         name: string;
         options: OptionsFactory;
+        requiredFor?: ... | ...;
         selectionMode: "multiple";
         type: "dynamicList";
-      }
-        | {
-        default: string;
-        description?: ... | ...;
-        env?: ... | ...;
-        label?: ... | ...;
-        name: string;
-        type: "text";
       }
         | {
         default: "";
@@ -171,6 +230,7 @@ const CommerceAppConfigSchemas: {
         env?: ... | ...;
         label?: ... | ...;
         name: string;
+        requiredFor?: ... | ...;
         type: "password";
       }
         | {
@@ -179,6 +239,7 @@ const CommerceAppConfigSchemas: {
         env?: ... | ...;
         label?: ... | ...;
         name: string;
+        requiredFor?: ... | ...;
         type: "email";
       }
         | {
@@ -187,6 +248,7 @@ const CommerceAppConfigSchemas: {
         env?: ... | ...;
         label?: ... | ...;
         name: string;
+        requiredFor?: ... | ...;
         type: "url";
       }
         | {
@@ -195,15 +257,8 @@ const CommerceAppConfigSchemas: {
         env?: ... | ...;
         label?: ... | ...;
         name: string;
+        requiredFor?: ... | ...;
         type: "tel";
-      }
-        | {
-        default: boolean;
-        description?: ... | ...;
-        env?: ... | ...;
-        label?: ... | ...;
-        name: string;
-        type: "boolean";
      })[], 1, "At least one configuration parameter is required">]>, readonly []>;
   }, undefined>;
   "businessConfig.schema": SchemaWithPipe<readonly [ArraySchema<VariantSchema<"type", [VariantSchema<"selectionMode", [ObjectSchema<{
@@ -213,6 +268,7 @@ const CommerceAppConfigSchemas: {
      label: OptionalSchema<..., ...>;
      name: SchemaWithPipe<...>;
      options: ArraySchema<..., ...>;
+     requiredFor: OptionalSchema<..., ...>;
      selectionMode: LiteralSchema<..., ...>;
      type: LiteralSchema<..., ...>;
    }, undefined>, ObjectSchema<{
@@ -222,6 +278,7 @@ const CommerceAppConfigSchemas: {
      label: OptionalSchema<..., ...>;
      name: SchemaWithPipe<...>;
      options: ArraySchema<..., ...>;
+     requiredFor: OptionalSchema<..., ...>;
      selectionMode: LiteralSchema<..., ...>;
      type: LiteralSchema<..., ...>;
    }, undefined>], undefined>, VariantSchema<"selectionMode", [ObjectSchema<{
@@ -231,6 +288,7 @@ const CommerceAppConfigSchemas: {
      label: OptionalSchema<..., ...>;
      name: SchemaWithPipe<...>;
      options: CustomSchema<..., ...>;
+     requiredFor: OptionalSchema<..., ...>;
      selectionMode: LiteralSchema<..., ...>;
      type: LiteralSchema<..., ...>;
    }, undefined>, ObjectSchema<{
@@ -240,6 +298,7 @@ const CommerceAppConfigSchemas: {
      label: OptionalSchema<..., ...>;
      name: SchemaWithPipe<...>;
      options: CustomSchema<..., ...>;
+     requiredFor: OptionalSchema<..., ...>;
      selectionMode: LiteralSchema<..., ...>;
      type: LiteralSchema<..., ...>;
    }, undefined>], undefined>, ObjectSchema<{
@@ -248,6 +307,7 @@ const CommerceAppConfigSchemas: {
      env: OptionalSchema<SchemaWithPipe<readonly [..., ...]>, undefined>;
      label: OptionalSchema<StringSchema<"Expected a string for the field label">, undefined>;
      name: SchemaWithPipe<readonly [StringSchema<...>, NonEmptyAction<..., ...>]>;
+     requiredFor: OptionalSchema<ArraySchema<PicklistSchema<..., ...>, undefined>, undefined>;
      type: LiteralSchema<"text", "Expected the type to be 'text'">;
    }, undefined>], undefined>, "Expected an array of configuration fields">, MinLengthAction<(
      | {
@@ -260,6 +320,7 @@ const CommerceAppConfigSchemas: {
         label: string;
         value: string;
      }[];
+     requiredFor?: ("upgrade" | "save" | "installation")[];
      selectionMode: "single";
      type: "list";
    }
@@ -273,8 +334,27 @@ const CommerceAppConfigSchemas: {
         label: string;
         value: string;
      }[];
+     requiredFor?: ("upgrade" | "save" | "installation")[];
      selectionMode: "multiple";
      type: "list";
+   }
+     | {
+     default: string;
+     description?: string;
+     env?: ("paas" | "saas")[];
+     label?: string;
+     name: string;
+     requiredFor?: ("upgrade" | "save" | "installation")[];
+     type: "text";
+   }
+     | {
+     default: boolean;
+     description?: string;
+     env?: ("paas" | "saas")[];
+     label?: string;
+     name: string;
+     requiredFor?: ("upgrade" | "save" | "installation")[];
+     type: "boolean";
    }
      | {
      default: SingleDefaultFactory;
@@ -283,6 +363,7 @@ const CommerceAppConfigSchemas: {
      label?: string;
      name: string;
      options: OptionsFactory;
+     requiredFor?: ("upgrade" | "save" | "installation")[];
      selectionMode: "single";
      type: "dynamicList";
    }
@@ -293,16 +374,9 @@ const CommerceAppConfigSchemas: {
      label?: string;
      name: string;
      options: OptionsFactory;
+     requiredFor?: ("upgrade" | "save" | "installation")[];
      selectionMode: "multiple";
      type: "dynamicList";
-   }
-     | {
-     default: string;
-     description?: string;
-     env?: ("paas" | "saas")[];
-     label?: string;
-     name: string;
-     type: "text";
    }
      | {
      default: "";
@@ -310,6 +384,7 @@ const CommerceAppConfigSchemas: {
      env?: ("paas" | "saas")[];
      label?: string;
      name: string;
+     requiredFor?: ("upgrade" | "save" | "installation")[];
      type: "password";
    }
      | {
@@ -318,6 +393,7 @@ const CommerceAppConfigSchemas: {
      env?: ("paas" | "saas")[];
      label?: string;
      name: string;
+     requiredFor?: ("upgrade" | "save" | "installation")[];
      type: "email";
    }
      | {
@@ -326,6 +402,7 @@ const CommerceAppConfigSchemas: {
      env?: ("paas" | "saas")[];
      label?: string;
      name: string;
+     requiredFor?: ("upgrade" | "save" | "installation")[];
      type: "url";
    }
      | {
@@ -334,15 +411,8 @@ const CommerceAppConfigSchemas: {
      env?: ("paas" | "saas")[];
      label?: string;
      name: string;
+     requiredFor?: ("upgrade" | "save" | "installation")[];
      type: "tel";
-   }
-     | {
-     default: boolean;
-     description?: string;
-     env?: ("paas" | "saas")[];
-     label?: string;
-     name: string;
-     type: "boolean";
   })[], 1, "At least one configuration parameter is required">]>;
   eventing: ObjectSchema<{
      commerce: OptionalSchema<SchemaWithPipe<readonly [ArraySchema<ObjectSchema<{
@@ -637,7 +707,7 @@ const CommerceAppConfigSchemas: {
 };
 ```
 
-Defined in: [aio-commerce-lib-app/source/config/schema/domains.ts:37](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-app/source/config/schema/domains.ts#L37)
+Defined in: [aio-commerce-lib-app/source/config/schema/domains.ts:37](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-app/source/config/schema/domains.ts#L37)
 
 The individual validatable domains of the app config.
 
@@ -664,15 +734,59 @@ readonly adminUi: ObjectSchema<{
      id: string;
      label: string;
   }[], "Custom ACL resource ids must stay unique after Commerce derivation: a top-level resource id must not equal a group's \"<group>_<child>\" combination.">]>, undefined>;
-  creditMemo: OptionalSchema<ObjectSchema<{
-     gridColumns: OptionalSchema<ObjectSchema<{
-        columns: SchemaWithPipe<readonly [..., ..., ...]>;
-        description: SchemaWithPipe<readonly [..., ...]>;
-        label: SchemaWithPipe<readonly [..., ...]>;
-        runtimeAction: SchemaWithPipe<readonly [..., ...]>;
+  creditMemo: OptionalSchema<SchemaWithPipe<readonly [ObjectSchema<{
+     customAttributeGridColumns: OptionalSchema<StrictObjectSchema<{
+        columns: ...;
+        description: ...;
+        label: ...;
      }, undefined>, undefined>;
-     viewButtons: OptionalSchema<SchemaWithPipe<readonly [ArraySchema<VariantSchema<..., ..., ...>, undefined>, CheckAction<...[], "Credit memo view button ids must be unique after Commerce id sanitization.">]>, undefined>;
-  }, undefined>, undefined>;
+     gridColumns: OptionalSchema<ObjectSchema<{
+        columns: ...;
+        description: ...;
+        label: ...;
+        runtimeAction: ...;
+     }, undefined>, undefined>;
+     viewButtons: OptionalSchema<SchemaWithPipe<readonly [..., ...]>, undefined>;
+   }, undefined>, BaseValidation<{
+     customAttributeGridColumns?: {
+        columns: ...[];
+        description?: ... | ...;
+        label?: ... | ...;
+     };
+     gridColumns?: {
+        columns: ...[];
+        description: string;
+        label: string;
+        runtimeAction: string;
+     };
+     viewButtons?: (... | ...)[];
+   }, {
+     customAttributeGridColumns?: {
+        columns: ...[];
+        description?: ... | ...;
+        label?: ... | ...;
+     };
+     gridColumns?: {
+        columns: ...[];
+        description: string;
+        label: string;
+        runtimeAction: string;
+     };
+     viewButtons?: (... | ...)[];
+   }, CheckIssue<{
+     customAttributeGridColumns?: {
+        columns: ...;
+        description?: ...;
+        label?: ...;
+     };
+     gridColumns?: {
+        columns: ...;
+        description: ...;
+        label: ...;
+        runtimeAction: ...;
+     };
+     viewButtons?: ...[];
+  }>>]>, undefined>;
   customer: OptionalSchema<ObjectSchema<{
      gridColumns: OptionalSchema<ObjectSchema<{
         columns: SchemaWithPipe<readonly [..., ..., ...]>;
@@ -764,6 +878,7 @@ readonly businessConfig: ObjectSchema<{
      env: ...;
      label: ...;
      name: ...;
+     requiredFor: ...;
      type: ...;
    }, undefined>], undefined>, "Expected an array of configuration fields">, MinLengthAction<(
      | {
@@ -773,6 +888,7 @@ readonly businessConfig: ObjectSchema<{
      label?: ... | ...;
      name: string;
      options: ...[];
+     requiredFor?: ... | ...;
      selectionMode: "single";
      type: "list";
    }
@@ -783,8 +899,27 @@ readonly businessConfig: ObjectSchema<{
      label?: ... | ...;
      name: string;
      options: ...[];
+     requiredFor?: ... | ...;
      selectionMode: "multiple";
      type: "list";
+   }
+     | {
+     default: string;
+     description?: ... | ...;
+     env?: ... | ...;
+     label?: ... | ...;
+     name: string;
+     requiredFor?: ... | ...;
+     type: "text";
+   }
+     | {
+     default: boolean;
+     description?: ... | ...;
+     env?: ... | ...;
+     label?: ... | ...;
+     name: string;
+     requiredFor?: ... | ...;
+     type: "boolean";
    }
      | {
      default: SingleDefaultFactory;
@@ -793,6 +928,7 @@ readonly businessConfig: ObjectSchema<{
      label?: ... | ...;
      name: string;
      options: OptionsFactory;
+     requiredFor?: ... | ...;
      selectionMode: "single";
      type: "dynamicList";
    }
@@ -803,16 +939,9 @@ readonly businessConfig: ObjectSchema<{
      label?: ... | ...;
      name: string;
      options: OptionsFactory;
+     requiredFor?: ... | ...;
      selectionMode: "multiple";
      type: "dynamicList";
-   }
-     | {
-     default: string;
-     description?: ... | ...;
-     env?: ... | ...;
-     label?: ... | ...;
-     name: string;
-     type: "text";
    }
      | {
      default: "";
@@ -820,6 +949,7 @@ readonly businessConfig: ObjectSchema<{
      env?: ... | ...;
      label?: ... | ...;
      name: string;
+     requiredFor?: ... | ...;
      type: "password";
    }
      | {
@@ -828,6 +958,7 @@ readonly businessConfig: ObjectSchema<{
      env?: ... | ...;
      label?: ... | ...;
      name: string;
+     requiredFor?: ... | ...;
      type: "email";
    }
      | {
@@ -836,6 +967,7 @@ readonly businessConfig: ObjectSchema<{
      env?: ... | ...;
      label?: ... | ...;
      name: string;
+     requiredFor?: ... | ...;
      type: "url";
    }
      | {
@@ -844,15 +976,8 @@ readonly businessConfig: ObjectSchema<{
      env?: ... | ...;
      label?: ... | ...;
      name: string;
+     requiredFor?: ... | ...;
      type: "tel";
-   }
-     | {
-     default: boolean;
-     description?: ... | ...;
-     env?: ... | ...;
-     label?: ... | ...;
-     name: string;
-     type: "boolean";
   })[], 1, "At least one configuration parameter is required">]>, readonly []>;
 }, undefined> = SchemaBusinessConfig;
 ```
@@ -867,6 +992,7 @@ readonly "businessConfig.schema": SchemaWithPipe<readonly [ArraySchema<VariantSc
   label: OptionalSchema<..., ...>;
   name: SchemaWithPipe<...>;
   options: ArraySchema<..., ...>;
+  requiredFor: OptionalSchema<..., ...>;
   selectionMode: LiteralSchema<..., ...>;
   type: LiteralSchema<..., ...>;
 }, undefined>, ObjectSchema<{
@@ -876,6 +1002,7 @@ readonly "businessConfig.schema": SchemaWithPipe<readonly [ArraySchema<VariantSc
   label: OptionalSchema<..., ...>;
   name: SchemaWithPipe<...>;
   options: ArraySchema<..., ...>;
+  requiredFor: OptionalSchema<..., ...>;
   selectionMode: LiteralSchema<..., ...>;
   type: LiteralSchema<..., ...>;
 }, undefined>], undefined>, VariantSchema<"selectionMode", [ObjectSchema<{
@@ -885,6 +1012,7 @@ readonly "businessConfig.schema": SchemaWithPipe<readonly [ArraySchema<VariantSc
   label: OptionalSchema<..., ...>;
   name: SchemaWithPipe<...>;
   options: CustomSchema<..., ...>;
+  requiredFor: OptionalSchema<..., ...>;
   selectionMode: LiteralSchema<..., ...>;
   type: LiteralSchema<..., ...>;
 }, undefined>, ObjectSchema<{
@@ -894,6 +1022,7 @@ readonly "businessConfig.schema": SchemaWithPipe<readonly [ArraySchema<VariantSc
   label: OptionalSchema<..., ...>;
   name: SchemaWithPipe<...>;
   options: CustomSchema<..., ...>;
+  requiredFor: OptionalSchema<..., ...>;
   selectionMode: LiteralSchema<..., ...>;
   type: LiteralSchema<..., ...>;
 }, undefined>], undefined>, ObjectSchema<{
@@ -902,6 +1031,7 @@ readonly "businessConfig.schema": SchemaWithPipe<readonly [ArraySchema<VariantSc
   env: OptionalSchema<SchemaWithPipe<readonly [..., ...]>, undefined>;
   label: OptionalSchema<StringSchema<"Expected a string for the field label">, undefined>;
   name: SchemaWithPipe<readonly [StringSchema<...>, NonEmptyAction<..., ...>]>;
+  requiredFor: OptionalSchema<ArraySchema<PicklistSchema<..., ...>, undefined>, undefined>;
   type: LiteralSchema<"text", "Expected the type to be 'text'">;
 }, undefined>], undefined>, "Expected an array of configuration fields">, MinLengthAction<(
   | {
@@ -914,6 +1044,7 @@ readonly "businessConfig.schema": SchemaWithPipe<readonly [ArraySchema<VariantSc
      label: string;
      value: string;
   }[];
+  requiredFor?: ("upgrade" | "save" | "installation")[];
   selectionMode: "single";
   type: "list";
 }
@@ -927,8 +1058,27 @@ readonly "businessConfig.schema": SchemaWithPipe<readonly [ArraySchema<VariantSc
      label: string;
      value: string;
   }[];
+  requiredFor?: ("upgrade" | "save" | "installation")[];
   selectionMode: "multiple";
   type: "list";
+}
+  | {
+  default: string;
+  description?: string;
+  env?: ("paas" | "saas")[];
+  label?: string;
+  name: string;
+  requiredFor?: ("upgrade" | "save" | "installation")[];
+  type: "text";
+}
+  | {
+  default: boolean;
+  description?: string;
+  env?: ("paas" | "saas")[];
+  label?: string;
+  name: string;
+  requiredFor?: ("upgrade" | "save" | "installation")[];
+  type: "boolean";
 }
   | {
   default: SingleDefaultFactory;
@@ -937,6 +1087,7 @@ readonly "businessConfig.schema": SchemaWithPipe<readonly [ArraySchema<VariantSc
   label?: string;
   name: string;
   options: OptionsFactory;
+  requiredFor?: ("upgrade" | "save" | "installation")[];
   selectionMode: "single";
   type: "dynamicList";
 }
@@ -947,16 +1098,9 @@ readonly "businessConfig.schema": SchemaWithPipe<readonly [ArraySchema<VariantSc
   label?: string;
   name: string;
   options: OptionsFactory;
+  requiredFor?: ("upgrade" | "save" | "installation")[];
   selectionMode: "multiple";
   type: "dynamicList";
-}
-  | {
-  default: string;
-  description?: string;
-  env?: ("paas" | "saas")[];
-  label?: string;
-  name: string;
-  type: "text";
 }
   | {
   default: "";
@@ -964,6 +1108,7 @@ readonly "businessConfig.schema": SchemaWithPipe<readonly [ArraySchema<VariantSc
   env?: ("paas" | "saas")[];
   label?: string;
   name: string;
+  requiredFor?: ("upgrade" | "save" | "installation")[];
   type: "password";
 }
   | {
@@ -972,6 +1117,7 @@ readonly "businessConfig.schema": SchemaWithPipe<readonly [ArraySchema<VariantSc
   env?: ("paas" | "saas")[];
   label?: string;
   name: string;
+  requiredFor?: ("upgrade" | "save" | "installation")[];
   type: "email";
 }
   | {
@@ -980,6 +1126,7 @@ readonly "businessConfig.schema": SchemaWithPipe<readonly [ArraySchema<VariantSc
   env?: ("paas" | "saas")[];
   label?: string;
   name: string;
+  requiredFor?: ("upgrade" | "save" | "installation")[];
   type: "url";
 }
   | {
@@ -988,15 +1135,8 @@ readonly "businessConfig.schema": SchemaWithPipe<readonly [ArraySchema<VariantSc
   env?: ("paas" | "saas")[];
   label?: string;
   name: string;
+  requiredFor?: ("upgrade" | "save" | "installation")[];
   type: "tel";
-}
-  | {
-  default: boolean;
-  description?: string;
-  env?: ("paas" | "saas")[];
-  label?: string;
-  name: string;
-  type: "boolean";
 })[], 1, "At least one configuration parameter is required">]>;
 ```
 

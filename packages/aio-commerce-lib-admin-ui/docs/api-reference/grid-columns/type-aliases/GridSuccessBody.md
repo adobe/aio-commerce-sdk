@@ -3,12 +3,12 @@
 ```ts
 type GridSuccessBody = {
   data: Record<string, GridRow> & {
-    "*"?: GridRow;
+     "*"?: GridRow;
   };
 };
 ```
 
-Defined in: [aio-commerce-lib-admin-ui/source/grid-columns/responses/types.ts:23](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-admin-ui/source/grid-columns/responses/types.ts#L23)
+Defined in: [aio-commerce-lib-admin-ui/source/grid-columns/responses/types.ts:23](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-admin-ui/source/grid-columns/responses/types.ts#L23)
 
 Success body returned to Commerce.
 
@@ -26,7 +26,7 @@ data: Record<string, GridRow> & {
 };
 ```
 
-Defined in: [aio-commerce-lib-admin-ui/source/grid-columns/responses/types.ts:24](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-admin-ui/source/grid-columns/responses/types.ts#L24)
+Defined in: [aio-commerce-lib-admin-ui/source/grid-columns/responses/types.ts:24](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-admin-ui/source/grid-columns/responses/types.ts#L24)
 
 #### Type Declaration
 

@@ -1,14 +1,14 @@
 # `SelectorBy`
 
 ```ts
-type SelectorBy =
+type SelectorBy = 
   | SelectorByScopeId
   | SelectorByCodeAndLevel
   | SelectorByCode
   | SelectorByCommerceScopeId;
 ```
 
-Defined in: [config-utils.ts:675](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-config/source/config-utils.ts#L675)
+Defined in: [config-utils.ts:679](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-config/source/config-utils.ts#L679)
 
 Discriminated union type for selecting a scope by different methods.
 

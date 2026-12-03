@@ -1,13 +1,10 @@
 # `creditMemoViewButtonErrorResponse()`
 
 ```ts
-function creditMemoViewButtonErrorResponse(
-  statusCode: number,
-  errorMessage: string,
-): ErrorResponse<CreditMemoViewButtonErrorBody>;
+function creditMemoViewButtonErrorResponse(statusCode: number, errorMessage: string): ErrorResponse<CreditMemoViewButtonErrorBody>;
 ```
 
-Defined in: [aio-commerce-lib-admin-ui/source/credit-memo-view-buttons/presets.ts:61](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-admin-ui/source/credit-memo-view-buttons/presets.ts#L61)
+Defined in: [aio-commerce-lib-admin-ui/source/credit-memo-view-buttons/presets.ts:61](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-admin-ui/source/credit-memo-view-buttons/presets.ts#L61)
 
 Builds an error response for a credit memo view-button worker.
 
@@ -25,8 +22,5 @@ Builds an error response for a credit memo view-button worker.
 ## Example
 
 ```ts
-return creditMemoViewButtonErrorResponse(
-  500,
-  "Could not refund the credit memo",
-);
+return creditMemoViewButtonErrorResponse(500, "Could not refund the credit memo");
 ```

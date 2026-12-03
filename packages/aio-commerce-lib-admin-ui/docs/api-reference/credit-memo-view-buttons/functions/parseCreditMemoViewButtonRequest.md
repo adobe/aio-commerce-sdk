@@ -8,7 +8,7 @@ function parseCreditMemoViewButtonRequest(input: unknown): {
 };
 ```
 
-Defined in: [aio-commerce-lib-admin-ui/source/credit-memo-view-buttons/presets.ts:37](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-admin-ui/source/credit-memo-view-buttons/presets.ts#L37)
+Defined in: [aio-commerce-lib-admin-ui/source/credit-memo-view-buttons/presets.ts:37](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-admin-ui/source/credit-memo-view-buttons/presets.ts#L37)
 
 Parses a credit memo view-button worker request.
 Throws `CommerceSdkValidationError` when the input is malformed.
@@ -50,6 +50,5 @@ requestId: string;
 ## Example
 
 ```ts
-const { requestId, id, creditMemoId } =
-  parseCreditMemoViewButtonRequest(params);
+const { requestId, id, creditMemoId } = parseCreditMemoViewButtonRequest(params);
 ```

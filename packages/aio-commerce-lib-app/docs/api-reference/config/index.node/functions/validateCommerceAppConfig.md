@@ -12,6 +12,18 @@ function validateCommerceAppConfig(config: unknown): {
         label: string;
      }[];
      creditMemo?: {
+        customAttributeGridColumns?: {
+           columns: {
+              aclProtected?: ... | ... | ...;
+              align: ... | ... | ...;
+              attribute_code: string;
+              filter?: ... | ... | ...;
+              id: string;
+              label: string;
+           }[];
+           description?: string;
+           label?: string;
+        };
         gridColumns?: {
            columns: {
               aclProtected?: ... | ... | ...;
@@ -340,6 +352,7 @@ function validateCommerceAppConfig(config: unknown): {
            label: string;
            value: string;
         }[];
+        requiredFor?: ("upgrade" | "save" | "installation")[];
         selectionMode: "single";
         type: "list";
       }
@@ -353,8 +366,27 @@ function validateCommerceAppConfig(config: unknown): {
            label: string;
            value: string;
         }[];
+        requiredFor?: ("upgrade" | "save" | "installation")[];
         selectionMode: "multiple";
         type: "list";
+      }
+        | {
+        default: string;
+        description?: string;
+        env?: ("paas" | "saas")[];
+        label?: string;
+        name: string;
+        requiredFor?: ("upgrade" | "save" | "installation")[];
+        type: "text";
+      }
+        | {
+        default: boolean;
+        description?: string;
+        env?: ("paas" | "saas")[];
+        label?: string;
+        name: string;
+        requiredFor?: ("upgrade" | "save" | "installation")[];
+        type: "boolean";
       }
         | {
         default: SingleDefaultFactory;
@@ -363,6 +395,7 @@ function validateCommerceAppConfig(config: unknown): {
         label?: string;
         name: string;
         options: OptionsFactory;
+        requiredFor?: ("upgrade" | "save" | "installation")[];
         selectionMode: "single";
         type: "dynamicList";
       }
@@ -373,16 +406,9 @@ function validateCommerceAppConfig(config: unknown): {
         label?: string;
         name: string;
         options: OptionsFactory;
+        requiredFor?: ("upgrade" | "save" | "installation")[];
         selectionMode: "multiple";
         type: "dynamicList";
-      }
-        | {
-        default: string;
-        description?: string;
-        env?: ("paas" | "saas")[];
-        label?: string;
-        name: string;
-        type: "text";
       }
         | {
         default: "";
@@ -390,6 +416,7 @@ function validateCommerceAppConfig(config: unknown): {
         env?: ("paas" | "saas")[];
         label?: string;
         name: string;
+        requiredFor?: ("upgrade" | "save" | "installation")[];
         type: "password";
       }
         | {
@@ -398,6 +425,7 @@ function validateCommerceAppConfig(config: unknown): {
         env?: ("paas" | "saas")[];
         label?: string;
         name: string;
+        requiredFor?: ("upgrade" | "save" | "installation")[];
         type: "email";
       }
         | {
@@ -406,6 +434,7 @@ function validateCommerceAppConfig(config: unknown): {
         env?: ("paas" | "saas")[];
         label?: string;
         name: string;
+        requiredFor?: ("upgrade" | "save" | "installation")[];
         type: "url";
       }
         | {
@@ -414,15 +443,8 @@ function validateCommerceAppConfig(config: unknown): {
         env?: ("paas" | "saas")[];
         label?: string;
         name: string;
+        requiredFor?: ("upgrade" | "save" | "installation")[];
         type: "tel";
-      }
-        | {
-        default: boolean;
-        description?: string;
-        env?: ("paas" | "saas")[];
-        label?: string;
-        name: string;
-        type: "boolean";
      })[];
   };
   eventing?: {
@@ -558,7 +580,7 @@ function validateCommerceAppConfig(config: unknown): {
 };
 ```
 
-Defined in: [aio-commerce-lib-app/source/config/lib/validate.ts:57](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-app/source/config/lib/validate.ts#L57)
+Defined in: [aio-commerce-lib-app/source/config/lib/validate.ts:57](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-app/source/config/lib/validate.ts#L57)
 
 Validates a complete commerce app configuration object against the schema.
 
@@ -581,6 +603,18 @@ Validates a complete commerce app configuration object against the schema.
 `label`: `string`;
 \}[];
 `creditMemo?`: \{
+`customAttributeGridColumns?`: \{
+`columns`: \{
+`aclProtected?`: ... \| ... \| ...;
+`align`: ... \| ... \| ...;
+`attribute_code`: `string`;
+`filter?`: ... \| ... \| ...;
+`id`: `string`;
+`label`: `string`;
+\}[];
+`description?`: `string`;
+`label?`: `string`;
+\};
 `gridColumns?`: \{
 `columns`: \{
 `aclProtected?`: ... \| ... \| ...;
@@ -909,6 +943,7 @@ Validates a complete commerce app configuration object against the schema.
 `label`: `string`;
 `value`: `string`;
 \}[];
+`requiredFor?`: (`"upgrade"` \| `"save"` \| `"installation"`)[];
 `selectionMode`: `"single"`;
 `type`: `"list"`;
 \}
@@ -922,8 +957,27 @@ Validates a complete commerce app configuration object against the schema.
 `label`: `string`;
 `value`: `string`;
 \}[];
+`requiredFor?`: (`"upgrade"` \| `"save"` \| `"installation"`)[];
 `selectionMode`: `"multiple"`;
 `type`: `"list"`;
+\}
+\| \{
+`default`: `string`;
+`description?`: `string`;
+`env?`: (`"paas"` \| `"saas"`)[];
+`label?`: `string`;
+`name`: `string`;
+`requiredFor?`: (`"upgrade"` \| `"save"` \| `"installation"`)[];
+`type`: `"text"`;
+\}
+\| \{
+`default`: `boolean`;
+`description?`: `string`;
+`env?`: (`"paas"` \| `"saas"`)[];
+`label?`: `string`;
+`name`: `string`;
+`requiredFor?`: (`"upgrade"` \| `"save"` \| `"installation"`)[];
+`type`: `"boolean"`;
 \}
 \| \{
 `default`: `SingleDefaultFactory`;
@@ -932,6 +986,7 @@ Validates a complete commerce app configuration object against the schema.
 `label?`: `string`;
 `name`: `string`;
 `options`: `OptionsFactory`;
+`requiredFor?`: (`"upgrade"` \| `"save"` \| `"installation"`)[];
 `selectionMode`: `"single"`;
 `type`: `"dynamicList"`;
 \}
@@ -942,16 +997,9 @@ Validates a complete commerce app configuration object against the schema.
 `label?`: `string`;
 `name`: `string`;
 `options`: `OptionsFactory`;
+`requiredFor?`: (`"upgrade"` \| `"save"` \| `"installation"`)[];
 `selectionMode`: `"multiple"`;
 `type`: `"dynamicList"`;
-\}
-\| \{
-`default`: `string`;
-`description?`: `string`;
-`env?`: (`"paas"` \| `"saas"`)[];
-`label?`: `string`;
-`name`: `string`;
-`type`: `"text"`;
 \}
 \| \{
 `default`: `""`;
@@ -959,6 +1007,7 @@ Validates a complete commerce app configuration object against the schema.
 `env?`: (`"paas"` \| `"saas"`)[];
 `label?`: `string`;
 `name`: `string`;
+`requiredFor?`: (`"upgrade"` \| `"save"` \| `"installation"`)[];
 `type`: `"password"`;
 \}
 \| \{
@@ -967,6 +1016,7 @@ Validates a complete commerce app configuration object against the schema.
 `env?`: (`"paas"` \| `"saas"`)[];
 `label?`: `string`;
 `name`: `string`;
+`requiredFor?`: (`"upgrade"` \| `"save"` \| `"installation"`)[];
 `type`: `"email"`;
 \}
 \| \{
@@ -975,6 +1025,7 @@ Validates a complete commerce app configuration object against the schema.
 `env?`: (`"paas"` \| `"saas"`)[];
 `label?`: `string`;
 `name`: `string`;
+`requiredFor?`: (`"upgrade"` \| `"save"` \| `"installation"`)[];
 `type`: `"url"`;
 \}
 \| \{
@@ -983,15 +1034,8 @@ Validates a complete commerce app configuration object against the schema.
 `env?`: (`"paas"` \| `"saas"`)[];
 `label?`: `string`;
 `name`: `string`;
+`requiredFor?`: (`"upgrade"` \| `"save"` \| `"installation"`)[];
 `type`: `"tel"`;
-\}
-\| \{
-`default`: `boolean`;
-`description?`: `string`;
-`env?`: (`"paas"` \| `"saas"`)[];
-`label?`: `string`;
-`name`: `string`;
-`type`: `"boolean"`;
 \})[];
 \};
 `eventing?`: \{
@@ -1139,7 +1183,7 @@ detailed validation issues included.
 const config = {
   businessConfiguration: {
     // ... configuration data
-  },
+  }
 };
 
 try {
@@ -1147,7 +1191,7 @@ try {
   // Use validatedConfig safely
 } catch (error) {
   if (error instanceof CommerceSdkValidationError) {
-    console.error("Validation failed:", error.display());
+    console.error('Validation failed:', error.display());
   }
 }
 ```

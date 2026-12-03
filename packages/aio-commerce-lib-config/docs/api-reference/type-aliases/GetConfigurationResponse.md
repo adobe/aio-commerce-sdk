@@ -4,14 +4,14 @@
 type GetConfigurationResponse = {
   config: ConfigValue[];
   scope: {
-    code: string;
-    id: string;
-    level: string;
+     code: string;
+     id: string;
+     level: string;
   };
 };
 ```
 
-Defined in: [types/api.ts:32](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-config/source/types/api.ts#L32)
+Defined in: [types/api.ts:33](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-config/source/types/api.ts#L33)
 
 Response type for getting configuration for a scope.
 
@@ -23,7 +23,7 @@ Response type for getting configuration for a scope.
 config: ConfigValue[];
 ```
 
-Defined in: [types/api.ts:40](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-config/source/types/api.ts#L40)
+Defined in: [types/api.ts:41](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-config/source/types/api.ts#L41)
 
 Array of configuration values with their origins.
 
@@ -36,10 +36,10 @@ scope: {
   code: string;
   id: string;
   level: string;
-}
+};
 ```
 
-Defined in: [types/api.ts:34](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-config/source/types/api.ts#L34)
+Defined in: [types/api.ts:35](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-config/source/types/api.ts#L35)
 
 Scope information including id, code, and level.
 

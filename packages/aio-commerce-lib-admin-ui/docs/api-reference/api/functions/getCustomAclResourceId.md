@@ -2,13 +2,13 @@
 
 ```ts
 function getCustomAclResourceId(
-  metadataId: string,
-  resourceId: string,
-  childId?: string,
+   metadataId: string, 
+   resourceId: string, 
+   childId?: string
 ): string;
 ```
 
-Defined in: [aio-commerce-lib-admin-ui/source/api/lib/acl-resource-id.ts:84](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-admin-ui/source/api/lib/acl-resource-id.ts#L84)
+Defined in: [aio-commerce-lib-admin-ui/source/api/lib/acl-resource-id.ts:84](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-admin-ui/source/api/lib/acl-resource-id.ts#L84)
 
 Derives the deterministic Commerce ACL resource id for a custom (standalone) ACL resource
 declared under `adminUi.acl`. Mirrors the Commerce `AclResourceIdGenerator` `acl` token exactly.

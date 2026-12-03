@@ -1,13 +1,10 @@
 # `makeOutputDirFor()`
 
 ```ts
-function makeOutputDirFor(
-  fileOrFolder: string,
-  projectRoot: string,
-): Promise<string>;
+function makeOutputDirFor(fileOrFolder: string, projectRoot: string): Promise<string>;
 ```
 
-Defined in: [project.ts:276](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages-private/scripting-utils/source/project.ts#L276)
+Defined in: [project.ts:272](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages-private/scripting-utils/source/project.ts#L272)
 
 Creates an output directory relative to the project root.
 
