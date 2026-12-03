@@ -10,6 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
+import { selectiveBundlePlugin } from "@aio-commerce-sdk/config-tsdown/selective-bundle";
 import { baseConfig } from "@aio-commerce-sdk/config-tsdown/tsdown.config.base";
 import { mergeConfig } from "tsdown";
 
@@ -21,7 +22,9 @@ export default {
     format: "esm",
     outDir: "dist",
   }),
-  // The base's selective bundle plugin would keep lib-core external, and its workspace exports point
-  // at TypeScript source with extensionless imports, which Node can't load.
-  plugins: [],
+  plugins: [
+    selectiveBundlePlugin({
+      privatePackages: ["@aio-cli-plugin-commerce/common"],
+    }),
+  ],
 };
