@@ -102,7 +102,7 @@
   "devDependencies": {
     "@adobe/aio-cli-lib-app-config": "catalog:",
     "@adobe/aio-commerce-lib-app": "workspace:*",
-    "@aio-cli-plugin-commerce/common": "github:adobe-commerce/aio-cli-plugin-commerce#aio-commerce-cli&path:/packages/common",
+    "@aio-cli-plugin-commerce/common": "github:adobe-commerce/aio-cli-plugin-commerce#a05134a3afbc45de9d6f1531780e9e7aade39187&path:/packages/common",
     "@aio-commerce-sdk/cams-client": "workspace:*",
     "@aio-commerce-sdk/config-tsdown": "workspace:*",
     "@aio-commerce-sdk/config-typescript": "workspace:*",
