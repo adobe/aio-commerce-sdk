@@ -335,6 +335,9 @@ importers:
       semver:
         specifier: ^7.8.5
         version: 7.8.6
+      tsdown:
+        specifier: ^0.23.0
+        version: 0.23.7(oxc-resolver@11.24.2)(publint@0.3.25)(tsx@4.23.15)(typescript@6.0.3)
       type-fest:
         specifier: 'catalog:'
         version: 6.0.3

@@ -39,6 +39,9 @@ const ADOBE_LICENSE_BANNER = `
 export const baseConfig = {
   banner: ADOBE_LICENSE_BANNER,
 
+  // Packing swaps in `.build/package.json`, so a file left by an older build must not survive this one.
+  clean: [OUT_DIR, ".build"],
+
   dts: true,
   entry: [],
 

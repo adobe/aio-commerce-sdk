@@ -80,7 +80,7 @@ dist/
 
 ## Selective Bundling
 
-The base configuration bundles the source of the workspace's private packages into the package being built, and keeps their third-party dependencies external. After tree-shaking, it writes `.build/package.json`, a copy of the package's `package.json` that also declares those surviving dependencies; `sdk-prepack` swaps it in when the package is packed.
+The base configuration bundles the source of the workspace's private packages into the package being built, and keeps their third-party dependencies external. After tree-shaking, it writes `.build/package.json`, a copy of the package's `package.json` that also declares those surviving dependencies; `sdk-prepack` swaps it in when the package is packed. Every build removes `.build` first, so a package never gets packed with a file left by an older build.
 
 - Every package in `packages-private/` and `packages-internal/` is bundled this way, whether it is `private` or not.
 - A package that lives elsewhere can be bundled the same way by listing its name, resolved from the package being built:
