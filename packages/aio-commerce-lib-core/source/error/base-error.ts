@@ -17,6 +17,19 @@ const BRANDS: unique symbol = Symbol.for(
   "@adobe/aio-commerce-sdk/error-brands",
 );
 
+/**
+ * Checks whether the value can be read as a set of brands.
+ * @param value - The value to check.
+ */
+function isBrandSet(value: unknown): value is ReadonlySet<symbol> {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "has" in value &&
+    typeof value.has === "function"
+  );
+}
+
 /** Defines the base options for {@link CommerceSdkErrorBase}. */
 export type CommerceSdkErrorBaseOptions = ErrorOptions & {
   traceId?: string;
@@ -96,9 +109,10 @@ export abstract class CommerceSdkErrorBase extends Error {
     this.traceId = traceId;
 
     const brands = new Set([CommerceSdkErrorBase.brand]);
-    let target: typeof CommerceSdkErrorBase = new.target;
+    let target: typeof CommerceSdkErrorBase | null = new.target;
 
-    while (target !== CommerceSdkErrorBase) {
+    // `Reflect.construct` can pass a new.target that does not extend this class.
+    while (target !== null && target !== CommerceSdkErrorBase) {
       if (Object.hasOwn(target, "brand")) {
         brands.add(target.brand);
       }
@@ -120,12 +134,14 @@ export abstract class CommerceSdkErrorBase extends Error {
       return true;
     }
 
+    // `toString` and the duck-typed set work for errors from another realm, unlike `instanceof`.
     return (
       Object.hasOwn(this, "brand") &&
+      Object.prototype.toString.call(value) === "[object Error]" &&
       typeof value === "object" &&
       value !== null &&
       BRANDS in value &&
-      value[BRANDS] instanceof Set &&
+      isBrandSet(value[BRANDS]) &&
       value[BRANDS].has(this.brand)
     );
   }

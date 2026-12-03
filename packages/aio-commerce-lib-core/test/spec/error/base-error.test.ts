@@ -10,6 +10,8 @@
  * governing permissions and limitations under the License.
  */
 
+import { createContext, runInContext } from "node:vm";
+
 import { describe, expect, it, vi } from "vitest";
 
 import { CommerceSdkErrorBase, CommerceSdkValidationError } from "#error/index";
@@ -323,6 +325,43 @@ describe("CommerceSdkErrorBase", () => {
       expect(new OtherCopyUserError("Test error", {})).not.toBeInstanceOf(
         UserError,
       );
+    });
+
+    it("should recognize an error from another realm by its brands", () => {
+      const context = createContext();
+      const error = runInContext(
+        [
+          'const error = new Error("Invalid");',
+          'Object.defineProperty(error, Symbol.for("@adobe/aio-commerce-sdk/error-brands"), {',
+          '  value: new Set([Symbol.for("@adobe/aio-commerce-sdk/CommerceSdkValidationError")]),',
+          "});",
+          "error;",
+        ].join("\n"),
+        context,
+      );
+
+      expect(error).toBeInstanceOf(CommerceSdkValidationError);
+      expect(error).not.toBeInstanceOf(CommerceSdkErrorBase);
+    });
+
+    it("should not recognize an object that is not an error", () => {
+      const value = {
+        [Symbol.for("@adobe/aio-commerce-sdk/error-brands")]: new Set([
+          Symbol.for("@adobe/aio-commerce-sdk/CommerceSdkValidationError"),
+        ]),
+      };
+
+      expect(value).not.toBeInstanceOf(CommerceSdkValidationError);
+    });
+
+    it("should construct when new.target is not a subclass", () => {
+      function Unrelated() {
+        // Only used as new.target
+      }
+
+      expect(() =>
+        Reflect.construct(CommerceSdkErrorBase, ["Test error", {}], Unrelated),
+      ).not.toThrow();
     });
 
     it("should recognize an instance made without running the constructor", () => {
