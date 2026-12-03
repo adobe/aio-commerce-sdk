@@ -22,7 +22,7 @@
     "prepare": "husky",
     "publint": "turbo run publint",
     "release:publish": "changeset publish",
-    "release:version": "changeset version && turbo run version && turbo run docs",
+    "release:version": "changeset version && turbo run version && turbo run docs && pnpm run format",
     "test": "turbo test",
     "turbo": "turbo",
     "typecheck": "turbo typecheck"
