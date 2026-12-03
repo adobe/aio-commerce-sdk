@@ -2,16 +2,16 @@
 
 ```ts
 function getInstallCommand(
-  packageManager: "npm" | "pnpm" | "yarn" | "bun",
-  packages: string[],
-  options?: PackageInstallOptions,
+   packageManager: "npm" | "pnpm" | "yarn" | "bun", 
+   packages: string[], 
+   options?: PackageInstallOptions
 ): {
   args: string[];
   command: string;
 };
 ```
 
-Defined in: [project.ts:413](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages-private/scripting-utils/source/project.ts#L413)
+Defined in: [project.ts:409](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages-private/scripting-utils/source/project.ts#L409)
 
 Get the command to install the given dependencies with the given package
 manager (e.g. `pnpm add foo bar`, `npm i foo bar`).

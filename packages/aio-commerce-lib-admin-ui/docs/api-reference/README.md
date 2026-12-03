@@ -1,4 +1,4 @@
-# `@adobe/aio-commerce-lib-admin-ui`: `v1.3.0`
+# `@adobe/aio-commerce-lib-admin-ui`: `v1.3.1`
 
 ## Modules
 

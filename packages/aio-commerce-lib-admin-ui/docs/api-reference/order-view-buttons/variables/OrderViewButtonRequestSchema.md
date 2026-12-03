@@ -1,32 +1,14 @@
 # `OrderViewButtonRequestSchema`
 
 ```ts
-const OrderViewButtonRequestSchema: ObjectSchema<
-  {
-    id: SchemaWithPipe<
-      readonly [
-        StringSchema<`Expected a string value for '${string}'`>,
-        NonEmptyAction<string, `The value of "${string}" must not be empty`>,
-      ]
-    >;
-    orderId: SchemaWithPipe<
-      readonly [
-        StringSchema<`Expected a string value for '${string}'`>,
-        NonEmptyAction<string, `The value of "${string}" must not be empty`>,
-      ]
-    >;
-    requestId: SchemaWithPipe<
-      readonly [
-        StringSchema<`Expected a string value for '${string}'`>,
-        NonEmptyAction<string, `The value of "${string}" must not be empty`>,
-      ]
-    >;
-  },
-  undefined
->;
+const OrderViewButtonRequestSchema: ObjectSchema<{
+  id: SchemaWithPipe<readonly [StringSchema<`Expected a string value for '${string}'`>, NonEmptyAction<string, `The value of "${string}" must not be empty`>]>;
+  orderId: SchemaWithPipe<readonly [StringSchema<`Expected a string value for '${string}'`>, NonEmptyAction<string, `The value of "${string}" must not be empty`>]>;
+  requestId: SchemaWithPipe<readonly [StringSchema<`Expected a string value for '${string}'`>, NonEmptyAction<string, `The value of "${string}" must not be empty`>]>;
+}, undefined>;
 ```
 
-Defined in: [aio-commerce-lib-admin-ui/source/order-view-buttons/schema.ts:23](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-admin-ui/source/order-view-buttons/schema.ts#L23)
+Defined in: [aio-commerce-lib-admin-ui/source/order-view-buttons/schema.ts:23](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-admin-ui/source/order-view-buttons/schema.ts#L23)
 
 Schema for the JSON body Commerce POSTs to an order view button handler.
 

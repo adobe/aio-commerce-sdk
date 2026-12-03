@@ -1,31 +1,31 @@
 # `getForwardedImsAuthProvider()`
 
 ```ts
-function getForwardedImsAuthProvider(
-  source:
-    | {
-        from: "headers";
-        headers: {
-          [key: string]: string | undefined;
-        };
-      }
-    | {
-        from: "getter";
-        getHeaders: () => ImsAuthHeaders | Promise<ImsAuthHeaders>;
-      }
-    | {
-        from: "params";
-        params: {
-          AIO_COMMERCE_AUTH_IMS_API_KEY?: string;
-          AIO_COMMERCE_AUTH_IMS_TOKEN: string;
-        } & {
-          [key: string]: unknown;
-        };
-      },
-): ImsAuthProvider;
+function getForwardedImsAuthProvider(source: 
+  | {
+  from: "headers";
+  headers: {
+   [key: string]: string | undefined;
+  };
+}
+  | {
+  from: "getter";
+  getHeaders: () => 
+     | ImsAuthHeaders
+    | Promise<ImsAuthHeaders>;
+}
+  | {
+  from: "params";
+  params: {
+     AIO_COMMERCE_AUTH_IMS_API_KEY?: string;
+     AIO_COMMERCE_AUTH_IMS_TOKEN: string;
+   } & {
+   [key: string]: unknown;
+  };
+}): ImsAuthProvider;
 ```
 
-Defined in: [ims-auth/forwarding.ts:110](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-auth/source/lib/ims-auth/forwarding.ts#L110)
+Defined in: [ims-auth/forwarding.ts:110](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-auth/source/lib/ims-auth/forwarding.ts#L110)
 
 Creates an [ImsAuthProvider](../type-aliases/ImsAuthProvider.md) by forwarding authentication credentials from various sources.
 

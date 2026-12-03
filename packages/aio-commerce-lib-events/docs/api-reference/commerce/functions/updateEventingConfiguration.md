@@ -2,24 +2,23 @@
 
 ```ts
 function updateEventingConfiguration(
-  httpClient: AdobeCommerceHttpClient,
-  params: {
-    enabled?: boolean;
-    environment_id?: string;
-    instance_id?: string;
-    merchant_id?: string;
-    provider_id?: string;
-    workspace_configuration?:
-      | string
-      | {
-          [key: string]: unknown;
-        };
-  },
-  fetchOptions?: Options,
+   httpClient: AdobeCommerceHttpClient, 
+   params: {
+  enabled?: boolean;
+  environment_id?: string;
+  instance_id?: string;
+  merchant_id?: string;
+  provider_id?: string;
+  workspace_configuration?:   | string
+     | {
+   [key: string]: unknown;
+   };
+}, 
+   fetchOptions?: Options
 ): Promise<boolean>;
 ```
 
-Defined in: [commerce/api/eventing-configuration/endpoints.ts:33](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-events/source/commerce/api/eventing-configuration/endpoints.ts#L33)
+Defined in: [commerce/api/eventing-configuration/endpoints.ts:33](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-events/source/commerce/api/eventing-configuration/endpoints.ts#L33)
 
 Updates the configuration of the Commerce Eventing API.
 

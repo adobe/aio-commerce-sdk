@@ -1,11 +1,10 @@
 # `HttpMethod`
 
 ```ts
-type HttpMethod =
-  "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
 ```
 
-Defined in: [params/types.ts:17](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-core/source/params/types.ts#L17)
+Defined in: [params/types.ts:17](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-core/source/params/types.ts#L17)
 
 Standard HTTP methods supported by Adobe I/O Runtime.
 These are the methods that can be used when invoking runtime actions via HTTP.

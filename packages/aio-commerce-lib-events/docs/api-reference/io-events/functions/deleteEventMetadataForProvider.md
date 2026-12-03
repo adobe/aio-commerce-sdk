@@ -2,19 +2,19 @@
 
 ```ts
 function deleteEventMetadataForProvider(
-  httpClient: AdobeIoEventsHttpClient,
-  params: {
-    consumerOrgId: string;
-    eventCode: string;
-    projectId: string;
-    providerId: string;
-    workspaceId: string;
-  },
-  fetchOptions?: Options,
+   httpClient: AdobeIoEventsHttpClient, 
+   params: {
+  consumerOrgId: string;
+  eventCode: string;
+  projectId: string;
+  providerId: string;
+  workspaceId: string;
+}, 
+   fetchOptions?: Options
 ): Promise<void>;
 ```
 
-Defined in: [io-events/api/event-metadata/endpoints.ts:179](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-events/source/io-events/api/event-metadata/endpoints.ts#L179)
+Defined in: [io-events/api/event-metadata/endpoints.ts:179](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-events/source/io-events/api/event-metadata/endpoints.ts#L179)
 
 Deletes event metadata for a specific event code and provider.
 

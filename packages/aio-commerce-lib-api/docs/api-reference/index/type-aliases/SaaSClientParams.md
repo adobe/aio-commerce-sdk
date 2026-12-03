@@ -2,13 +2,14 @@
 
 ```ts
 type SaaSClientParams = {
-  auth: ImsAuthProvider | ImsAuthParamsWithOptionalScopes;
+  auth:   | ImsAuthProvider
+     | ImsAuthParamsWithOptionalScopes;
   config: CommerceHttpClientConfigSaaS;
   fetchOptions?: Options;
 };
 ```
 
-Defined in: [aio-commerce-lib-api/source/lib/commerce/types.ts:66](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-api/source/lib/commerce/types.ts#L66)
+Defined in: [aio-commerce-lib-api/source/lib/commerce/types.ts:66](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-api/source/lib/commerce/types.ts#L66)
 
 Defines the configuration required to build an Adobe Commerce HTTP client for SaaS.
 
@@ -17,12 +18,12 @@ Defines the configuration required to build an Adobe Commerce HTTP client for Sa
 ### auth
 
 ```ts
-auth:
+auth: 
   | ImsAuthProvider
   | ImsAuthParamsWithOptionalScopes;
 ```
 
-Defined in: [aio-commerce-lib-api/source/lib/commerce/types.ts:67](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-api/source/lib/commerce/types.ts#L67)
+Defined in: [aio-commerce-lib-api/source/lib/commerce/types.ts:67](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-api/source/lib/commerce/types.ts#L67)
 
 ---
 
@@ -32,7 +33,7 @@ Defined in: [aio-commerce-lib-api/source/lib/commerce/types.ts:67](https://githu
 config: CommerceHttpClientConfigSaaS;
 ```
 
-Defined in: [aio-commerce-lib-api/source/lib/commerce/types.ts:68](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-api/source/lib/commerce/types.ts#L68)
+Defined in: [aio-commerce-lib-api/source/lib/commerce/types.ts:68](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-api/source/lib/commerce/types.ts#L68)
 
 ---
 
@@ -42,4 +43,4 @@ Defined in: [aio-commerce-lib-api/source/lib/commerce/types.ts:68](https://githu
 fetchOptions?: Options;
 ```
 
-Defined in: [aio-commerce-lib-api/source/lib/commerce/types.ts:69](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-api/source/lib/commerce/types.ts#L69)
+Defined in: [aio-commerce-lib-api/source/lib/commerce/types.ts:69](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-api/source/lib/commerce/types.ts#L69)

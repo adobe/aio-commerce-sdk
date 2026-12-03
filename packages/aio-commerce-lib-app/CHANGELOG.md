@@ -1,5 +1,35 @@
 # @adobe/aio-commerce-lib-app
 
+## 2.3.0
+
+### Minor Changes
+
+- [#819](https://github.com/adobe/aio-commerce-sdk/pull/819) [`7e9043f`](https://github.com/adobe/aio-commerce-sdk/commit/7e9043fc004f902c940ffe6d87e80cf10c2756c3) Thanks [@obarcelonap](https://github.com/obarcelonap)! - Validate `runtimeAction` and `runtimeActions` references at build time. The `pre-app-build` hook now fails when a referenced action is not declared in the extension point that uses it (`commerce/backend-ui/2` for `adminUi`, `commerce/extensibility/1` for `eventing` and `webhooks`), when its `function` file is missing, or when a webhook action is not a web action. Webhook `runtimeAction` values must use the `<package>/<action>` format, and event `runtimeActions` now accept every character OpenWhisk allows in package and action names, such as `_` and `.`.
+
+- [#811](https://github.com/adobe/aio-commerce-sdk/pull/811) [`97919e0`](https://github.com/adobe/aio-commerce-sdk/commit/97919e0f2fa652781ead6f8ff92cc9ee707f98d5) Thanks [@jcuerdo](https://github.com/jcuerdo)! - Declare Credit Memo custom-attribute grid columns with validated filters and lifecycle support, without Runtime handlers.
+
+  Provide optional section labels and descriptions for App Management lifecycle summaries.
+
+- [#821](https://github.com/adobe/aio-commerce-sdk/pull/821) [`1a92f5e`](https://github.com/adobe/aio-commerce-sdk/commit/1a92f5e2b282975037d904ae5c60a5de88c5e890) Thanks [@jcuerdo](https://github.com/jcuerdo)! - Return the `upgradeMode` of the target config in upgrade plan previews, so App Management can tell an automatic upgrade from a manual one.
+
+  Report clearly in the `post-app-deploy` hook when another upgrade of the app is in progress or an automatic upgrade is pending.
+
+- [#807](https://github.com/adobe/aio-commerce-sdk/pull/807) [`39206c7`](https://github.com/adobe/aio-commerce-sdk/commit/39206c7ad2c33eec537d4cfa54e7d45b4a73a1c7) Thanks [@asalloum5](https://github.com/asalloum5)! - Support `requiredFor` validation for saved business configuration values and prevent installation or upgrade from starting when required global values are missing.
+
+### Patch Changes
+
+- [#822](https://github.com/adobe/aio-commerce-sdk/pull/822) [`71d7405`](https://github.com/adobe/aio-commerce-sdk/commit/71d74058ee243f182a88067e654a332c356d4ffc) Thanks [@obarcelonap](https://github.com/obarcelonap)! - Document that the `post-app-deploy` hook works in CI with the workspace's OAuth Server-to-Server credential, and hint at the missing access when the service denies it.
+
+- [#830](https://github.com/adobe/aio-commerce-sdk/pull/830) [`8b2859d`](https://github.com/adobe/aio-commerce-sdk/commit/8b2859dace902ec3ce72e74603aea494d9ef0733) Thanks [@asalloum5](https://github.com/asalloum5)! - Return empty password values as empty instead of masked, so clients can tell when a password is not set.
+- Updated dependencies [[`39206c7`](https://github.com/adobe/aio-commerce-sdk/commit/39206c7ad2c33eec537d4cfa54e7d45b4a73a1c7), [`9b2bae1`](https://github.com/adobe/aio-commerce-sdk/commit/9b2bae1b6a20e6830a697c1fe65ea4617dcd719c), [`5763fae`](https://github.com/adobe/aio-commerce-sdk/commit/5763faeac0546809a4e468d23d2dab320a75d1ca)]:
+  - @adobe/aio-commerce-lib-config@1.10.0
+  - @adobe/aio-commerce-lib-core@1.4.1
+  - @adobe/aio-commerce-lib-admin-ui@1.3.1
+  - @adobe/aio-commerce-lib-api@1.5.1
+  - @adobe/aio-commerce-lib-auth@1.3.1
+  - @adobe/aio-commerce-lib-events@1.6.1
+  - @adobe/aio-commerce-lib-webhooks@1.3.1
+
 ## 2.2.0
 
 ### Minor Changes

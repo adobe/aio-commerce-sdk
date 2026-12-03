@@ -1,5 +1,15 @@
 # @adobe/aio-commerce-plugin-app-migration
 
+## 1.4.1
+
+### Patch Changes
+
+- [#819](https://github.com/adobe/aio-commerce-sdk/pull/819) [`7e9043f`](https://github.com/adobe/aio-commerce-sdk/commit/7e9043fc004f902c940ffe6d87e80cf10c2756c3) Thanks [@obarcelonap](https://github.com/obarcelonap)! - Guide migrated event and webhook handlers to be declared in `src/commerce-extensibility-1/ext.config.yaml`, so they pass the build-time runtime action checks.
+
+- [#816](https://github.com/adobe/aio-commerce-sdk/pull/816) [`6107acf`](https://github.com/adobe/aio-commerce-sdk/commit/6107acf0c03de862ebf9021bb8460b5c29eae49e) Thanks [@obarcelonap](https://github.com/obarcelonap)! - Ship the plugin manifest as a root `plugin.json`, so the plugin is built for every supported client.
+
+- [#817](https://github.com/adobe/aio-commerce-sdk/pull/817) [`7c4c04c`](https://github.com/adobe/aio-commerce-sdk/commit/7c4c04c8bcb5046895031d621789d6b89817498f) Thanks [@iivvaannxx](https://github.com/iivvaannxx)! - Keep `COMMERCE_WEBHOOKS_PUBLIC_KEY` and the README signature setup steps after migration when any webhook sets `requireAdobeAuth: false`.
+
 ## 1.4.0
 
 ### Minor Changes

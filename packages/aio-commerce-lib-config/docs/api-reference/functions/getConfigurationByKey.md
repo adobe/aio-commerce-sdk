@@ -2,20 +2,20 @@
 
 ```ts
 function getConfigurationByKey(
-  configKey: string,
-  selector: SelectorBy,
-  options?: ConfigOptions,
+   configKey: string, 
+   selector: SelectorBy, 
+   options?: ConfigOptions
 ): Promise<{
   config: ConfigValue | null;
   scope: {
-    code: string;
-    id: string;
-    level: string;
+     code: string;
+     id: string;
+     level: string;
   };
 }>;
 ```
 
-Defined in: [config-manager.ts:454](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-config/source/config-manager.ts#L454)
+Defined in: [config-manager.ts:512](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-config/source/config-manager.ts#L512)
 
 Gets a specific configuration value by key for a scope.
 
@@ -46,12 +46,7 @@ Promise resolving to configuration response with scope information and single co
 ## Example
 
 ```typescript
-import {
-  getConfigurationByKey,
-  byScopeId,
-  byCodeAndLevel,
-  byCode,
-} from "@adobe/aio-commerce-lib-config";
+import { getConfigurationByKey, byScopeId, byCodeAndLevel, byCode } from "@adobe/aio-commerce-lib-config";
 
 // Get a specific config value by scope ID
 const result1 = await getConfigurationByKey("api_key", byScopeId("scope-123"));
@@ -62,10 +57,7 @@ if (result1.config) {
 }
 
 // Get a specific config value by code and level
-const result2 = await getConfigurationByKey(
-  "enable_feature",
-  byCodeAndLevel("website", "website"),
-);
+const result2 = await getConfigurationByKey("enable_feature", byCodeAndLevel("website", "website"));
 
 // Get a specific config value by code
 const result3 = await getConfigurationByKey("api_key", byCode("website"));

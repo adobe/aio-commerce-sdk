@@ -1,12 +1,10 @@
 # `createInitialPlanExecutionState()`
 
 ```ts
-function createInitialPlanExecutionState(
-  options: CreateInitialPlanExecutionStateOptions,
-): InProgressWorkflowState;
+function createInitialPlanExecutionState(options: CreateInitialPlanExecutionStateOptions): InProgressWorkflowState;
 ```
 
-Defined in: [aio-commerce-lib-app/source/management/common/workflow/execute.ts:87](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-app/source/management/common/workflow/execute.ts#L87)
+Defined in: [aio-commerce-lib-app/source/management/common/workflow/execute.ts:87](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-app/source/management/common/workflow/execute.ts#L87)
 
 Creates an initial execution state pruned to leaves with planned operations. A leaf with config
 changes but no operations, because its items are already in place, is kept as `succeeded`.

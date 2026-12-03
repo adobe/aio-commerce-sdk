@@ -6,7 +6,7 @@ type SetCustomScopeTreeRequest = {
 };
 ```
 
-Defined in: [types/api.ts:89](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-config/source/types/api.ts#L89)
+Defined in: [types/api.ts:92](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-config/source/types/api.ts#L92)
 
 Request type for setting custom scope tree.
 
@@ -18,6 +18,6 @@ Request type for setting custom scope tree.
 scopes: CustomScopeInput[];
 ```
 
-Defined in: [types/api.ts:91](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-config/source/types/api.ts#L91)
+Defined in: [types/api.ts:94](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-config/source/types/api.ts#L94)
 
 Array of custom scope definitions to set.

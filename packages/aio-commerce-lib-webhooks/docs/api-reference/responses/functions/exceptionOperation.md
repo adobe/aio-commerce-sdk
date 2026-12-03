@@ -1,13 +1,10 @@
 # `exceptionOperation()`
 
 ```ts
-function exceptionOperation(
-  message: string,
-  exceptionClass?: string,
-): ExceptionOperation;
+function exceptionOperation(message: string, exceptionClass?: string): ExceptionOperation;
 ```
 
-Defined in: [responses/operations/presets.ts:49](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-webhooks/source/responses/operations/presets.ts#L49)
+Defined in: [responses/operations/presets.ts:49](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-webhooks/source/responses/operations/presets.ts#L49)
 
 Creates an exception operation response with a message
 Causes Commerce to terminate the process that triggered the original event.
@@ -26,12 +23,10 @@ Causes Commerce to terminate the process that triggered the original event.
 ## Example
 
 ```typescript
-return exceptionOperation(
-  "The product cannot be added to the cart because it is out of stock",
-);
+return exceptionOperation("The product cannot be added to the cart because it is out of stock");
 
 return exceptionOperation(
   "Custom error occurred",
-  "Path\\To\\Exception\\Class",
+  "Path\\To\\Exception\\Class"
 );
 ```

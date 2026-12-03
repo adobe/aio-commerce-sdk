@@ -1,12 +1,10 @@
 # `createFilesStore()`
 
 ```ts
-function createFilesStore<T>(
-  options?: FilesStoreOptions,
-): Promise<KeyValueStore<T>>;
+function createFilesStore<T>(options?: FilesStoreOptions): Promise<KeyValueStore<T>>;
 ```
 
-Defined in: [storage/files-store.ts:45](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages-private/common-utils/source/storage/files-store.ts#L45)
+Defined in: [storage/files-store.ts:45](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages-private/common-utils/source/storage/files-store.ts#L45)
 
 Creates a generic key-value store backed by @adobe/aio-lib-files.
 Provides persistent storage that survives beyond TTL.
@@ -42,10 +40,6 @@ const store = await createFilesStore<UserProfile>({
   dirPrefix: "profiles",
 });
 
-await store.put("user-123", {
-  id: "123",
-  name: "John",
-  email: "john@example.com",
-});
+await store.put("user-123", { id: "123", name: "John", email: "john@example.com" });
 const profile = await store.get("user-123");
 ```

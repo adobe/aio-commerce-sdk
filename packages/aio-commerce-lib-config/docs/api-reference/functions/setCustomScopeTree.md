@@ -1,13 +1,10 @@
 # `setCustomScopeTree()`
 
 ```ts
-function setCustomScopeTree(
-  request: SetCustomScopeTreeRequest,
-  options?: OperationOptions,
-): Promise<SetCustomScopeTreeResponse>;
+function setCustomScopeTree(request: SetCustomScopeTreeRequest, options?: OperationOptions): Promise<SetCustomScopeTreeResponse>;
 ```
 
-Defined in: [config-manager.ts:633](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-config/source/config-manager.ts#L633)
+Defined in: [config-manager.ts:695](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-config/source/config-manager.ts#L695)
 
 Sets the custom scope tree, replacing all existing custom scopes with the provided ones.
 
@@ -34,26 +31,28 @@ Promise resolving to response with updated custom scopes.
 import { setCustomScopeTree } from "@adobe/aio-commerce-lib-config";
 
 // Set custom scopes
-const result = await setCustomScopeTree({
-  scopes: [
-    {
-      code: "region_us",
-      label: "US Region",
-      level: "custom",
-      is_editable: true,
-      is_final: false,
-      children: [
-        {
-          code: "region_us_west",
-          label: "US West",
-          level: "custom",
-          is_editable: true,
-          is_final: true,
-        },
-      ],
-    },
-  ],
-});
+const result = await setCustomScopeTree(
+  {
+    scopes: [
+      {
+        code: "region_us",
+        label: "US Region",
+        level: "custom",
+        is_editable: true,
+        is_final: false,
+        children: [
+          {
+            code: "region_us_west",
+            label: "US West",
+            level: "custom",
+            is_editable: true,
+            is_final: true,
+          },
+        ],
+      },
+    ],
+  }
+);
 
 console.log(result.message); // "Custom scope tree updated successfully"
 console.log(result.scopes); // Array of created/updated custom scopes
@@ -63,16 +62,18 @@ console.log(result.scopes); // Array of created/updated custom scopes
 import { setCustomScopeTree } from "@adobe/aio-commerce-lib-config";
 
 // Update existing custom scope (preserves ID if code and level match)
-const result = await setCustomScopeTree({
-  scopes: [
-    {
-      id: "existing-scope-id", // Preserve existing ID
-      code: "region_eu",
-      label: "European Region",
-      level: "custom",
-      is_editable: true,
-      is_final: false,
-    },
-  ],
-});
+const result = await setCustomScopeTree(
+  {
+    scopes: [
+      {
+        id: "existing-scope-id", // Preserve existing ID
+        code: "region_eu",
+        label: "European Region",
+        level: "custom",
+        is_editable: true,
+        is_final: false,
+      },
+    ],
+  }
+);
 ```

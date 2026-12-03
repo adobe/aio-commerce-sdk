@@ -1,118 +1,124 @@
 # `resolveBusinessConfigSchema()`
 
 ```ts
-function resolveBusinessConfigSchema(
-  schema: (
-    | {
-        default: string;
-        description?: string;
-        env?: ("paas" | "saas")[];
-        label?: string;
-        name: string;
-        options: {
-          label: string;
-          value: string;
-        }[];
-        selectionMode: "single";
-        type: "list";
-      }
-    | {
-        default?: string[];
-        description?: string;
-        env?: ("paas" | "saas")[];
-        label?: string;
-        name: string;
-        options: {
-          label: string;
-          value: string;
-        }[];
-        selectionMode: "multiple";
-        type: "list";
-      }
-    | {
-        default: SingleDefaultFactory;
-        description?: string;
-        env?: ("paas" | "saas")[];
-        label?: string;
-        name: string;
-        options: OptionsFactory;
-        selectionMode: "single";
-        type: "dynamicList";
-      }
-    | {
-        default?: MultipleDefaultFactory;
-        description?: string;
-        env?: ("paas" | "saas")[];
-        label?: string;
-        name: string;
-        options: OptionsFactory;
-        selectionMode: "multiple";
-        type: "dynamicList";
-      }
-    | {
-        default?: string;
-        description?: string;
-        env?: ("paas" | "saas")[];
-        label?: string;
-        name: string;
-        type: "text";
-      }
-    | {
-        default?: "";
-        description?: string;
-        env?: ("paas" | "saas")[];
-        label?: string;
-        name: string;
-        type: "password";
-      }
-    | {
-        default?: string;
-        description?: string;
-        env?: ("paas" | "saas")[];
-        label?: string;
-        name: string;
-        type: "email";
-      }
-    | {
-        default?: string;
-        description?: string;
-        env?: ("paas" | "saas")[];
-        label?: string;
-        name: string;
-        type: "url";
-      }
-    | {
-        default?: string;
-        description?: string;
-        env?: ("paas" | "saas")[];
-        label?: string;
-        name: string;
-        type: "tel";
-      }
-    | {
-        default?: boolean;
-        description?: string;
-        env?: ("paas" | "saas")[];
-        label?: string;
-        name: string;
-        type: "boolean";
-      }
-  )[],
-  params: RuntimeActionParams,
-): Promise<ResolvedBusinessConfigSchema>;
+function resolveBusinessConfigSchema(schema: (
+  | {
+  default: string;
+  description?: string;
+  env?: ("paas" | "saas")[];
+  label?: string;
+  name: string;
+  options: {
+     label: string;
+     value: string;
+  }[];
+  requiredFor?: ("save" | "installation" | "upgrade")[];
+  selectionMode: "single";
+  type: "list";
+}
+  | {
+  default?: string[];
+  description?: string;
+  env?: ("paas" | "saas")[];
+  label?: string;
+  name: string;
+  options: {
+     label: string;
+     value: string;
+  }[];
+  requiredFor?: ("save" | "installation" | "upgrade")[];
+  selectionMode: "multiple";
+  type: "list";
+}
+  | {
+  default?: string;
+  description?: string;
+  env?: ("paas" | "saas")[];
+  label?: string;
+  name: string;
+  requiredFor?: ("save" | "installation" | "upgrade")[];
+  type: "text";
+}
+  | {
+  default?: boolean;
+  description?: string;
+  env?: ("paas" | "saas")[];
+  label?: string;
+  name: string;
+  requiredFor?: ("save" | "installation" | "upgrade")[];
+  type: "boolean";
+}
+  | {
+  default: SingleDefaultFactory;
+  description?: string;
+  env?: ("paas" | "saas")[];
+  label?: string;
+  name: string;
+  options: OptionsFactory;
+  requiredFor?: ("save" | "installation" | "upgrade")[];
+  selectionMode: "single";
+  type: "dynamicList";
+}
+  | {
+  default?: MultipleDefaultFactory;
+  description?: string;
+  env?: ("paas" | "saas")[];
+  label?: string;
+  name: string;
+  options: OptionsFactory;
+  requiredFor?: ("save" | "installation" | "upgrade")[];
+  selectionMode: "multiple";
+  type: "dynamicList";
+}
+  | {
+  default?: "";
+  description?: string;
+  env?: ("paas" | "saas")[];
+  label?: string;
+  name: string;
+  requiredFor?: ("save" | "installation" | "upgrade")[];
+  type: "password";
+}
+  | {
+  default?: string;
+  description?: string;
+  env?: ("paas" | "saas")[];
+  label?: string;
+  name: string;
+  requiredFor?: ("save" | "installation" | "upgrade")[];
+  type: "email";
+}
+  | {
+  default?: string;
+  description?: string;
+  env?: ("paas" | "saas")[];
+  label?: string;
+  name: string;
+  requiredFor?: ("save" | "installation" | "upgrade")[];
+  type: "url";
+}
+  | {
+  default?: string;
+  description?: string;
+  env?: ("paas" | "saas")[];
+  label?: string;
+  name: string;
+  requiredFor?: ("save" | "installation" | "upgrade")[];
+  type: "tel";
+})[], params: RuntimeActionParams): Promise<ResolvedBusinessConfigSchema>;
 ```
 
-Defined in: [modules/schema/utils.ts:121](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-config/source/modules/schema/utils.ts#L121)
+Defined in: [modules/schema/utils.ts:137](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-config/source/modules/schema/utils.ts#L137)
 
 Resolves any dynamic parts of a business configuration schema into a static
 one suitable for validation, storage, and rendering.
 
 ## Parameters
 
-| Parameter | Type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | Description                                                           |
-| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| `schema`  | ( \| \{ `default`: `string`; `description?`: `string`; `env?`: (`"paas"` \| `"saas"`)[]; `label?`: `string`; `name`: `string`; `options`: \{ `label`: `string`; `value`: `string`; \}[]; `selectionMode`: `"single"`; `type`: `"list"`; \} \| \{ `default?`: `string`[]; `description?`: `string`; `env?`: (`"paas"` \| `"saas"`)[]; `label?`: `string`; `name`: `string`; `options`: \{ `label`: `string`; `value`: `string`; \}[]; `selectionMode`: `"multiple"`; `type`: `"list"`; \} \| \{ `default`: `SingleDefaultFactory`; `description?`: `string`; `env?`: (`"paas"` \| `"saas"`)[]; `label?`: `string`; `name`: `string`; `options`: `OptionsFactory`; `selectionMode`: `"single"`; `type`: `"dynamicList"`; \} \| \{ `default?`: `MultipleDefaultFactory`; `description?`: `string`; `env?`: (`"paas"` \| `"saas"`)[]; `label?`: `string`; `name`: `string`; `options`: `OptionsFactory`; `selectionMode`: `"multiple"`; `type`: `"dynamicList"`; \} \| \{ `default?`: `string`; `description?`: `string`; `env?`: (`"paas"` \| `"saas"`)[]; `label?`: `string`; `name`: `string`; `type`: `"text"`; \} \| \{ `default?`: `""`; `description?`: `string`; `env?`: (`"paas"` \| `"saas"`)[]; `label?`: `string`; `name`: `string`; `type`: `"password"`; \} \| \{ `default?`: `string`; `description?`: `string`; `env?`: (`"paas"` \| `"saas"`)[]; `label?`: `string`; `name`: `string`; `type`: `"email"`; \} \| \{ `default?`: `string`; `description?`: `string`; `env?`: (`"paas"` \| `"saas"`)[]; `label?`: `string`; `name`: `string`; `type`: `"url"`; \} \| \{ `default?`: `string`; `description?`: `string`; `env?`: (`"paas"` \| `"saas"`)[]; `label?`: `string`; `name`: `string`; `type`: `"tel"`; \} \| \{ `default?`: `boolean`; `description?`: `string`; `env?`: (`"paas"` \| `"saas"`)[]; `label?`: `string`; `name`: `string`; `type`: `"boolean"`; \})[] | Schema as the developer defined it; may contain `dynamicList` fields. |
-| `params`  | `RuntimeActionParams`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Runtime action params forwarded to each `dynamicList` factory.        |
+| Parameter | Type                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Description                                                           |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `schema`  | ( \| \{ `default`: `string`; `description?`: `string`; `env?`: (`"paas"` \| `"saas"`)[]; `label?`: `string`; `name`: `string`; `options`: \{ `label`: `string`; `value`: `string`; \}[]; `requiredFor?`: (`"save"` \| `"installation"` \| `"upgrade"`)[]; `selectionMode`: `"single"`; `type`: `"list"`; \} \| \{ `default?`: `string`[]; `description?`: `string`; `env?`: (`"paas"` \| `"saas"`)[]; `label?`: `string`; `name`: `string`; `options`: \{ `label`: `string`; `value`: `string`; \}[]; `requiredFor?`: (`"save"` \| `"installation"` \| `"upgrade"`)[]; `selectionMode`: `"multiple"`; `type`: `"list"`; \} \| \{ `default?`: `string`; `description?`: `string`; `env?`: (`"paas"` \| `"saas"`)[]; `label?`: `string`; `name`: `string`; `requiredFor?`: (`"save"` \| `"installation"` \| `"upgrade"`)[]; `type`: `"text"`; \} \| \{ `default?`: `boolean`; `description?`: `string`; `env?`: (`"paas"` \| `"saas"`)[]; `label?`: `string`; `name`: `string`; `requiredFor?`: (`"save"` \| `"installation"` \| `"upgrade"`)[]; `type`: `"boolean"`; \} \| \{ `default`: `SingleDefaultFactory`; `description?`: `string`; `env?`: (`"paas"` \| `"saas"`)[]; `label?`: `string`; `name`: `string`; `options`: `OptionsFactory`; `requiredFor?`: (`"save"` \| `"installation"` \| `"upgrade"`)[]; `selectionMode`: `"single"`; `type`: `"dynamicList"`; \} \| \{ `default?`: `MultipleDefaultFactory`; `description?`: `string`; `env?`: (`"paas"` \| `"saas"`)[]; `label?`: `string`; `name`: `string`; `options`: `OptionsFactory`; `requiredFor?`: (`"save"` \| `"installation"` \| `"upgrade"`)[]; `selectionMode`: `"multiple"`; `type`: `"dynamicList"`; \} \| \{ `default?`: `""`; `description?`: `string`; `env?`: (`"paas"` \| `"saas"`)[]; `label?`: `string`; `name`: `string`; `requiredFor?`: (`"save"` \| `"installation"` \| `"upgrade"`)[]; `type`: `"password"`; \} \| \{ `default?`: `string`; `description?`: `string`; `env?`: (`"paas"` \| `"saas"`)[]; `label?`: `string`; `name`: `string`; `requiredFor?`: (`"save"` \| `"installation"` \| `"upgrade"`)[]; `type`: `"email"`; \} \| \{ `default?`: `string`; `description?`: `string`; `env?`: (`"paas"` \| `"saas"`)[]; `label?`: `string`; `name`: `string`; `requiredFor?`: (`"save"` \| `"installation"` \| `"upgrade"`)[]; `type`: `"url"`; \} \| \{ `default?`: `string`; `description?`: `string`; `env?`: (`"paas"` \| `"saas"`)[]; `label?`: `string`; `name`: `string`; `requiredFor?`: (`"save"` \| `"installation"` \| `"upgrade"`)[]; `type`: `"tel"`; \})[] | Schema as the developer defined it; may contain `dynamicList` fields. |
+| `params`  | `RuntimeActionParams`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Runtime action params forwarded to each `dynamicList` factory.        |
 
 ## Returns
 

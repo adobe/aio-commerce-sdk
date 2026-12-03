@@ -3,20 +3,20 @@
 ```ts
 type SetConfigurationResponse = {
   config: {
-    name: string;
-    value: BusinessConfigSchemaValue;
+     name: string;
+     value: BusinessConfigSchemaValue;
   }[];
   message: string;
   scope: {
-    code: string;
-    id: string;
-    level: string;
+     code: string;
+     id: string;
+     level: string;
   };
   timestamp: string;
 };
 ```
 
-Defined in: [types/api.ts:68](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-config/source/types/api.ts#L68)
+Defined in: [types/api.ts:71](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-config/source/types/api.ts#L71)
 
 Response type for setting configuration values.
 
@@ -28,11 +28,10 @@ Response type for setting configuration values.
 config: {
   name: string;
   value: BusinessConfigSchemaValue;
-}
-[];
+}[];
 ```
 
-Defined in: [types/api.ts:80](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-config/source/types/api.ts#L80)
+Defined in: [types/api.ts:83](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-config/source/types/api.ts#L83)
 
 Array of updated configuration values.
 
@@ -56,7 +55,7 @@ value: BusinessConfigSchemaValue;
 message: string;
 ```
 
-Defined in: [types/api.ts:70](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-config/source/types/api.ts#L70)
+Defined in: [types/api.ts:73](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-config/source/types/api.ts#L73)
 
 Success message.
 
@@ -69,10 +68,10 @@ scope: {
   code: string;
   id: string;
   level: string;
-}
+};
 ```
 
-Defined in: [types/api.ts:74](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-config/source/types/api.ts#L74)
+Defined in: [types/api.ts:77](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-config/source/types/api.ts#L77)
 
 Scope information including id, code, and level.
 
@@ -102,6 +101,6 @@ level: string;
 timestamp: string;
 ```
 
-Defined in: [types/api.ts:72](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-config/source/types/api.ts#L72)
+Defined in: [types/api.ts:75](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-config/source/types/api.ts#L75)
 
 ISO timestamp of when the configuration was updated.

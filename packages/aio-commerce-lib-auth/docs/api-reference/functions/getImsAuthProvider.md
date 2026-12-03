@@ -16,7 +16,7 @@ function getImsAuthProvider(authParams: {
 };
 ```
 
-Defined in: [ims-auth/provider.ts:121](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-auth/source/lib/ims-auth/provider.ts#L121)
+Defined in: [ims-auth/provider.ts:121](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-auth/source/lib/ims-auth/provider.ts#L121)
 
 Creates an [ImsAuthProvider](../type-aliases/ImsAuthProvider.md) based on the provided configuration.
 
@@ -76,7 +76,7 @@ const config = {
   imsOrgId: "your-ims-org-id@AdobeOrg",
   scopes: ["AdobeID", "openid"],
   environment: "prod",
-  context: "my-app-context",
+  context: "my-app-context"
 };
 
 const authProvider = getImsAuthProvider(config);
@@ -94,7 +94,7 @@ console.log(headers);
 // }
 
 // Use headers in API calls
-const response = await fetch("https://api.adobe.io/some-endpoint", {
-  headers: await authProvider.getHeaders(),
+const response = await fetch('https://api.adobe.io/some-endpoint', {
+  headers: await authProvider.getHeaders()
 });
 ```

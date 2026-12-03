@@ -1,5 +1,17 @@
 # @adobe/aio-commerce-sdk
 
+## 2.1.1
+
+### Patch Changes
+
+- Updated dependencies [[`5763fae`](https://github.com/adobe/aio-commerce-sdk/commit/5763faeac0546809a4e468d23d2dab320a75d1ca)]:
+  - @adobe/aio-commerce-lib-core@1.4.1
+  - @adobe/aio-commerce-lib-admin-ui@1.3.1
+  - @adobe/aio-commerce-lib-api@1.5.1
+  - @adobe/aio-commerce-lib-auth@1.3.1
+  - @adobe/aio-commerce-lib-events@1.6.1
+  - @adobe/aio-commerce-lib-webhooks@1.3.1
+
 ## 2.1.0
 
 ### Minor Changes

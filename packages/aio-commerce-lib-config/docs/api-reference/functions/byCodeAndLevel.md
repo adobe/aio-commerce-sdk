@@ -4,7 +4,7 @@
 function byCodeAndLevel(code: string, level: string): SelectorByCodeAndLevel;
 ```
 
-Defined in: [config-utils.ts:723](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-config/source/config-utils.ts#L723)
+Defined in: [config-utils.ts:727](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-config/source/config-utils.ts#L727)
 
 Creates a scope selector that identifies a scope by its code and level.
 
@@ -27,16 +27,11 @@ A selector object that identifies the scope by code and level.
 ## Example
 
 ```typescript
-import {
-  getConfiguration,
-  byCodeAndLevel,
-} from "@adobe/aio-commerce-lib-config";
+import { getConfiguration, byCodeAndLevel } from "@adobe/aio-commerce-lib-config";
 
 // Get configuration for a website scope
 const config = await getConfiguration(byCodeAndLevel("us-east", "website"));
 
 // Get configuration for a store scope
-const storeConfig = await getConfiguration(
-  byCodeAndLevel("main_store", "store"),
-);
+const storeConfig = await getConfiguration(byCodeAndLevel("main_store", "store"));
 ```

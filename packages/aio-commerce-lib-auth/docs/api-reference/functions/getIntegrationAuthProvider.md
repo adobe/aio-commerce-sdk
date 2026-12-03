@@ -9,7 +9,7 @@ function getIntegrationAuthProvider(authParams: {
 }): IntegrationAuthProvider;
 ```
 
-Defined in: [integration-auth/provider.ts:93](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-auth/source/lib/integration-auth/provider.ts#L93)
+Defined in: [integration-auth/provider.ts:93](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-auth/source/lib/integration-auth/provider.ts#L93)
 
 Creates an [IntegrationAuthProvider](../type-aliases/IntegrationAuthProvider.md) based on the provided configuration.
 
@@ -36,16 +36,13 @@ const config = {
   consumerKey: "your-consumer-key",
   consumerSecret: "your-consumer-secret",
   accessToken: "your-access-token",
-  accessTokenSecret: "your-access-token-secret",
+  accessTokenSecret: "your-access-token-secret"
 };
 
 const authProvider = getIntegrationAuthProvider(config);
 
 // Get OAuth headers for a REST API call
-const headers = authProvider.getHeaders(
-  "GET",
-  "https://your-store.com/rest/V1/products",
-);
+const headers = authProvider.getHeaders("GET", "https://your-store.com/rest/V1/products");
 console.log(headers); // { Authorization: "OAuth oauth_consumer_key=..., oauth_signature=..." }
 
 // Can also be used with URL objects

@@ -1,12 +1,10 @@
 # `createCombinedStore()`
 
 ```ts
-function createCombinedStore<T>(
-  options?: CombinedStoreOptions<T>,
-): Promise<KeyValueStore<T>>;
+function createCombinedStore<T>(options?: CombinedStoreOptions<T>): Promise<KeyValueStore<T>>;
 ```
 
-Defined in: [storage/combined-store.ts:57](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages-private/common-utils/source/storage/combined-store.ts#L57)
+Defined in: [storage/combined-store.ts:57](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages-private/common-utils/source/storage/combined-store.ts#L57)
 
 Creates a combined key-value store that uses:
 

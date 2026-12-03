@@ -1,16 +1,10 @@
 # `hasBusinessConfigSchema()`
 
 ```ts
-function hasBusinessConfigSchema<T extends AnyCommerceAppConfig>(
-  config: T,
-): config is T & {
-  businessConfig: T["businessConfig"] & {
-    schema: NonNullable<NonNullable<T["businessConfig"]>["schema"]>;
-  };
-};
+function hasBusinessConfigSchema<T extends AnyCommerceAppConfig>(config: T): config is T & { businessConfig: T["businessConfig"] & { schema: NonNullable<NonNullable<T["businessConfig"]>["schema"]> } };
 ```
 
-Defined in: [aio-commerce-lib-app/source/config/schema/business-configuration.ts:48](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-app/source/config/schema/business-configuration.ts#L48)
+Defined in: [aio-commerce-lib-app/source/config/schema/business-configuration.ts:48](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-app/source/config/schema/business-configuration.ts#L48)
 
 Check if config has business config schema.
 

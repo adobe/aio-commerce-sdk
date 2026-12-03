@@ -2,30 +2,29 @@
 
 ```ts
 function updateEventSubscription(
-  httpClient: AdobeCommerceHttpClient,
-  params: {
-    destination?: string;
-    fields: {
-      name: string;
-      source?: string;
-    }[];
-    hipaa_audit_required?: boolean;
-    name: string;
-    parent?: string;
-    priority?: boolean;
-    provider_id?: string;
-    rules?: {
-      field: string;
-      operator:
-        "regex" | "in" | "greaterThan" | "lessThan" | "equal" | "onChange";
-      value: string;
-    }[];
-  },
-  fetchOptions?: Options,
+   httpClient: AdobeCommerceHttpClient, 
+   params: {
+  destination?: string;
+  fields: {
+     name: string;
+     source?: string;
+  }[];
+  hipaa_audit_required?: boolean;
+  name: string;
+  parent?: string;
+  priority?: boolean;
+  provider_id?: string;
+  rules?: {
+     field: string;
+     operator: "regex" | "in" | "greaterThan" | "lessThan" | "equal" | "onChange";
+     value: string;
+  }[];
+}, 
+   fetchOptions?: Options
 ): Promise<void>;
 ```
 
-Defined in: [commerce/api/event-subscriptions/endpoints.ts:101](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-events/source/commerce/api/event-subscriptions/endpoints.ts#L101)
+Defined in: [commerce/api/event-subscriptions/endpoints.ts:101](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-events/source/commerce/api/event-subscriptions/endpoints.ts#L101)
 
 Updates an existing event subscription in the Commerce instance bound to the given [AdobeCommerceHttpClient](https://github.com/adobe/aio-commerce-sdk/blob/main/packages/aio-commerce-lib-api/docs/api-reference/classes/AdobeCommerceHttpClient.md).
 

@@ -13,7 +13,7 @@ function resolveImsAuthParams(params: Record<string, unknown>): {
 };
 ```
 
-Defined in: [ims-auth/utils.ts:138](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-auth/source/lib/ims-auth/utils.ts#L138)
+Defined in: [ims-auth/utils.ts:138](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-auth/source/lib/ims-auth/utils.ts#L138)
 
 Resolves an [ImsAuthParams](../type-aliases/ImsAuthParams.md) from the given App Builder action inputs.
 
@@ -103,8 +103,8 @@ export async function main(params) {
 
   // Get headers for API requests
   const headers = await authProvider.getHeaders();
-  const response = await fetch("https://api.adobe.io/some-endpoint", {
-    headers,
+  const response = await fetch('https://api.adobe.io/some-endpoint', {
+    headers
   });
   return { statusCode: response.status };
 }

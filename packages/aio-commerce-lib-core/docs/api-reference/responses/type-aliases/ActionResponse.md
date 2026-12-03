@@ -1,15 +1,12 @@
 # `ActionResponse\<TSuccessBody *extends* `BodyRecord`=`BodyRecord`, TErrorBody *extends* `BodyRecordWithMessage`=`BodyRecordWithMessage`, THeaders *extends* `HeadersRecord`=`HeadersRecord`\>`
 
 ```ts
-type ActionResponse<
-  TSuccessBody extends BodyRecord = BodyRecord,
-  TErrorBody extends BodyRecordWithMessage = BodyRecordWithMessage,
-  THeaders extends HeadersRecord = HeadersRecord,
-> =
-  SuccessResponse<TSuccessBody, THeaders> | ErrorResponse<TErrorBody, THeaders>;
+type ActionResponse<TSuccessBody extends BodyRecord = BodyRecord, TErrorBody extends BodyRecordWithMessage = BodyRecordWithMessage, THeaders extends HeadersRecord = HeadersRecord> = 
+  | SuccessResponse<TSuccessBody, THeaders>
+| ErrorResponse<TErrorBody, THeaders>;
 ```
 
-Defined in: [responses/helpers.ts:61](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-core/source/responses/helpers.ts#L61)
+Defined in: [responses/helpers.ts:61](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-core/source/responses/helpers.ts#L61)
 
 Union type representing either a successful or error response from a runtime action
 

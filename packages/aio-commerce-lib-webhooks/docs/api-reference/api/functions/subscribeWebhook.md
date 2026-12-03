@@ -2,46 +2,46 @@
 
 ```ts
 function subscribeWebhook(
-  httpClient: AdobeCommerceHttpClient,
-  params: {
-    batch_name: string;
-    batch_order?: number;
-    developer_console_oauth?: {
-      client_id: string;
-      client_secret: string;
-      environment?: string;
-      org_id: string;
-    };
-    fallback_error_message?: string;
-    fields?: {
-      name: string;
-      source?: string;
-    }[];
-    headers?: {
-      name: string;
-      value: string;
-    }[];
-    hook_name: string;
-    method?: string;
-    priority?: number;
-    required?: boolean;
-    rules?: {
-      field: string;
-      operator: string;
-      value: string;
-    }[];
-    soft_timeout?: number;
-    timeout?: number;
-    ttl?: number;
-    url: string;
-    webhook_method: string;
-    webhook_type: string;
-  },
-  fetchOptions?: Options,
+   httpClient: AdobeCommerceHttpClient, 
+   params: {
+  batch_name: string;
+  batch_order?: number;
+  developer_console_oauth?: {
+     client_id: string;
+     client_secret: string;
+     environment?: string;
+     org_id: string;
+  };
+  fallback_error_message?: string;
+  fields?: {
+     name: string;
+     source?: string;
+  }[];
+  headers?: {
+     name: string;
+     value: string;
+  }[];
+  hook_name: string;
+  method?: string;
+  priority?: number;
+  required?: boolean;
+  rules?: {
+     field: string;
+     operator: string;
+     value: string;
+  }[];
+  soft_timeout?: number;
+  timeout?: number;
+  ttl?: number;
+  url: string;
+  webhook_method: string;
+  webhook_type: string;
+}, 
+   fetchOptions?: Options
 ): Promise<void>;
 ```
 
-Defined in: [api/webhooks/endpoints.ts:59](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-webhooks/source/api/webhooks/endpoints.ts#L59)
+Defined in: [api/webhooks/endpoints.ts:59](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-webhooks/source/api/webhooks/endpoints.ts#L59)
 
 Subscribes a webhook in the Commerce instance.
 

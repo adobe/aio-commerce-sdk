@@ -6,7 +6,7 @@ type HttpActionRouterOptions = {
 };
 ```
 
-Defined in: [actions/http/router.ts:37](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages-private/common-utils/source/actions/http/router.ts#L37)
+Defined in: [actions/http/router.ts:37](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages-private/common-utils/source/actions/http/router.ts#L37)
 
 Options for creating an [HttpActionRouter](../classes/HttpActionRouter.md).
 
@@ -18,7 +18,7 @@ Options for creating an [HttpActionRouter](../classes/HttpActionRouter.md).
 headers?: Record<string, string>;
 ```
 
-Defined in: [actions/http/router.ts:44](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages-private/common-utils/source/actions/http/router.ts#L44)
+Defined in: [actions/http/router.ts:44](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages-private/common-utils/source/actions/http/router.ts#L44)
 
 Headers added to every response the router produces: handler responses, validation
 and handler errors, and the router's own 404 and 405 responses.

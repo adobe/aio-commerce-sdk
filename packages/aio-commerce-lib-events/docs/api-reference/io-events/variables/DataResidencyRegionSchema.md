@@ -1,10 +1,7 @@
 # `DataResidencyRegionSchema`
 
 ```ts
-const DataResidencyRegionSchema: PicklistSchema<
-  readonly ["va6", "irl1"],
-  undefined
->;
+const DataResidencyRegionSchema: PicklistSchema<readonly ["va6", "irl1"], undefined>;
 ```
 
-Defined in: [io-events/lib/schema.ts:28](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-events/source/io-events/lib/schema.ts#L28)
+Defined in: [io-events/lib/schema.ts:28](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-events/source/io-events/lib/schema.ts#L28)

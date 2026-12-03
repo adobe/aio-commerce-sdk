@@ -1,5 +1,12 @@
 # @aio-commerce-sdk/common-utils
 
+## 0.3.1
+
+### Patch Changes
+
+- Updated dependencies [[`5763fae`](https://github.com/adobe/aio-commerce-sdk/commit/5763faeac0546809a4e468d23d2dab320a75d1ca)]:
+  - @adobe/aio-commerce-lib-core@1.4.1
+
 ## 0.3.0
 
 ### Minor Changes

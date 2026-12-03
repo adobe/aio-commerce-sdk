@@ -4,7 +4,7 @@
 function isWebhookSuccessful(result: unknown): boolean;
 ```
 
-Defined in: [responses/helpers.ts:32](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-webhooks/source/responses/helpers.ts#L32)
+Defined in: [responses/helpers.ts:32](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-webhooks/source/responses/helpers.ts#L32)
 
 Determines whether a webhook action's result represents a successful outcome.
 Adobe Commerce webhooks always respond with HTTP 200, even when the handler
@@ -29,9 +29,5 @@ True if the webhook response is successful, false otherwise.
 import { isWebhookSuccessful } from "@adobe/aio-commerce-lib-webhooks/responses";
 
 const result = await runWebhookAction(params);
-span.setStatus(
-  isWebhookSuccessful(result)
-    ? { code: SpanStatusCode.OK }
-    : { code: SpanStatusCode.ERROR },
-);
+span.setStatus(isWebhookSuccessful(result) ? { code: SpanStatusCode.OK } : { code: SpanStatusCode.ERROR });
 ```
