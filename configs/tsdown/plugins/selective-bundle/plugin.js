@@ -132,41 +132,46 @@ export function selectiveBundlePlugin({ privatePackages = [] } = {}) {
     },
     name: "rolldown-plugin-selective-bundle-externals",
 
-    resolveId(source, importer) {
-      if (!importer) {
-        return null;
-      }
+    resolveId: {
+      handler(source, importer) {
+        if (!importer) {
+          return null;
+        }
 
-      // Internal references — always bundle
-      if (
-        source.startsWith(".") ||
-        source.startsWith("#") ||
-        isAbsolute(source)
-      ) {
-        return null;
-      }
+        // Internal references — always bundle
+        if (
+          source.startsWith(".") ||
+          source.startsWith("#") ||
+          isAbsolute(source)
+        ) {
+          return null;
+        }
 
-      // Not coming from a bundled package — not our concern
-      const resolved = resolveRealPath(importer);
-      const pkg = context.bundled.find(
-        ({ path }) => resolved === path || resolved.startsWith(path + sep),
-      );
+        // Not coming from a bundled package — not our concern
+        const resolved = resolveRealPath(importer);
+        const pkg = context.bundled.find(
+          ({ path }) => resolved === path || resolved.startsWith(path + sep),
+        );
 
-      if (!pkg) {
-        return null;
-      }
+        if (!pkg) {
+          return null;
+        }
 
-      // Another bundled package — let the bundler handle it
-      const bare = getBareModuleName(source);
-      if (context.bundled.some(({ name }) => name === bare)) {
-        return null;
-      }
+        // Another bundled package — let the bundler handle it
+        const bare = getBareModuleName(source);
+        if (context.bundled.some(({ name }) => name === bare)) {
+          return null;
+        }
 
-      // Third-party dep from inside a bundled package — externalize
-      const importers = externalized.get(bare) ?? new Set();
-      externalized.set(bare, importers.add(pkg.name));
+        // Third-party dep from inside a bundled package — externalize
+        const importers = externalized.get(bare) ?? new Set();
+        externalized.set(bare, importers.add(pkg.name));
 
-      return { external: true, id: source };
+        return { external: true, id: source };
+      },
+      // Before tsdown's deps plugin, which externalizes the dependencies of the package being built without
+      // telling other plugins, so their ranges would never be reconciled.
+      order: "pre",
     },
   };
 }

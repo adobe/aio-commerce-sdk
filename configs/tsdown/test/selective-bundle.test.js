@@ -14,7 +14,7 @@ import { mkdir, readFile, symlink } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
 import { withTempFiles } from "@aio-commerce-sdk/test-utils/filesystem";
-import { rolldown } from "rolldown";
+import { build } from "tsdown";
 import { describe, expect, test } from "vitest";
 
 import { selectiveBundlePlugin } from "#plugins/selective-bundle/plugin.js";
@@ -54,7 +54,7 @@ function fixturePackage(directory, manifest, imports = []) {
 }
 
 /**
- * Builds `packages/target` of a fixture workspace and returns the `.build/package.json` the plugin writes.
+ * Builds `packages/target` of a fixture workspace with tsdown, as the SDK packages build, and returns the `.build/package.json` the plugin writes.
  * @param {Object} fixture
  * @param {Record<string, string>} fixture.files - The workspace files.
  * @param {Record<string, string>} fixture.links - Symlinks to create, from a `node_modules` path to a package folder.
@@ -72,18 +72,16 @@ async function buildTarget({ files, links, options }) {
       );
 
       const packageRoot = join(root, "packages/target");
-      const bundle = await rolldown({
+      await build({
+        config: false,
         cwd: packageRoot,
-        input: join(packageRoot, "index.js"),
+        dts: false,
+        entry: ["index.js"],
+        format: "esm",
         logLevel: "silent",
         plugins: [selectiveBundlePlugin(options)],
+        publint: false,
       });
-
-      try {
-        await bundle.generate({ format: "esm" });
-      } finally {
-        await bundle.close();
-      }
 
       return JSON.parse(
         await readFile(join(packageRoot, ".build/package.json"), "utf-8"),
