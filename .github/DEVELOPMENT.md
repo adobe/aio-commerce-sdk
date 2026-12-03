@@ -510,6 +510,8 @@ Their `version` is always `0.0.0`, which marks them as unversioned. pnpm still n
 
 A PR check fails when a changeset names an ignored package, when a package under `packages-private/` is missing from `ignore`, or when an ignored package's version isn't `0.0.0`. It expands `ignore` globs the way Changesets does.
 
+Published packages bundle the packages under `packages-internal/` too, but those are versioned. Changesets name them, and they keep a `CHANGELOG.md`. They stay `private` until publishing them to an internal registry is set up.
+
 The Commerce plugins are private too, but they are released to the skills channel, so they are versioned and changesets name them. See [Commerce plugins](#commerce-plugins).
 
 #### Commerce plugins

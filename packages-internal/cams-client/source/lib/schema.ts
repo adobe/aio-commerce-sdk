@@ -98,7 +98,7 @@ const ValidationIssueSchema = v.object({
 });
 
 /** The type of {@link StepResultSchema}, which is recursive. */
-type StepResult = {
+export type StepResult = {
   children: StepResult[];
   issues: v.InferOutput<typeof ValidationIssueSchema>[];
   meta: v.InferOutput<typeof StepMetaSchema>;
@@ -133,7 +133,7 @@ export const PlanPreviewSchema = v.object({
 });
 
 /** The input of {@link RunStepSchema}, which is recursive. */
-type RunStepInput = {
+export type RunStepInput = {
   children: RunStepInput[];
   id: string;
   meta: v.InferInput<typeof StepMetaSchema>;

@@ -54,7 +54,7 @@
 
 "private-pkg: cams-client":
   - changed-files:
-      - any-glob-to-any-file: "packages-private/cams-client/**"
+      - any-glob-to-any-file: "packages-internal/cams-client/**"
 
 "plugin: aio-commerce-plugin-app-management":
   - changed-files:

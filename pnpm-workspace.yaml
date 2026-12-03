@@ -2,6 +2,7 @@ packages:
   - cli/*
   - configs/*
   - packages/*
+  - packages-internal/*
   - packages-private/*
   - plugins/commerce/*
   - scripts
