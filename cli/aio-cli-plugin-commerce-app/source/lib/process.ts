@@ -11,6 +11,7 @@
  */
 
 import { spawn } from "node:child_process";
+import { once } from "node:events";
 
 /** The file descriptor of stderr. */
 const STDERR = 2;
@@ -44,15 +45,12 @@ export async function spawnCommand(
     stdio: ["ignore", STDERR, STDERR],
   });
 
-  await new Promise<void>((resolve, reject) => {
-    child.once("error", reject);
-    child.once("close", (code, signal) => {
-      if (code === 0) {
-        resolve();
-        return;
-      }
+  // `once` rejects when the child emits `error`.
+  await once(child, "close");
 
-      reject(new Error(`\`${command}\` exited with ${code ?? signal}.`));
-    });
-  });
+  if (child.exitCode !== 0) {
+    throw new Error(
+      `\`${command}\` exited with ${child.exitCode ?? child.signalCode}.`,
+    );
+  }
 }

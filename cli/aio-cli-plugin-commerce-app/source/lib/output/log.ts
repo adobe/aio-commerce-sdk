@@ -47,9 +47,16 @@ export function createLog(stream: OutputStream) {
   const level = (
     print: (message: string, options: LogMessageOptions) => void,
   ) =>
-    Object.assign((message: string) => write(print, message, false), {
-      tight: (message: string) => write(print, message, true),
-    });
+    Object.assign(
+      (message: string) => {
+        write(print, message, false);
+      },
+      {
+        tight: (message: string) => {
+          write(print, message, true);
+        },
+      },
+    );
 
   return {
     error: level(clackLog.error),

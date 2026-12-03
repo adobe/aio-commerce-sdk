@@ -11,7 +11,7 @@
  */
 
 import { NOT_ASSOCIATED_MESSAGE } from "#lib/cams";
-import { PreviewCommand } from "#lib/lifecycle/command";
+import { PreviewCommand } from "#lib/lifecycle/preview-command";
 
 export default class UnassociatePreview extends PreviewCommand {
   public static override summary =

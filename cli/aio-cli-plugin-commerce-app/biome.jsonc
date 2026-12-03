@@ -31,7 +31,7 @@
     {
       // Biome doesn't follow valibot's InferOutput, so it misses the refusal kinds in cams-client's
       // outcome types and reports the preview switch's refusal cases as unreachable.
-      "includes": ["source/lib/lifecycle/command.ts"],
+      "includes": ["source/lib/lifecycle/preview-command.ts"],
       "linter": {
         "rules": {
           "suspicious": {

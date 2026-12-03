@@ -70,7 +70,7 @@ function appConfigFileName(
 
 /** The source of a new app config file that exports `config` in `format`. */
 function renderAppConfig(
-  config: Record<string, unknown>,
+  config: LibAppConfig.CommerceAppConfig,
   format: AppConfigFormat,
 ) {
   const value = JSON.stringify(config, null, 2);
@@ -129,7 +129,7 @@ export async function createAppConfig(
   answers: { domains: string[]; format: AppConfigFormat; name: string },
   log: Log,
 ) {
-  const config: Record<string, unknown> = {
+  const config: LibAppConfig.CommerceAppConfig = {
     metadata: {
       description: PLACEHOLDER_DESCRIPTION,
       displayName: answers.name,

@@ -57,10 +57,12 @@ type LibConfigModule = {
   validateEncryptionKey: (key: string) => void;
 };
 
-/** The lib-app the project installed. */
-type LibApp = {
-  config: typeof LibAppConfig;
-  project: typeof LibAppProject;
+/** A `require` from the folder of the project's lib-app, typed for the modules the plugin loads. */
+type RequireFromLibApp = {
+  (id: `${typeof LIB_APP}/config`): typeof LibAppConfig;
+  (id: `${typeof LIB_APP}/project`): typeof LibAppProject;
+  (id: typeof LIB_CONFIG): LibConfigModule;
+  resolve: NodeJS.RequireResolve;
 };
 
 /** How to add a lib-app the plugin can read to a project. */
@@ -74,12 +76,15 @@ const ADD_LIB_APP = `add ${LIB_APP}@${LIB_APP_INSTALL_RANGE} with the project's 
  */
 function findLibApp(dir: string) {
   const info = getPackageInfoSync(LIB_APP, { paths: [dir] });
-  return (
-    info && {
-      requireFromLibApp: createRequire(info.packageJsonPath),
-      version: info.version,
-    }
+
+  if (!info) {
+    return;
+  }
+
+  const requireFromLibApp: RequireFromLibApp = createRequire(
+    info.packageJsonPath,
   );
+  return { requireFromLibApp, version: info.version };
 }
 
 /**
@@ -101,13 +106,6 @@ function requireLibApp(root: string) {
   return libApp;
 }
 
-/** Loads `./config` with a `require` from lib-app's folder. */
-function loadConfigEntry(
-  requireFromLibApp: NodeJS.Require,
-): typeof LibAppConfig {
-  return requireFromLibApp(`${LIB_APP}/config`);
-}
-
 /**
  * Loads `./config` from the lib-app that the project at `root` installed, whatever its version.
  *
@@ -116,7 +114,7 @@ function loadConfigEntry(
  * @throws A {@link CommandError} If the project has no lib-app.
  */
 function loadLibAppConfig(root: string) {
-  return loadConfigEntry(requireLibApp(root).requireFromLibApp);
+  return requireLibApp(root).requireFromLibApp(`${LIB_APP}/config`);
 }
 
 /**
@@ -146,9 +144,9 @@ export function hasUsableLibApp(root: string) {
  *
  * @throws A {@link CommandError} If lib-app is missing or older than `./project`.
  */
-export function loadLibApp(root: string): LibApp {
+export function loadLibApp(root: string) {
   const libApp = requireLibApp(root);
-  let project: LibApp["project"];
+  let project: typeof LibAppProject;
   try {
     project = libApp.requireFromLibApp(`${LIB_APP}/project`);
   } catch (error) {
@@ -170,7 +168,10 @@ export function loadLibApp(root: string): LibApp {
     throw error;
   }
 
-  return { config: loadConfigEntry(libApp.requireFromLibApp), project };
+  return {
+    config: libApp.requireFromLibApp(`${LIB_APP}/config`),
+    project,
+  };
 }
 
 /**
@@ -180,7 +181,7 @@ export function loadLibApp(root: string): LibApp {
  *
  * @throws A {@link CommandError} If the project has no lib-app.
  */
-export function loadLibConfig(root: string): LibConfigModule {
+export function loadLibConfig(root: string) {
   return requireLibApp(root).requireFromLibApp(LIB_CONFIG);
 }
 
@@ -202,9 +203,9 @@ const NOT_IN_PROJECT = {
 export async function findAppConfigFile(dir: string) {
   const libApp = findLibApp(dir);
   return libApp
-    ? await loadConfigEntry(libApp.requireFromLibApp).resolveCommerceAppConfig(
-        dir,
-      )
+    ? await libApp
+        .requireFromLibApp(`${LIB_APP}/config`)
+        .resolveCommerceAppConfig(dir)
     : null;
 }
 
@@ -322,7 +323,7 @@ export async function describeProject(root: string) {
     throw new CommandError(NOT_IN_PROJECT);
   }
 
-  let config: AsyncReturnType<LibApp["config"]["parseCommerceAppConfig"]>;
+  let config: AsyncReturnType<typeof LibAppConfig.parseCommerceAppConfig>;
   let hasNamedExports: boolean;
   try {
     config = await libApp.config.parseCommerceAppConfig(root);

@@ -11,7 +11,7 @@
  */
 
 import { isRunFinished } from "@aio-commerce-sdk/cams-client";
-import { Args, Flags } from "@oclif/core";
+import { Flags } from "@oclif/core";
 
 import { createTokenReader } from "#lib/aio/auth";
 import { associatedInstanceFlag } from "#lib/aio/instance";
@@ -23,18 +23,13 @@ import {
 import { BaseCommand } from "#lib/command";
 import { CommandError, EXIT_CODES } from "#lib/errors";
 import { createProgress } from "#lib/lifecycle/progress";
-import {
-  adoptRunInProgress,
-  describeRunInProgress,
-  toRefusalError,
-} from "#lib/lifecycle/refusals";
+import { adoptRunInProgress, toRefusalError } from "#lib/lifecycle/refusals";
 import {
   createRunFailedError,
   describeRun,
   describeRunEnd,
   followRun,
   OPERATIONS,
-  readRun,
 } from "#lib/lifecycle/run";
 import { startWatcher } from "#lib/lifecycle/watcher";
 import { value } from "#lib/output/style";
@@ -42,14 +37,11 @@ import { value } from "#lib/output/style";
 import type {
   ExtensionStatus,
   InProgressRefusal,
-  InstallationPreviewOutcome,
   LifecycleOperation,
   NotInstallableRefusal,
   PlanPreview,
   RunStatus,
-  UninstallationPreviewOutcome,
   UpgradeConflictRefusal,
-  UpgradePreviewOutcome,
 } from "@aio-commerce-sdk/cams-client";
 import type { Command } from "@oclif/core";
 import type { Association } from "#lib/cams";
@@ -411,106 +403,5 @@ export abstract class LifecycleCommand<
 
     this.output.log.info(OPERATIONS.install.alreadyCurrent);
     return { kind: "already-installed" as const, status: currentStatus };
-  }
-}
-
-/** Base of the `status` commands, which show a run of their operation. */
-export abstract class RunStatusCommand extends LifecycleCommand<
-  typeof RunStatusCommand
-> {
-  public static override args = {
-    "run-id": Args.string({ description: "The run to show." }),
-  };
-
-  public static override flags = runFlags;
-
-  /**
-   * Prints RUN-ID, else the newest run of the operation, and with `--follow` first follows it until
-   * it ends.
-   *
-   * @param association - The association whose app runs the operation.
-   * @param operation - The operation of the run.
-   *
-   * @returns The run's status as `kind`, and the run.
-   * @throws A {@link CommandError} If there is no such run, or it failed.
-   */
-  protected async showRun(
-    association: Association,
-    operation: LifecycleOperation,
-  ) {
-    const run = await this.settleRun(
-      association,
-      operation,
-      await readRun(association, operation, this.args["run-id"]),
-      this.flags,
-    );
-
-    return { kind: run.status, run };
-  }
-}
-
-/**
- * Base of the `preview` commands, which ask the app for a plan of their operation without starting
- * it.
- */
-export abstract class PreviewCommand extends LifecycleCommand<
-  typeof PreviewCommand
-> {
-  public static override flags = { instance: associatedInstanceFlag };
-
-  /**
-   * Prints what the app answered to a preview of the operation, and returns it as the command's
-   * result.
-   *
-   * @param association - The association whose app previewed the operation.
-   * @param operation - The operation previewed, whose command and noun the messages name.
-   * @param outcome - The answer of the client's preview call for the operation.
-   *
-   * @throws A {@link CommandError} If CAMS refused the preview.
-   */
-  protected async reportPreview(
-    association: Association,
-    operation: LifecycleOperation,
-    outcome:
-      | InstallationPreviewOutcome
-      | UninstallationPreviewOutcome
-      | UpgradePreviewOutcome,
-  ) {
-    const { command, noun } = OPERATIONS[operation];
-    const { log } = this.output;
-
-    switch (outcome.kind) {
-      case "planned": {
-        this.reportPlan(outcome.preview);
-        return outcome;
-      }
-
-      case "validated":
-      case "no-plan": {
-        log.info(
-          `The app has no ${noun} plan. \`${command}\` starts the ${noun} without one.`,
-        );
-
-        return outcome;
-      }
-
-      case "already-current": {
-        log.info(OPERATIONS[operation].alreadyCurrent ?? outcome.message);
-        return outcome;
-      }
-
-      case "not-installable": {
-        return await this.requireInstalled(association, outcome);
-      }
-
-      case "in-progress": {
-        log.info(describeRunInProgress(outcome));
-        return outcome;
-      }
-
-      default: {
-        throw toRefusalError(operation, outcome);
-      }
-    }
   }
 }

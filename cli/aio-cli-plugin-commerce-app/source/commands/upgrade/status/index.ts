@@ -10,7 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
-import { RunStatusCommand } from "#lib/lifecycle/command";
+import { RunStatusCommand } from "#lib/lifecycle/status-command";
 
 export default class UpgradeStatus extends RunStatusCommand {
   public static override summary = "Show an upgrade run of the app.";

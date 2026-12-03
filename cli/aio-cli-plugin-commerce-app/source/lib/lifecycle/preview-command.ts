@@ -1,0 +1,91 @@
+/*
+ * Copyright 2026 Adobe. All rights reserved.
+ * This file is licensed to you under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License. You may obtain a copy
+ * of the License at http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software distributed under
+ * the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR REPRESENTATIONS
+ * OF ANY KIND, either express or implied. See the License for the specific language
+ * governing permissions and limitations under the License.
+ */
+
+import { associatedInstanceFlag } from "#lib/aio/instance";
+import { LifecycleCommand } from "#lib/lifecycle/command";
+import { describeRunInProgress, toRefusalError } from "#lib/lifecycle/refusals";
+import { OPERATIONS } from "#lib/lifecycle/run";
+
+import type {
+  InstallationPreviewOutcome,
+  LifecycleOperation,
+  UninstallationPreviewOutcome,
+  UpgradePreviewOutcome,
+} from "@aio-commerce-sdk/cams-client";
+import type { Association } from "#lib/cams";
+import type { CommandError } from "#lib/errors";
+
+/**
+ * Base of the `preview` commands, which ask the app for a plan of their operation without starting
+ * it.
+ */
+export abstract class PreviewCommand extends LifecycleCommand<
+  typeof PreviewCommand
+> {
+  public static override flags = { instance: associatedInstanceFlag };
+
+  /**
+   * Prints what the app answered to a preview of the operation, and returns it as the command's
+   * result.
+   *
+   * @param association - The association whose app previewed the operation.
+   * @param operation - The operation previewed, whose command and noun the messages name.
+   * @param outcome - The answer of the client's preview call for the operation.
+   *
+   * @throws A {@link CommandError} If CAMS refused the preview.
+   */
+  protected async reportPreview(
+    association: Association,
+    operation: LifecycleOperation,
+    outcome:
+      | InstallationPreviewOutcome
+      | UninstallationPreviewOutcome
+      | UpgradePreviewOutcome,
+  ) {
+    const { command, noun } = OPERATIONS[operation];
+    const { log } = this.output;
+
+    switch (outcome.kind) {
+      case "planned": {
+        this.reportPlan(outcome.preview);
+        return outcome;
+      }
+
+      case "validated":
+      case "no-plan": {
+        log.info(
+          `The app has no ${noun} plan. \`${command}\` starts the ${noun} without one.`,
+        );
+
+        return outcome;
+      }
+
+      case "already-current": {
+        log.info(OPERATIONS[operation].alreadyCurrent ?? outcome.message);
+        return outcome;
+      }
+
+      case "not-installable": {
+        return await this.requireInstalled(association, outcome);
+      }
+
+      case "in-progress": {
+        log.info(describeRunInProgress(outcome));
+        return outcome;
+      }
+
+      default: {
+        throw toRefusalError(operation, outcome);
+      }
+    }
+  }
+}

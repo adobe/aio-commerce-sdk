@@ -180,14 +180,15 @@ export abstract class BaseCommand<T extends typeof Command> extends Command {
   public constructor(
     argv: string[],
     config: Config,
-    streams: OutputStreams = { stderr: process.stderr, stdout: process.stdout },
+    { stderr, stdout }: OutputStreams = process,
   ) {
     super(argv, config);
 
     this.output = {
-      ...streams,
-      log: this.jsonEnabled() ? silentLog : createLog(streams.stdout),
-      stderrLog: createLog(streams.stderr),
+      log: this.jsonEnabled() ? silentLog : createLog(stdout),
+      stderr,
+      stderrLog: createLog(stderr),
+      stdout,
     };
   }
 

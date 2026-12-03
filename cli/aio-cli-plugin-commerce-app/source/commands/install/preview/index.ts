@@ -10,7 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
-import { PreviewCommand } from "#lib/lifecycle/command";
+import { PreviewCommand } from "#lib/lifecycle/preview-command";
 
 export default class InstallPreview extends PreviewCommand {
   public static override summary = "Preview the installation of the app.";

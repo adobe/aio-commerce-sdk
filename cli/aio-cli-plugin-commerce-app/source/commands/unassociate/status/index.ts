@@ -11,7 +11,7 @@
  */
 
 import { NOT_ASSOCIATED_MESSAGE } from "#lib/cams";
-import { RunStatusCommand } from "#lib/lifecycle/command";
+import { RunStatusCommand } from "#lib/lifecycle/status-command";
 
 export default class UnassociateStatus extends RunStatusCommand {
   public static override summary =

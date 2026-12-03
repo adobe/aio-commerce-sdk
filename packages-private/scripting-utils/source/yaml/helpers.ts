@@ -17,7 +17,6 @@ import { basename } from "node:path";
 import {
   Document,
   isMap,
-  isPair,
   isScalar,
   isSeq,
   parseDocument,
@@ -156,16 +155,13 @@ export function getExistingInputs(existingAction?: YAMLMap) {
   }
 
   return Object.fromEntries(
-    inputs.items.map((item) => {
-      if (!isPair(item)) {
-        return [];
-      }
-
-      return [
-        String(item.key),
-        isScalar(item.value) ? item.value.value : item.value,
-      ];
-    }),
+    inputs.items.map(
+      (item) =>
+        [
+          String(item.key),
+          isScalar(item.value) ? item.value.value : item.value,
+        ] as const,
+    ),
   );
 }
 

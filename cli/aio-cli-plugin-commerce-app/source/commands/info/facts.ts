@@ -34,6 +34,7 @@ import {
 import { findHistoryRunId } from "#lib/lifecycle/run";
 import { parseAppConfig, requireAppConfigFile } from "#lib/project";
 
+import type { CommerceAppConfig } from "@adobe/aio-commerce-lib-app/config";
 import type { Config } from "@oclif/core";
 import type { AsyncReturnType } from "type-fest";
 import type { Check } from "#lib/checks/common";
@@ -160,7 +161,7 @@ function countItems(
 }
 
 /** The domains the app config has and how many items each of its lists has, without any value. */
-function summarizeAppConfig(config: Record<string, unknown>) {
+function summarizeAppConfig(config: CommerceAppConfig) {
   const domains = Object.keys(config)
     .filter((key) => key !== "metadata" && config[key] !== undefined)
     .toSorted();
