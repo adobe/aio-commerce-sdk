@@ -22,6 +22,7 @@ import { apiServer } from "#test/setup/api";
 import type { Options } from "ky";
 import type { HttpResponseResolver, JsonBodyType } from "msw";
 
+/** The base URL of the fake service. */
 export const BASE_URL = "https://service.example.com";
 
 /** A request the service received. */
@@ -34,6 +35,7 @@ type ReceivedRequest = {
   body: string;
 };
 
+/** A user token and organization the clients send. */
 export const AUTH = {
   getToken: async () => "user-token",
   orgId: "ims-org-id",
@@ -54,6 +56,7 @@ export function createInstanceClient(fetchOptions?: Options) {
   });
 }
 
+/** Creates a workspace client, without a Commerce instance. */
 export function createWorkspaceClient() {
   return createCamsWorkspaceApiClient({
     auth: AUTH,
@@ -79,7 +82,7 @@ export function serve(...answers: HttpResponseResolver[]) {
       path: url.pathname + url.search,
     };
 
-    // msw doesn't await its listeners, so the entry goes in before the body is read to keep the order.
+    // msw doesn't await its listeners, so the entry goes in first to keep the requests in order.
     received.push(entry);
     entry.body = await request.clone().text();
   });

@@ -12,11 +12,16 @@
  * governing permissions and limitations under the License.
  */
 
+const REPLACEMENTS = {
+  setup: "aio commerce app config encryption setup",
+  validate: "aio commerce app config encryption doctor",
+};
+
 const [command, target] = process.argv.slice(2);
 
 const replacement =
-  command === "encryption" && target
-    ? `aio commerce app config encryption ${target}`
+  command === "encryption" && Object.hasOwn(REPLACEMENTS, target)
+    ? REPLACEMENTS[target]
     : "the aio commerce app config commands";
 
 console.warn(

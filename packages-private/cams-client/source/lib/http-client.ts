@@ -92,8 +92,8 @@ function buildAuthHook(auth: CamsAuth, commerceInstance?: CommerceInstance) {
 }
 
 /**
- * Tells ky not to retry a failure that cannot pass: a token that cannot be read, or an answer whose
- * `retryable` flag is `false`. ky retries the other answers when their status is one of
+ * Tells ky not to retry a failure that is not retryable: a token that cannot be read, or an answer
+ * whose `retryable` flag is `false`. ky retries the other answers when their status is one of
  * {@link RETRYABLE_STATUSES}.
  *
  * @param state - The failure of the last attempt.
@@ -111,7 +111,7 @@ async function shouldRetry({
     return undefined;
   }
 
-  // ky decides about a retry before `send` reads the answer, so the flag is read here as well.
+  // ky decides on a retry before the answer is read.
   const { body } = await readErrorAnswer(error.response);
   return body.retryable === false ? false : undefined;
 }
@@ -122,13 +122,13 @@ async function shouldRetry({
  * @see https://github.com/sindresorhus/ky
  */
 export class CamsHttpClient {
-  /** Sends a GET request to CAMS. */
+  /** ky's `get` with the CAMS URL, auth and retries; an error status throws `HTTPError`. */
   public readonly get: KyInstance["get"];
-  /** Sends a POST request to CAMS. */
+  /** ky's `post` with the CAMS URL, auth and retries; an error status throws `HTTPError`. */
   public readonly post: KyInstance["post"];
-  /** Sends a DELETE request to CAMS. */
+  /** ky's `delete` with the CAMS URL, auth and retries; an error status throws `HTTPError`. */
   public readonly delete: KyInstance["delete"];
-  /** Sends a PATCH request to CAMS. */
+  /** ky's `patch` with the CAMS URL, auth and retries; an error status throws `HTTPError`. */
   public readonly patch: KyInstance["patch"];
 
   /**

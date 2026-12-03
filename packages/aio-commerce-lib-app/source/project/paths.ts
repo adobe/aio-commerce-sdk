@@ -34,7 +34,7 @@ export const APP_CONFIG_IMPORT_ALIAS = "#app.commerce.config";
  * @param fromDir - The folder that imports, relative to the project root.
  * @param path - The imported file, relative to the project root.
  */
-export function importSpecifier(fromDir: string, path: string) {
+export function getImportSpecifier(fromDir: string, path: string) {
   const specifier = posix.relative(fromDir, path);
   return specifier.startsWith(".") ? specifier : `./${specifier}`;
 }
@@ -44,7 +44,7 @@ export function importSpecifier(fromDir: string, path: string) {
  *
  * @param id - The extension point id, such as `commerce/extensibility/1`.
  */
-export function extensionFolder(id: string) {
+export function getExtensionFolder(id: string) {
   return `src/${id.replaceAll("/", "-")}`;
 }
 
@@ -53,8 +53,8 @@ export function extensionFolder(id: string) {
  *
  * @param id - The extension point id, such as `commerce/extensibility/1`.
  */
-export function extConfigPath(id: string) {
-  return `${extensionFolder(id)}/ext.config.yaml`;
+export function getExtConfigPath(id: string) {
+  return `${getExtensionFolder(id)}/ext.config.yaml`;
 }
 
 /**
@@ -63,8 +63,8 @@ export function extConfigPath(id: string) {
  * @param id - The extension point id, such as `commerce/extensibility/1`.
  * @param path - The file, relative to the extension point's `.generated` folder.
  */
-export function generatedPath(id: string, path: string) {
-  return posix.join(extensionFolder(id), ".generated", path);
+export function getGeneratedPath(id: string, path: string) {
+  return posix.join(getExtensionFolder(id), ".generated", path);
 }
 
 /**
@@ -73,24 +73,28 @@ export function generatedPath(id: string, path: string) {
  * @param id - The extension point id, such as `commerce/extensibility/1`.
  * @param action - The action name.
  */
-export function generatedActionPath(id: string, action: string) {
-  return posix.join(extensionFolder(id), GENERATED_ACTIONS_DIR, `${action}.js`);
+export function getGeneratedActionPath(id: string, action: string) {
+  return posix.join(
+    getExtensionFolder(id),
+    GENERATED_ACTIONS_DIR,
+    `${action}.js`,
+  );
 }
 
 /** The app manifest that generated actions read, relative to the project root. */
-export const MANIFEST_PATH = generatedPath(
+export const MANIFEST_PATH = getGeneratedPath(
   EXTENSIBILITY_EXTENSION_POINT_ID,
   "app.commerce.manifest.json",
 );
 
 /** The runtime config module that generated actions import, relative to the project root. */
-export const RUNTIME_APP_CONFIG_PATH = generatedPath(
+export const RUNTIME_APP_CONFIG_PATH = getGeneratedPath(
   EXTENSIBILITY_EXTENSION_POINT_ID,
   "app.commerce.config.js",
 );
 
 /** The business config schema, relative to the project root. */
-export const CONFIG_SCHEMA_PATH = generatedPath(
+export const CONFIG_SCHEMA_PATH = getGeneratedPath(
   CONFIGURATION_EXTENSION_POINT_ID,
   "configuration-schema.json",
 );

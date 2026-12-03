@@ -52,8 +52,7 @@ export const UninstallationStartRefusalSchema = v.variant("kind", [
 
 /**
  * How a preview of an uninstallation ended: the plan with its validation (`planned`), `no-plan`
- * when
- * the uninstallation needs none, or a refusal whose `kind` tells why there is no plan.
+ * when the uninstallation needs none, or a refusal whose `kind` tells why there is no plan.
  *
  * An uninstallation needs no plan when the app is not installed, has only business configuration,
  * or predates lifecycle plans.

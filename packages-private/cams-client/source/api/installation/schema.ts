@@ -66,9 +66,8 @@ export const InstallationStartRefusalSchema = v.variant("kind", [
 /**
  * How a preview of an installation ended: the plan with its validation (`planned`), or why there is
  * no plan. An app without lifecycle plans answers with its validation (`validated`), or with
- * nothing
- * (`no-plan`) when it has no validation either. A refusal's `kind` tells why CAMS or the app
- * refused.
+ * nothing (`no-plan`) when it has no validation either. A refusal's `kind` tells why CAMS or the
+ * app refused.
  */
 export type InstallationPreviewOutcome =
   | { kind: "planned"; preview: PlanPreview }

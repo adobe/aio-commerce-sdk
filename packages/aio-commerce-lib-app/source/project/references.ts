@@ -35,7 +35,7 @@ type Reference = { action: string; configPath: string };
  *
  * @param adminUi - The Admin UI config, whose worker entries reference the actions.
  */
-export function adminUiReferences(adminUi: AdminUi) {
+export function findAdminUiReferences(adminUi: AdminUi) {
   const references: Reference[] = [];
 
   for (const entity of ADMIN_UI_GRID_COLUMN_ENTITIES) {
@@ -83,7 +83,7 @@ export function adminUiReferences(adminUi: AdminUi) {
  *
  * @param config - The app config, whose events, webhooks and Admin UI reference the actions.
  */
-export function actionReferences(
+export function findActionReferences(
   config: CommerceAppConfigOutputModel,
 ): ActionReference[] {
   const references: ActionReference[] = [];
@@ -115,7 +115,7 @@ export function actionReferences(
   }
 
   if (hasBackendUiV2Components(config)) {
-    for (const reference of adminUiReferences(config.adminUi)) {
+    for (const reference of findAdminUiReferences(config.adminUi)) {
       references.push({
         ...reference,
         extensionPointId: BACKEND_UI_V2_EXTENSION_POINT_ID,

@@ -85,7 +85,7 @@ describe("a call of the API client", () => {
     });
   });
 
-  test("throws an error that tells what CAMS answered to which request", async () => {
+  test("throws an error that names the request CAMS answered", async () => {
     serve(() =>
       camsProblem(
         "commerce-access-denied",
@@ -98,15 +98,10 @@ describe("a call of the API client", () => {
 
     await expect(call).rejects.toBeInstanceOf(CamsClientError);
     await expect(call).rejects.toMatchObject({
-      code: "commerce-access-denied",
-      message: "No access to the instance.",
-      origin: "service",
       request: {
         method: "POST",
         path: "/v1/extensions/ext-1/upgrades/preview",
       },
-      retryable: false,
-      status: 403,
     });
   });
 

@@ -40,13 +40,15 @@ export type PollResult =
   | { kind: "failed"; error: unknown };
 
 /**
- * Syncs an upgrade run until it is settled.
+ * Syncs an upgrade run until it is settled. Retryable failures are retried up to
+ * {@link DEFAULT_MAX_CONSECUTIVE_FAILURES} times in a row; any other failure ends the loop.
  *
- * The loop keeps going through the failures that can pass, which are network failures, timeouts and
- * the answers that cams-client marks as retryable, and gives up after
- * {@link DEFAULT_MAX_CONSECUTIVE_FAILURES} of them in a row. Any answer resets the count. Any
- * other failure ends the loop at once, because repeating the request cannot fix it, as with a
- * refused token.
+ * @param client - The CAMS client of the Commerce instance.
+ * @param run - The extension and the run to follow.
+ * @param handlers - What to call with each answer and each retry.
+ *
+ * @returns How following ended: `finished` with the final status, `unreachable` after too many
+ * retryable failures in a row, or `failed` with any other failure.
  */
 export async function followUntilSettled(
   client: CamsInstanceApiClient,

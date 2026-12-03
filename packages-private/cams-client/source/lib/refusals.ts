@@ -87,8 +87,8 @@ type RefusalSchema = v.ObjectSchema<
 >;
 
 /**
- * Reads an error answer as one of the refusals of a variant on `kind`: its code becomes the
- * `kind`, and the answer's message its `message`.
+ * Reads an error answer as one of the refusals `refusals` lists: its code becomes the `kind`, and
+ * the answer's message its `message`.
  *
  * @param answer - The error answer.
  * @param refusals - The variant of the refusals that the call documents.

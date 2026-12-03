@@ -87,9 +87,8 @@ export async function previewUninstallation(
  *
  * @returns The new run, `uninstalled` with the extension when a start without a plan had nothing to
  * run, or why it did not start: for example `stale-plan` when the plan is no longer the pending
- * one,
- * `nothing-to-uninstall` when the app needs a start without a plan, or `in-progress` with the open
- * run.
+ * one, `nothing-to-uninstall` when the app needs a start without a plan, or `in-progress` with the
+ * open run.
  * @throws A {@link CommerceSdkValidationError} If the parameters are in the wrong format.
  * @throws A {@link CamsClientError} If the request fails.
  */
@@ -137,7 +136,8 @@ export async function startUninstallation(
 const uninstallationRuns = createRunEndpoints("uninstallation");
 /**
  * Syncs an uninstallation run once: CAMS reads it from the app and records its outcome once it
- * ended.
+ * ended. A run that is no longer the open one comes back as the app reports it, and nothing is
+ * recorded. The request is not retried.
  *
  * @throws A {@link CommerceSdkValidationError} If the parameters are in the wrong format.
  * @throws A {@link CamsClientError} If the request fails.
@@ -145,12 +145,12 @@ const uninstallationRuns = createRunEndpoints("uninstallation");
 export const syncUninstallationRun = uninstallationRuns.syncRun;
 /**
  * Syncs an uninstallation run until it succeeds or fails, and yields its status after each sync.
- * A failure that can pass is synced again after the poll interval, until too many syncs in a row
- * failed.
+ * A retryable failure, such as a timeout or a 503, is synced again after the poll interval, until
+ * too many syncs in a row failed.
  *
  * @throws A {@link CommerceSdkValidationError} If the parameters are in the wrong format.
- * @throws A {@link CamsClientError} If a sync fails in a way that can't pass, or too many in a
- * row failed.
+ * @throws A {@link CamsClientError} If a sync fails with a failure that is not retryable, or too
+ * many syncs in a row failed.
  * @throws The reason of the signal once it aborts.
  */
 export const followUninstallationRun = uninstallationRuns.followRun;

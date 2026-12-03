@@ -13,8 +13,10 @@
 import { readFile, writeFile } from "node:fs/promises";
 
 /**
- * Read a text file that may not exist.
- * @param filePath The path of the file to read
+ * Reads a text file that may not exist.
+ *
+ * @param filePath - The path of the file to read.
+ *
  * @returns The content, or `undefined` when there is no file.
  */
 export async function readOptionalFile(filePath: string) {

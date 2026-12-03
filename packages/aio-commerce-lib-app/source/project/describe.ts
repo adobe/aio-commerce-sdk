@@ -16,27 +16,20 @@ import { isTypeScriptConfig } from "#config/lib/parser";
 import { hasBackendUiV2Components } from "#config/schema/admin-ui";
 import { hasBusinessConfigSchema } from "#config/schema/business-configuration";
 
-import { appConfigFiles } from "./app-config";
+import { describeAppConfigFiles } from "./app-config";
 import {
-  backendUiExtension,
-  configurationExtension,
-  extensibilityExtension,
+  describeBackendUiExtension,
+  describeConfigurationExtension,
+  describeExtensibilityExtension,
   OBSOLETE_HOOK_COMMANDS,
 } from "./extensions";
 import { APP_CONFIG_IMPORT_ALIAS, RUNTIME_APP_CONFIG_PATH } from "./paths";
-import { actionReferences } from "./references";
+import { findActionReferences } from "./references";
 import { TYPESCRIPT_PACKAGE, TYPESCRIPT_SCAFFOLD } from "./typescript";
-import { WEB_SRC_IMPORT_ALIAS, webSrcScaffolds } from "./web-src";
+import { describeWebSrcScaffolds, WEB_SRC_IMPORT_ALIAS } from "./web-src";
 
 import type { CommerceAppConfigOutputModel } from "#config/schema/app";
-import type {
-  AfterSync,
-  ConfigSource,
-  ExtensionNeeds,
-  PackageNeeds,
-  ProjectDescription,
-  Scaffold,
-} from "./types";
+import type { ConfigSource, PackageNeeds, ProjectDescription } from "./types";
 
 /**
  * Describes what a project needs to work with this version of lib-app: the files lib-app owns, the
@@ -64,61 +57,50 @@ export function describeProject(
   const typeScript = isTypeScriptConfig(source.path);
   const businessConfigSchema = hasBusinessConfigSchema(config);
   const backendUi = hasBackendUiV2Components(config)
-    ? backendUiExtension(config.adminUi)
+    ? describeBackendUiExtension(config.adminUi)
     : undefined;
+  const web = backendUi?.web !== undefined;
   const encryptionKey =
     businessConfigSchema &&
     config.businessConfig.schema.some((field) => field.type === "password");
-  const { bundleAppConfig, generated, obsolete } = appConfigFiles(
-    config,
-    source,
-  );
+  const appConfig = describeAppConfigFiles(config, source);
+  const configuration = businessConfigSchema
+    ? describeConfigurationExtension()
+    : undefined;
+  const extensibility = describeExtensibilityExtension(config, encryptionKey);
 
-  const extensions: ExtensionNeeds[] = [];
-  const scaffolds: Scaffold[] = [];
-  const imports = { [APP_CONFIG_IMPORT_ALIAS]: `./${RUNTIME_APP_CONFIG_PATH}` };
-
-  if (backendUi) {
-    extensions.push(backendUi);
-  }
-
-  if (businessConfigSchema) {
-    const configuration = configurationExtension();
-    extensions.push(configuration.extension);
-    Object.assign(generated, configuration.files);
-  }
-
-  const extensibility = extensibilityExtension(config, encryptionKey);
-  extensions.push(extensibility.extension);
-  Object.assign(generated, extensibility.files);
-
-  const packageNeeds: PackageNeeds = {};
-  const after: AfterSync = { encryptionKey };
-
-  if (typeScript) {
-    Object.assign(packageNeeds, TYPESCRIPT_PACKAGE);
-    scaffolds.push(TYPESCRIPT_SCAFFOLD);
-  }
-
-  if (backendUi?.web !== undefined) {
-    Object.assign(imports, WEB_SRC_IMPORT_ALIAS);
-    scaffolds.push(...webSrcScaffolds(config.metadata.displayName, typeScript));
-  }
-
-  if (bundleAppConfig) {
-    after.bundleAppConfig = bundleAppConfig;
-  }
-
-  packageNeeds.dependencies = businessConfigSchema
-    ? { "@adobe/aio-commerce-lib-config": __LIB_CONFIG_RANGE__ }
-    : {};
-  packageNeeds.imports = imports;
+  const extensions = [
+    backendUi,
+    configuration?.extension,
+    extensibility.extension,
+  ].filter((extension) => extension !== undefined);
+  const generated = {
+    ...appConfig.generated,
+    ...configuration?.files,
+    ...extensibility.files,
+  };
+  const scaffolds = [
+    ...(typeScript ? [TYPESCRIPT_SCAFFOLD] : []),
+    ...(web
+      ? describeWebSrcScaffolds(config.metadata.displayName, typeScript)
+      : []),
+  ];
+  const packageNeeds: PackageNeeds = {
+    ...(typeScript && TYPESCRIPT_PACKAGE),
+    dependencies: businessConfigSchema
+      ? { "@adobe/aio-commerce-lib-config": __LIB_CONFIG_RANGE__ }
+      : {},
+    imports: {
+      [APP_CONFIG_IMPORT_ALIAS]: `./${RUNTIME_APP_CONFIG_PATH}`,
+      ...(web && WEB_SRC_IMPORT_ALIAS),
+    },
+  };
 
   return {
-    actionReferences: actionReferences(config),
-    after,
+    actionReferences: findActionReferences(config),
+    after: { bundleAppConfig: appConfig.bundleAppConfig, encryptionKey },
     extensions,
-    files: { generated, obsolete, scaffolds },
+    files: { generated, obsolete: appConfig.obsolete, scaffolds },
     obsoleteHookCommands: OBSOLETE_HOOK_COMMANDS,
     package: packageNeeds,
     typeScriptActions: typeScript,

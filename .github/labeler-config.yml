@@ -36,6 +36,10 @@
   - changed-files:
       - any-glob-to-any-file: "packages/aio-commerce-lib-webhooks/**"
 
+"pkg: aio-cli-plugin-commerce-app":
+  - changed-files:
+      - any-glob-to-any-file: "cli/aio-cli-plugin-commerce-app/**"
+
 "private-pkg: scripting-utils":
   - changed-files:
       - any-glob-to-any-file: "packages-private/scripting-utils/**"
@@ -71,10 +75,6 @@
 "spec":
   - changed-files:
       - any-glob-to-any-file: "specs/features/**"
-
-"pkg: aio-cli-plugin-commerce-app":
-  - changed-files:
-      - any-glob-to-any-file: "cli/aio-cli-plugin-commerce-app/**"
 
 "cfg: tsdown":
   - changed-files:

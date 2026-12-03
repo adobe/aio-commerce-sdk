@@ -86,6 +86,7 @@ export type { InProgressRefusal, LifecycleRefusal } from "./lib/refusals";
 export type { FollowRunOptions } from "./lib/runs";
 export type {
   ExtensionParams,
+  LifecycleOperation,
   Plan,
   PlannedStartParams,
   PlanningIssue,

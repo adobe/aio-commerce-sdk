@@ -10,33 +10,30 @@
  * governing permissions and limitations under the License.
  */
 
-import webSrcBabelConfig from "#templates/admin-ui/web-src/.babelrc?raw";
-import webSrcIndexCss from "#templates/admin-ui/web-src/index.css?raw";
-import webSrcIndexHtml from "#templates/admin-ui/web-src/index.html?raw";
-import webSrcApp from "#templates/admin-ui/web-src/src/app.jsx?raw";
-import webSrcWelcome from "#templates/admin-ui/web-src/src/components/welcome.jsx?raw";
-import webSrcMainPage from "#templates/admin-ui/web-src/src/pages/main-page.jsx?raw";
-
-import appConfigTemplate from "../../source/project/templates/app-management/app-config.js.template?raw";
-import associationTemplate from "../../source/project/templates/app-management/association.js.template?raw";
-import customScripts from "../../source/project/templates/app-management/custom-scripts.js.template?raw";
-import installationTemplate from "../../source/project/templates/app-management/installation.js.template?raw";
-import businessConfigTemplate from "../../source/project/templates/business-configuration/config.js.template?raw";
-import scopeTreeTemplate from "../../source/project/templates/business-configuration/scope-tree.js.template?raw";
+import {
+  APP_CONFIG_ACTION_TEMPLATE,
+  ASSOCIATION_ACTION_TEMPLATE,
+  CONFIG_ACTION_TEMPLATE,
+  CUSTOM_SCRIPTS_TEMPLATE,
+  INSTALLATION_ACTION_TEMPLATE,
+  SCOPE_TREE_ACTION_TEMPLATE,
+  WEB_SRC_BABEL_CONFIG,
+  WEB_SRC_TEMPLATES,
+} from "#project/templates";
 
 export const templates = {
-  appConfig: appConfigTemplate as string,
-  association: associationTemplate as string,
-  businessConfig: businessConfigTemplate as string,
-  customScripts: customScripts as string,
-  installation: installationTemplate as string,
-  scopeTree: scopeTreeTemplate as string,
-  webSrcApp: webSrcApp as string,
-  webSrcBabelConfig: webSrcBabelConfig as string,
-  webSrcIndexCss: webSrcIndexCss as string,
-  webSrcIndexHtml: webSrcIndexHtml as string,
-  webSrcMainPage: webSrcMainPage as string,
-  webSrcWelcome: webSrcWelcome as string,
+  appConfig: APP_CONFIG_ACTION_TEMPLATE,
+  association: ASSOCIATION_ACTION_TEMPLATE,
+  businessConfig: CONFIG_ACTION_TEMPLATE,
+  customScripts: CUSTOM_SCRIPTS_TEMPLATE,
+  installation: INSTALLATION_ACTION_TEMPLATE,
+  scopeTree: SCOPE_TREE_ACTION_TEMPLATE,
+  webSrcApp: WEB_SRC_TEMPLATES["src/app.jsx"],
+  webSrcBabelConfig: WEB_SRC_BABEL_CONFIG,
+  webSrcIndexCss: WEB_SRC_TEMPLATES["index.css"],
+  webSrcIndexHtml: WEB_SRC_TEMPLATES["index.html"],
+  webSrcMainPage: WEB_SRC_TEMPLATES["src/pages/main-page.jsx"],
+  webSrcWelcome: WEB_SRC_TEMPLATES["src/components/welcome.jsx"],
 };
 
 /**

@@ -10,6 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
+import { HTTP_CONFLICT } from "@adobe/aio-commerce-lib-core/responses";
 import { HttpResponse } from "msw";
 
 import type { ErrorAnswer } from "#lib/answer";
@@ -25,7 +26,7 @@ import type { ErrorAnswer } from "#lib/answer";
 export function camsProblem(
   code: string,
   fields: ErrorAnswer["body"] = {},
-  status = 409,
+  status = HTTP_CONFLICT,
 ) {
   return new HttpResponse(
     JSON.stringify({
@@ -50,7 +51,7 @@ export function camsProblem(
 export function camsAppError(
   code: string,
   fields: ErrorAnswer["body"],
-  status = 409,
+  status = HTTP_CONFLICT,
 ) {
   return HttpResponse.json({ code, ...fields }, { status });
 }

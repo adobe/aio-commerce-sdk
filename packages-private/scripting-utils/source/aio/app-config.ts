@@ -115,12 +115,12 @@ const LoadedAppConfigSchema = v.looseObject({
 
 /**
  * Lists the runtime actions of the App Builder app in the working directory by extension point
- * (`application` for a standalone app) and package, and whether each is a web action. It loads the
- * app with the loader `aio app info` uses, which validates `app.config.yaml` and reads the legacy
- * `manifest.yml`, and passes on that loader's error when the app config cannot be loaded or is
- * invalid.
+ * (`application` for a standalone app) and package, and whether each is a web action.
  *
- * @throws A {@link CommerceSdkValidationError} If the loaded config does not have the expected shape.
+ * @throws An {@link Error} If aio's app config loader cannot load the app or finds its config
+ * invalid.
+ * @throws A {@link CommerceSdkValidationError} If the loaded config does not have the expected
+ * shape.
  */
 export async function loadAppActions() {
   const { all } = parseOrThrow(

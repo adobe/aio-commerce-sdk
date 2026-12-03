@@ -20,7 +20,7 @@ import { hasBusinessConfigSchema } from "#config/schema/business-configuration";
 
 import {
   CONFIG_SCHEMA_PATH,
-  importSpecifier,
+  getImportSpecifier,
   MANIFEST_PATH,
   RUNTIME_APP_CONFIG_PATH,
 } from "./paths";
@@ -34,7 +34,7 @@ import type { AfterSync, ConfigSource } from "./types";
  * @param configPath - The app config file, relative to the project root.
  */
 function passthroughModule(configPath: string) {
-  const specifier = importSpecifier(
+  const specifier = getImportSpecifier(
     posix.dirname(RUNTIME_APP_CONFIG_PATH),
     configPath,
   );
@@ -63,14 +63,13 @@ function passthroughModule(configPath: string) {
 }
 
 /**
- * The runtime config module the generated actions import, the app manifest and the business config
- * schema: the files to write and remove, and the bundle that builds the runtime config module of a
- * TypeScript config with named exports or a dynamic schema.
+ * The app config files to generate and to remove, and the bundle to build when a TypeScript config
+ * can't be re-exported as is.
  *
  * @param config - The app config, written as the manifest when JSON can hold it.
  * @param source - Where the app config comes from.
  */
-export function appConfigFiles(
+export function describeAppConfigFiles(
   config: CommerceAppConfigOutputModel,
   source: ConfigSource,
 ) {

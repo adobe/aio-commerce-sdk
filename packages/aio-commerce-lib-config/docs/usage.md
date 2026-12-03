@@ -585,7 +585,7 @@ When `env` is omitted, the field applies to all Commerce environment. When `env`
 
 ## CLI Commands
 
-The library provides CLI commands to help manage encryption for password fields:
+The library provides CLI commands to help manage encryption for password fields. They are deprecated: use `aio commerce app config encryption setup` and `aio commerce app config encryption doctor` from the aio plugin `@adobe/aio-cli-plugin-commerce` instead.
 
 ```bash
 # Generate and write an encryption key to your .env file

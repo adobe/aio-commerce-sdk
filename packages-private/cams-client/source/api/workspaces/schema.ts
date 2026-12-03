@@ -20,7 +20,7 @@ export const WorkspaceParamsSchema = v.object({
   workspaceId: nonEmptyStringValueSchema("workspaceId"),
 });
 
-/** The extensions associated with a workspace, with only their id and their scope. */
+/** The extensions associated with a workspace, with only their id, status and scope. */
 export const WorkspaceExtensionListSchema = v.array(
   v.pick(ExtensionSchema, ["currentStatus", "id", "scope"]),
 );
@@ -28,7 +28,7 @@ export const WorkspaceExtensionListSchema = v.array(
 /** The parameters of the calls that act on one workspace. */
 export type WorkspaceParams = v.InferInput<typeof WorkspaceParamsSchema>;
 
-/** The extension associated with a workspace, with only its id and its scope. */
+/** The extension associated with a workspace, with only its id, status and scope. */
 export type WorkspaceExtension = v.InferOutput<
   typeof WorkspaceExtensionListSchema
 >[number];

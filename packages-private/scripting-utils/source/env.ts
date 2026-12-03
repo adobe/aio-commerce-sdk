@@ -28,6 +28,8 @@ import * as v from "valibot";
 
 import { readOptionalFile } from "./filesystem/helpers";
 
+import type { CommerceSdkValidationError } from "@adobe/aio-commerce-lib-core/error";
+
 const UNQUOTED_VALUE = /^[^\s#"'`]*$/u;
 
 /** The credentials of the workspace in aio's config, as `aio app use` wrote them. */
@@ -153,7 +155,8 @@ export type SyncImsCredentialsResult =
  * `@adobe/aio-commerce-lib-auth` reads.
  *
  * @param projectRoot - Resolved project root containing the `.env` file.
- * @throws If the workspace credentials or the IMS context in aio's config are invalid.
+ * @throws A {@link CommerceSdkValidationError} If the workspace credentials or the IMS context in
+ * aio's config are invalid.
  */
 export async function syncImsCredentials(
   projectRoot: string,

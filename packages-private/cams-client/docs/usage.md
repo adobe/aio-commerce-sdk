@@ -43,7 +43,11 @@ if (started.kind === "started") {
 
 ## Outcomes and errors
 
-Each function returns the documented answers of CAMS as outcomes whose `kind` names them, such as `planned`, `started`, `stale-plan` or `in-progress`. Every other failure throws a `CamsClientError`, whose `code`, `status`, `retryable` and `origin` tell what went wrong and whether CAMS or the app refused the request. `followUpgradeRun`, `followInstallationRun` and `followUninstallationRun` sync a run until it succeeds or fails. They stop when the `signal` of their options aborts, and throw the last failure after `maxConsecutiveFailures` syncs in a row failed in a way that can pass (10 by default). `startInstallation` and `startUninstallation` also take no `planId`, for an app without lifecycle plans or after a preview returned `no-plan`.
+Each function returns the documented answers of CAMS as outcomes whose `kind` names them, such as `planned`, `started`, `stale-plan` or `in-progress`. Every other failure throws a `CamsClientError`, whose `code`, `status`, `retryable` and `origin` tell what went wrong and whether CAMS or the app refused the request. `startInstallation` and `startUninstallation` can also be called without a `planId`, for an app without lifecycle plans or after a preview returned `no-plan`.
+
+## Following a run
+
+`followUpgradeRun`, `followInstallationRun` and `followUninstallationRun` sync a run until it succeeds or fails. They stop when the `signal` of their options aborts, and throw the last failure after `maxConsecutiveFailures` retryable failures in a row (10 by default).
 
 ## Testing
 

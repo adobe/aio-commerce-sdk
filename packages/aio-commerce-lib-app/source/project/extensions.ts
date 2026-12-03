@@ -12,17 +12,17 @@
 
 import { hasAdminUiView } from "#config/schema/admin-ui";
 
-import { installationAction } from "./actions";
+import { describeInstallationAction } from "./actions";
 import {
   BACKEND_UI_V2_EXTENSION_POINT_ID,
   CONFIGURATION_EXTENSION_POINT_ID,
   EXTENSIBILITY_EXTENSION_POINT_ID,
-  extConfigPath,
   GENERATED_ACTIONS_DIR,
-  generatedActionPath,
+  getExtConfigPath,
+  getGeneratedActionPath,
   PACKAGE_NAME,
 } from "./paths";
-import { adminUiReferences } from "./references";
+import { findAdminUiReferences } from "./references";
 import {
   APP_CONFIG_ACTION_TEMPLATE,
   ASSOCIATION_ACTION_TEMPLATE,
@@ -155,11 +155,11 @@ function actionsExtension(
 
   for (const [name, { content, needs }] of Object.entries(generatedActions)) {
     actions[name] = needs;
-    files[generatedActionPath(id, name)] = content;
+    files[getGeneratedActionPath(id, name)] = content;
   }
 
   const extension: ExtensionNeeds = {
-    extConfigPath: extConfigPath(id),
+    extConfigPath: getExtConfigPath(id),
     extensionPointId: id,
     hooks: hookCommands(id, hooks),
     obsoleteInputs: obsoleteInputs(actions),
@@ -184,9 +184,9 @@ function actionsExtension(
  *
  * @param config - The app config, whose custom installation steps the installation action loads.
  * @param needsEncryptionKey - Whether the installation action needs the encryption key of the
- * business config, which it does when the config has password fields.
+ * business config.
  */
-export function extensibilityExtension(
+export function describeExtensibilityExtension(
   config: CommerceAppConfigOutputModel,
   needsEncryptionKey: boolean,
 ) {
@@ -198,7 +198,7 @@ export function extensibilityExtension(
       association: action("association", ASSOCIATION_ACTION_TEMPLATE, {
         imsCredentials: true,
       }),
-      installation: action("installation", installationAction(config), {
+      installation: action("installation", describeInstallationAction(config), {
         encryptionKey: needsEncryptionKey,
         imsCredentials: true,
         timeout: 600_000,
@@ -208,7 +208,7 @@ export function extensibilityExtension(
 }
 
 /** The configuration extension point, which serves the business configuration. */
-export function configurationExtension() {
+export function describeConfigurationExtension() {
   return actionsExtension(CONFIGURATION_EXTENSION_POINT_ID, ["pre-app-build"], {
     config: action("config", CONFIG_ACTION_TEMPLATE, { encryptionKey: true }),
     "scope-tree": action("scope-tree", SCOPE_TREE_ACTION_TEMPLATE),
@@ -220,10 +220,10 @@ export function configurationExtension() {
  *
  * @param adminUi - The Admin UI config, whose worker entries name the actions.
  */
-export function backendUiExtension(adminUi: AdminUi) {
+export function describeBackendUiExtension(adminUi: AdminUi) {
   const id = BACKEND_UI_V2_EXTENSION_POINT_ID;
   const extension: ExtensionNeeds = {
-    extConfigPath: extConfigPath(id),
+    extConfigPath: getExtConfigPath(id),
     extensionPointId: id,
     hooks: hookCommands(id, ["pre-app-build", "pre-app-dev", "pre-app-run"]),
     obsoleteInputs: [],
@@ -231,7 +231,7 @@ export function backendUiExtension(adminUi: AdminUi) {
     view: [],
     workerProcess: [
       ...new Set(
-        adminUiReferences(adminUi).map((reference) => reference.action),
+        findAdminUiReferences(adminUi).map((reference) => reference.action),
       ),
     ],
   };

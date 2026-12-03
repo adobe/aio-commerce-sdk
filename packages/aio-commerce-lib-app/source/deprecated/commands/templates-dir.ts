@@ -16,7 +16,7 @@ import { fileURLToPath } from "node:url";
 // tsdown copies the templates next to the bundle, so these paths hold in the source and the build.
 const MODULE_DIR = dirname(fileURLToPath(import.meta.url));
 
-/** The generation templates, shared with `./project`. */
+/** The generation templates. */
 export const TEMPLATES_DIR = join(
   MODULE_DIR,
   "..",

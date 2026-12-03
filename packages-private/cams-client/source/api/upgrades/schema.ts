@@ -60,7 +60,9 @@ export type UpgradePreviewOutcome =
   | { kind: "planned"; preview: PlanPreview }
   | v.InferOutput<typeof UpgradePreviewRefusalSchema>;
 
-/** How a start of an upgrade ended: the new run (`started`), or a refusal whose `kind` tells why. */
+/**
+ * How a start of an upgrade ended: the new run (`started`), or a refusal whose `kind` tells why.
+ */
 export type UpgradeStartOutcome =
   | { kind: "started"; run: RunStatus }
   | v.InferOutput<typeof UpgradeStartRefusalSchema>;

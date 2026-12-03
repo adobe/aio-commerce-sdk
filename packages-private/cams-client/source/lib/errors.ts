@@ -12,7 +12,7 @@
 
 import { CommerceSdkErrorBase } from "@adobe/aio-commerce-lib-core/error";
 
-import type { CommerceSdkErrorBaseOptions } from "@adobe/aio-commerce-lib-core/error";
+import type { CommerceSdkErrorOptions } from "@adobe/aio-commerce-lib-core/error";
 import type { HTTPError } from "ky";
 import type { CamsErrorOrigin, ErrorAnswer } from "#lib/answer";
 
@@ -23,7 +23,7 @@ export type CamsRequest = {
 };
 
 /** Options for {@link CamsClientError}. */
-type CamsClientErrorOptions = CommerceSdkErrorBaseOptions & {
+type CamsClientErrorOptions = CommerceSdkErrorOptions<{
   /** Whether repeating the same request later can succeed. Defaults to `false`. */
   retryable?: boolean;
 
@@ -38,7 +38,7 @@ type CamsClientErrorOptions = CommerceSdkErrorBaseOptions & {
 
   /** The request that CAMS answered with an error. */
   request?: CamsRequest;
-};
+}>;
 
 /**
  * Error of every failure while talking to the Commerce App Management Service (CAMS): the user

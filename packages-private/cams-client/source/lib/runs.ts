@@ -17,13 +17,12 @@ import { CamsClientError } from "#lib/errors";
 import { parseBody, readBody, send } from "#lib/response";
 import { RunParamsSchema, RunStatusSchema } from "#lib/schema";
 
-import type { CommerceSdkValidationError } from "@adobe/aio-commerce-lib-core/error";
 import type { Options } from "ky";
 import type { ErrorAnswer } from "#lib/answer";
 import type { CamsHttpClient } from "#lib/http-client";
 import type { RunParams, RunStatus } from "#lib/schema";
 
-/** How many syncs in a row may fail in a way that can pass before following a run stops. */
+/** How many retryable failures in a row following a run allows before it stops. */
 export const DEFAULT_MAX_CONSECUTIVE_FAILURES = 10;
 
 /** The default milliseconds between two syncs of a followed run. */
@@ -42,8 +41,7 @@ export type FollowRunOptions = Options & {
   pollInterval?: number;
 
   /**
-   * How many syncs in a row may fail in a way that can pass before following stops with the last
-   * failure.
+   * How many retryable failures in a row following allows before it stops with the last one.
    *
    * @default {@link DEFAULT_MAX_CONSECUTIVE_FAILURES}
    */
@@ -101,28 +99,9 @@ function readRunNotOpen(answer: ErrorAnswer) {
 
 /**
  * Builds the functions that sync, follow and read the runs of a lifecycle operation, with the
- * signature of every endpoint: `(httpClient, params, options)`.
- *
- * - `syncRun` syncs a run once: CAMS reads it from the app and records its outcome once it ended.
- *   A run that is no longer the open one is returned as the app reports it, and nothing is
- *   recorded. The request is not retried.
- * - `followRun` syncs a run until it succeeds or fails and yields its status after each sync. A
- *   failure that can pass, such as a timeout or a 503, is synced again after the poll interval,
- *   until too many syncs in a row failed. It throws any other failure, and the reason of the
- *   signal once it aborts.
- * - `getRun` reads a run without changing anything.
- *
- * Each throws a {@link CommerceSdkValidationError} if the parameters are in the wrong format, and a
- * {@link CamsClientError} if the request fails, for example with `attempt-not-found`.
+ * endpoint signature `(httpClient, params, options)`.
  *
  * @param operation - The path segment of the operation under an extension, such as `upgrades`.
- *
- * @example
- * ```ts
- * for await (const run of client.followUpgradeRun({ extensionId, runId })) {
- *   console.log(run.status);
- * }
- * ```
  */
 export function createRunEndpoints(
   operation: "installation" | "uninstallation" | "upgrades",

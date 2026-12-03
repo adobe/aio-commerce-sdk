@@ -131,9 +131,9 @@ export async function updateExtension(
  * @param params - The extension to unassociate.
  * @param fetchOptions - The ky options of this request only, such as a `signal`.
  *
- * @returns The unassociated extension with the cleanup result, `already-unassociated`, or why it was
- * not unassociated: `uninstall-required` while the app is installed, or `in-progress` while a run is
- * open.
+ * @returns The unassociated extension with the cleanup result, `already-unassociated`, or why it
+ * was not unassociated: `uninstall-required` while the app is installed, or `in-progress` while a
+ * run is open.
  * @throws A {@link CommerceSdkValidationError} If the parameters are in the wrong format.
  * @throws A {@link CamsClientError} If the request fails, for example with `app-cleanup-failed`.
  */

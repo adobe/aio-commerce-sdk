@@ -297,8 +297,9 @@ export type PackageManager = (typeof VALID_PACKAGE_MANAGERS)[number];
 export const COMMAND_SEPARATOR = " && ";
 
 /**
- * Split an `&&` command chain into its commands.
- * @param chain Command chain. An empty or missing chain has no commands.
+ * Splits an `&&` command chain into its commands.
+ *
+ * @param chain - The command chain. An empty or missing chain has no commands.
  */
 export function splitCommands(chain: string | undefined) {
   const trimmed = chain?.trim();

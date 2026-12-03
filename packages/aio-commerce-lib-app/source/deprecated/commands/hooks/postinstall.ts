@@ -53,6 +53,7 @@ const ExtConfigHooksSchema = v.nullish(
 /**
  * Whether the `aio commerce app` plugin manages the project, which it shows by writing its own hook
  * commands into an `ext.config.yaml`.
+ *
  * @param projectRoot - Resolved project root.
  */
 async function isManagedByPlugin(projectRoot: string) {
@@ -84,7 +85,9 @@ async function isManagedByPlugin(projectRoot: string) {
 /**
  * Removes this hook's command from the `postinstall` script, and the script when nothing else is
  * left in it.
+ *
  * @param projectRoot - Resolved project root containing package.json.
+ *
  * @returns `false` when the command shares a segment of the `&&` chain with other shell commands,
  * which stay untouched, and `true` otherwise, also when there is no package.json.
  */
@@ -126,6 +129,7 @@ async function removePostinstallScript(projectRoot: string) {
 
 /**
  * Regenerates project artifacts after dependencies are installed.
+ *
  * @param appManifest - Validated app configuration used for generation.
  * @param projectRoot - Resolved project root where artifacts are generated.
  * @param templatesDir - Optional directory containing generation templates.
@@ -141,7 +145,10 @@ export async function run(
   await ensureExtensionPointsOrder(projectRoot);
 }
 
-/** Runs the postinstall hook */
+/**
+ * Regenerates the project artifacts, or, once the `aio commerce app` plugin manages the project,
+ * removes the hook from `package.json`.
+ */
 export async function exec() {
   consola.debug("Running lib-app postinstall hook");
 

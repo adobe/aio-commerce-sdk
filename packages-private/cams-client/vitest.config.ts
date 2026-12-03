@@ -13,12 +13,15 @@
 import { baseConfig } from "@aio-commerce-sdk/config-vitest/vitest.config.base";
 import { defineConfig, mergeConfig } from "vitest/config";
 
+// Barrel files are those that only contain exports.
+const BARREL_FILES = ["./source/index.ts", "./source/testing/index.ts"];
+
 export default mergeConfig(
   baseConfig,
   defineConfig({
     test: {
       coverage: {
-        exclude: ["./source/index.ts"],
+        exclude: [...BARREL_FILES],
       },
     },
   }),

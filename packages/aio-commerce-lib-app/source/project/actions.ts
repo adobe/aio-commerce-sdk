@@ -16,9 +16,9 @@ import { hasCustomInstallationSteps } from "#config/schema/installation";
 
 import {
   EXTENSIBILITY_EXTENSION_POINT_ID,
-  extensionFolder,
   GENERATED_ACTIONS_DIR,
-  importSpecifier,
+  getExtensionFolder,
+  getImportSpecifier,
 } from "./paths";
 import {
   CUSTOM_SCRIPTS_TEMPLATE,
@@ -40,7 +40,9 @@ const CUSTOM_SCRIPTS_LOADER = "// {{CUSTOM_SCRIPTS_LOADER}}";
  *
  * @param config - The app config, which lists the custom installation steps.
  */
-export function installationAction(config: CommerceAppConfigOutputModel) {
+export function describeInstallationAction(
+  config: CommerceAppConfigOutputModel,
+) {
   const template = INSTALLATION_ACTION_TEMPLATE;
 
   if (!hasCustomInstallationSteps(config)) {
@@ -51,7 +53,7 @@ export function installationAction(config: CommerceAppConfigOutputModel) {
   }
 
   const actionDir = posix.join(
-    extensionFolder(EXTENSIBILITY_EXTENSION_POINT_ID),
+    getExtensionFolder(EXTENSIBILITY_EXTENSION_POINT_ID),
     GENERATED_ACTIONS_DIR,
   );
 
@@ -59,7 +61,7 @@ export function installationAction(config: CommerceAppConfigOutputModel) {
   const imports = steps
     .map(
       (step, index) =>
-        `import * as customScript${index} from "${importSpecifier(actionDir, step.script)}";`,
+        `import * as customScript${index} from "${getImportSpecifier(actionDir, step.script)}";`,
     )
     .join("\n");
 

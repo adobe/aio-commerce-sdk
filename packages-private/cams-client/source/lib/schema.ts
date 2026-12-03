@@ -187,6 +187,9 @@ export const RunStatusSchema = v.object({
   targetConfig: v.optional(v.unknown()),
 });
 
+/** A lifecycle operation that a plan or a run carries out. */
+export type LifecycleOperation = (typeof LIFECYCLE_OPERATIONS)[number];
+
 /** An issue that planning a lifecycle operation found. */
 export type PlanningIssue = v.InferOutput<typeof PlanningIssueSchema>;
 

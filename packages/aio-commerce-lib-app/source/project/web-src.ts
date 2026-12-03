@@ -14,14 +14,14 @@
 
 import { posix } from "node:path";
 
-import { BACKEND_UI_V2_EXTENSION_POINT_ID, extensionFolder } from "./paths";
+import { BACKEND_UI_V2_EXTENSION_POINT_ID, getExtensionFolder } from "./paths";
 import { WEB_SRC_BABEL_CONFIG, WEB_SRC_TEMPLATES } from "./templates";
 
 import type { PackageNeeds, Scaffold } from "./types";
 
 /** The web-src folder of the Admin UI extension point, relative to the project root. */
 const WEB_SRC_DIR = posix.join(
-  extensionFolder(BACKEND_UI_V2_EXTENSION_POINT_ID),
+  getExtensionFolder(BACKEND_UI_V2_EXTENSION_POINT_ID),
   "web-src",
 );
 
@@ -95,7 +95,7 @@ function toTypeScript(path: string, content: string) {
  * @param appTitle - The title of the generated page.
  * @param typeScript - Whether the scaffold uses TypeScript.
  */
-export function webSrcScaffolds(
+export function describeWebSrcScaffolds(
   appTitle: string,
   typeScript: boolean,
 ): Scaffold[] {

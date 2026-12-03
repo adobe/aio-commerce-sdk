@@ -78,7 +78,8 @@ export async function readBody<TSchema extends v.GenericSchema>(
  *
  * @param request - The request sent with the HTTP client.
  * @param read - Reads an answer with a success status.
- * @param readError - Reads an error answer as an outcome, or returns `undefined` when it is not one.
+ * @param readError - Reads an error answer as an outcome, or returns `undefined` when it is not
+ * one.
  *
  * @throws A {@link CamsClientError} If the request got no answer, the answer is an error that is
  * not an outcome, or the answer does not have the expected shape.

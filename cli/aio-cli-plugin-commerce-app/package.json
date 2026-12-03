@@ -8,6 +8,14 @@
     "aio",
     "oclif-plugin"
   ],
+  "bugs": {
+    "url": "https://github.com/adobe/aio-commerce-sdk/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/adobe/aio-commerce-sdk.git",
+    "directory": "cli/aio-cli-plugin-commerce-app"
+  },
   "license": "Apache-2.0",
   "author": "Adobe Inc.",
   "sideEffects": false,
@@ -23,7 +31,10 @@
   "files": [
     "bin",
     "dist",
-    "oclif.manifest.json"
+    "oclif.manifest.json",
+    "package.json",
+    "CHANGELOG.md",
+    "README.md"
   ],
   "scripts": {
     "assist": "biome check --formatter-enabled=false --linter-enabled=false --assist-enabled=true --no-errors-on-unmatched",
@@ -72,25 +83,25 @@
     }
   },
   "dependencies": {
-    "@adobe/aio-cli-lib-app-config": "^4.2.0",
-    "@adobe/aio-lib-core-config": "^5.0.1",
+    "@adobe/aio-cli-lib-app-config": "catalog:",
+    "@adobe/aio-lib-core-config": "catalog:",
     "@adobe/aio-lib-ims": "catalog:",
     "@clack/prompts": "catalog:",
-    "@npmcli/package-json": "^8.0.0",
+    "@npmcli/package-json": "catalog:",
     "@oclif/core": "^4.14.0",
     "esbuild": "^0.28.2",
     "fast-wrap-ansi": "^0.2.0",
     "ky": "catalog:",
-    "local-pkg": "^2.0.0",
+    "local-pkg": "catalog:",
     "lockparse": "catalog:",
     "magicast": "^0.5.5",
     "modern-tar": "^0.8.7",
-    "package-manager-detector": "^1.9.0",
+    "package-manager-detector": "catalog:",
     "prettier": "catalog:",
-    "semver": "^7.8.6",
+    "semver": "catalog:",
     "tslog": "^5.5.0",
     "valibot": "catalog:",
-    "yaml": "2.9.1"
+    "yaml": "catalog:"
   },
   "devDependencies": {
     "@adobe/aio-commerce-lib-app": "workspace:*",
@@ -102,7 +113,7 @@
     "@aio-commerce-sdk/config-vitest": "workspace:*",
     "@aio-commerce-sdk/scripting-utils": "workspace:*",
     "@aio-commerce-sdk/scripts": "workspace:*",
-    "@types/semver": "^7.8.0",
+    "@types/semver": "catalog:",
     "es-toolkit": "^1.53.2",
     "msw": "catalog:",
     "oclif": "^4.22.0",
@@ -111,5 +122,9 @@
   },
   "engines": {
     "node": ">=22 <=26"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org"
   }
 }
