@@ -13,7 +13,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import { withChdir } from "@aio-commerce-sdk/scripting-utils/filesystem";
+import { withChdir } from "@aio-commerce-sdk/test-utils/filesystem";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
 import EncryptionSetup from "#commands/config/encryption/setup";

@@ -17,7 +17,7 @@ import { join } from "node:path";
 import {
   withChdir,
   withTempFiles,
-} from "@aio-commerce-sdk/scripting-utils/filesystem";
+} from "@aio-commerce-sdk/test-utils/filesystem";
 import { setupServer } from "msw/node";
 import {
   afterAll,

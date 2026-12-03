@@ -16,7 +16,7 @@ import { join } from "node:path";
 import {
   withChdir,
   withTempFiles,
-} from "@aio-commerce-sdk/scripting-utils/filesystem";
+} from "@aio-commerce-sdk/test-utils/filesystem";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
 import Doctor from "#commands/doctor";

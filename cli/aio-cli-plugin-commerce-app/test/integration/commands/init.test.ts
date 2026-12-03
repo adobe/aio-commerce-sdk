@@ -13,7 +13,7 @@
 import {
   withChdir,
   withTempFiles,
-} from "@aio-commerce-sdk/scripting-utils/filesystem";
+} from "@aio-commerce-sdk/test-utils/filesystem";
 import { describe, expect, test } from "vitest";
 
 import Init from "#commands/init";

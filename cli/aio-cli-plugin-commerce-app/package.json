@@ -111,6 +111,7 @@
     "@aio-commerce-sdk/runtime-utils": "workspace:*",
     "@aio-commerce-sdk/scripting-utils": "workspace:*",
     "@aio-commerce-sdk/scripts": "workspace:*",
+    "@aio-commerce-sdk/test-utils": "workspace:*",
     "@types/semver": "catalog:",
     "es-toolkit": "^1.53.2",
     "msw": "catalog:",

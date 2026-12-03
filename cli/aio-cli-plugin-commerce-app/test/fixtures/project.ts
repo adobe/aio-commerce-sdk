@@ -24,8 +24,8 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { withChdir } from "@aio-commerce-sdk/scripting-utils/filesystem";
 import { readOptionalFile } from "@aio-commerce-sdk/scripting-utils/filesystem/helpers";
+import { withChdir } from "@aio-commerce-sdk/test-utils/filesystem";
 import { expect, inject } from "vitest";
 
 import { LIB_APP } from "#lib/project";

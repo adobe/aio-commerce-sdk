@@ -17,7 +17,7 @@ import { pathToFileURL } from "node:url";
 import {
   withChdir,
   withTempFiles,
-} from "@aio-commerce-sdk/scripting-utils/filesystem";
+} from "@aio-commerce-sdk/test-utils/filesystem";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
 import Sync from "#commands/sync";
