@@ -100,7 +100,6 @@ export function validateFieldTypes(scope: CustomScopeInput): void {
 export function validateAndNormalizeSingleScope(
   scope: CustomScopeInput,
 ): CustomScopeInput {
-  // biome-ignore lint/suspicious/noUnnecessaryConditions: scope comes from an external caller and may violate the declared type at runtime.
   if (!scope || typeof scope !== "object") {
     throw createValidationError("Scope must be an object");
   }

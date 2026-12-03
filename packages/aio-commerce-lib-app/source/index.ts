@@ -18,7 +18,6 @@
  * @packageDocumentation
  */
 
-// biome-ignore lint/performance/noBarrelFile: export as part of the Public API
 export {
   getCommerceClient,
   getCommerceInstance,

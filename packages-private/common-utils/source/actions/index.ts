@@ -15,7 +15,6 @@
  * @packageDocumentation
  */
 
-// biome-ignore lint/performance/noBarrelFile: Public API entrypoint
 export * from "./http/middleware";
 export { defineRoute, HttpActionRouter } from "./http/router";
 

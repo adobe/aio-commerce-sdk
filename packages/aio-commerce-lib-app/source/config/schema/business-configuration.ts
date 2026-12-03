@@ -12,7 +12,6 @@
 
 import type { AnyCommerceAppConfig } from "./app";
 
-// biome-ignore lint/performance/noBarrelFile: The business config schema lives in a separate package.
 export {
   RecordedSchemaBusinessConfig,
   SchemaBusinessConfig,
