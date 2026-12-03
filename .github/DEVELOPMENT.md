@@ -508,8 +508,6 @@ The private packages under `packages-private/`, `configs/`, `scripts/` and `turb
 
 Their `version` is always `0.0.0`, which marks them as unversioned. pnpm still needs the field to pack a published package that lists them as `workspace:*` devDependencies. When you add a package of this kind, set its version to `0.0.0` and add it to `ignore`.
 
-A PR check fails when a changeset names an ignored package, when a package under `packages-private/` is missing from `ignore`, or when an ignored package's version isn't `0.0.0`. It expands `ignore` globs the way Changesets does.
-
 The Commerce plugins are private too, but they are released to the skills channel, so they are versioned and changesets name them. See [Commerce plugins](#commerce-plugins).
 
 #### Commerce plugins
