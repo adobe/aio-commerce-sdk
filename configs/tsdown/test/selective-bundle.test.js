@@ -23,7 +23,6 @@ const WORKSPACE = [
   "packages:",
   "  - packages/*",
   "  - packages-private/*",
-  "  - packages-internal/*",
   "catalog:",
   "  dep-a: ^1.0.0",
 ].join("\n");
@@ -59,7 +58,7 @@ function fixturePackage(directory, manifest, imports = []) {
  * @param {Record<string, string>} fixture.links - Maps each `node_modules` path to the package folder it links to.
  * @param {import("#plugins/selective-bundle/plugin.js").SelectiveBundleOptions} [fixture.options]
  */
-async function buildTarget({ files, links, options }) {
+async function buildTarget({ files, links, options = { bundle: ["@fx/*"] } }) {
   return await withTempFiles(
     { "pnpm-workspace.yaml": WORKSPACE, ...files },
     async (root) => {
@@ -91,7 +90,8 @@ async function buildTarget({ files, links, options }) {
 
 /**
  * @param {Record<string, unknown>} manifest
- * @param {Record<string, string>} imports - Maps each package name to its folder.
+ * @param {Record<string, string>} imports - Maps each package name to its folder. The target declares each one as a
+ * dev dependency unless `manifest` declares it.
  */
 function targetPackage(manifest, imports) {
   const source = Object.keys(imports)
@@ -102,6 +102,9 @@ function targetPackage(manifest, imports) {
     files: {
       "packages/target/index.js": source,
       "packages/target/package.json": JSON.stringify({
+        devDependencies: Object.fromEntries(
+          Object.keys(imports).map((name) => [name, "workspace:*"]),
+        ),
         name: "@fx/target",
         type: "module",
         version: "1.0.0",
@@ -118,14 +121,10 @@ function targetPackage(manifest, imports) {
 }
 
 describe("selectiveBundlePlugin", () => {
-  test("declares the dependencies of the packages in each bundled folder and in privatePackages", async () => {
+  test("bundles a declared package that matches a pattern", async () => {
     const { files, links } = targetPackage(
       { dependencies: { zeta: "^1.0.0" } },
-      {
-        "@fx/alpha": "packages-private/alpha",
-        "@fx/beta": "packages-internal/beta",
-        "@fx/gamma": "external/gamma",
-      },
+      { "@fx/alpha": "packages-private/alpha" },
     );
 
     const pkg = await buildTarget({
@@ -133,82 +132,17 @@ describe("selectiveBundlePlugin", () => {
         ...files,
         ...fixturePackage(
           "packages-private/alpha",
-          {
-            dependencies: { "dep-a": "catalog:" },
-            name: "@fx/alpha",
-            private: true,
-          },
+          { dependencies: { "dep-a": "catalog:" }, name: "@fx/alpha" },
           ["dep-a"],
-        ),
-        ...fixturePackage(
-          "packages-internal/beta",
-          { dependencies: { "dep-b": "^2.0.0" }, name: "@fx/beta" },
-          ["dep-b"],
-        ),
-        ...fixturePackage(
-          "external/gamma",
-          { dependencies: { "dep-c": "^3.0.0" }, name: "@fx/gamma" },
-          ["dep-c"],
-        ),
-        ...fixturePackage(
-          "packages-private/delta",
-          { dependencies: { "dep-d": "^4.0.0" }, name: "@fx/delta" },
-          ["dep-d"],
         ),
       },
       links,
-      options: { privatePackages: ["@fx/gamma"] },
     });
 
-    expect(Object.entries(pkg.dependencies)).toEqual([
-      ["dep-a", "catalog:"],
-      ["dep-b", "^2.0.0"],
-      ["dep-c", "^3.0.0"],
-      ["zeta", "^1.0.0"],
-    ]);
+    expect(pkg.dependencies).toEqual({ "dep-a": "catalog:", zeta: "^1.0.0" });
   });
 
-  test("reads a listed package that is also in a bundled folder once", async () => {
-    const { files, links } = targetPackage(
-      {},
-      {
-        "@fx/alpha": "packages-private/alpha",
-        "@fx/beta": "packages-private/beta",
-      },
-    );
-
-    await expect(
-      buildTarget({
-        files: {
-          ...files,
-          ...fixturePackage(
-            "packages-private/alpha",
-            { dependencies: { "dep-a": "^1.0.0" }, name: "@fx/alpha" },
-            ["dep-a"],
-          ),
-          ...fixturePackage(
-            "packages-private/beta",
-            { dependencies: { "dep-a": "^2.0.0" }, name: "@fx/beta" },
-            ["dep-a"],
-          ),
-        },
-        links,
-        options: { privatePackages: ["@fx/alpha"] },
-      }),
-    ).rejects.toMatchObject({
-      errors: [
-        {
-          declarations: [
-            { source: "@fx/alpha", specifier: "^1.0.0" },
-            { source: "@fx/beta", specifier: "^2.0.0" },
-          ],
-          pluginCode: "DEPENDENCY_RANGE_CONFLICT",
-        },
-      ],
-    });
-  });
-
-  test("skips a folder without a package.json in a bundled folder", async () => {
+  test("keeps a package that matches a pattern external when the package being built doesn't declare it", async () => {
     const { files, links } = targetPackage(
       {},
       { "@fx/alpha": "packages-private/alpha" },
@@ -217,35 +151,78 @@ describe("selectiveBundlePlugin", () => {
     const pkg = await buildTarget({
       files: {
         ...files,
-        "packages-private/leftover/dist/index.js": "export {};",
         ...fixturePackage(
           "packages-private/alpha",
-          { dependencies: { "dep-a": "^1.0.0" }, name: "@fx/alpha" },
-          ["dep-a"],
+          { dependencies: { "@fx/delta": "^4.0.0" }, name: "@fx/alpha" },
+          ["@fx/delta"],
+        ),
+        ...fixturePackage(
+          "packages-private/delta",
+          { dependencies: { "dep-d": "^4.0.0" }, name: "@fx/delta" },
+          ["dep-d"],
+        ),
+      },
+      links: {
+        ...links,
+        "packages-private/alpha/node_modules/@fx/delta":
+          "packages-private/delta",
+      },
+    });
+
+    expect(pkg.dependencies).toEqual({ "@fx/delta": "^4.0.0" });
+  });
+
+  test("keeps a declared package that matches no pattern external", async () => {
+    const { files, links } = targetPackage(
+      { dependencies: { "@other/gamma": "^3.0.0" } },
+      { "@other/gamma": "external/gamma" },
+    );
+
+    const pkg = await buildTarget({
+      files: {
+        ...files,
+        ...fixturePackage(
+          "external/gamma",
+          { dependencies: { "dep-c": "^3.0.0" }, name: "@other/gamma" },
+          ["dep-c"],
         ),
       },
       links,
     });
 
-    expect(pkg.dependencies).toEqual({ "dep-a": "^1.0.0" });
+    expect(pkg.dependencies).toEqual({ "@other/gamma": "^3.0.0" });
   });
 
-  test("fails when a listed package doesn't resolve", async () => {
-    const { files, links } = targetPackage({}, {});
+  test("matches an exact name only to the package with that name", async () => {
+    const { files, links } = targetPackage(
+      { dependencies: { "@fx/alphabet": "^2.0.0" } },
+      {
+        "@fx/alpha": "packages-private/alpha",
+        "@fx/alphabet": "packages-private/alphabet",
+      },
+    );
 
-    await expect(
-      buildTarget({
-        files,
-        links,
-        options: { privatePackages: ["@fx/missing"] },
-      }),
-    ).rejects.toMatchObject({
-      errors: [
-        {
-          pluginCode: "PRIVATE_PACKAGE_NOT_FOUND",
-          packageName: "@fx/missing",
-        },
-      ],
+    const pkg = await buildTarget({
+      files: {
+        ...files,
+        ...fixturePackage(
+          "packages-private/alpha",
+          { dependencies: { "dep-a": "^1.0.0" }, name: "@fx/alpha" },
+          ["dep-a"],
+        ),
+        ...fixturePackage(
+          "packages-private/alphabet",
+          { dependencies: { "dep-b": "^2.0.0" }, name: "@fx/alphabet" },
+          ["dep-b"],
+        ),
+      },
+      links,
+      options: { bundle: ["@fx/alpha"] },
+    });
+
+    expect(pkg.dependencies).toEqual({
+      "@fx/alphabet": "^2.0.0",
+      "dep-a": "^1.0.0",
     });
   });
 

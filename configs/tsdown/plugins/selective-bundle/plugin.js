@@ -34,8 +34,8 @@ import {
 
 /**
  * @typedef {Object} SelectiveBundleOptions
- * @property {string[]} [privatePackages] - Packages outside the bundled folders to bundle too. Each name resolves from
- * the package being built.
+ * @property {string[]} [bundle] - Package names or globs, such as `@scope/*`. The plugin bundles a package that matches
+ * one and that the package being built declares as a dependency, dev dependency or peer.
  */
 
 /**
@@ -48,14 +48,14 @@ import {
 
 /**
  * @param {string} packageRoot
- * @param {string[]} privatePackages
+ * @param {string[]} patterns
  * @returns {Promise<BuildContext>}
  */
-async function readBuildContext(packageRoot, privatePackages) {
+async function readBuildContext(packageRoot, patterns) {
   const workspaceRoot = findWorkspaceRoot(packageRoot);
   const [target, bundled, catalogs] = await Promise.all([
     readPackageInfo(packageRoot),
-    readBundledPackages(packageRoot, workspaceRoot, privatePackages),
+    readBundledPackages(packageRoot, patterns),
     readCatalogs(workspaceRoot),
   ]);
 
@@ -99,14 +99,13 @@ function buildManifest(context, bundle, externalized) {
 }
 
 /**
- * Bundles the code of the packages in the bundled folders and in `privatePackages`, and keeps their third-party
- * dependencies external. Writes `.build/package.json` with the dependencies that survive tree-shaking, and fails the
- * build when their ranges conflict.
+ * Bundles the code of the packages that match `bundle`, and keeps their third-party dependencies external. Writes
+ * `.build/package.json` with the dependencies that survive tree-shaking, and fails the build when their ranges conflict.
  *
  * @param {SelectiveBundleOptions} [options]
  * @returns {import('rolldown').Plugin}
  */
-export function selectiveBundlePlugin({ privatePackages = [] } = {}) {
+export function selectiveBundlePlugin({ bundle: patterns = [] } = {}) {
   /** @type {Promise<BuildContext> | undefined} */
   let contextPromise;
   /** @type {BuildContext} */
@@ -117,7 +116,7 @@ export function selectiveBundlePlugin({ privatePackages = [] } = {}) {
 
   return {
     async buildStart({ cwd }) {
-      contextPromise ??= readBuildContext(cwd, privatePackages);
+      contextPromise ??= readBuildContext(cwd, patterns);
       context = await contextPromise;
     },
 

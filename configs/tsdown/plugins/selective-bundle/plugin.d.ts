@@ -13,14 +13,16 @@
 import type { Plugin } from "rolldown";
 
 export type SelectiveBundleOptions = {
-  /** Packages outside the bundled folders to bundle too. Each name resolves from the package being built. */
-  privatePackages?: string[];
+  /**
+   * Package names or globs, such as `@scope/*`. The plugin bundles a package that matches one and that the package
+   * being built declares as a dependency, dev dependency or peer.
+   */
+  bundle?: string[];
 };
 
 /**
- * Bundles the code of the packages in the bundled folders and in `privatePackages`, and keeps their third-party
- * dependencies external. Writes `.build/package.json` with the dependencies that survive tree-shaking, and fails the
- * build when their ranges conflict.
+ * Bundles the code of the packages that match `bundle`, and keeps their third-party dependencies external. Writes
+ * `.build/package.json` with the dependencies that survive tree-shaking, and fails the build when their ranges conflict.
  */
 export declare function selectiveBundlePlugin(
   options?: SelectiveBundleOptions,

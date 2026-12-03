@@ -11,11 +11,9 @@
  */
 
 import { existsSync, realpathSync } from "node:fs";
-import { readdir, readFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
-
-import { BUNDLED_PACKAGE_FOLDERS } from "./constants.js";
+import { dirname, join, matchesGlob } from "node:path";
 
 /**
  * @typedef {Object} PackageInfo
@@ -80,56 +78,26 @@ export async function readPackageInfo(directory) {
 }
 
 /**
- * Returns the packages in the bundled folders and the packages in `privatePackages`, once each and sorted by name.
- * It leaves out folders without a `package.json`.
+ * Returns the packages that the package being built declares and whose names match one of `patterns`, sorted by name.
+ * It leaves out a declared package that isn't installed.
  * @param {string} packageRoot - The package being built.
- * @param {string} workspaceRoot
- * @param {string[]} privatePackages - Resolved from `packageRoot`.
- * @throws {Error} With code `PRIVATE_PACKAGE_NOT_FOUND` and the `packageName` when a listed package doesn't resolve.
+ * @param {string[]} patterns - Package names or globs, such as `@scope/*`.
  * @returns {Promise<PackageInfo[]>}
  */
-export async function readBundledPackages(
-  packageRoot,
-  workspaceRoot,
-  privatePackages,
-) {
-  const folders = await Promise.all(
-    BUNDLED_PACKAGE_FOLDERS.map(async (folder) => {
-      const entries = await readdir(join(workspaceRoot, folder), {
-        withFileTypes: true,
-      }).catch((error) => {
-        if (error.code === "ENOENT") {
-          return [];
-        }
-
-        throw error;
-      });
-
-      return entries
-        .filter((entry) => entry.isDirectory())
-        .map((entry) => join(workspaceRoot, folder, entry.name))
-        .filter((directory) => existsSync(join(directory, "package.json")));
-    }),
+export async function readBundledPackages(packageRoot, patterns) {
+  /** @type {import("type-fest").PackageJson} */
+  const pkg = JSON.parse(
+    await readFile(join(packageRoot, "package.json"), "utf-8"),
   );
-
-  const listed = privatePackages.map((name) => {
-    const directory = findInstalledPackage(packageRoot, name);
-    if (!directory) {
-      throw Object.assign(
-        new Error(
-          `Cannot resolve the private package "${name}" from ${packageRoot}`,
-        ),
-        { code: "PRIVATE_PACKAGE_NOT_FOUND", packageName: name },
-      );
-    }
-
-    return directory;
-  });
-
-  const packages = await Promise.all(
-    [...folders.flat(), ...listed].map(readPackageInfo),
+  const declared = new Set(
+    [pkg.dependencies, pkg.devDependencies, pkg.peerDependencies].flatMap(
+      (field) => Object.keys(field ?? {}),
+    ),
   );
-  const byName = new Map(packages.map((pkg) => [pkg.name, pkg]));
+  const directories = [...declared]
+    .filter((name) => patterns.some((pattern) => matchesGlob(name, pattern)))
+    .flatMap((name) => findInstalledPackage(packageRoot, name) ?? []);
+  const packages = await Promise.all(directories.map(readPackageInfo));
 
-  return [...byName.values()].sort((a, b) => a.name.localeCompare(b.name));
+  return packages.sort((a, b) => a.name.localeCompare(b.name));
 }
