@@ -1,12 +1,10 @@
 # `EventProviderCreateParams`
 
 ```ts
-type EventProviderCreateParams = v.InferInput<
-  typeof EventProviderCreateParamsSchema
->;
+type EventProviderCreateParams = v.InferInput<typeof EventProviderCreateParamsSchema>;
 ```
 
-Defined in: [commerce/api/event-providers/schema.ts:64](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-events/source/commerce/api/event-providers/schema.ts#L64)
+Defined in: [commerce/api/event-providers/schema.ts:64](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-events/source/commerce/api/event-providers/schema.ts#L64)
 
 The schema of the parameters received by the POST `eventing/eventProvider` Commerce API endpoint.
 

@@ -8,7 +8,7 @@ type SetCustomScopeTreeResponse = {
 };
 ```
 
-Defined in: [types/api.ts:117](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-config/source/types/api.ts#L117)
+Defined in: [types/api.ts:120](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-config/source/types/api.ts#L120)
 
 Response type for setting custom scope tree.
 
@@ -20,7 +20,7 @@ Response type for setting custom scope tree.
 message: string;
 ```
 
-Defined in: [types/api.ts:119](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-config/source/types/api.ts#L119)
+Defined in: [types/api.ts:122](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-config/source/types/api.ts#L122)
 
 Success message.
 
@@ -32,7 +32,7 @@ Success message.
 scopes: CustomScopeOutput[];
 ```
 
-Defined in: [types/api.ts:123](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-config/source/types/api.ts#L123)
+Defined in: [types/api.ts:126](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-config/source/types/api.ts#L126)
 
 Array of created/updated custom scopes with assigned IDs.
 
@@ -44,6 +44,6 @@ Array of created/updated custom scopes with assigned IDs.
 timestamp: string;
 ```
 
-Defined in: [types/api.ts:121](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-config/source/types/api.ts#L121)
+Defined in: [types/api.ts:124](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-config/source/types/api.ts#L124)
 
 ISO timestamp of when the custom scope tree was updated.

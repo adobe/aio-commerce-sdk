@@ -2,21 +2,21 @@
 
 ```ts
 function updateEventProvider(
-  httpClient: AdobeIoEventsHttpClient,
-  params: {
-    consumerOrgId: string;
-    description?: string;
-    docsUrl?: string;
-    label: string;
-    projectId: string;
-    providerId: string;
-    workspaceId: string;
-  },
-  fetchOptions?: Options,
+   httpClient: AdobeIoEventsHttpClient, 
+   params: {
+  consumerOrgId: string;
+  description?: string;
+  docsUrl?: string;
+  label: string;
+  projectId: string;
+  providerId: string;
+  workspaceId: string;
+}, 
+   fetchOptions?: Options
 ): Promise<IoEventProviderHalModel>;
 ```
 
-Defined in: [io-events/api/event-providers/endpoints.ts:161](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-events/source/io-events/api/event-providers/endpoints.ts#L161)
+Defined in: [io-events/api/event-providers/endpoints.ts:161](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-events/source/io-events/api/event-providers/endpoints.ts#L161)
 
 Updates an event provider. This replaces the provider: a `description` or `docsUrl` that is
 omitted is reset to the default of the provider type, not kept.

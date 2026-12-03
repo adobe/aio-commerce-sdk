@@ -1,13 +1,10 @@
 # `getAllEventProviders()`
 
 ```ts
-function getAllEventProviders(
-  httpClient: AdobeCommerceHttpClient,
-  fetchOptions?: Options,
-): Promise<CommerceEventProviderManyResponse>;
+function getAllEventProviders(httpClient: AdobeCommerceHttpClient, fetchOptions?: Options): Promise<CommerceEventProviderManyResponse>;
 ```
 
-Defined in: [commerce/api/event-providers/endpoints.ts:45](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-events/source/commerce/api/event-providers/endpoints.ts#L45)
+Defined in: [commerce/api/event-providers/endpoints.ts:45](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-events/source/commerce/api/event-providers/endpoints.ts#L45)
 
 Lists all event providers of the Commerce instance bound to the given [AdobeCommerceHttpClient](https://github.com/adobe/aio-commerce-sdk/blob/main/packages/aio-commerce-lib-api/docs/api-reference/classes/AdobeCommerceHttpClient.md).
 

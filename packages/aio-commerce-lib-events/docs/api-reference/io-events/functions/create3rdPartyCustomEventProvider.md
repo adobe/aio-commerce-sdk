@@ -2,22 +2,22 @@
 
 ```ts
 function create3rdPartyCustomEventProvider(
-  httpClient: AdobeIoEventsHttpClient,
-  params: {
-    consumerOrgId: string;
-    dataResidencyRegion?: "va6" | "irl1";
-    description?: string;
-    docsUrl?: string;
-    instanceId?: string;
-    label: string;
-    projectId: string;
-    workspaceId: string;
-  },
-  fetchOptions?: Options,
+   httpClient: AdobeIoEventsHttpClient, 
+   params: {
+  consumerOrgId: string;
+  dataResidencyRegion?: "va6" | "irl1";
+  description?: string;
+  docsUrl?: string;
+  instanceId?: string;
+  label: string;
+  projectId: string;
+  workspaceId: string;
+}, 
+   fetchOptions?: Options
 ): Promise<IoEventProviderHalModel>;
 ```
 
-Defined in: [io-events/api/event-providers/shorthands.ts:115](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-events/source/io-events/api/event-providers/shorthands.ts#L115)
+Defined in: [io-events/api/event-providers/shorthands.ts:115](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-events/source/io-events/api/event-providers/shorthands.ts#L115)
 
 Creates a 3rd Party Custom Events (of type `3rd_party_custom_events`) event provider.
 

@@ -1,13 +1,10 @@
 # `errorGridResponse()`
 
 ```ts
-function errorGridResponse(
-  statusCode: number,
-  errorMessage: string,
-): ErrorResponse<GridErrorBody>;
+function errorGridResponse(statusCode: number, errorMessage: string): ErrorResponse<GridErrorBody>;
 ```
 
-Defined in: [aio-commerce-lib-admin-ui/source/grid-columns/responses/presets.ts:63](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-admin-ui/source/grid-columns/responses/presets.ts#L63)
+Defined in: [aio-commerce-lib-admin-ui/source/grid-columns/responses/presets.ts:63](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-admin-ui/source/grid-columns/responses/presets.ts#L63)
 
 Builds an error response for a grid column handler with the given HTTP status code.
 

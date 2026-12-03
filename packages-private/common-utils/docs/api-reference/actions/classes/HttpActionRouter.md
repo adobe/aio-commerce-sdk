@@ -1,6 +1,6 @@
 # `HttpActionRouter\<TContext *extends* [`BaseContext`](../type-aliases/BaseContext.md) = [`BaseContext`](../type-aliases/BaseContext.md)\>`
 
-Defined in: [actions/http/router.ts:67](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages-private/common-utils/source/actions/http/router.ts#L67)
+Defined in: [actions/http/router.ts:67](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages-private/common-utils/source/actions/http/router.ts#L67)
 
 HTTP router for Adobe I/O Runtime actions.
 Provides type-safe routing with schema validation and OpenWhisk integration.
@@ -11,7 +11,7 @@ Provides type-safe routing with schema validation and OpenWhisk integration.
 const router = new HttpActionRouter();
 
 router.get("/users/:id", {
-  handler: (req) => ok({ id: req.params.id, context: req.context }),
+  handler: (req) => ok({ id: req.params.id, context: req.context })
 });
 
 // Add context builders
@@ -36,7 +36,7 @@ export const main = router.handler();
 new HttpActionRouter<TContext extends BaseContext = BaseContext>(options?: HttpActionRouterOptions): HttpActionRouter<TContext>;
 ```
 
-Defined in: [actions/http/router.ts:80](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages-private/common-utils/source/actions/http/router.ts#L80)
+Defined in: [actions/http/router.ts:80](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages-private/common-utils/source/actions/http/router.ts#L80)
 
 #### Parameters
 
@@ -51,9 +51,7 @@ Defined in: [actions/http/router.ts:80](https://github.com/adobe/aio-commerce-sd
 #### Example
 
 ```typescript
-const router = new HttpActionRouter({
-  headers: { "x-content-type-options": "nosniff" },
-});
+const router = new HttpActionRouter({ headers: { "x-content-type-options": "nosniff" } });
 ```
 
 ## Methods
@@ -64,7 +62,7 @@ const router = new HttpActionRouter({
 delete<TPattern extends string, TParamsSchema extends StandardSchemaV1<unknown, unknown> | undefined = undefined, TQuerySchema extends StandardSchemaV1<unknown, unknown> | undefined = undefined>(path: TPattern, config: RouteConfig<TPattern, TParamsSchema, undefined, TQuerySchema, TContext>): this;
 ```
 
-Defined in: [actions/http/router.ts:267](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages-private/common-utils/source/actions/http/router.ts#L267)
+Defined in: [actions/http/router.ts:267](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages-private/common-utils/source/actions/http/router.ts#L267)
 
 Register a DELETE route.
 
@@ -91,7 +89,7 @@ Register a DELETE route.
 
 ```typescript
 router.delete("/users/:id", {
-  handler: (req) => noContent(),
+  handler: (req) => noContent()
 });
 ```
 
@@ -103,7 +101,7 @@ router.delete("/users/:id", {
 get<TPattern extends string, TParamsSchema extends StandardSchemaV1<unknown, unknown> | undefined = undefined, TQuerySchema extends StandardSchemaV1<unknown, unknown> | undefined = undefined>(path: TPattern, config: RouteConfig<TPattern, TParamsSchema, undefined, TQuerySchema, TContext>): this;
 ```
 
-Defined in: [actions/http/router.ts:153](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages-private/common-utils/source/actions/http/router.ts#L153)
+Defined in: [actions/http/router.ts:153](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages-private/common-utils/source/actions/http/router.ts#L153)
 
 Register a GET route.
 
@@ -130,7 +128,7 @@ Register a GET route.
 
 ```typescript
 router.get("/users/:id", {
-  handler: (req) => ok({ id: req.params.id }),
+  handler: (req) => ok({ id: req.params.id })
 });
 ```
 
@@ -142,7 +140,7 @@ router.get("/users/:id", {
 handler(): (args: RuntimeActionParams) => Promise<ActionResponse>;
 ```
 
-Defined in: [actions/http/router.ts:468](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages-private/common-utils/source/actions/http/router.ts#L468)
+Defined in: [actions/http/router.ts:468](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages-private/common-utils/source/actions/http/router.ts#L468)
 
 Creates an OpenWhisk/Runtime action handler from the registered routes.
 
@@ -167,7 +165,7 @@ export const main = router.handler();
 patch<TPattern extends string, TParamsSchema extends StandardSchemaV1<unknown, unknown> | undefined = undefined, TBodySchema extends StandardSchemaV1<unknown, unknown> | undefined = undefined, TQuerySchema extends StandardSchemaV1<unknown, unknown> | undefined = undefined>(path: TPattern, config: RouteConfig<TPattern, TParamsSchema, TBodySchema, TQuerySchema, TContext>): this;
 ```
 
-Defined in: [actions/http/router.ts:239](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages-private/common-utils/source/actions/http/router.ts#L239)
+Defined in: [actions/http/router.ts:239](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages-private/common-utils/source/actions/http/router.ts#L239)
 
 Register a PATCH route.
 
@@ -196,7 +194,7 @@ Register a PATCH route.
 ```typescript
 router.patch("/users/:id", {
   body: partialUserSchema,
-  handler: (req) => ok(req.body),
+  handler: (req) => ok(req.body)
 });
 ```
 
@@ -208,7 +206,7 @@ router.patch("/users/:id", {
 post<TPattern extends string, TParamsSchema extends StandardSchemaV1<unknown, unknown> | undefined = undefined, TBodySchema extends StandardSchemaV1<unknown, unknown> | undefined = undefined, TQuerySchema extends StandardSchemaV1<unknown, unknown> | undefined = undefined>(path: TPattern, config: RouteConfig<TPattern, TParamsSchema, TBodySchema, TQuerySchema, TContext>): this;
 ```
 
-Defined in: [actions/http/router.ts:181](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages-private/common-utils/source/actions/http/router.ts#L181)
+Defined in: [actions/http/router.ts:181](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages-private/common-utils/source/actions/http/router.ts#L181)
 
 Register a POST route.
 
@@ -237,7 +235,7 @@ Register a POST route.
 ```typescript
 router.post("/users", {
   body: userSchema,
-  handler: (req) => created(req.body),
+  handler: (req) => created(req.body)
 });
 ```
 
@@ -249,7 +247,7 @@ router.post("/users", {
 put<TPattern extends string, TParamsSchema extends StandardSchemaV1<unknown, unknown> | undefined = undefined, TBodySchema extends StandardSchemaV1<unknown, unknown> | undefined = undefined, TQuerySchema extends StandardSchemaV1<unknown, unknown> | undefined = undefined>(path: TPattern, config: RouteConfig<TPattern, TParamsSchema, TBodySchema, TQuerySchema, TContext>): this;
 ```
 
-Defined in: [actions/http/router.ts:210](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages-private/common-utils/source/actions/http/router.ts#L210)
+Defined in: [actions/http/router.ts:210](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages-private/common-utils/source/actions/http/router.ts#L210)
 
 Register a PUT route.
 
@@ -278,7 +276,7 @@ Register a PUT route.
 ```typescript
 router.put("/users/:id", {
   body: userSchema,
-  handler: (req) => ok(req.body),
+  handler: (req) => ok(req.body)
 });
 ```
 
@@ -290,7 +288,7 @@ router.put("/users/:id", {
 use<TNew extends Record<string, unknown>>(builder: ContextBuilder<TContext, TNew>): HttpActionRouter<TContext & TNew>;
 ```
 
-Defined in: [actions/http/router.ts:309](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages-private/common-utils/source/actions/http/router.ts#L309)
+Defined in: [actions/http/router.ts:309](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages-private/common-utils/source/actions/http/router.ts#L309)
 
 Register a context builder that runs before route handlers.
 Context builders can add properties to the request context.
@@ -322,7 +320,7 @@ The router instance with updated context type for chaining
 ```typescript
 const router = new HttpActionRouter()
   .use(logger()) // HttpActionRouter<BaseContext & { logger: Logger }>
-  .use(auth()); // HttpActionRouter<BaseContext & { logger: Logger } & { user: User }>
+  .use(auth());  // HttpActionRouter<BaseContext & { logger: Logger } & { user: User }>
 
 router.get("/me", {
   handler: (req, ctx) => {

@@ -4,7 +4,7 @@
 function isESM(cwd?: string): Promise<boolean>;
 ```
 
-Defined in: [project.ts:245](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages-private/scripting-utils/source/project.ts#L245)
+Defined in: [project.ts:241](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages-private/scripting-utils/source/project.ts#L241)
 
 Check if the current working directory is an ESM project.
 

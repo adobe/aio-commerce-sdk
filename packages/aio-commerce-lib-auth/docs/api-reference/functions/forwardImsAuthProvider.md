@@ -1,12 +1,10 @@
 # `forwardImsAuthProvider()`
 
 ```ts
-function forwardImsAuthProvider(
-  params: Record<string, unknown>,
-): ImsAuthProvider;
+function forwardImsAuthProvider(params: Record<string, unknown>): ImsAuthProvider;
 ```
 
-Defined in: [ims-auth/forwarding.ts:305](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-auth/source/lib/ims-auth/forwarding.ts#L305)
+Defined in: [ims-auth/forwarding.ts:305](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-auth/source/lib/ims-auth/forwarding.ts#L305)
 
 Creates an [ImsAuthProvider](../type-aliases/ImsAuthProvider.md) by forwarding authentication credentials from runtime action parameters.
 

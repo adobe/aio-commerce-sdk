@@ -1,45 +1,25 @@
 # `createAdminUiApiClient()`
 
 ```ts
-function createAdminUiApiClient(
-  params: CommerceHttpClientParams,
-): ApiClientRecord<
-  AdobeCommerceHttpClient,
-  {
-    enableAdminUiSdk(
-      httpClient: AdobeCommerceHttpClient,
-      fetchOptions?: Options,
-    ): Promise<boolean>;
-    refreshExtension(
-      httpClient: AdobeCommerceHttpClient,
-      params: {
-        extensionName: string;
-        workspaceName: string;
-      },
-      fetchOptions?: Options,
-    ): Promise<void>;
-    registerExtension(
-      httpClient: AdobeCommerceHttpClient,
-      params: {
-        extensionName: string;
-        extensionTitle: string;
-        extensionWorkspace: string;
-      },
-      fetchOptions?: Options,
-    ): Promise<RegisterExtensionResponse>;
-    unregisterExtension(
-      httpClient: AdobeCommerceHttpClient,
-      params: {
-        extensionName: string;
-        workspaceName: string;
-      },
-      fetchOptions?: Options,
-    ): Promise<void>;
-  }
->;
+function createAdminUiApiClient(params: CommerceHttpClientParams): ApiClientRecord<AdobeCommerceHttpClient, {
+  enableAdminUiSdk(httpClient: AdobeCommerceHttpClient, fetchOptions?: Options): Promise<boolean>;
+  refreshExtension(httpClient: AdobeCommerceHttpClient, params: {
+     extensionName: string;
+     workspaceName: string;
+  }, fetchOptions?: Options): Promise<void>;
+  registerExtension(httpClient: AdobeCommerceHttpClient, params: {
+     extensionName: string;
+     extensionTitle: string;
+     extensionWorkspace: string;
+  }, fetchOptions?: Options): Promise<RegisterExtensionResponse>;
+  unregisterExtension(httpClient: AdobeCommerceHttpClient, params: {
+     extensionName: string;
+     workspaceName: string;
+  }, fetchOptions?: Options): Promise<void>;
+}>;
 ```
 
-Defined in: [aio-commerce-lib-admin-ui/source/api/lib/api-client.ts:28](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-admin-ui/source/api/lib/api-client.ts#L28)
+Defined in: [aio-commerce-lib-admin-ui/source/api/lib/api-client.ts:28](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-admin-ui/source/api/lib/api-client.ts#L28)
 
 Creates a new API client for the Admin UI API with all available operations.
 

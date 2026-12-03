@@ -2,20 +2,19 @@
 
 ```ts
 function parseGridRequest(input: unknown): {
-  gridType:
-    | "order"
-    | "product"
-    | "customer"
-    | "invoice"
-    | "creditmemo"
-    | "shipment"
-    | "newsletter";
+  gridType:   | "order"
+     | "product"
+     | "customer"
+     | "invoice"
+     | "creditmemo"
+     | "shipment"
+     | "newsletter";
   ids: string[];
   requestId: string;
 };
 ```
 
-Defined in: [aio-commerce-lib-admin-ui/source/grid-columns/requests/presets.ts:34](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-admin-ui/source/grid-columns/requests/presets.ts#L34)
+Defined in: [aio-commerce-lib-admin-ui/source/grid-columns/requests/presets.ts:34](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-admin-ui/source/grid-columns/requests/presets.ts#L34)
 
 Parses and validates the JSON body Commerce POSTs to a grid column handler.
 
@@ -46,7 +45,7 @@ Throws a `CommerceSdkValidationError` if the input is malformed.
 ### gridType
 
 ```ts
-gridType:
+gridType: 
   | "order"
   | "product"
   | "customer"

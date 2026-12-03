@@ -1,12 +1,10 @@
 # `isIntegrationAuthProvider()`
 
 ```ts
-function isIntegrationAuthProvider(
-  provider: unknown,
-): provider is IntegrationAuthProvider;
+function isIntegrationAuthProvider(provider: unknown): provider is IntegrationAuthProvider;
 ```
 
-Defined in: [integration-auth/provider.ts:58](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-auth/source/lib/integration-auth/provider.ts#L58)
+Defined in: [integration-auth/provider.ts:58](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-auth/source/lib/integration-auth/provider.ts#L58)
 
 Type guard to check if a value is an IntegrationAuthProvider instance.
 

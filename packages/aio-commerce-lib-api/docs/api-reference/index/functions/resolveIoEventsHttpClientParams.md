@@ -1,13 +1,10 @@
 # `resolveIoEventsHttpClientParams()`
 
 ```ts
-function resolveIoEventsHttpClientParams(
-  params: Record<string, unknown>,
-  options?: ResolveIoEventsHttpClientParamsOptions,
-): IoEventsHttpClientParams;
+function resolveIoEventsHttpClientParams(params: Record<string, unknown>, options?: ResolveIoEventsHttpClientParamsOptions): IoEventsHttpClientParams;
 ```
 
-Defined in: [aio-commerce-lib-api/source/lib/io-events/helpers.ts:81](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-api/source/lib/io-events/helpers.ts#L81)
+Defined in: [aio-commerce-lib-api/source/lib/io-events/helpers.ts:81](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-api/source/lib/io-events/helpers.ts#L81)
 
 Resolves the [IoEventsHttpClientParams](../type-aliases/IoEventsHttpClientParams.md) from the given App Builder action inputs.
 
@@ -29,10 +26,7 @@ If the authentication parameters cannot be resolved or if non-IMS auth is detect
 ## Example
 
 ```typescript
-import {
-  resolveIoEventsHttpClientParams,
-  AdobeIoEventsHttpClient,
-} from "@adobe/aio-commerce-lib-api/io-events";
+import { resolveIoEventsHttpClientParams, AdobeIoEventsHttpClient } from "@adobe/aio-commerce-lib-api/io-events";
 
 export const main = async function (params: Record<string, unknown>) {
   // Automatically resolves IMS auth params from environment variables

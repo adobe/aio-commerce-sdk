@@ -3,14 +3,14 @@
 ```ts
 type SelectorByCommerceScopeId = {
   by: {
-    _tag: "commerceScopeId";
-    commerceScopeId: number;
-    level: "website" | "store" | "store_view";
+     _tag: "commerceScopeId";
+     commerceScopeId: number;
+     level: "website" | "store" | "store_view";
   };
 };
 ```
 
-Defined in: [config-utils.ts:660](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-config/source/config-utils.ts#L660)
+Defined in: [config-utils.ts:664](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-config/source/config-utils.ts#L664)
 
 Selector type for identifying a system scope by its Commerce API ID.
 
@@ -27,10 +27,10 @@ by: {
   _tag: "commerceScopeId";
   commerceScopeId: number;
   level: "website" | "store" | "store_view";
-}
+};
 ```
 
-Defined in: [config-utils.ts:661](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-config/source/config-utils.ts#L661)
+Defined in: [config-utils.ts:665](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-config/source/config-utils.ts#L665)
 
 #### \_tag
 

@@ -1,17 +1,15 @@
 # `notFound`
 
 ```ts
-const notFound: <TBody>(
-  payload:
-    | string
-    | {
-        body: TBody;
-        headers?: HeadersRecord;
-      },
-) => ErrorResponse<TBody>;
+const notFound: <TBody>(payload: 
+  | string
+  | {
+  body: TBody;
+  headers?: HeadersRecord;
+}) => ErrorResponse<TBody>;
 ```
 
-Defined in: [responses/presets.ts:114](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-core/source/responses/presets.ts#L114)
+Defined in: [responses/presets.ts:114](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-core/source/responses/presets.ts#L114)
 
 Creates an error response with the HTTP status code 404.
 See [buildErrorResponse](../functions/buildErrorResponse.md) for details on the response payload.

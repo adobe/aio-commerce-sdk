@@ -2,18 +2,18 @@
 
 ```ts
 function getPackageExecutionCommand(
-  packageManager: "npm" | "pnpm" | "yarn" | "bun",
-  args: string[],
-  options?: {
-    allowBuild?: string;
-  },
+   packageManager: "npm" | "pnpm" | "yarn" | "bun", 
+   args: string[], 
+   options?: {
+  allowBuild?: string;
+}
 ): {
   args: string[];
   command: string;
 };
 ```
 
-Defined in: [project.ts:387](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages-private/scripting-utils/source/project.ts#L387)
+Defined in: [project.ts:383](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages-private/scripting-utils/source/project.ts#L383)
 
 Get the command that executes a package without adding it to the project.
 

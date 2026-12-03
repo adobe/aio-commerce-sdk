@@ -3,14 +3,14 @@
 ```ts
 type SelectorByCodeAndLevel = {
   by: {
-    _tag: "codeAndLevel";
-    code: string;
-    level: string;
+     _tag: "codeAndLevel";
+     code: string;
+     level: string;
   };
 };
 ```
 
-Defined in: [config-utils.ts:635](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-config/source/config-utils.ts#L635)
+Defined in: [config-utils.ts:639](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-config/source/config-utils.ts#L639)
 
 Selector type for identifying a scope by its code and level.
 
@@ -23,10 +23,10 @@ by: {
   _tag: "codeAndLevel";
   code: string;
   level: string;
-}
+};
 ```
 
-Defined in: [config-utils.ts:636](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-config/source/config-utils.ts#L636)
+Defined in: [config-utils.ts:640](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-config/source/config-utils.ts#L640)
 
 #### \_tag
 

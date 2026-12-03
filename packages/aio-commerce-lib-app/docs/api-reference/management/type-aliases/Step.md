@@ -1,17 +1,12 @@
 # `Step\<TName *extends* `string`=`string`, TConfig *extends* `CommerceAppConfigOutputModel`=`CommerceAppConfigOutputModel`, TStepCtx *extends* `Record`\<`string`, `unknown`\> = `Record`\<`string`, `unknown`\>, TOutput = `unknown`\>`
 
 ```ts
-type Step<
-  TName extends string = string,
-  TConfig extends CommerceAppConfigOutputModel = CommerceAppConfigOutputModel,
-  TStepCtx extends Record<string, unknown> = Record<string, unknown>,
-  TOutput = unknown,
-> =
+type Step<TName extends string = string, TConfig extends CommerceAppConfigOutputModel = CommerceAppConfigOutputModel, TStepCtx extends Record<string, unknown> = Record<string, unknown>, TOutput = unknown> = 
   | LeafStep<TName, TConfig, TStepCtx, TOutput>
-  | BranchStep<TName, TConfig, TStepCtx>;
+| BranchStep<TName, TConfig, TStepCtx>;
 ```
 
-Defined in: [aio-commerce-lib-app/source/management/common/workflow/step.ts:192](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-app/source/management/common/workflow/step.ts#L192)
+Defined in: [aio-commerce-lib-app/source/management/common/workflow/step.ts:192](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-app/source/management/common/workflow/step.ts#L192)
 
 A step in the workflow tree (discriminated union by `type`).
 

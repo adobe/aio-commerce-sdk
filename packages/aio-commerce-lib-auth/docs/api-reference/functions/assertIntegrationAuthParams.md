@@ -1,17 +1,10 @@
 # `assertIntegrationAuthParams()`
 
 ```ts
-function assertIntegrationAuthParams(
-  config: Record<PropertyKey, unknown>,
-): asserts config is {
-  accessToken: string;
-  accessTokenSecret: string;
-  consumerKey: string;
-  consumerSecret: string;
-};
+function assertIntegrationAuthParams(config: Record<PropertyKey, unknown>): asserts config is { accessToken: string; accessTokenSecret: string; consumerKey: string; consumerSecret: string };
 ```
 
-Defined in: [integration-auth/utils.ts:71](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-auth/source/lib/integration-auth/utils.ts#L71)
+Defined in: [integration-auth/utils.ts:71](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-auth/source/lib/integration-auth/utils.ts#L71)
 
 Asserts the provided configuration for an Adobe Commerce [IntegrationAuthProvider](../type-aliases/IntegrationAuthProvider.md).
 
@@ -36,7 +29,7 @@ const config = {
   consumerKey: "your-consumer-key",
   consumerSecret: "your-consumer-secret",
   accessToken: "your-access-token",
-  accessTokenSecret: "your-access-token-secret",
+  accessTokenSecret: "your-access-token-secret"
 };
 
 // This will validate the config and throw if invalid

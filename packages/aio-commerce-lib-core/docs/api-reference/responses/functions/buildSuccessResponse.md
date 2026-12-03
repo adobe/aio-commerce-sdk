@@ -1,19 +1,13 @@
 # `buildSuccessResponse()`
 
 ```ts
-function buildSuccessResponse<
-  TBody extends BodyRecord = BodyRecord,
-  THeaders extends HeadersRecord = HeadersRecord,
->(
-  statusCode: number,
-  payload?: {
-    body?: TBody;
-    headers?: THeaders;
-  },
-): SuccessResponse<TBody, THeaders>;
+function buildSuccessResponse<TBody extends BodyRecord = BodyRecord, THeaders extends HeadersRecord = HeadersRecord>(statusCode: number, payload?: {
+  body?: TBody;
+  headers?: THeaders;
+}): SuccessResponse<TBody, THeaders>;
 ```
 
-Defined in: [responses/helpers.ts:243](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-core/source/responses/helpers.ts#L243)
+Defined in: [responses/helpers.ts:243](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-core/source/responses/helpers.ts#L243)
 
 Creates a standardized success response for runtime actions
 
@@ -48,13 +42,13 @@ https://developer.adobe.com/app-builder/docs/guides/runtime_guides/creating-acti
 ```typescript
 // Simple success response
 const response = buildSuccessResponse(200, {
-  message: "Operation successful",
+  message: 'Operation successful'
 });
 
 // Success with additional body data
 const response = buildSuccessResponse(201, {
-  message: "Resource created",
-  body: { id: "456", created: true },
-  headers: { Location: "/api/resources/456" },
+  message: 'Resource created',
+  body: { id: '456', created: true },
+  headers: { 'Location': '/api/resources/456' }
 });
 ```

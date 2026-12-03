@@ -1,15 +1,10 @@
 # `publishEvent()`
 
 ```ts
-function publishEvent<
-  TPayload extends Record<string, unknown> = Record<string, unknown>,
->(
-  httpClient: AdobeIoEventsHttpClient,
-  params: PublishEventParams<TPayload>,
-): Promise<void>;
+function publishEvent<TPayload extends Record<string, unknown> = Record<string, unknown>>(httpClient: AdobeIoEventsHttpClient, params: PublishEventParams<TPayload>): Promise<void>;
 ```
 
-Defined in: [io-events/api/event-ingress/endpoints.ts:44](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-events/source/io-events/api/event-ingress/endpoints.ts#L44)
+Defined in: [io-events/api/event-ingress/endpoints.ts:44](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-events/source/io-events/api/event-ingress/endpoints.ts#L44)
 
 Publishes an event to the Adobe I/O Events ingress endpoint.
 

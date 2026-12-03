@@ -1,16 +1,12 @@
 # `ExtractParams\<T *extends* `string`\>`
 
 ```ts
-type ExtractParams<T extends string> = T extends `${infer Before}/*`
-  ? Simplify<
-      ExtractNamedParams<Before> & {
-        wild: string;
-      }
-    >
-  : ExtractNamedParams<T>;
+type ExtractParams<T extends string> = T extends `${infer Before}/*` ? Simplify<ExtractNamedParams<Before> & {
+  wild: string;
+}> : ExtractNamedParams<T>;
 ```
 
-Defined in: [actions/http/types.ts:85](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages-private/common-utils/source/actions/http/types.ts#L85)
+Defined in: [actions/http/types.ts:85](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages-private/common-utils/source/actions/http/types.ts#L85)
 
 Extracts all route parameters from a path string, including both named parameters and wildcard segments.
 

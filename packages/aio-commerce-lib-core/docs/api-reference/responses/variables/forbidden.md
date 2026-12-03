@@ -1,17 +1,15 @@
 # `forbidden`
 
 ```ts
-const forbidden: <TBody>(
-  payload:
-    | string
-    | {
-        body: TBody;
-        headers?: HeadersRecord;
-      },
-) => ErrorResponse<TBody>;
+const forbidden: <TBody>(payload: 
+  | string
+  | {
+  body: TBody;
+  headers?: HeadersRecord;
+}) => ErrorResponse<TBody>;
 ```
 
-Defined in: [responses/presets.ts:108](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-core/source/responses/presets.ts#L108)
+Defined in: [responses/presets.ts:108](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-core/source/responses/presets.ts#L108)
 
 Creates an error response with the HTTP status code 403.
 See [buildErrorResponse](../functions/buildErrorResponse.md) for details on the response payload.

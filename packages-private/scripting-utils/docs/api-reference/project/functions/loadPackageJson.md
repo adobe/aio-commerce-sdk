@@ -4,7 +4,7 @@
 function loadPackageJson(cwd?: string): Promise<NPMCliPackageJson | null>;
 ```
 
-Defined in: [project.ts:122](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages-private/scripting-utils/source/project.ts#L122)
+Defined in: [project.ts:118](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages-private/scripting-utils/source/project.ts#L118)
 
 Load the nearest package.json file with npmcli's package.json helper.
 

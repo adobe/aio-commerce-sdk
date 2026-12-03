@@ -8,6 +8,7 @@ const RecordedSchemaBusinessConfig: ObjectSchema<{
      env: OptionalSchema<..., ...>;
      label: OptionalSchema<..., ...>;
      name: SchemaWithPipe<...>;
+     requiredFor: OptionalSchema<..., ...>;
      type: LiteralSchema<..., ...>;
    }, undefined>], undefined>, "Expected an array of configuration fields">, MinLengthAction<(
      | {
@@ -20,6 +21,7 @@ const RecordedSchemaBusinessConfig: ObjectSchema<{
         label: ...;
         value: ...;
      }[];
+     requiredFor?: ...[];
      selectionMode: "single";
      type: "list";
    }
@@ -33,6 +35,7 @@ const RecordedSchemaBusinessConfig: ObjectSchema<{
         label: ...;
         value: ...;
      }[];
+     requiredFor?: ...[];
      selectionMode: "multiple";
      type: "list";
    }
@@ -42,7 +45,17 @@ const RecordedSchemaBusinessConfig: ObjectSchema<{
      env?: ...[];
      label?: string;
      name: string;
+     requiredFor?: ...[];
      type: "text";
+   }
+     | {
+     default: boolean;
+     description?: string;
+     env?: ...[];
+     label?: string;
+     name: string;
+     requiredFor?: ...[];
+     type: "boolean";
    }
      | {
      default: "";
@@ -50,6 +63,7 @@ const RecordedSchemaBusinessConfig: ObjectSchema<{
      env?: ...[];
      label?: string;
      name: string;
+     requiredFor?: ...[];
      type: "password";
    }
      | {
@@ -58,6 +72,7 @@ const RecordedSchemaBusinessConfig: ObjectSchema<{
      env?: ...[];
      label?: string;
      name: string;
+     requiredFor?: ...[];
      type: "email";
    }
      | {
@@ -66,6 +81,7 @@ const RecordedSchemaBusinessConfig: ObjectSchema<{
      env?: ...[];
      label?: string;
      name: string;
+     requiredFor?: ...[];
      type: "url";
    }
      | {
@@ -74,15 +90,8 @@ const RecordedSchemaBusinessConfig: ObjectSchema<{
      env?: ...[];
      label?: string;
      name: string;
+     requiredFor?: ...[];
      type: "tel";
-   }
-     | {
-     default: boolean;
-     description?: string;
-     env?: ...[];
-     label?: string;
-     name: string;
-     type: "boolean";
    }
      | {
      default?: SingleDefaultFactory;
@@ -91,6 +100,7 @@ const RecordedSchemaBusinessConfig: ObjectSchema<{
      label?: string;
      name: string;
      options?: OptionsFactory;
+     requiredFor?: ...[];
      selectionMode: "single";
      type: "dynamicList";
    }
@@ -101,13 +111,14 @@ const RecordedSchemaBusinessConfig: ObjectSchema<{
      label?: string;
      name: string;
      options?: OptionsFactory;
+     requiredFor?: ...[];
      selectionMode: "multiple";
      type: "dynamicList";
   })[], 1, "At least one configuration parameter is required">]>, readonly []>;
 }, undefined>;
 ```
 
-Defined in: [modules/schema/index.ts:33](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-config/source/modules/schema/index.ts#L33)
+Defined in: [modules/schema/index.ts:33](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-config/source/modules/schema/index.ts#L33)
 
 The schema used to validate business configuration settings recovered from
 a persisted lifecycle snapshot, where `dynamicList` fields may be missing

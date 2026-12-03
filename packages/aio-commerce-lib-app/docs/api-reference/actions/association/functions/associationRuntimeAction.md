@@ -1,12 +1,10 @@
 # `associationRuntimeAction()`
 
 ```ts
-function associationRuntimeAction(): (
-  params: RuntimeActionParams,
-) => Promise<ActionResponse>;
+function associationRuntimeAction(): (params: RuntimeActionParams) => Promise<ActionResponse>;
 ```
 
-Defined in: [aio-commerce-lib-app/source/actions/association/index.ts:26](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-app/source/actions/association/index.ts#L26)
+Defined in: [aio-commerce-lib-app/source/actions/association/index.ts:26](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-app/source/actions/association/index.ts#L26)
 
 Factory to create the route handler for the `association` action.
 

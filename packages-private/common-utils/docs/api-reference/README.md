@@ -1,4 +1,4 @@
-# `@aio-commerce-sdk/common-utils`: `v0.3.0`
+# `@aio-commerce-sdk/common-utils`: `v0.3.1`
 
 ## Modules
 

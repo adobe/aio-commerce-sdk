@@ -1,5 +1,21 @@
 # @adobe/aio-commerce-lib-config
 
+## 1.10.0
+
+### Minor Changes
+
+- [#807](https://github.com/adobe/aio-commerce-sdk/pull/807) [`39206c7`](https://github.com/adobe/aio-commerce-sdk/commit/39206c7ad2c33eec537d4cfa54e7d45b4a73a1c7) Thanks [@asalloum5](https://github.com/asalloum5)! - Support `requiredFor` validation when saving business configuration values and before installation or upgrade. Add `filterConfigurationFields` to find schema fields by their effective value in a scope (global by default), and `isNonEmptyConfigurationValue` to check whether a value is empty.
+
+- [#798](https://github.com/adobe/aio-commerce-sdk/pull/798) [`9b2bae1`](https://github.com/adobe/aio-commerce-sdk/commit/9b2bae1b6a20e6830a697c1fe65ea4617dcd719c) Thanks [@asalloum5](https://github.com/asalloum5)! - Add a read-only business configuration audit showing changed fields, non-sensitive before/after values, and application-supplied actor metadata.
+
+  Sensitive values are redacted before audit persistence. Audit storage failures are reported explicitly when live configuration has already been saved.
+
+### Patch Changes
+
+- Updated dependencies [[`5763fae`](https://github.com/adobe/aio-commerce-sdk/commit/5763faeac0546809a4e468d23d2dab320a75d1ca)]:
+  - @adobe/aio-commerce-lib-core@1.4.1
+  - @adobe/aio-commerce-lib-api@1.5.1
+
 ## 1.9.0
 
 ### Minor Changes

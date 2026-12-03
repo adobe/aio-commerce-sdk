@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "commerce-app-migration",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "Migrate an Adobe Commerce App Builder project from the Integration Starter Kit or Checkout Starter Kit to the new App Management approach.",
   "author": {
     "name": "Adobe",

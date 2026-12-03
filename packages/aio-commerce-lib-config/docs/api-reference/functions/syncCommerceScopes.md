@@ -1,17 +1,14 @@
 # `syncCommerceScopes()`
 
 ```ts
-function syncCommerceScopes(
-  commerceConfig: CommerceHttpClientParams,
-  options?: OperationOptions,
-): Promise<{
+function syncCommerceScopes(commerceConfig: CommerceHttpClientParams, options?: OperationOptions): Promise<{
   error?: string;
   scopeTree: ScopeTree;
   synced: boolean;
 }>;
 ```
 
-Defined in: [config-manager.ts:281](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-config/source/config-manager.ts#L281)
+Defined in: [config-manager.ts:339](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-config/source/config-manager.ts#L339)
 
 Syncs Commerce scopes by forcing a fresh fetch from Commerce API and updating the cache.
 

@@ -1,21 +1,10 @@
 # `assertImsAuthParams()`
 
 ```ts
-function assertImsAuthParams(
-  config: Record<PropertyKey, unknown>,
-): asserts config is {
-  clientId: string;
-  clientSecrets: string[];
-  context?: string;
-  environment?: "prod" | "stage";
-  imsOrgId: string;
-  scopes: string[];
-  technicalAccountEmail?: string;
-  technicalAccountId?: string;
-};
+function assertImsAuthParams(config: Record<PropertyKey, unknown>): asserts config is { clientId: string; clientSecrets: string[]; context?: string; environment?: "prod" | "stage"; imsOrgId: string; scopes: string[]; technicalAccountEmail?: string; technicalAccountId?: string };
 ```
 
-Defined in: [ims-auth/utils.ts:105](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-auth/source/lib/ims-auth/utils.ts#L105)
+Defined in: [ims-auth/utils.ts:105](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-auth/source/lib/ims-auth/utils.ts#L105)
 
 Asserts the provided configuration for an [ImsAuthProvider](../type-aliases/ImsAuthProvider.md).
 
@@ -44,7 +33,7 @@ const config = {
   imsOrgId: "your-ims-org-id@AdobeOrg",
   scopes: ["AdobeID", "openid"],
   environment: "prod", // or "stage"
-  context: "my-app-context",
+  context: "my-app-context"
 };
 
 // This will validate the config and throw if invalid

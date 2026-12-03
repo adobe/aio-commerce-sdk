@@ -1,13 +1,10 @@
 # `okGridResponse()`
 
 ```ts
-function okGridResponse(
-  data: Record<string, GridRow>,
-  defaults?: GridRow,
-): SuccessResponse<GridSuccessBody>;
+function okGridResponse(data: Record<string, GridRow>, defaults?: GridRow): SuccessResponse<GridSuccessBody>;
 ```
 
-Defined in: [aio-commerce-lib-admin-ui/source/grid-columns/responses/presets.ts:41](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-admin-ui/source/grid-columns/responses/presets.ts#L41)
+Defined in: [aio-commerce-lib-admin-ui/source/grid-columns/responses/presets.ts:41](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-admin-ui/source/grid-columns/responses/presets.ts#L41)
 
 Builds an HTTP 200 success response carrying the grid column data envelope
 Commerce expects on the `commerce/backend-ui/2` wire contract.

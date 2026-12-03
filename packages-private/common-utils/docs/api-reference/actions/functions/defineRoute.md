@@ -1,27 +1,10 @@
 # `defineRoute()`
 
 ```ts
-function defineRoute<
-  TContext extends BaseContext,
-  TParamsSchema extends StandardSchemaV1<unknown, unknown> | undefined =
-    undefined,
-  TBodySchema extends StandardSchemaV1<unknown, unknown> | undefined =
-    undefined,
-  TQuerySchema extends StandardSchemaV1<unknown, unknown> | undefined =
-    undefined,
->(
-  _router: HttpActionRouter<TContext>,
-  config: RouteConfig<
-    string,
-    TParamsSchema,
-    TBodySchema,
-    TQuerySchema,
-    TContext
-  >,
-): RouteConfig<string, TParamsSchema, TBodySchema, TQuerySchema, TContext>;
+function defineRoute<TContext extends BaseContext, TParamsSchema extends StandardSchemaV1<unknown, unknown> | undefined = undefined, TBodySchema extends StandardSchemaV1<unknown, unknown> | undefined = undefined, TQuerySchema extends StandardSchemaV1<unknown, unknown> | undefined = undefined>(_router: HttpActionRouter<TContext>, config: RouteConfig<string, TParamsSchema, TBodySchema, TQuerySchema, TContext>): RouteConfig<string, TParamsSchema, TBodySchema, TQuerySchema, TContext>;
 ```
 
-Defined in: [actions/http/router.ts:525](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages-private/common-utils/source/actions/http/router.ts#L525)
+Defined in: [actions/http/router.ts:525](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages-private/common-utils/source/actions/http/router.ts#L525)
 
 Define a route handler separately from registration.
 Pass a router to infer context type from middleware.

@@ -3,10 +3,13 @@
 ```ts
 type SetConfigurationRequest = {
   config: SetConfigValue[];
+  metadata?: {
+     actor?: AuditActor;
+  };
 };
 ```
 
-Defined in: [types/api.ts:60](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-config/source/types/api.ts#L60)
+Defined in: [types/api.ts:61](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-config/source/types/api.ts#L61)
 
 Request type for setting configuration values.
 
@@ -18,6 +21,26 @@ Request type for setting configuration values.
 config: SetConfigValue[];
 ```
 
-Defined in: [types/api.ts:62](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-config/source/types/api.ts#L62)
+Defined in: [types/api.ts:63](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-config/source/types/api.ts#L63)
 
 Array of configuration name-value pairs to set.
+
+---
+
+### metadata?
+
+```ts
+metadata?: {
+  actor?: AuditActor;
+};
+```
+
+Defined in: [types/api.ts:65](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-config/source/types/api.ts#L65)
+
+Application-supplied actor metadata; not proof of the caller's identity.
+
+#### actor?
+
+```ts
+actor?: AuditActor;
+```

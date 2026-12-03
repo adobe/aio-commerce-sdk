@@ -2,15 +2,15 @@
 
 ```ts
 function deleteEventSubscription(
-  httpClient: AdobeCommerceHttpClient,
-  params: {
-    name: string;
-  },
-  fetchOptions?: Options,
+   httpClient: AdobeCommerceHttpClient, 
+   params: {
+  name: string;
+}, 
+   fetchOptions?: Options
 ): Promise<void>;
 ```
 
-Defined in: [commerce/api/event-subscriptions/endpoints.ts:134](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-events/source/commerce/api/event-subscriptions/endpoints.ts#L134)
+Defined in: [commerce/api/event-subscriptions/endpoints.ts:134](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-events/source/commerce/api/event-subscriptions/endpoints.ts#L134)
 
 Unsubscribes from an event in the Commerce instance bound to the given [AdobeCommerceHttpClient](https://github.com/adobe/aio-commerce-sdk/blob/main/packages/aio-commerce-lib-api/docs/api-reference/classes/AdobeCommerceHttpClient.md).
 

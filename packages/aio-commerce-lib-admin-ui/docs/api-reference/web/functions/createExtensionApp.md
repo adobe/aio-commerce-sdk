@@ -4,7 +4,7 @@
 function createExtensionApp(options: CreateExtensionAppOptions): void;
 ```
 
-Defined in: [aio-commerce-lib-admin-ui/source/web/react/extension/create-app.tsx:72](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-admin-ui/source/web/react/extension/create-app.tsx#L72)
+Defined in: [aio-commerce-lib-admin-ui/source/web/react/extension/create-app.tsx:72](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-admin-ui/source/web/react/extension/create-app.tsx#L72)
 
 Mounts a Commerce Admin UI iframe app and handles Experience Cloud Shell, UIX
 registration, shared-context attachment, routing, and Spectrum setup.

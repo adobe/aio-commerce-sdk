@@ -1,16 +1,13 @@
 # `findUp()`
 
 ```ts
-function findUp(
-  name: string | string[],
-  options?: {
-    cwd?: string;
-    stopAt?: string;
-  },
-): Promise<string | undefined>;
+function findUp(name: string | string[], options?: {
+  cwd?: string;
+  stopAt?: string;
+}): Promise<string | undefined>;
 ```
 
-Defined in: [project.ts:55](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages-private/scripting-utils/source/project.ts#L55)
+Defined in: [project.ts:55](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages-private/scripting-utils/source/project.ts#L55)
 
 Find a file by walking up parent directories
 
