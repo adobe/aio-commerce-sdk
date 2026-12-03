@@ -74,7 +74,7 @@ describe("aio commerce app init with npm", { timeout: 180_000 }, () => {
     await registry.close();
   });
 
-  // TODO: Unskip once @adobe/aio-commerce-lib-app 2.3.0 is released, as init installs ^2.3.0.
+  // TODO: Unskip once @adobe/aio-commerce-lib-app 2.4.0 is released, as init installs ^2.4.0.
   test.skip("adds lib-app and the SDK to an empty folder, then the packages sync declares for TypeScript actions", async () => {
     await withTempFiles(NPM_LOCK, async (projectDir) => {
       const { exitCode } = await withChdir(projectDir, () =>
@@ -100,7 +100,7 @@ describe("aio commerce app init with npm", { timeout: 180_000 }, () => {
         JSON.parse(await readFile(join(projectDir, "package.json"), "utf8")),
       ).toMatchObject({
         dependencies: {
-          "@adobe/aio-commerce-lib-app": "^2.3.0",
+          "@adobe/aio-commerce-lib-app": "^2.4.0",
           "@adobe/aio-commerce-sdk": expect.any(String),
         },
         devDependencies: { "ts-loader": "^9.6.2" },

@@ -76,7 +76,7 @@ describe("aio commerce app sync", () => {
         );
 
         expect(exitCode).toBe(1);
-        expect(stderr).toContain("@adobe/aio-commerce-lib-app@^2.3.0");
+        expect(stderr).toContain("@adobe/aio-commerce-lib-app@^2.4.0");
       });
     });
 
@@ -89,7 +89,7 @@ describe("aio commerce app sync", () => {
 
         expect(exitCode).toBe(1);
         expect(stderr).toContain("@adobe/aio-commerce-lib-app 2.2.0");
-        expect(stderr).toContain("2.3.0");
+        expect(stderr).toContain("2.4.0");
       });
     });
 

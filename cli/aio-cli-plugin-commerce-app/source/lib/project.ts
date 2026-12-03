@@ -13,13 +13,15 @@
 import { createRequire } from "node:module";
 import { dirname, relative } from "node:path";
 
-import { stringifyError } from "@adobe/aio-commerce-lib-core/error";
+import {
+  CommerceSdkValidationError,
+  stringifyError,
+} from "@adobe/aio-commerce-lib-core/error";
 import aioConfig from "@adobe/aio-lib-core-config";
 import { CommandError } from "@aio-cli-plugin-commerce/common/errors";
 import { findNearestPackageJson } from "@aio-commerce-sdk/scripting-utils/project";
 import { getPackageInfoSync } from "local-pkg";
 import { satisfies } from "semver";
-import * as v from "valibot";
 
 import type * as LibAppConfig from "@adobe/aio-commerce-lib-app/config";
 import type * as LibAppProject from "@adobe/aio-commerce-lib-app/project";
@@ -33,8 +35,8 @@ export const SDK = "@adobe/aio-commerce-sdk";
 /** The package name of lib-config. */
 const LIB_CONFIG = "@adobe/aio-commerce-lib-config";
 
-/** The first lib-app release with the `./project` entry point. */
-export const MINIMUM_LIB_APP_VERSION = "2.3.0";
+/** The first lib-app release with what the plugin needs from it. */
+export const MINIMUM_LIB_APP_VERSION = "2.4.0";
 
 /** The lib-app versions `init` installs. */
 export const LIB_APP_INSTALL_RANGE = `^${MINIMUM_LIB_APP_VERSION}`;
@@ -247,21 +249,16 @@ export async function enterProject() {
   return root;
 }
 
-// The project's lib-app has its own lib-core, so the error is matched by its name, not its class.
-const ValidationErrorSchema = v.object({
-  display: v.function(),
-  name: v.literal("CommerceSdkValidationError"),
-});
-
 /**
  * Turns an error that lib-app threw while reading the app config into a {@link CommandError}.
  *
  * @param error - What lib-app threw.
  */
 export function toAppConfigError(error: unknown) {
-  const hint = v.is(ValidationErrorSchema, error)
-    ? String(error.display(false))
-    : undefined;
+  const hint =
+    error instanceof CommerceSdkValidationError
+      ? error.display(false)
+      : undefined;
 
   return new CommandError(
     { code: "invalid-app-config", hint, message: stringifyError(error) },

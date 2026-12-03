@@ -16,9 +16,9 @@ import { isLibAppTooOld } from "#lib/project";
 
 describe(isLibAppTooOld, () => {
   test.each([
-    ["2.2.0", true],
-    ["2.3.0-beta-20261201120000", false],
-    ["2.3.0", false],
+    ["2.3.0", true],
+    ["2.4.0-beta-20261201120000", false],
+    ["2.4.0", false],
   ])("%s is too old: %s", (version, tooOld) => {
     expect(isLibAppTooOld(version)).toBe(tooOld);
   });

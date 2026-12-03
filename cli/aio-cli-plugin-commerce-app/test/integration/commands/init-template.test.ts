@@ -263,7 +263,7 @@ describe("aio commerce app init --template", () => {
 
       expect(exitCode).toBe(1);
       expect(stderr).toContain("@adobe/aio-commerce-lib-app 2.0.0");
-      expect(stderr).toContain("2.3.0");
+      expect(stderr).toContain("2.4.0");
       await expect(readFileTree(projectDir)).resolves.toEqual({});
       await expect(packageManager.runs()).resolves.toEqual([]);
     });
