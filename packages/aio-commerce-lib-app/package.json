@@ -111,8 +111,6 @@
     "@aio-commerce-sdk/scripting-utils": "workspace:*",
     "@aio-commerce-sdk/scripts": "workspace:*",
     "@aio-commerce-sdk/test-utils": "workspace:*",
-    "@babel/core": "catalog:react",
-    "@babel/preset-react": "catalog:react",
     "@types/react": "catalog:react",
     "msw": "catalog:",
     "openapi-format": "1.34.0",

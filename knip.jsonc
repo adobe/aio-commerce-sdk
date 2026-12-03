@@ -8,6 +8,10 @@
   "ignore": ["**/*.d.ts"],
 
   "ignoreIssues": {
+    // lib-app's build.variables.ts reads catalog versions for the projects it
+    // generates, which Knip can't see, so unused catalog entries aren't reported.
+    "pnpm-workspace.yaml": ["catalog"],
+
     // UpdateEventMetadataForProviderSchema is a deliberate alias of the create schema.
     "packages/aio-commerce-lib-events/source/io-events/api/event-metadata/schema.ts": [
       "duplicates"
@@ -53,13 +57,9 @@
       // @adobe/aio-lib-files is only reached through vi.mock in the tests.
       // @adobe/aio-cli-lib-app-config is imported by the bundled scripting-utils
       // and stays external in the build, so consumers need it installed.
-      // Nothing imports the babel packages: build.variables.ts reads their
-      // catalog versions for the projects it generates.
       "ignoreDependencies": [
         "@adobe/aio-lib-files",
-        "@adobe/aio-cli-lib-app-config",
-        "@babel/core",
-        "@babel/preset-react"
+        "@adobe/aio-cli-lib-app-config"
       ]
     },
 
