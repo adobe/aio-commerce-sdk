@@ -12,6 +12,23 @@
 
 import util from "node:util";
 
+/**
+ * Key of the static property that holds the brand of an error class. A subclass that declares its
+ * own brand under this key is recognized by `instanceof` even when the error comes from another copy
+ * of its code, such as a different version or a bundled build.
+ * @example
+ * ```ts
+ * import { CommerceSdkErrorBase, ERROR_BRAND } from "@adobe/aio-commerce-lib-core/error";
+ *
+ * class ApiError extends CommerceSdkErrorBase {
+ *   static override readonly [ERROR_BRAND] = Symbol.for("my-app/ApiError");
+ * }
+ * ```
+ */
+export const ERROR_BRAND: unique symbol = Symbol.for(
+  "@adobe/aio-commerce-sdk/error-brand",
+);
+
 /** Key of the instance property that holds the brands of an error's class chain. */
 const BRANDS: unique symbol = Symbol.for(
   "@adobe/aio-commerce-sdk/error-brands",
@@ -69,18 +86,8 @@ export type CommerceSdkErrorOptions<
  * ```
  */
 export abstract class CommerceSdkErrorBase extends Error {
-  /**
-   * Identifies the class across copies of the SDK. A subclass that declares its own brand
-   * is recognized by `instanceof` even when the error comes from another copy of its code,
-   * such as a different version or a bundled build.
-   * @example
-   * ```ts
-   * class ApiError extends CommerceSdkErrorBase {
-   *   static override readonly brand = Symbol.for("my-app/ApiError");
-   * }
-   * ```
-   */
-  public static readonly brand: symbol = Symbol.for(
+  /** Identifies the class across copies of the SDK. See {@link ERROR_BRAND}. */
+  public static readonly [ERROR_BRAND]: symbol = Symbol.for(
     "@adobe/aio-commerce-sdk/CommerceSdkErrorBase",
   );
 
@@ -108,13 +115,13 @@ export abstract class CommerceSdkErrorBase extends Error {
     this.name = new.target.name || "CommerceSdkError";
     this.traceId = traceId;
 
-    const brands = new Set([CommerceSdkErrorBase.brand]);
+    const brands = new Set([CommerceSdkErrorBase[ERROR_BRAND]]);
     let target: typeof CommerceSdkErrorBase | null = new.target;
 
     // `Reflect.construct` can pass a new.target that does not extend this class.
     while (target !== null && target !== CommerceSdkErrorBase) {
-      if (Object.hasOwn(target, "brand")) {
-        brands.add(target.brand);
+      if (Object.hasOwn(target, ERROR_BRAND)) {
+        brands.add(target[ERROR_BRAND]);
       }
 
       target = Object.getPrototypeOf(target);
@@ -125,7 +132,7 @@ export abstract class CommerceSdkErrorBase extends Error {
 
   // biome-ignore-start lint/complexity/noThisInStatic: `this` is the class on the right of `instanceof`, which may be a subclass.
   /**
-   * Checks whether the value is an instance of the class. A class with its own `brand` also
+   * Checks whether the value is an instance of the class. A class with its own {@link ERROR_BRAND} also
    * matches errors built by another copy of that class.
    * @param value - The value to check.
    */
@@ -136,13 +143,13 @@ export abstract class CommerceSdkErrorBase extends Error {
 
     // `toString` and the duck-typed set work for errors from another realm, unlike `instanceof`.
     return (
-      Object.hasOwn(this, "brand") &&
+      Object.hasOwn(this, ERROR_BRAND) &&
       Object.prototype.toString.call(value) === "[object Error]" &&
       typeof value === "object" &&
       value !== null &&
       BRANDS in value &&
       isBrandSet(value[BRANDS]) &&
-      value[BRANDS].has(this.brand)
+      value[BRANDS].has(this[ERROR_BRAND])
     );
   }
   // biome-ignore-end lint/complexity/noThisInStatic: see above

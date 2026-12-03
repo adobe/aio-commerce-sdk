@@ -10,7 +10,10 @@
  * governing permissions and limitations under the License.
  */
 
-import { CommerceSdkErrorBase } from "@adobe/aio-commerce-lib-core/error";
+import {
+  CommerceSdkErrorBase,
+  ERROR_BRAND,
+} from "@adobe/aio-commerce-lib-core/error";
 
 import type { CommerceSdkErrorBaseOptions } from "@adobe/aio-commerce-lib-core/error";
 
@@ -39,7 +42,7 @@ import type { CommerceSdkErrorBaseOptions } from "@adobe/aio-commerce-lib-core/e
  * ```
  */
 export class AssociationRecordNotFoundError extends CommerceSdkErrorBase {
-  public static override readonly brand: symbol = Symbol.for(
+  public static override readonly [ERROR_BRAND]: symbol = Symbol.for(
     "@adobe/aio-commerce-sdk/AssociationRecordNotFoundError",
   );
 
@@ -56,7 +59,7 @@ export class AssociationRecordNotFoundError extends CommerceSdkErrorBase {
  * Catch this to handle all publish-event failures in a single clause.
  */
 export class PublishEventError extends CommerceSdkErrorBase {
-  public static override readonly brand: symbol = Symbol.for(
+  public static override readonly [ERROR_BRAND]: symbol = Symbol.for(
     "@adobe/aio-commerce-sdk/PublishEventError",
   );
 }
@@ -79,7 +82,7 @@ export class PublishEventError extends CommerceSdkErrorBase {
  * ```
  */
 export class EventsDataNotInitializedError extends PublishEventError {
-  public static override readonly brand: symbol = Symbol.for(
+  public static override readonly [ERROR_BRAND]: symbol = Symbol.for(
     "@adobe/aio-commerce-sdk/EventsDataNotInitializedError",
   );
 
@@ -107,7 +110,7 @@ export class EventsDataNotInitializedError extends PublishEventError {
  * ```
  */
 export class ProviderNotFoundError extends PublishEventError {
-  public static override readonly brand: symbol = Symbol.for(
+  public static override readonly [ERROR_BRAND]: symbol = Symbol.for(
     "@adobe/aio-commerce-sdk/ProviderNotFoundError",
   );
 
@@ -138,7 +141,7 @@ export class ProviderNotFoundError extends PublishEventError {
  * ```
  */
 export class EventNotFoundError extends PublishEventError {
-  public static override readonly brand: symbol = Symbol.for(
+  public static override readonly [ERROR_BRAND]: symbol = Symbol.for(
     "@adobe/aio-commerce-sdk/EventNotFoundError",
   );
 

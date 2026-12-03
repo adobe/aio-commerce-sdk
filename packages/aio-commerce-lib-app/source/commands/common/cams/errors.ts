@@ -10,7 +10,10 @@
  * governing permissions and limitations under the License.
  */
 
-import { CommerceSdkErrorBase } from "@adobe/aio-commerce-lib-core/error";
+import {
+  CommerceSdkErrorBase,
+  ERROR_BRAND,
+} from "@adobe/aio-commerce-lib-core/error";
 import { HTTP_CONFLICT } from "@adobe/aio-commerce-lib-core/responses";
 
 import type { CommerceSdkErrorBaseOptions } from "@adobe/aio-commerce-lib-core/error";
@@ -49,7 +52,7 @@ type CamsClientErrorOptions = CommerceSdkErrorBaseOptions & {
  * does not have the expected shape.
  */
 export class CamsClientError extends CommerceSdkErrorBase {
-  public static override readonly brand: symbol = Symbol.for(
+  public static override readonly [ERROR_BRAND]: symbol = Symbol.for(
     "@adobe/aio-commerce-sdk/CamsClientError",
   );
 
@@ -89,7 +92,7 @@ export class CamsClientError extends CommerceSdkErrorBase {
 
 /** Thrown when CAMS refuses a request with a 409. Its `code` tells why. */
 export class CamsConflictError extends CamsClientError {
-  public static override readonly brand: symbol = Symbol.for(
+  public static override readonly [ERROR_BRAND]: symbol = Symbol.for(
     "@adobe/aio-commerce-sdk/CamsConflictError",
   );
 }

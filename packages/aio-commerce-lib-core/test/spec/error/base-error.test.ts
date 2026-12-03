@@ -327,6 +327,21 @@ describe("CommerceSdkErrorBase", () => {
       );
     });
 
+    it("should keep the prototype check for a subclass with its own static brand property", async () => {
+      const other = await importOtherCopy();
+
+      class UserError extends CommerceSdkErrorBase {
+        public static readonly brand = "user";
+      }
+      class OtherCopyUserError extends other.CommerceSdkErrorBase {
+        public static readonly brand = "user";
+      }
+
+      expect(new OtherCopyUserError("Test error", {})).not.toBeInstanceOf(
+        UserError,
+      );
+    });
+
     it("should recognize an error from another realm by its brands", () => {
       const context = createContext();
       const error = runInContext(

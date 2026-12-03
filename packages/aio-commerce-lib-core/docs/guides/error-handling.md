@@ -48,13 +48,20 @@ try {
 
 ### Recognizing Errors Across Copies
 
-A project can load more than one copy of the SDK: two versions installed side by side, or a library that bundles its own. `instanceof CommerceSdkErrorBase` and `instanceof CommerceSdkValidationError` match errors from any of those copies, and so do the error classes the SDK libraries export. Give your own subclass a `brand` to get the same behavior; without one, `instanceof` only matches instances of that exact class.
+A project can load more than one copy of the SDK: two versions installed side by side, or a library that bundles its own. `instanceof CommerceSdkErrorBase` and `instanceof CommerceSdkValidationError` match errors from any of those copies, and so do the error classes the SDK libraries export. Give your own subclass a brand under the `ERROR_BRAND` key to get the same behavior; without one, `instanceof` only matches instances of that exact class.
 
 ```typescript
+import {
+  CommerceSdkErrorBase,
+  ERROR_BRAND,
+} from "@adobe/aio-commerce-lib-core/error";
+
 class ApiError extends CommerceSdkErrorBase {
-  static override readonly brand = Symbol.for("my-app/ApiError");
+  static override readonly [ERROR_BRAND] = Symbol.for("my-app/ApiError");
 }
 ```
+
+Because `instanceof` can match an error built by another version of a branded class, code that catches it may read members that this version doesn't have. A branded class therefore keeps its members compatible across minor versions. A breaking change to a branded class, such as removing or retyping a member, comes with a new brand, so that errors from older copies stop matching it.
 
 ## CommerceSdkValidationError
 
