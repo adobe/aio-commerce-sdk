@@ -50,6 +50,10 @@ import {
 } from "./app-config-history";
 import { resolveAppDbConnection, toAppDbErrorResponse } from "./app-db";
 import {
+  parseLifecycleTimelineQuery,
+  readLifecycleTimeline,
+} from "./app-lifecycle";
+import {
   listStateKeys,
   readStateStats,
   readStateValue,
@@ -207,6 +211,9 @@ async function withDeveloperAccess(
  * - PUT /config/history/restore  Write `{ scopeId, values: [{ name, value }] }` to the scope
  *                        as a new change, attributed to the developer zone. A `null` value
  *                        removes the override. Redacted secrets can not be restored.
+ * - GET /lifecycle/timeline  Read the latest install, upgrade and uninstall attempts, newest
+ *                        first, with their plan summary and step progress, up to `?limit=`
+ *                        (1 to 50, 20 by default), and the pending plan.
  *
  * The state routes accept an optional `region` (`amer`, `emea`, `apac` or `aus`) and default
  * to the region the SDK uses where the action runs.
@@ -516,5 +523,19 @@ router.put("/config/history/restore", {
       return await withConfigHistoryErrors(async () =>
         ok({ body: await restoreConfigValues(rawParams, req.body, actor) }),
       );
+    }),
+});
+
+/** GET /lifecycle/timeline - Read the latest lifecycle attempts */
+router.get("/lifecycle/timeline", {
+  handler: (req, { logger, rawParams }) =>
+    withDeveloperAccess(req.headers, rawParams, async () => {
+      const parsed = parseLifecycleTimelineQuery(req.query);
+      if (parsed.error) {
+        return parsed.error;
+      }
+
+      logger.debug("Reading the lifecycle timeline");
+      return ok({ body: await readLifecycleTimeline(parsed) });
     }),
 });
