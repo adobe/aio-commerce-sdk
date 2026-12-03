@@ -47,7 +47,7 @@
 - Monorepo-local deps use `workspace:*`; third-party deps shared across multiple packages use `catalog:` (defined in `pnpm-workspace.yaml`)
 - Every public package must declare `"sideEffects"` in `package.json`: `false` if no side effects, or an array of files that do have side effects
 - `package.json` has two exports configs: `exports` (source paths, for local dev) and `publishConfig.exports` (dist paths, for consumers)
-- Format Markdown with `pnpm format:markdown` (Prettier)
+- Format code and Markdown with `pnpm format` (Biome)
 
 ## Workflow
 
@@ -77,7 +77,8 @@ Each package has its own documentation under a `docs` folder (except for the met
 - Never edit the auto-generated API reference by hand — any changes will be wiped out on regeneration.
 - Never regenerate the API reference in PRs. It clutters the diff and complicates review; we regenerate it before publishing.
 - Never use emojis of any kind in public documentation.
-- Keep documentation in sync on every change: the README (if applicable), `usage.md` (along with any supporting docs when documentation is fragmented across files), and the API reference (updated indirectly via JSDoc).
+- Write each paragraph of `usage.md` and other Markdown docs on a single line. Don't hard-wrap prose at a fixed width.
+- When a change alters what a developer calls, configures or sees, update the README (if applicable), `usage.md` (along with any supporting docs when documentation is fragmented across files), and the API reference (updated indirectly via JSDoc). Internal changes that leave the public interface as it was need no documentation updates.
 - Document all public APIs with proper JSDoc. Use `@example` for non-obvious usage, and keep comments concise — don't restate what the types already convey.
 
 #### Comments
@@ -116,7 +117,7 @@ For source code comments, follow these rules:
 
 ### Agentic Tooling
 
-Agentic tooling lives under `plugins/`. Each subdirectory is a self-contained plugin with its own `.claude-plugin/plugin.json` manifest and installable content (skills, MCP configs, etc.).
+Agentic tooling lives under `plugins/`. Each subdirectory is a self-contained plugin with its own root `plugin.json` ([Agent Plugins](https://agent-plugins.org)) and installable content (skills, MCP configs, etc.). Client manifests are built from `plugin.json` in `adobe/skills`, not committed here.
 
 When making changes to the SDK that affect a plugin's domain (e.g. changes to config schemas, CLI flags, installation APIs), update the relevant plugin content in the same PR. Plugin content must stay in sync with the SDK it describes — stale plugin content is treated the same as stale documentation.
 
@@ -130,7 +131,8 @@ Each package that has deprecated symbols or planned breaking changes maintains a
 
 ### Changesets
 
-- Every code change that requires a release must include a changeset (test-only changes do not need one)
+- Every code change that requires a release must include a changeset (test-only changes do not need one). A fix to work that hasn't been released yet, or an internal change a developer can't observe, needs no changeset either
+- Keep one changeset per change. Its message lands in the CHANGELOG of every package it lists, so it must read true for each of them. When one change affects several packages in different ways, write a separate changeset for each package, or for each group of packages the same message describes
 - Create one with `pnpm changeset add --empty`, then edit the generated `.changeset/<name>.md` file
 - Changeset messages must be user-facing and concise — describe what the developer can now do or what changed for them, not what the implementation does internally; start with a capital letter and end with a period
 - Don't repeat the package's own name in its changeset message — it's redundant with the CHANGELOG file/header the message lands in (e.g. write "Release the first stable version." not "`@adobe/aio-commerce-lib-admin-ui` is now stable and released as 1.0.0."). Naming a _different_ package is fine when explaining why a dependent bumped (e.g. a meta-package changeset that references the library it re-exports)

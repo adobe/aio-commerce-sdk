@@ -9,12 +9,21 @@ The `@adobe/aio-commerce-lib-config` library provides:
 - **Inheritance Model**: Automatic configuration inheritance from parent scopes
 - **Schema Validation**: Validate configuration schemas with in-memory schema storage
 - **Persistent Storage**: Uses `@adobe/aio-lib-state` and `@adobe/aio-lib-files` for configuration data caching and storage
+- **Business Configuration Audit**: Read-only records of changed fields and supplied actor metadata, with sensitive values redacted
 
 ## Reference
 
 See the [API Reference](./api-reference/README.md) for a full list of classes, interfaces, and functions exported by the library.
 
 ## How to use
+
+### Business configuration audit
+
+`setConfiguration` records changed fields, their non-sensitive before/after values, and optional `metadata.actor` (`userId` and `source`). Use `getAuditLog(selector?, filters?)` to query by scope selector, actor, date, and pagination. Fields declared as `type: "password"` and unknown-schema values are redacted. Sensitivity is not inferred from field names.
+
+Audit queries are read-only and cannot restore historical settings. Live configuration and audit use separate writes; an audit failure can be reported after live values have changed.
+
+See [Business configuration audit](./audit.md) for attribution, redaction, and persistence limits.
 
 ### Setup
 
@@ -50,6 +59,7 @@ import {
 ### Initialization
 
 > [!WARNING]
+>
 > You must initialize the library with your configuration schema before using any configuration functions. Calling configuration functions without initialization will throw an error.
 
 The schema is stored in memory only (not persisted) and must be provided on each application startup.
@@ -238,6 +248,38 @@ await setConfiguration(
 // Get the configuration schema
 const schema = await getConfigSchema();
 console.log(schema); // Array of field definitions
+```
+
+#### Required configuration values
+
+Use the optional `requiredFor` array to mark a field as required. Leave it out if the field is optional.
+
+```typescript
+const schema = [
+  { name: "apiKey", type: "password", requiredFor: ["save", "installation"] },
+  { name: "enabled", type: "boolean", requiredFor: ["save"], default: false },
+];
+```
+
+A required field must have a value. An empty string (`""`) or an empty list (`[]`) counts as no value. For boolean fields, both `true` and `false` count as values. The property works as a list accepting the following values:
+
+- `"save"`: the field cannot be saved without a value. This is checked only when the field is part of the update. Saving an empty value is rejected, even if a parent scope has a value. Passing `null` clears the value at that scope; this is allowed only if the field still gets a value from a parent scope or its default. If the check fails, `CommerceSdkValidationError` is thrown and nothing is saved.
+- `"installation"` / `"upgrade"`: used by App Management in `@adobe/aio-commerce-lib-app`. The app cannot be installed or upgraded until the field has a value in the **global** scope. The field's default counts. Values set only on other scopes do not count. This library does not run these checks by itself.
+
+To run these checks yourself, initialize the library with the schema filtered for the current environment. Then call `filterConfigurationFields` with a predicate. The predicate gets each field and its effective value, including inherited values and defaults; password values stay encrypted. Values are read from the global scope unless you pass a scope selector as the second argument. Use `isNonEmptyConfigurationValue` to tell whether a value is set.
+
+```typescript
+const missing = await filterConfigurationFields(
+  (field, value) =>
+    (field.requiredFor?.includes("installation") ?? false) &&
+    !isNonEmptyConfigurationValue(value),
+);
+
+// Same check against a website's effective values
+const missingForWebsite = await filterConfigurationFields(
+  (_field, value) => !isNonEmptyConfigurationValue(value),
+  byCodeAndLevel("base", "website"),
+);
 ```
 
 ### Using Configuration in Runtime Actions
@@ -444,6 +486,7 @@ Multiple selection example:
 ```
 
 > [!NOTE]
+>
 > For `selectionMode: "multiple"`, the `default` value must be an array of strings, even if only one option is selected by default.
 
 ### Field Descriptions with Links
@@ -557,6 +600,7 @@ npx @adobe/aio-commerce-lib-config encryption validate
 Generates a new AES-256 encryption key and writes it to your `.env` file as `AIO_COMMERCE_CONFIG_ENCRYPTION_KEY`. If a key already exists, it will be overwritten.
 
 > [!TIP]
+>
 > Run this command once during initial setup if your configuration schema includes `password` fields. See the [Password Encryption](./password-encryption.md) documentation for full details.
 
 ### `encryption validate`
@@ -564,6 +608,7 @@ Generates a new AES-256 encryption key and writes it to your `.env` file as `AIO
 Validates that `AIO_COMMERCE_CONFIG_ENCRYPTION_KEY` is present in your environment and correctly formatted as a 64-character hex string.
 
 > [!TIP]
+>
 > This command is also available for manual verification or use in CI/CD pipelines where the encryption key must be confirmed before a build or deployment.
 
 ## Best Practices

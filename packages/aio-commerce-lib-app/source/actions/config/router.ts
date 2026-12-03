@@ -14,9 +14,11 @@ import {
   byScopeId,
   getConfiguration,
   initialize,
+  isNonEmptyConfigurationValue,
   setConfiguration,
 } from "@adobe/aio-commerce-lib-config";
-import { ok } from "@adobe/aio-commerce-lib-core/responses";
+import { CommerceSdkValidationError } from "@adobe/aio-commerce-lib-core/error";
+import { badRequest, ok } from "@adobe/aio-commerce-lib-core/responses";
 import {
   HttpActionRouter,
   logger as withLogger,
@@ -55,7 +57,8 @@ interface ConfigActionContext extends BaseContext {
 const MASKED_PASSWORD_VALUE = "*****";
 
 /**
- * Filters password fields from the configuration values.
+ * Masks non-empty password values. Empty values are returned as-is so clients can tell
+ * whether a password is set.
  *
  * @param schema - The schema to use to filter the values.
  * @param values - The values to filter.
@@ -66,7 +69,10 @@ function filterPasswordFields<T extends Omit<ConfigValue, "origin">>(
 ) {
   return values.map((item) => {
     const schemaMatch = schema.find((field) => field.name === item.name);
-    if (schemaMatch?.type === "password") {
+    if (
+      schemaMatch?.type === "password" &&
+      isNonEmptyConfigurationValue(item.value)
+    ) {
       return { ...item, value: MASKED_PASSWORD_VALUE };
     }
 
@@ -139,9 +145,19 @@ router.patch("/", {
       schema: rawParams.configSchema,
     });
 
-    const result = await setConfiguration({ config }, byScopeId(scopeId), {
-      encryptionKey: rawParams.AIO_COMMERCE_CONFIG_ENCRYPTION_KEY,
-    });
+    let result: Awaited<ReturnType<typeof setConfiguration>>;
+    try {
+      result = await setConfiguration({ config }, byScopeId(scopeId), {
+        encryptionKey: rawParams.AIO_COMMERCE_CONFIG_ENCRYPTION_KEY,
+      });
+    } catch (error) {
+      if (error instanceof CommerceSdkValidationError) {
+        return badRequest({
+          body: { issues: error.issues, message: error.message },
+        });
+      }
+      throw error;
+    }
 
     result.config = filterPasswordFields(configSchema, result.config);
     return ok({

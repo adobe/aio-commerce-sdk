@@ -31,8 +31,7 @@
     "#*": "./source/*.ts",
     "#openapi.json": "./docs/openapi.json",
     "#test/*": "./test/*.ts",
-    "#templates/admin-ui/*": "./source/commands/generate/actions/templates/admin-ui/*",
-    "#templates/*": "./source/commands/generate/actions/templates/*.template"
+    "#templates/admin-ui/*": "./source/commands/generate/actions/templates/admin-ui/*"
   },
   "exports": {
     ".": "./source/index.ts",
@@ -59,11 +58,10 @@
     "assist:apply": "biome check --write --formatter-enabled=false --linter-enabled=false --assist-enabled=true --no-errors-on-unmatched",
     "build": "tsdown",
     "check:ci": "biome ci --formatter-enabled=true --linter-enabled=true --assist-enabled=true --no-errors-on-unmatched && pnpm run lint:openapi",
-    "code:fix": "pnpm run lint:fix && pnpm run assist:apply && pnpm run format:openapi && pnpm run format && pnpm run format:markdown",
-    "docs": "typedoc && prettier --write '**/*.md'",
+    "code:fix": "pnpm run lint:fix && pnpm run assist:apply && pnpm run format:openapi && pnpm run format",
+    "docs": "typedoc && biome format --write --no-errors-on-unmatched docs",
     "format": "biome format --write --no-errors-on-unmatched",
     "format:check": "biome format --no-errors-on-unmatched",
-    "format:markdown": "prettier --no-error-on-unmatched-pattern --write '**/*.md' \"!**/{CODE_OF_CONDUCT.md,COPYRIGHT,LICENSE,SECURITY.md,CONTRIBUTING.md}\"",
     "format:openapi": "openapi-format docs/openapi.json -o docs/openapi.json -c openapi-format.json && biome format --write --no-errors-on-unmatched docs/openapi.json",
     "lint": "biome lint --no-errors-on-unmatched && pnpm run lint:openapi",
     "lint:fix": "biome lint --write --no-errors-on-unmatched",
@@ -80,6 +78,7 @@
     "version": "pnpm exec tsx scripts/sync-openapi-version.ts && pnpm run format:openapi"
   },
   "dependencies": {
+    "@adobe/aio-cli-lib-app-config": "^4.2.0",
     "@adobe/aio-commerce-lib-admin-ui": "workspace:*",
     "@adobe/aio-commerce-lib-api": "workspace:*",
     "@adobe/aio-commerce-lib-auth": "workspace:*",
