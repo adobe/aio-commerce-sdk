@@ -199,6 +199,62 @@ describe("readLifecycleTimeline", () => {
     expect(JSON.stringify(attempt)).not.toContain("secret");
   });
 
+  test("diffs the target config against the previous attempt", async () => {
+    const config = (value: unknown) =>
+      makePlan({ target: { appVersion: "1.1.0", config: value } } as never);
+    stateGetMock.mockResolvedValue(
+      stateWith(
+        makeAttempt("a-2", "a-1", {
+          plan: config({ a: 1, b: { c: [1, 2] }, d: "new" }),
+        }),
+      ),
+    );
+    attemptGetMock.mockResolvedValueOnce(
+      makeAttempt("a-1", null, {
+        plan: config({ a: 2, b: { c: [1] }, e: true }),
+      }),
+    );
+
+    const [latest, first] = (await readLifecycleTimeline({ limit: 20 }))
+      .attempts;
+
+    expect(first?.configDiff).toBeNull();
+    expect(latest?.configDiff).toEqual({
+      changes: [
+        { after: 1, before: 2, kind: "update", path: "a" },
+        { after: 2, kind: "add", path: "b.c[1]" },
+        { after: "new", kind: "add", path: "d" },
+        { before: true, kind: "remove", path: "e" },
+      ],
+      truncated: false,
+    });
+  });
+
+  test("compares the oldest returned attempt with the one beyond the limit", async () => {
+    stateGetMock.mockResolvedValue(
+      stateWith(
+        makeAttempt("a-2", "a-1", {
+          plan: makePlan({
+            target: { appVersion: "2", config: { v: 2 } },
+          } as never),
+        }),
+      ),
+    );
+    attemptGetMock.mockResolvedValueOnce(
+      makeAttempt("a-1", null, {
+        plan: makePlan({
+          target: { appVersion: "1", config: { v: 1 } },
+        } as never),
+      }),
+    );
+
+    const [attempt] = (await readLifecycleTimeline({ limit: 1 })).attempts;
+
+    expect(attempt?.configDiff?.changes).toEqual([
+      { after: 2, before: 1, kind: "update", path: "v" },
+    ]);
+  });
+
   test("stops at the limit and reports older attempts", async () => {
     stateGetMock.mockResolvedValue(stateWith(makeAttempt("a-2", "a-1")));
     attemptGetMock.mockResolvedValueOnce(makeAttempt("a-1", null));

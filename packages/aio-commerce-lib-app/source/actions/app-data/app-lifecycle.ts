@@ -37,6 +37,9 @@ export const DEFAULT_TIMELINE_LIMIT = 20;
 /** The most attempts a single request can read. */
 export const MAX_TIMELINE_LIMIT = 50;
 
+/** The most config changes reported for one attempt. */
+export const MAX_CONFIG_CHANGES = 200;
+
 /** One operation a lifecycle plan proposed, without the before and after values. */
 export type LifecycleOperationSummary = {
   id: string;
@@ -57,6 +60,23 @@ export type LifecyclePlanSummary = {
   domains: { path: string[]; operations: LifecycleOperationSummary[] }[];
 };
 
+/** One config value that differs between the target config of an attempt and the one before it. */
+export type LifecycleConfigChange = {
+  /** Dot path of the value, with array indexes in brackets. */
+  path: string;
+  kind: "add" | "update" | "remove";
+  before?: unknown;
+  after?: unknown;
+};
+
+/** The target config differences of an attempt against the previous attempt. */
+export type LifecycleConfigDiff = {
+  changes: LifecycleConfigChange[];
+
+  /** More changes exist beyond {@link MAX_CONFIG_CHANGES}. */
+  truncated: boolean;
+};
+
 /** A lifecycle attempt without its workflow data. */
 export type LifecycleAttemptSummary = {
   id: string;
@@ -71,6 +91,9 @@ export type LifecycleAttemptSummary = {
   executionDeadline: string;
   plan: LifecyclePlanSummary;
   planDiff: LifecyclePlanDiff | null;
+
+  /** Target config differences against the previous attempt, or `null` when either has no target config. */
+  configDiff: LifecycleConfigDiff | null;
   progress: StepStatus;
   result: SuccessfulResult | null;
   failure: { key: string; message: string | null; path: string[] } | null;
@@ -146,6 +169,64 @@ function summarizePlan(plan: LifecyclePlan): LifecyclePlanSummary {
   };
 }
 
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function flattenConfig(
+  value: unknown,
+  path: string,
+  out: Map<string, unknown>,
+): void {
+  if (isPlainObject(value) && Object.keys(value).length > 0) {
+    for (const [key, child] of Object.entries(value)) {
+      flattenConfig(child, path ? `${path}.${key}` : key, out);
+    }
+  } else if (Array.isArray(value) && value.length > 0) {
+    value.forEach((child, index) => {
+      flattenConfig(child, `${path}[${index}]`, out);
+    });
+  } else {
+    out.set(path, value);
+  }
+}
+
+/** Compares two configs leaf by leaf. */
+export function diffConfigs(
+  previous: unknown,
+  current: unknown,
+): LifecycleConfigDiff {
+  const before = new Map<string, unknown>();
+  const after = new Map<string, unknown>();
+  flattenConfig(previous, "", before);
+  flattenConfig(current, "", after);
+
+  const changes: LifecycleConfigChange[] = [];
+  for (const [path, value] of after) {
+    if (!before.has(path)) {
+      changes.push({ after: value, kind: "add", path });
+    } else if (JSON.stringify(before.get(path)) !== JSON.stringify(value)) {
+      changes.push({
+        after: value,
+        before: before.get(path),
+        kind: "update",
+        path,
+      });
+    }
+  }
+  for (const [path, value] of before) {
+    if (!after.has(path)) {
+      changes.push({ before: value, kind: "remove", path });
+    }
+  }
+
+  changes.sort((a, b) => a.path.localeCompare(b.path));
+  return {
+    changes: changes.slice(0, MAX_CONFIG_CHANGES),
+    truncated: changes.length > MAX_CONFIG_CHANGES,
+  };
+}
+
 function isExpired(attempt: LifecycleAttempt, now: number): boolean {
   const isRunning =
     attempt.status === "pending" || attempt.status === "in-progress";
@@ -154,9 +235,14 @@ function isExpired(attempt: LifecycleAttempt, now: number): boolean {
 
 function summarizeAttempt(
   attempt: LifecycleAttempt,
+  previous: LifecycleAttempt | null,
   now: number,
 ): LifecycleAttemptSummary {
+  const config = attempt.plan.target?.config;
+  const previousConfig = previous?.plan.target?.config;
   return {
+    configDiff:
+      config && previousConfig ? diffConfigs(previousConfig, config) : null,
     completedAt: attempt.completedAt ?? null,
     executionDeadline: attempt.executionDeadline,
     expired: isExpired(attempt, now),
@@ -191,12 +277,13 @@ export async function readLifecycleTimeline(
   const { stateStore, attemptStore } = stores ?? (await createTimelineStores());
   const state = await stateStore.get(CURRENT_STATE_KEY);
   const now = Date.now();
-  const attempts: LifecycleAttemptSummary[] = [];
+  const found: LifecycleAttempt[] = [];
   let attempt = state?.latestAttempt ?? null;
   let isBroken = false;
 
-  while (attempt && attempts.length < limit) {
-    attempts.push(summarizeAttempt(attempt, now));
+  // One extra attempt is read so the oldest returned one can be compared with its predecessor.
+  while (attempt && found.length <= limit) {
+    found.push(attempt);
     const previousId = attempt.previousAttemptId;
     if (!previousId) {
       attempt = null;
@@ -208,11 +295,17 @@ export async function readLifecycleTimeline(
     isBroken = attempt === null;
   }
 
+  const attempts = found
+    .slice(0, limit)
+    .map((item, index) =>
+      summarizeAttempt(item, found[index + 1] ?? null, now),
+    );
+
   return {
     attempts,
     baselineSnapshotId: state?.baselineSnapshotId ?? null,
-    hasMore: attempt !== null,
-    isBroken,
+    hasMore: found.length > limit,
+    isBroken: isBroken && found.length <= limit,
     pendingPlan: state?.pendingPlan ? summarizePlan(state.pendingPlan) : null,
   };
 }
