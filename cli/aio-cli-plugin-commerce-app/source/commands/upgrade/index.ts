@@ -14,7 +14,8 @@ import { Args } from "@oclif/core";
 
 import { associatedInstanceFlag } from "#lib/aio/instance";
 import { followFlags, LifecycleCommand } from "#lib/lifecycle/command";
-import { refusalError, UP_TO_DATE } from "#lib/lifecycle/refusals";
+import { toRefusalError } from "#lib/lifecycle/refusals";
+import { OPERATIONS } from "#lib/lifecycle/run";
 
 import type { Association } from "#lib/cams";
 
@@ -37,7 +38,6 @@ export default class Upgrade extends LifecycleCommand<typeof Upgrade> {
 
   public async run() {
     const association = await this.requireAssociation(this.flags);
-    const { client } = association;
     const outcome = await this.start(association);
 
     switch (outcome.kind) {
@@ -47,19 +47,18 @@ export default class Upgrade extends LifecycleCommand<typeof Upgrade> {
         return await this.settleStart(
           association,
           "upgrade",
-          { followRun: client.followUpgradeRun, getRun: client.getUpgradeRun },
           outcome,
           this.flags,
         );
       }
 
       case "already-current": {
-        this.output.log.info(UP_TO_DATE);
+        this.output.log.info(OPERATIONS.upgrade.alreadyCurrent);
         return outcome;
       }
 
       default: {
-        throw refusalError("upgrade", outcome);
+        throw toRefusalError("upgrade", outcome);
       }
     }
   }

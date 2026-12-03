@@ -13,6 +13,7 @@
 import {
   camsHandler,
   camsProblem,
+  SAMPLE_BLOCKING_ISSUE,
   SAMPLE_PLAN_PREVIEW,
 } from "@aio-commerce-sdk/cams-client/testing";
 import { HttpResponse } from "msw";
@@ -32,13 +33,6 @@ import {
 
 setupCamsTest();
 
-const BLOCKING_ISSUE = {
-  blocking: true,
-  code: "missing-scope",
-  domain: "eventing",
-  message: "A scope is missing.",
-};
-
 describe("aio commerce app install preview", () => {
   test.each([
     {
@@ -48,12 +42,13 @@ describe("aio commerce app install preview", () => {
       name: "a plan",
     },
     {
-      answer: () => camsProblem("plan-blocked", { issues: [BLOCKING_ISSUE] }),
+      answer: () =>
+        camsProblem("plan-blocked", { issues: [SAMPLE_BLOCKING_ISSUE] }),
       exitCode: 1,
       json: {
         error: {
           code: "plan-blocked",
-          hint: expect.stringContaining("A scope is missing."),
+          hint: expect.stringContaining(SAMPLE_BLOCKING_ISSUE.message),
           message: expect.any(String),
         },
       },

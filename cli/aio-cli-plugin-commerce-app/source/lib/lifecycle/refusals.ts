@@ -20,21 +20,15 @@ import { formatTree } from "#lib/output/style";
 
 import type {
   InProgressRefusal,
+  LifecycleOperation,
   LifecycleRefusal,
   RunStatus,
   UpgradeConflictRefusal,
 } from "@aio-commerce-sdk/cams-client";
 import type { Association } from "#lib/cams";
-import type { Operation, RunCalls } from "#lib/lifecycle/run";
 
 /** What to do when the app needs to be installed. */
 export const INSTALL_HINT = "Run `aio commerce app install`.";
-
-/** The message of an installation of an installed app. */
-export const ALREADY_INSTALLED = "The app is already installed.";
-
-/** The message of an upgrade of an app that is up to date. */
-export const UP_TO_DATE = "The app is already up to date.";
 
 /** The message of an operation that needs the app installed. */
 export const NOT_INSTALLED =
@@ -45,8 +39,10 @@ export const UPGRADE_CONFLICT =
   "Another upgrade of this app is in progress or an automatic upgrade is pending.";
 
 /**
- * One sentence about the run that an `in-progress` refusal names, or about another run when it
+ * Describes in one sentence the run that an `in-progress` refusal names, or another run when it
  * names none that is still running.
+ *
+ * @param refusal - The `in-progress` refusal, with its run when CAMS named one.
  */
 export function describeRunInProgress(refusal: InProgressRefusal) {
   const { run } = refusal;
@@ -56,13 +52,16 @@ export function describeRunInProgress(refusal: InProgressRefusal) {
 }
 
 /**
- * The error of a CAMS refusal: its code passes through, with CAMS's message, else one of ours, and
- * a hint about what to do next.
+ * Turns a CAMS refusal into the command's error: its code passes through, with CAMS's message, else
+ * one of ours, and a hint about what to do next.
  *
  * @param operation - The operation that CAMS refused.
- * @param refusal - The refusal.
+ * @param refusal - What CAMS answered instead of doing the operation.
  */
-export function refusalError(operation: Operation, refusal: LifecycleRefusal) {
+export function toRefusalError(
+  operation: LifecycleOperation,
+  refusal: LifecycleRefusal,
+) {
   const { command, noun } = OPERATIONS[operation];
   const refused = (message: string, hint?: string) =>
     new CommandError({
@@ -75,7 +74,7 @@ export function refusalError(operation: Operation, refusal: LifecycleRefusal) {
 
   switch (refusal.kind) {
     case "already-current": {
-      return refused(operation === "install" ? ALREADY_INSTALLED : UP_TO_DATE);
+      return refused(OPERATIONS[operation].alreadyCurrent ?? fallback);
     }
 
     case "in-progress": {
@@ -137,12 +136,14 @@ export function refusalError(operation: Operation, refusal: LifecycleRefusal) {
 /**
  * Finds the run that a start refused as already in progress, so the command follows it instead.
  *
+ * @param association - The association whose app CAMS refused to start.
+ * @param operation - The operation that CAMS refused.
+ * @param refusal - The refusal, which may name the run.
  * @throws A {@link CommandError} If no run of this operation is in progress.
  */
 export async function adoptRunInProgress(
   association: Association,
-  operation: Operation,
-  getRun: RunCalls["getRun"],
+  operation: LifecycleOperation,
   refusal: InProgressRefusal | UpgradeConflictRefusal,
 ) {
   let run: RunStatus | null;
@@ -150,11 +151,11 @@ export async function adoptRunInProgress(
   try {
     run =
       (refusal.kind === "in-progress" ? refusal.run : null) ??
-      (await findLatestRun(association, operation, getRun));
+      (await findLatestRun(association, operation));
   } catch (error) {
     // An older app no longer reports a run that the status history names.
     if (error instanceof CamsClientError && error.status === HTTP_NOT_FOUND) {
-      throw refusalError(operation, refusal);
+      throw toRefusalError(operation, refusal);
     }
 
     throw error;
@@ -165,7 +166,7 @@ export async function adoptRunInProgress(
     isRunFinished(run) ||
     (run.operation !== undefined && run.operation !== operation)
   ) {
-    throw refusalError(operation, refusal);
+    throw toRefusalError(operation, refusal);
   }
 
   return run;

@@ -21,22 +21,20 @@ import {
   readAssociation,
 } from "#lib/cams";
 import { BaseCommand } from "#lib/command";
-import { CommandError, ExitCode } from "#lib/errors";
+import { CommandError, EXIT_CODES } from "#lib/errors";
 import { createProgress } from "#lib/lifecycle/progress";
 import {
-  ALREADY_INSTALLED,
   adoptRunInProgress,
   describeRunInProgress,
-  refusalError,
-  UP_TO_DATE,
+  toRefusalError,
 } from "#lib/lifecycle/refusals";
 import {
+  createRunFailedError,
   describeRun,
   describeRunEnd,
   followRun,
   OPERATIONS,
   readRun,
-  runFailedError,
 } from "#lib/lifecycle/run";
 import { startWatcher } from "#lib/lifecycle/watcher";
 import { value } from "#lib/output/style";
@@ -45,6 +43,7 @@ import type {
   ExtensionStatus,
   InProgressRefusal,
   InstallationPreviewOutcome,
+  LifecycleOperation,
   NotInstallableRefusal,
   PlanPreview,
   RunStatus,
@@ -54,7 +53,6 @@ import type {
 } from "@aio-commerce-sdk/cams-client";
 import type { Command } from "@oclif/core";
 import type { Association } from "#lib/cams";
-import type { Operation, RunCalls } from "#lib/lifecycle/run";
 
 /** A duration such as `90s`, `20m` or `1h`. */
 const DURATION = /^(?<amount>\d+)(?<unit>[smh])$/u;
@@ -69,7 +67,9 @@ const UNIT_MS = new Map([
 /**
  * Parses a duration such as `90s`, `20m` or `1h` into milliseconds.
  *
- * @throws If the duration is not a positive whole number followed by `s`, `m` or `h`.
+ * @param input - The duration as the user wrote it.
+ * @throws An {@link Error} If the duration is not a positive whole number followed by `s`, `m` or
+ * `h`.
  */
 function parseDuration(input: string) {
   const groups = DURATION.exec(input.trim())?.groups;
@@ -170,6 +170,10 @@ export abstract class LifecycleCommand<
   /**
    * Ends the command with exit code 4 because the run did not end in time. It prints the run's
    * latest state, which is its status and the run under `--json`, and what to run to continue.
+   *
+   * @param run - The run's latest state.
+   * @param message - What happened, for people.
+   * @param hint - What to run to continue.
    */
   protected exitNotReady(run: RunStatus, message: string, hint: string): never {
     if (this.jsonEnabled()) {
@@ -178,7 +182,7 @@ export abstract class LifecycleCommand<
       this.output.stderrLog.warn(`${message}\n${hint}`);
     }
 
-    return this.exit(ExitCode.NotReady);
+    return this.exit(EXIT_CODES.NOT_READY);
   }
 
   /**
@@ -186,7 +190,6 @@ export abstract class LifecycleCommand<
    *
    * @param association - The association whose app runs the operation.
    * @param operation - The operation of the run.
-   * @param follow - The client's call that follows a run of the operation.
    * @param run - The run to follow.
    * @param timeoutMs - How long to follow it.
    * @returns The run that succeeded, or the latest state with `timedOut` when the timeout passed
@@ -195,14 +198,12 @@ export abstract class LifecycleCommand<
    */
   protected async followWithProgress(
     association: Association,
-    operation: Operation,
-    follow: RunCalls["followRun"],
+    operation: LifecycleOperation,
     run: RunStatus,
     timeoutMs: number,
   ) {
     return await followRun({
       association,
-      follow,
       operation,
       output: this.output,
       progress: this.jsonEnabled()
@@ -217,13 +218,16 @@ export abstract class LifecycleCommand<
    * Prints a run, and with `--follow` first follows it until it ends. Exits with 4 when the timeout
    * passes first.
    *
+   * @param association - The association whose app runs the operation.
+   * @param operation - The operation of the run.
+   * @param run - The run to print or follow.
+   * @param flags - `--follow` and `--timeout`.
    * @returns The run, as it ended when the command followed it.
    * @throws A {@link CommandError} If the run failed.
    */
   protected async settleRun(
     association: Association,
-    operation: Operation,
-    follow: RunCalls["followRun"],
+    operation: LifecycleOperation,
     run: RunStatus,
     flags: FollowOptions,
   ) {
@@ -235,7 +239,6 @@ export abstract class LifecycleCommand<
       const followed = await this.followWithProgress(
         association,
         operation,
-        follow,
         run,
         flags.timeout,
       );
@@ -252,7 +255,7 @@ export abstract class LifecycleCommand<
     }
 
     if (settled.status === "failed") {
-      throw runFailedError(operation, settled);
+      throw createRunFailedError(operation, settled);
     }
 
     if (settled.status === "succeeded") {
@@ -273,15 +276,13 @@ export abstract class LifecycleCommand<
    *
    * @param association - The association whose app runs the operation.
    * @param operation - The operation that started.
-   * @param calls - The client's calls that read and follow a run of the operation.
    * @param outcome - The start's outcome: the started run, or the refusal for a run in progress.
    * @param flags - `--follow` and `--timeout`.
    * @throws A {@link CommandError} If the run failed, or no run of the operation is in progress.
    */
   protected async settleStart(
     association: Association,
-    operation: Operation,
-    calls: RunCalls,
+    operation: LifecycleOperation,
     outcome:
       | { kind: "started"; run: RunStatus }
       | InProgressRefusal
@@ -291,12 +292,7 @@ export abstract class LifecycleCommand<
     const started =
       outcome.kind === "started"
         ? outcome.run
-        : await adoptRunInProgress(
-            association,
-            operation,
-            calls.getRun,
-            outcome,
-          );
+        : await adoptRunInProgress(association, operation, outcome);
 
     const watcherLog = startWatcher(operation, started, this.logger);
 
@@ -308,13 +304,7 @@ export abstract class LifecycleCommand<
       );
     }
 
-    const run = await this.settleRun(
-      association,
-      operation,
-      calls.followRun,
-      started,
-      flags,
-    );
+    const run = await this.settleRun(association, operation, started, flags);
 
     if (flags.follow) {
       return { kind: run.status, run, watcherLog };
@@ -327,8 +317,13 @@ export abstract class LifecycleCommand<
     };
   }
 
-  /** Prints a plan for review. */
-  protected reportPlan({ plan }: PlanPreview) {
+  /**
+   * Prints a plan for review.
+   *
+   * @param preview - The preview with the plan.
+   */
+  protected reportPlan(preview: PlanPreview) {
+    const { plan } = preview;
     const versions = [plan.sourceVersion, plan.targetVersion]
       .filter((version) => version !== null)
       .map(value);
@@ -351,6 +346,8 @@ export abstract class LifecycleCommand<
    * upgrade or a removed association, after CAMS refused an installation with `not-installable`,
    * which it answers for both.
    *
+   * @param association - The association whose app CAMS refused to install.
+   * @param refusal - The `not-installable` refusal.
    * @returns The `already-installed` result, with the app's status.
    * @throws A {@link CommandError} If the app is not installed.
    */
@@ -374,7 +371,7 @@ export abstract class LifecycleCommand<
       });
     }
 
-    this.output.log.info(ALREADY_INSTALLED);
+    this.output.log.info(OPERATIONS.install.alreadyCurrent);
     return { kind: "already-installed" as const, status: currentStatus };
   }
 }
@@ -398,20 +395,17 @@ export abstract class RunStatusCommand extends LifecycleCommand<
    *
    * @param association - The association whose app runs the operation.
    * @param operation - The operation of the run.
-   * @param calls - The client's calls that read and follow a run of the operation.
    * @returns The run's status as `kind`, and the run.
    * @throws A {@link CommandError} If there is no such run, or it failed.
    */
   protected async showRun(
     association: Association,
-    operation: Operation,
-    calls: RunCalls,
+    operation: LifecycleOperation,
   ) {
     const run = await this.settleRun(
       association,
       operation,
-      calls.followRun,
-      await readRun(association, operation, calls.getRun, this.args["run-id"]),
+      await readRun(association, operation, this.args["run-id"]),
       this.flags,
     );
 
@@ -419,7 +413,10 @@ export abstract class RunStatusCommand extends LifecycleCommand<
   }
 }
 
-/** Base of the `preview` commands, which ask the app for a plan of their operation without starting it. */
+/**
+ * Base of the `preview` commands, which ask the app for a plan of their operation without starting
+ * it.
+ */
 export abstract class PreviewCommand extends LifecycleCommand<
   typeof PreviewCommand
 > {
@@ -430,13 +427,13 @@ export abstract class PreviewCommand extends LifecycleCommand<
    * result.
    *
    * @param association - The association whose app previewed the operation.
-   * @param operation - The operation previewed.
+   * @param operation - The operation previewed, whose command and noun the messages name.
    * @param outcome - The answer of the client's preview call for the operation.
    * @throws A {@link CommandError} If CAMS refused the preview.
    */
   protected async reportPreview(
     association: Association,
-    operation: Operation,
+    operation: LifecycleOperation,
     outcome:
       | InstallationPreviewOutcome
       | UninstallationPreviewOutcome
@@ -461,7 +458,7 @@ export abstract class PreviewCommand extends LifecycleCommand<
       }
 
       case "already-current": {
-        log.info(operation === "install" ? ALREADY_INSTALLED : UP_TO_DATE);
+        log.info(OPERATIONS[operation].alreadyCurrent ?? outcome.message);
         return outcome;
       }
 
@@ -475,7 +472,7 @@ export abstract class PreviewCommand extends LifecycleCommand<
       }
 
       default: {
-        throw refusalError(operation, outcome);
+        throw toRefusalError(operation, outcome);
       }
     }
   }

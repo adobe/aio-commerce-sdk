@@ -32,7 +32,9 @@ export const ASSOCIATE_HINT = "Run `aio commerce app associate`.";
 export const NOT_ASSOCIATED_MESSAGE =
   "The workspace is not associated with a Commerce instance.";
 
-/** The association of the workspace with a Commerce instance, and the CAMS client for that instance. */
+/**
+ * The association of the workspace with a Commerce instance, and the CAMS client for that instance.
+ */
 export type Association = {
   client: CamsInstanceApiClient;
   extensionId: string;

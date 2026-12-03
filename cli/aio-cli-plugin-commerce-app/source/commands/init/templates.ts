@@ -18,7 +18,10 @@ import { gunzipSync } from "node:zlib";
 
 import { stringifyError } from "@adobe/aio-commerce-lib-core/error";
 import { HTTP_NOT_FOUND } from "@adobe/aio-commerce-lib-core/responses";
-import { parseOrThrow } from "@aio-commerce-sdk/common-utils/valibot";
+import {
+  nonEmptyStringValueSchema,
+  parseOrThrow,
+} from "@aio-commerce-sdk/common-utils/valibot";
 import { detectPackageManager } from "@aio-commerce-sdk/scripting-utils/project";
 import ky, { HTTPError } from "ky";
 import { dependencyTypes, parse as parseLock } from "lockparse";
@@ -26,12 +29,11 @@ import { unpackTar } from "modern-tar";
 import { LOCKS } from "package-manager-detector/constants";
 import * as v from "valibot";
 
-import { CommandError, ExitCode } from "#lib/errors";
+import { CommandError, EXIT_CODES } from "#lib/errors";
 import { PackageJsonSchema } from "#lib/files";
 import { formatTree } from "#lib/output/style";
 import { isLibAppTooOld, LIB_APP, MINIMUM_LIB_APP_VERSION } from "#lib/project";
-
-import shippedCatalog from "../../../templates.json" with { type: "json" };
+import shippedCatalog from "#templates.json" with { type: "json" };
 
 import type { PackageManager } from "@aio-commerce-sdk/scripting-utils/project";
 import type { ParsedTarEntryWithData } from "modern-tar";
@@ -51,7 +53,10 @@ export const TEMPLATE_GROUPS = [
   { label: "Reference apps", value: "reference-app" },
 ] as const;
 
-/** The prefix of a `--template` value that names a folder of a GitHub repository instead of a catalog entry. */
+/**
+ * The prefix of a `--template` value that names a folder of a GitHub repository instead of a
+ * catalog entry.
+ */
 const GITHUB_PREFIX = "github:";
 /** An `<owner>/<repo>` GitHub repository name. */
 const REPOSITORY = /^[\w.-]+\/[\w.-]+$/u;
@@ -60,7 +65,7 @@ const REPOSITORY = /^[\w.-]+\/[\w.-]+$/u;
 const TemplateSchema = v.object({
   description: v.string(),
   group: v.picklist(TEMPLATE_GROUPS.map(({ value }) => value)),
-  name: v.pipe(v.string(), v.nonEmpty()),
+  name: nonEmptyStringValueSchema("name"),
   path: v.string(),
   repository: v.pipe(v.string(), v.regex(REPOSITORY)),
 });
@@ -71,12 +76,19 @@ const CatalogSchema = v.object({ templates: v.array(TemplateSchema) });
 /** An App Management app of the catalog, in a GitHub repository. */
 export type Template = v.InferOutput<typeof TemplateSchema>;
 
-/** The folder of a GitHub repository that `init --template` starts from, at `ref`, else at the default branch. */
+/**
+ * The folder of a GitHub repository that `init --template` starts from, at `ref`, else at the
+ * default branch.
+ */
 export type TemplateSource = Pick<Template, "name" | "path" | "repository"> & {
   ref?: string;
 };
 
-/** The template catalog from GitHub, else the copy shipped with the plugin. */
+/**
+ * Loads the template catalog from GitHub, else the copy shipped with the plugin.
+ *
+ * @param logger - The command's diagnostics logger, which says when the shipped copy is used.
+ */
 export async function loadTemplateCatalog(logger: Logger<ILogObj>) {
   try {
     const remote = await ky
@@ -110,7 +122,7 @@ function findTemplate(catalog: Template[], name: string) {
   if (!template) {
     throw new CommandError({
       code: "template-not-found",
-      exitCode: ExitCode.NotFound,
+      exitCode: EXIT_CODES.NOT_FOUND,
       hint: `Use one of: ${catalog.map((entry) => entry.name).join(", ")}. For a folder of another GitHub repository, pass ${GITHUB_PREFIX}<owner>/<repo>/<path>.`,
       message: `There is no template named ${name}.`,
     });
@@ -120,10 +132,14 @@ function findTemplate(catalog: Template[], name: string) {
 }
 
 /**
- * The template that a `--template` value names: `<name>` of the catalog, or `github:<owner>/<repo>/<path>`
- * for a folder of any GitHub repository, either one with `#<ref>` for a branch, tag or commit.
+ * Resolves the template that a `--template` value names: `<name>` of the catalog, or
+ * `github:<owner>/<repo>/<path>` for a folder of any GitHub repository, either one with `#<ref>`
+ * for a branch, tag or commit.
  *
- * @throws A {@link CommandError} If the catalog has no template of that name, or the repository isn't `<owner>/<repo>`.
+ * @param value - The value of `--template`.
+ * @param logger - The command's diagnostics logger.
+ * @throws A {@link CommandError} If the catalog has no template of that name, or the repository
+ * isn't `<owner>/<repo>`.
  */
 export async function resolveTemplate(
   value: string,
@@ -147,7 +163,7 @@ export async function resolveTemplate(
   if (!REPOSITORY.test(repository)) {
     throw new CommandError({
       code: "invalid-usage",
-      exitCode: ExitCode.Usage,
+      exitCode: EXIT_CODES.USAGE,
       hint: `Pass ${GITHUB_PREFIX}<owner>/<repo>/<path>, with #<ref> for a branch, tag or commit.`,
       message: `${value} names no GitHub repository.`,
     });
@@ -194,7 +210,7 @@ async function downloadRepository(template: TemplateSource) {
       throw new CommandError(
         {
           code: "template-not-found",
-          exitCode: ExitCode.NotFound,
+          exitCode: EXIT_CODES.NOT_FOUND,
           hint: "Check the repository and the ref of the template.",
           message: `${templateUrl(template)} does not exist.`,
         },
@@ -242,7 +258,10 @@ function templateFiles(
   return files;
 }
 
-/** The files of a folder that decide its package manager: the lock files, `rush.json` and `package.json`. */
+/**
+ * The files of a folder that decide its package manager: the lock files, `rush.json` and
+ * `package.json`.
+ */
 const DETECTION_FILES = new Set([
   ...Object.keys(LOCKS),
   "rush.json",
@@ -321,8 +340,10 @@ async function lockedLibAppVersion(
 
 /**
  * Checks that the lib-app that the lock file of the template's package manager pins is one this
- * plugin reads. A template without that pin is checked after the install instead.
+ * plugin reads.
  *
+ * @param template - The template, for the error.
+ * @param files - The template's files.
  * @throws A {@link CommandError} If the pinned version is older than the plugin's minimum.
  */
 async function requireUsableLockedLibApp(
@@ -353,6 +374,8 @@ async function requireUsableLockedLibApp(
  * anything that the lock file of the template's package manager doesn't pin a lib-app older than
  * this plugin reads, and that no file of the template exists in `root`.
  *
+ * @param template - The template to download.
+ * @param root - The folder to write it to.
  * @returns How many files it wrote, and where the template lives on GitHub, for people.
  * @throws A {@link CommandError} If the download fails, the repository has no such folder, the lock
  * file pins a lib-app that is too old, or a file of the template already exists in `root`.
@@ -363,7 +386,7 @@ export async function copyTemplate(template: TemplateSource, root: string) {
   if (files.length === 0) {
     throw new CommandError({
       code: "template-not-found",
-      exitCode: ExitCode.NotFound,
+      exitCode: EXIT_CODES.NOT_FOUND,
       hint: "Check the folder of the template, or pick another template.",
       message: `${templateUrl(template)} has no files.`,
     });

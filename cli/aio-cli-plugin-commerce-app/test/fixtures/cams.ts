@@ -15,7 +15,7 @@ import {
   SAMPLE_RUN,
 } from "@aio-commerce-sdk/cams-client/testing";
 
-import type { ExtensionStatus } from "@aio-commerce-sdk/cams-client";
+import type { ExtensionStatus, RunStatus } from "@aio-commerce-sdk/cams-client";
 
 export const INSTANCE_URL = "https://commerce.example.com";
 export const ORG_ID = "org-1@AdobeOrg";
@@ -25,8 +25,8 @@ export const TOKEN = "user-token";
 export function run(
   id: string,
   status: "failed" | "in-progress" | "pending" | "succeeded",
-  details: Record<string, unknown> = {},
-) {
+  details: Partial<RunStatus> = {},
+): RunStatus {
   return {
     ...SAMPLE_RUN,
     id,

@@ -12,6 +12,7 @@
 
 import aioConfig from "@adobe/aio-lib-core-config";
 import { PROD_CAMS_URL, STAGE_CAMS_URL } from "@aio-commerce-sdk/cams-client";
+import { nonEmptyStringValueSchema } from "@aio-commerce-sdk/common-utils/valibot";
 import { getAioCliEnv } from "@aio-commerce-sdk/scripting-utils/aio/context";
 import * as v from "valibot";
 
@@ -20,15 +21,14 @@ import { CommandError } from "#lib/errors";
 /** Overrides the CAMS host, for example to reach a QA deployment. */
 const CAMS_URL_ENV_VAR = "AIO_COMMERCE_APP_MANAGEMENT_SERVICE_URL";
 
-/** A string that is not empty. */
-const NonEmptyStringSchema = v.pipe(v.string(), v.nonEmpty());
-
 /** The part of aio's `project` config that names the App Builder workspace. */
 const AioProjectSchema = v.object({
-  id: NonEmptyStringSchema,
-  org: v.object({ ims_org_id: NonEmptyStringSchema }),
+  id: nonEmptyStringValueSchema("project.id"),
+  org: v.object({
+    ims_org_id: nonEmptyStringValueSchema("project.org.ims_org_id"),
+  }),
   workspace: v.object({
-    id: NonEmptyStringSchema,
+    id: nonEmptyStringValueSchema("project.workspace.id"),
     name: v.optional(v.string()),
   }),
 });

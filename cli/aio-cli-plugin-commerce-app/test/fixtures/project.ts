@@ -25,6 +25,7 @@ import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { withChdir } from "@aio-commerce-sdk/scripting-utils/filesystem";
+import { readOptionalFile } from "@aio-commerce-sdk/scripting-utils/filesystem/helpers";
 import { expect, inject } from "vitest";
 
 import { LIB_APP } from "#lib/project";
@@ -166,11 +167,8 @@ export async function writeProjectFiles(
 }
 
 /** Reads a file of the project, or `undefined` when it doesn't exist. */
-export function readProjectFile(
-  projectDir: string,
-  path: string,
-): Promise<string | undefined> {
-  return readFile(join(projectDir, path), "utf8").catch(() => undefined);
+export function readProjectFile(projectDir: string, path: string) {
+  return readOptionalFile(join(projectDir, path));
 }
 
 /** Expects each file of the project at a path of `expected` to have its content, or to be missing for `undefined`. */

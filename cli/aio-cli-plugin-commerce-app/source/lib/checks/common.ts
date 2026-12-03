@@ -31,13 +31,39 @@ export type Check = {
 
 const SYNC_COMMAND = "aio commerce app sync";
 /** The message of a check that didn't run because an earlier one failed. */
-export const SKIPPED = "Skipped because an earlier check failed.";
+const SKIPPED = "Skipped because an earlier check failed.";
 
 /**
- * A failed check with the error's message and hint. `commerceEnv`, the deployment type of the
- * Commerce instance the check reads, picks the hint of a CAMS error about access to it.
+ * Creates a passed check.
+ *
+ * @param scope - Whether the check reads the project's files or calls services.
+ * @param name - The check's name.
+ * @param message - What passed.
  */
-export function failedCheck(
+export function createPassedCheck(
+  scope: Check["scope"],
+  name: string,
+  message: string,
+) {
+  return {
+    fixable: false,
+    message,
+    name,
+    scope,
+    status: "pass",
+  } satisfies Check;
+}
+
+/**
+ * Creates a failed check with the error's message and hint.
+ *
+ * @param scope - Whether the check reads the project's files or calls services.
+ * @param name - The check's name.
+ * @param error - What kept the check from passing.
+ * @param commerceEnv - The deployment type of the Commerce instance the check reads, which picks
+ * the hint of a CAMS error about access to it.
+ */
+export function createFailedCheck(
   scope: Check["scope"],
   name: string,
   error: unknown,
@@ -54,8 +80,13 @@ export function failedCheck(
   } satisfies Check;
 }
 
-/** The checks `names` in `scope`, skipped because an earlier check failed. */
-export function skippedChecks(scope: Check["scope"], names: string[]) {
+/**
+ * Creates the checks `names`, skipped because an earlier check failed.
+ *
+ * @param scope - Whether the checks read the project's files or call services.
+ * @param names - The checks' names.
+ */
+export function createSkippedChecks(scope: Check["scope"], names: string[]) {
   return names.map(
     (name) =>
       ({
@@ -68,7 +99,12 @@ export function skippedChecks(scope: Check["scope"], names: string[]) {
   );
 }
 
-/** Prints each check for people on `log`, then the checks that sync fixes. */
+/**
+ * Prints each check for people, then the checks that sync fixes.
+ *
+ * @param checks - The checks, in order.
+ * @param log - Where it prints them.
+ */
 export function reportChecks(checks: Check[], log: Log) {
   for (const { message, name, remediation, status } of checks) {
     const text =

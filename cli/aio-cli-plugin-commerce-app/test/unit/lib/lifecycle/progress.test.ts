@@ -17,15 +17,11 @@ import { describe, expect, test, vi } from "vitest";
 
 import { createLineProgress, createProgress } from "#lib/lifecycle/progress";
 import { createLog } from "#lib/output/log";
+import { run } from "#test/fixtures/cams";
 import { collect } from "#test/fixtures/run-command";
 
-import type { RunStatus } from "@aio-commerce-sdk/cams-client";
-
-function runWithSteps(eventsStatus: "in-progress" | "succeeded"): RunStatus {
-  return {
-    id: "run-1",
-    startedAt: "2026-01-01T00:00:00Z",
-    status: "in-progress",
+function runWithSteps(eventsStatus: "in-progress" | "succeeded") {
+  return run("run-1", "in-progress", {
     step: {
       children: [
         {
@@ -60,7 +56,7 @@ function runWithSteps(eventsStatus: "in-progress" | "succeeded"): RunStatus {
       path: [],
       status: "in-progress",
     },
-  };
+  });
 }
 
 describe(createProgress, () => {

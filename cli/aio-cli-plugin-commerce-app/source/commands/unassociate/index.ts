@@ -16,14 +16,16 @@ import { Args, Flags } from "@oclif/core";
 import { associatedInstanceFlag } from "#lib/aio/instance";
 import { NOT_ASSOCIATED_MESSAGE } from "#lib/cams";
 import { followFlags, LifecycleCommand } from "#lib/lifecycle/command";
-import { adoptRunInProgress, refusalError } from "#lib/lifecycle/refusals";
+import { adoptRunInProgress, toRefusalError } from "#lib/lifecycle/refusals";
 import { describeRun } from "#lib/lifecycle/run";
 import { removeAssociation, startWatcher } from "#lib/lifecycle/watcher";
-import { confirmStep } from "#lib/output/prompts";
 import { value } from "#lib/output/style";
+
+import { confirmStep } from "./confirm";
 
 import type { RunStatus } from "@aio-commerce-sdk/cams-client";
 import type { Association } from "#lib/cams";
+import type { CommandError } from "#lib/errors";
 
 /** The hint of an unassociation that stopped before it removed the association. */
 const AGAIN_HINT =
@@ -67,7 +69,7 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
       return { kind: "already-unassociated" as const };
     }
 
-    const { client, extensionId, instance } = association;
+    const { extensionId, instance } = association;
     await confirmStep({
       hint: "Check the uninstallation with `aio commerce app unassociate preview`, then add -y to confirm it.",
       jsonEnabled: this.jsonEnabled(),
@@ -96,7 +98,6 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
       const { run: followedRun, timedOut } = await this.followWithProgress(
         association,
         "uninstall",
-        client.followUninstallationRun,
         started.run,
         this.flags.timeout,
       );
@@ -140,12 +141,7 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
       case "in-progress": {
         return {
           kind: outcome.kind,
-          run: await adoptRunInProgress(
-            association,
-            "uninstall",
-            association.client.getUninstallationRun,
-            outcome,
-          ),
+          run: await adoptRunInProgress(association, "uninstall", outcome),
         };
       }
 
@@ -156,7 +152,7 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
       }
 
       default: {
-        throw refusalError("uninstall", outcome);
+        throw toRefusalError("uninstall", outcome);
       }
     }
   }
@@ -184,6 +180,7 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
 
     const outcome = await client.startUninstallation({ extensionId, planId });
 
+    // CAMS answers `nothing-to-uninstall` to a plan when the app needs a start without one.
     if (planId !== undefined && outcome.kind === "nothing-to-uninstall") {
       return await client.startUninstallation({ extensionId });
     }

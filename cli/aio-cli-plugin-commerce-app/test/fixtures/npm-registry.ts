@@ -45,7 +45,7 @@ export type PackedPackage = {
 /**
  * Reads the tarballs in `.local-testing/`, as `pnpm turbo run build pack` wrote them.
  *
- * @throws If a tarball has no `package/package.json`.
+ * @throws An {@link Error} If a tarball has no `package/package.json`.
  */
 export async function packedPackages(): Promise<PackedPackage[]> {
   const files = await readdir(LOCAL_TESTING_DIR);

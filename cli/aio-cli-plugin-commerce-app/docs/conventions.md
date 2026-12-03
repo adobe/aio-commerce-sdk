@@ -12,21 +12,14 @@ The `aio commerce` plugins share one set of conventions for flags, exit codes, e
 - The project's binding is its association with an instance. `install`, `upgrade`, `unassociate` and `doctor` act on the associated instance and never on the global default. `--instance` takes a base URL and only checks that it is that instance; another one exits with 1. `associate` uses `--instance`, else the global default: `commerce.instance.url` and `commerce.instance.env` in aio's config, which the service needs as the instance's URL and deployment type. In CI, set them with `AIO_COMMERCE_INSTANCE_URL` and `AIO_COMMERCE_INSTANCE_ENV`.
 - The workspace and its IMS org come from the project's `.aio` file, or the `AIO_PROJECT_*` variables in CI. The token comes from aio's login. In CI, put a server-to-server token in the `cli` context first, for example with the `oauth_sts` step of `adobe/aio-apps-action`.
 - `install` and `upgrade` return once the run has begun, and `unassociate` follows it by default. A start that finds a run of the same operation in progress takes that run over and exits with 0.
-- Every start, with or without `--follow`, leaves a background process that follows the run after the command ends, and logs to a file in the temp folder. After an uninstallation it removes the association. It doesn't start in CI, where nothing outlives the job: use `--follow` there.
+- Every start, with or without `--follow`, leaves a background process that follows the run after the command ends, and logs to a file in the temp folder. After an uninstallation it removes the association. It doesn't start in CI, where nothing outlives the job: use `--follow` there. The background process allows about an hour of failed polls.
 - `status` reads the run without changing anything. `--follow` syncs the run, which records its outcome in the service. Runs are polled every 2 seconds, and following stops after 10 failed polls in a row. When following stops on a failure, the error keeps the service's code and its hint names the `status` command that shows the run later. The `post-app-deploy` hook follows its upgrade the same way. The error of a failed run names the run's execution activation. On a terminal, the run's steps are redrawn on every poll with the time of the last check; without one, a line is printed when a step changes and every 30 seconds.
 - `aio config set cli.env stage`, or `AIO_CLI_ENV=stage`, calls the stage service. `AIO_COMMERCE_APP_MANAGEMENT_SERVICE_URL` overrides the service's URL.
-- Human output keeps the colors of the deprecated lib-app and lib-config binaries. Ids, versions, environment variables and config keys are cyan, and so is a `code` span such as a command, without its backticks. A run's status is yellow while it runs, green when it succeeded and red when it failed. File paths stay plain. Without colors, the backticks stay.
+- Ids, versions, environment variables and config keys are cyan, and so is a `code` span such as a command, without its backticks. A run's status is yellow while it runs, green when it succeeded and red when it failed. File paths stay plain. Without colors, the backticks stay.
 
 ## Exit codes and errors
 
-| Exit code | Meaning |
-| --- | --- |
-| 0 | Done, or nothing to do. |
-| 1 | Failed. |
-| 2 | Bad usage, such as an unknown flag. |
-| 3 | Not found: the extension or run does not exist. |
-| 4 | Not ready: `--follow` reached `--timeout`. The run keeps going, and `--json` prints its latest state. |
-| 130 | Interrupted with Ctrl-C. While following, the run id goes to stderr. |
+The exit codes are those of the conventions. Exit code 3 means the extension or run does not exist. When `--follow` reaches `--timeout`, the command exits with 4 and `--json` prints the run's latest state. Ctrl-C while following exits with 130, and the run id goes to stderr.
 
 A failed command prints its message and a hint to stderr. A command with `--json` prints `{ "error": { "code", "message", "hint"? } }` to stdout instead. The codes are:
 

@@ -15,26 +15,33 @@ import { styleText } from "node:util";
 
 import {
   detectPackageManager,
-  findUp,
+  findNearestPackageJson,
   getProjectInstallCommand,
 } from "@aio-commerce-sdk/scripting-utils/project";
 import { multiselect, select, text } from "@clack/prompts";
 import { Flags } from "@oclif/core";
 
 import { BaseCommand } from "#lib/command";
-import { CommandError, ExitCode } from "#lib/errors";
+import { CommandError, EXIT_CODES } from "#lib/errors";
 import { answerOrExit, canPrompt } from "#lib/output/prompts";
 import { installLibraries, runPackageManager } from "#lib/packages";
-import { findAppConfigFile, LIB_APP, readAppConfig, SDK } from "#lib/project";
+import {
+  findAppConfigFile,
+  LIB_APP,
+  loadLibApp,
+  readAppConfig,
+  requireAppConfigFile,
+  SDK,
+} from "#lib/project";
 
 import {
   APP_CONFIG_FORMATS,
-  appConfigDomains,
   CONFIG_NAME,
   createAppConfig,
+  listAppConfigDomains,
   renameApp,
 } from "./config";
-import { missingInput } from "./errors";
+import { createMissingInputError } from "./errors";
 import { ensurePackageJson, finishInit } from "./setup";
 import {
   copyTemplate,
@@ -84,9 +91,8 @@ export default class Init extends BaseCommand<typeof Init> {
       return;
     }
 
-    const packageJson = await findUp("package.json", { cwd: process.cwd() });
-    const root =
-      packageJson === undefined ? process.cwd() : dirname(packageJson);
+    const packageJson = await findNearestPackageJson();
+    const root = packageJson === null ? process.cwd() : dirname(packageJson);
     process.chdir(root);
 
     const { log } = this.output;
@@ -97,13 +103,14 @@ export default class Init extends BaseCommand<typeof Init> {
     const configFile = await findAppConfigFile(root);
 
     if (configFile === null) {
-      const domains = appConfigDomains(root);
+      const { config: libAppConfig } = loadLibApp(root);
+      const domains = listAppConfigDomains(libAppConfig);
 
       if (!canPrompt(this.output)) {
         this.requireAnswerFlags();
       }
 
-      await createAppConfig(root, await this.ask(domains), log);
+      await createAppConfig(root, libAppConfig, await this.ask(domains), log);
     }
 
     const config = await readAppConfig(root);
@@ -170,7 +177,10 @@ export default class Init extends BaseCommand<typeof Init> {
     );
   }
 
-  /** Downloads the template into the current folder, installs its dependencies, names the app and finishes the init. */
+  /**
+   * Downloads the template into the current folder, installs its dependencies, names the app and
+   * finishes the init.
+   */
   private async initFromTemplate(template: TemplateSource) {
     const root = process.cwd();
     const existingConfig = await findAppConfigFile(root);
@@ -184,7 +194,7 @@ export default class Init extends BaseCommand<typeof Init> {
     }
 
     if (this.flags.name === undefined && !canPrompt(this.output)) {
-      throw missingInput("--name", "the app's name");
+      throw createMissingInputError("--name", "the app's name");
     }
 
     const name = await this.askName();
@@ -200,8 +210,9 @@ export default class Init extends BaseCommand<typeof Init> {
     );
     await runPackageManager(getProjectInstallCommand(packageManager), root);
     log.success.tight("Dependencies installed successfully");
+    const configFile = await requireAppConfigFile(root);
 
-    if (!(await renameApp(root, name))) {
+    if (!(await renameApp(configFile, name))) {
       log.warn.tight(
         `Could not set the app's name in ${CONFIG_NAME}. Set metadata.displayName and metadata.id in it yourself.`,
       );
@@ -218,15 +229,15 @@ export default class Init extends BaseCommand<typeof Init> {
    */
   private requireAnswerFlags() {
     if (this.flags.name === undefined) {
-      throw missingInput("--name", "the app's name");
+      throw createMissingInputError("--name", "the app's name");
     }
 
     if (this.flags.format === undefined) {
-      throw missingInput("--format", "the config file's format");
+      throw createMissingInputError("--format", "the config file's format");
     }
 
     if (this.flags.domain === undefined) {
-      throw missingInput("--domain", "the app's features");
+      throw createMissingInputError("--domain", "the app's features");
     }
   }
 
@@ -244,7 +255,7 @@ export default class Init extends BaseCommand<typeof Init> {
     if (unknown.length > 0) {
       throw new CommandError({
         code: "invalid-usage",
-        exitCode: ExitCode.Usage,
+        exitCode: EXIT_CODES.USAGE,
         hint: `Use one of: ${domainOptions.map(({ value }) => value).join(", ")}.`,
         message: `The project's ${LIB_APP} has no ${unknown.join(", ")} feature.`,
       });

@@ -25,8 +25,10 @@ const PLUGIN_ROOT = fileURLToPath(new URL("../..", import.meta.url));
 // The command classes come from source, so oclif has nothing to transpile.
 settings.enableAutoTranspile = false;
 
-// `run` is abstract on oclif's `Command`, and `runCommand` subclasses the command.
-/** A command of the plugin, which the base command builds with the streams it writes to. */
+/**
+ * A command of the plugin, built with the streams it writes to, whose `run` {@link runCommand}
+ * calls through a subclass.
+ */
 type CommandClass = new (
   argv: string[],
   config: Config,

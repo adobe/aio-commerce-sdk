@@ -10,18 +10,18 @@
  * governing permissions and limitations under the License.
  */
 
-import { CommandError, ExitCode } from "#lib/errors";
+import { CommandError, EXIT_CODES } from "#lib/errors";
 
 /**
- * The error of `init` without a terminal when the answer that `flag` gives is missing.
+ * Creates the error of `init` without a terminal when the answer that `flag` gives is missing.
  *
  * @param flag - The flag that gives the answer.
  * @param what - What the answer is, for the message.
  */
-export function missingInput(flag: string, what: string) {
+export function createMissingInputError(flag: string, what: string) {
   return new CommandError({
     code: "missing-input",
-    exitCode: ExitCode.Usage,
+    exitCode: EXIT_CODES.USAGE,
     hint: `Pass ${flag}.`,
     message: `The project has no app.commerce.config, and there is no terminal to ask for ${what}.`,
   });

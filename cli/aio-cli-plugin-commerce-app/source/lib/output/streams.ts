@@ -16,8 +16,8 @@ import type { Log, OutputStream } from "#lib/output/log";
 export type OutputStreams = { stderr: OutputStream; stdout: OutputStream };
 
 /**
- * Everything a command writes goes through its output: the messages and prompts for people and
- * the `--json` document on stdout; the error, how the command stopped and the diagnostics on stderr.
+ * Everything a command writes goes through its output: the messages and prompts for people and the
+ * `--json` document on stdout; the error, how the command stopped and the diagnostics on stderr.
  */
 export type Output = OutputStreams & {
   /** Messages for people, on stdout. */
@@ -27,7 +27,11 @@ export type Output = OutputStreams & {
   stderrLog: Log;
 };
 
-/** Whether someone watches the output: stdout is a terminal and `CI` is unset. */
+/**
+ * Whether someone watches the output: stdout is a terminal and `CI` is unset.
+ *
+ * @param output - The command's output.
+ */
 export function isLiveTerminal(output: Output) {
   return output.stdout.isTTY === true && !process.env.CI;
 }

@@ -14,7 +14,6 @@ import {
   detectPackageManager,
   getInstallCommand,
   getInstalledPackageVersion,
-  getProjectInstallCommand,
 } from "@aio-commerce-sdk/scripting-utils/project";
 
 import { CommandError } from "#lib/errors";
@@ -27,18 +26,25 @@ import {
   SDK,
 } from "#lib/project";
 
+import type { PackageManager } from "@aio-commerce-sdk/scripting-utils/project";
 import type { Log } from "#lib/output/log";
+
+/** A package manager command line, as scripting-utils builds it. */
+type CommandLine = { args: string[]; command: string };
 
 /**
  * Runs a package manager command line in the project at `root`, with its output on stderr.
  *
- * @param commandLine - The command line, from scripting-utils, such as `getProjectInstallCommand`.
+ * @param commandLine - The command line, as scripting-utils builds it, such as
+ * `getProjectInstallCommand`.
+ * @param root - The project root.
  * @throws A {@link CommandError} If it fails.
  */
 export async function runPackageManager(
-  { args, command }: { args: string[]; command: string },
+  commandLine: CommandLine,
   root: string,
 ) {
+  const { args, command } = commandLine;
   try {
     await run(command, args, root);
   } catch (error) {
@@ -55,29 +61,28 @@ export async function runPackageManager(
 }
 
 /**
- * Installs packages with the project's package manager, and prints them before and the success after.
+ * Installs packages with the project's package manager, and prints them before and the success
+ * after.
  *
- * @param install - `add: true` adds `packages` to `package.json`. `add: false` installs what
- * `package.json` declares, and `packages` names the missing ones for the message.
+ * @param root - The project root.
+ * @param packages - The packages to install, for the message.
+ * @param commandLine - Builds the command line that installs them for the project's package
+ * manager.
+ * @param log - Where it prints the packages and the success.
  * @throws A {@link CommandError} If the package manager fails.
  */
 export async function installPackages(
   root: string,
-  install: { add: boolean; packages: string[] },
+  packages: string[],
+  commandLine: (packageManager: PackageManager) => CommandLine,
   log: Log,
 ) {
   const packageManager = await detectPackageManager(root);
   log.step(
-    `Installing the following dependencies with ${packageManager}:\n${formatTree(install.packages)}\n\nThis may take a few seconds...`,
+    `Installing the following dependencies with ${packageManager}:\n${formatTree(packages)}\n\nThis may take a few seconds...`,
   );
 
-  await runPackageManager(
-    install.add
-      ? getInstallCommand(packageManager, install.packages)
-      : getProjectInstallCommand(packageManager),
-    root,
-  );
-
+  await runPackageManager(commandLine(packageManager), root);
   log.success("Dependencies installed successfully");
 }
 
@@ -85,6 +90,8 @@ export async function installPackages(
  * Adds the SDK and lib-app, at the versions `init` installs, to the project at `root` with its
  * package manager, unless the project has the SDK and a lib-app the plugin can read.
  *
+ * @param root - The project root.
+ * @param log - Where it prints the packages it installs.
  * @throws A {@link CommandError} If the package manager fails.
  */
 export async function installLibraries(root: string, log: Log) {
@@ -96,6 +103,11 @@ export async function installLibraries(root: string, log: Log) {
   }
 
   if (missing.length > 0) {
-    await installPackages(root, { add: true, packages: missing }, log);
+    await installPackages(
+      root,
+      missing,
+      (packageManager) => getInstallCommand(packageManager, missing),
+      log,
+    );
   }
 }

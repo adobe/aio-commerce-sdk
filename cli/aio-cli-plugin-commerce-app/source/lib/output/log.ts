@@ -23,13 +23,18 @@ export type OutputStream = Writable & {
   isTTY?: boolean;
 };
 
-/** The columns of the symbol or guide and the two spaces that clack draws before each line of a message. */
+/**
+ * The columns of the symbol or guide and the two spaces that clack draws before each line of a
+ * message.
+ */
 const PREFIX_WIDTH = 3;
 
 /**
  * clack's `log` on `stream`, with `code` spans styled by {@link formatMessage} and, on a terminal,
  * messages wrapped to its width. A message gets clack's empty guide line above it, and the `tight`
  * variant of each level, such as `log.info.tight`, draws it right below the previous one.
+ *
+ * @param stream - The stream to write to.
  */
 export function createLog(stream: OutputStream) {
   const write = (

@@ -18,11 +18,8 @@ import * as v from "valibot";
 import type { PackageNeeds } from "@adobe/aio-commerce-lib-app/project";
 import type { ProjectFiles } from "#lib/files";
 
-// App Builder reads only a CommonJS webpack config.
-const NEW_WEBPACK_CONFIG_PATH = "webpack-config.cjs";
-
 /** What App Builder's webpack build needs to compile TypeScript actions, as a webpack config. */
-export const TYPESCRIPT_WEBPACK_CONFIG = `"use strict";
+const TYPESCRIPT_WEBPACK_CONFIG = `"use strict";
 
 module.exports = {
   module: {
@@ -66,8 +63,12 @@ export type WebpackTypeScript =
       path: string;
     };
 
-/** What doctor and sync report about a webpack config without the TypeScript rule. */
-export function missingTypeScriptRule(path: string) {
+/**
+ * Describes for doctor and sync a webpack config without the TypeScript rule.
+ *
+ * @param path - The webpack config, relative to the project root.
+ */
+export function describeMissingTypeScriptRule(path: string) {
   return {
     message: `${path} has no rule that compiles TypeScript actions that the plugin can find.`,
     remediation: `Make sure it compiles .ts files, as this config does:\n${TYPESCRIPT_WEBPACK_CONFIG.trimEnd()}`,
@@ -97,6 +98,9 @@ const TypeScriptConfigSchema = v.object({
  * creates one with the TypeScript rule. It never edits the project's config: a config that exports
  * an object, or an array of them, with the rule is `present`, and any other config, such as one
  * that exports a function or throws while it loads, is `missing`.
+ *
+ * @param files - The project's files.
+ * @param typeScriptActions - Whether the actions are TypeScript.
  */
 export async function reconcileWebpack(
   files: ProjectFiles,
@@ -106,24 +110,14 @@ export async function reconcileWebpack(
     return { status: "not-needed" } satisfies WebpackTypeScript;
   }
 
-  let path: string | undefined;
+  // App Builder reads only a CommonJS webpack config, so a new one is `.cjs`.
+  const path = (await files.exists("webpack-config.js"))
+    ? "webpack-config.js"
+    : "webpack-config.cjs";
 
-  if (await files.exists("webpack-config.js")) {
-    path = "webpack-config.js";
-  } else if (await files.exists("webpack-config.cjs")) {
-    path = "webpack-config.cjs";
-  }
-
-  if (path === undefined) {
-    await files.writeFormatted(
-      NEW_WEBPACK_CONFIG_PATH,
-      TYPESCRIPT_WEBPACK_CONFIG,
-    );
-
-    return {
-      path: NEW_WEBPACK_CONFIG_PATH,
-      status: "created",
-    } satisfies WebpackTypeScript;
+  if (!(await files.exists(path))) {
+    await files.writeFormatted(path, TYPESCRIPT_WEBPACK_CONFIG);
+    return { path, status: "created" } satisfies WebpackTypeScript;
   }
 
   let config: unknown;

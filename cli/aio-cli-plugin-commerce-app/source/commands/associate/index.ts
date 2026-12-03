@@ -18,7 +18,7 @@ import { BaseCommand } from "#lib/command";
 import { dryRunFlag } from "#lib/flags";
 import { value } from "#lib/output/style";
 
-import { associationRefusedError } from "./errors";
+import { createAssociationRefusedError } from "./errors";
 
 import type { CommerceInstance } from "@aio-commerce-sdk/cams-client";
 
@@ -61,13 +61,13 @@ export default class Associate extends BaseCommand<typeof Associate> {
         return this.reportAlreadyAssociated(preview.existingAssociationId);
       }
 
-      throw associationRefusedError(preview.reasonCode, preview.message);
+      throw createAssociationRefusedError(preview.reasonCode, preview.message);
     }
 
     const outcome = await client.createAssociation(params);
 
     if (outcome.kind === "workspace-already-associated") {
-      throw associationRefusedError(outcome.kind, outcome.message);
+      throw createAssociationRefusedError(outcome.kind, outcome.message);
     }
 
     if (outcome.kind === "duplicate-association") {

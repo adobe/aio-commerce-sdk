@@ -38,7 +38,7 @@ declare module "vitest" {
  * Installs the packed lib-app, at the version of the repository's lib-app, once for the whole run,
  * with npm from a local registry.
  *
- * @throws If `.local-testing/` has no tarball of that version.
+ * @throws An {@link Error} If `.local-testing/` has no tarball of that version.
  */
 export default async function setup(project: TestProject) {
   const packages = await packedPackages();

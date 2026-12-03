@@ -20,12 +20,14 @@ import { isMap, isNode } from "yaml";
 
 import { CommandError } from "#lib/errors";
 import { APP_CONFIG_PATH } from "#lib/files";
-import { pairKey, removeObsoleteHookCommands } from "#lib/sync/ext-config";
+import { getPairKey, removeObsoleteHookCommands } from "#lib/sync/ext-config";
 
 import type { ExtensionNeeds } from "@adobe/aio-commerce-lib-app/project";
 import type { Document, Pair, YAMLMap } from "yaml";
 
-/** The path of the file that lists the extension points to install, relative to the project root. */
+/**
+ * The path of the file that lists the extension points to install, relative to the project root.
+ */
 export const INSTALL_YAML_PATH = "install.yaml";
 
 /**
@@ -35,7 +37,7 @@ export const INSTALL_YAML_PATH = "install.yaml";
  */
 function sortExtensions(extensions: YAMLMap, ids: string[]) {
   const rank = (pair: Pair) => {
-    const index = ids.indexOf(pairKey(pair));
+    const index = ids.indexOf(getPairKey(pair));
     return index === -1 ? ids.length : index;
   };
 
@@ -83,7 +85,7 @@ function extensionIncludes(doc: Document) {
   }
 
   return extensions.items.map((pair) => ({
-    id: pairKey(pair),
+    id: getPairKey(pair),
     include: isMap(pair.value) ? includePath(pair.value) : undefined,
   }));
 }
@@ -117,9 +119,13 @@ function assertIncludeEntry(
  * Includes each extension point's `ext.config.yaml` in `app.config.yaml`, in the required order,
  * and removes obsolete commands from the hooks declared inline.
  *
+ * @param doc - The `app.config.yaml` document, edited in place.
+ * @param extensions - What each extension point needs.
+ * @param obsoleteHookCommands - The commands to remove from the hooks.
  * @returns The ids of the extension points it added, whether it changed their order, and the
  * `$include` path of each extension point.
- * @throws A {@link CommandError} If a needed extension point has an entry other than `$include` of its `ext.config.yaml`.
+ * @throws A {@link CommandError} If a needed extension point has an entry other than `$include` of
+ * its `ext.config.yaml`.
  */
 export function reconcileAppConfig(
   doc: Document,
@@ -165,7 +171,12 @@ export function reconcileAppConfig(
   return { added, includes: extensionIncludes(doc), reordered };
 }
 
-/** Lists each extension point in `install.yaml`. */
+/**
+ * Lists each extension point in `install.yaml`.
+ *
+ * @param doc - The `install.yaml` document, edited in place.
+ * @param extensions - What each extension point needs.
+ */
 export function reconcileInstallYaml(
   doc: Document,
   extensions: ExtensionNeeds[],

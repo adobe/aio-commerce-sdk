@@ -19,17 +19,17 @@ import { createLineProgress } from "#lib/lifecycle/progress";
 import {
   describeRunInProgress,
   NOT_INSTALLED,
-  refusalError,
-  UP_TO_DATE,
+  toRefusalError,
   UPGRADE_CONFLICT,
 } from "#lib/lifecycle/refusals";
-import { describeRunEnd, followRun } from "#lib/lifecycle/run";
+import { describeRunEnd, followRun, OPERATIONS } from "#lib/lifecycle/run";
 import { startWatcher } from "#lib/lifecycle/watcher";
 import { value } from "#lib/output/style";
 import { readAppConfig } from "#lib/project";
 
 import type { Plan } from "@aio-commerce-sdk/cams-client";
 import type { Association } from "#lib/cams";
+import type { CommandError } from "#lib/errors";
 
 /** The variable that skips the hook on stage. */
 const SKIP_VARIABLE = "AIO_COMMERCE_APP_SKIP_POST_DEPLOY_HOOK";
@@ -117,7 +117,7 @@ export default class PostAppDeploy extends LifecycleCommand<
       }
 
       case "already-current": {
-        log.info(UP_TO_DATE);
+        log.info(OPERATIONS.upgrade.alreadyCurrent);
         return;
       }
 
@@ -137,7 +137,7 @@ export default class PostAppDeploy extends LifecycleCommand<
       }
 
       default: {
-        throw refusalError("upgrade", preview);
+        throw toRefusalError("upgrade", preview);
       }
     }
   }
@@ -153,7 +153,7 @@ export default class PostAppDeploy extends LifecycleCommand<
     const started = await client.startUpgrade({ extensionId, planId: plan.id });
 
     if (started.kind !== "started") {
-      throw refusalError("upgrade", started);
+      throw toRefusalError("upgrade", started);
     }
 
     log.info(`App upgrade started (run ${value(started.run.id)}).`);
@@ -161,7 +161,6 @@ export default class PostAppDeploy extends LifecycleCommand<
 
     const { run } = await followRun({
       association,
-      follow: client.followUpgradeRun,
       operation: "upgrade",
       output: this.output,
       progress: createLineProgress("upgrade", (line) => {

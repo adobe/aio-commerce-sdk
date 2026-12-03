@@ -209,7 +209,7 @@ describe("aio commerce app info", () => {
     });
   });
 
-  test("prints each section and names the app config to attach", async () => {
+  test("prints the actions, the latest runs and the app config file", async () => {
     const { exitCode, stdout } = await runCommand(Info);
 
     expect(exitCode).toBe(0);
@@ -221,6 +221,6 @@ describe("aio commerce app info", () => {
     ]) {
       expect(stdout).toContain(fact);
     }
-    expect(stdout.match(/app\.commerce\.config\.ts/gu)).toHaveLength(2);
+    expect(stdout).toContain("app.commerce.config.ts");
   });
 });

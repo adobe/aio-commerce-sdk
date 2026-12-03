@@ -19,10 +19,6 @@ export default class InstallStatus extends RunStatusCommand {
 
   public async run() {
     const association = await this.requireAssociation(this.flags);
-    const { client } = association;
-    return await this.showRun(association, "install", {
-      followRun: client.followInstallationRun,
-      getRun: client.getInstallationRun,
-    });
+    return await this.showRun(association, "install");
   }
 }

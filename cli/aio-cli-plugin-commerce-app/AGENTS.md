@@ -1,6 +1,6 @@
 # `@adobe/aio-cli-plugin-commerce-app` Package
 
-The oclif plugin with the `aio commerce app` commands. It installs on its own, next to `@adobe/aio-cli-plugin-commerce` (repository `adobe-commerce/aio-cli-plugin-commerce`), which has the other `aio commerce` commands. Neither plugin imports from the other.
+The oclif plugin with the `aio commerce app` commands. It ships with `@adobe/aio-cli-plugin-commerce` (repository `adobe-commerce/aio-cli-plugin-commerce`), which has the other `aio commerce` commands. Neither plugin imports from the other.
 
 ## Conventions
 
@@ -43,4 +43,4 @@ Every new or changed test follows these rules. Older tests break them in places;
 
 ## Tooling
 
-Biome, tsdown and Vitest, as in the rest of the SDK. Run `pnpm build`, `pnpm typecheck`, `pnpm check:ci` and `pnpm test` in this folder before a commit. The built plugin must run from the repository with `./bin/run.js`, so keep runtime `dependencies` to packages the build can't bundle.
+Biome, tsdown and Vitest, as in the rest of the SDK. Run `pnpm build`, `pnpm typecheck`, `pnpm check:ci` and `pnpm test` in this folder before a commit. The built plugin must run from the repository with `./bin/run.js`: SDK workspace packages are `devDependencies`, which the build bundles, and third-party packages are `dependencies`.

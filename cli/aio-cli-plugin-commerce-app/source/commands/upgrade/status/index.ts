@@ -19,10 +19,6 @@ export default class UpgradeStatus extends RunStatusCommand {
 
   public async run() {
     const association = await this.requireAssociation(this.flags);
-    const { client } = association;
-    return await this.showRun(association, "upgrade", {
-      followRun: client.followUpgradeRun,
-      getRun: client.getUpgradeRun,
-    });
+    return await this.showRun(association, "upgrade");
   }
 }

@@ -17,8 +17,11 @@ import { describeRun } from "#lib/lifecycle/run";
 import { isLiveTerminal } from "#lib/output/streams";
 import { runStatus, runStatusSymbol } from "#lib/output/style";
 
-import type { CamsClientError, RunStatus } from "@aio-commerce-sdk/cams-client";
-import type { Operation } from "#lib/lifecycle/run";
+import type {
+  CamsClientError,
+  LifecycleOperation,
+  RunStatus,
+} from "@aio-commerce-sdk/cams-client";
 import type { OutputStream } from "#lib/output/log";
 import type { Output } from "#lib/output/streams";
 
@@ -30,7 +33,9 @@ export type RunProgress = {
   /** Shows the run after a poll. */
   update: (run: RunStatus) => void;
 
-  /** Shows that a poll failed and is tried again: the failure, its number in a row and the limit. */
+  /**
+   * Shows that a poll failed and is tried again: the failure, its number in a row and the limit.
+   */
   retry: (error: CamsClientError, attempt: number, limit: number) => void;
 };
 
@@ -91,7 +96,10 @@ function truncate(line: string, width: number) {
  * Redraws the run and its step tree in place on every poll, with the time of the last check and
  * any retry in progress. For a terminal.
  */
-function createLiveProgress(operation: Operation, stream: OutputStream) {
+function createLiveProgress(
+  operation: LifecycleOperation,
+  stream: OutputStream,
+) {
   let run: RunStatus | undefined;
   let retryLine: string | undefined;
   let drawnLines = 0;
@@ -130,9 +138,12 @@ function createLiveProgress(operation: Operation, stream: OutputStream) {
 /**
  * Prints a line when the run or one of its steps changes status, each retry, and a heartbeat line
  * when nothing was printed for 30 seconds. For CI logs and the watcher's log file.
+ *
+ * @param operation - The operation of the run.
+ * @param print - Prints one line.
  */
 export function createLineProgress(
-  operation: Operation,
+  operation: LifecycleOperation,
   print: (line: string) => void,
 ) {
   let run: RunStatus | undefined;
@@ -174,10 +185,13 @@ export function createLineProgress(
 }
 
 /**
- * The progress of a followed run for people: redrawn in place on a terminal, line by line in CI or
- * when the output is not a terminal.
+ * Creates the progress of a followed run for people: redrawn in place on a terminal, line by line
+ * in CI or when the output is not a terminal.
+ *
+ * @param operation - The operation of the run.
+ * @param output - The command's output.
  */
-export function createProgress(operation: Operation, output: Output) {
+export function createProgress(operation: LifecycleOperation, output: Output) {
   return isLiveTerminal(output)
     ? createLiveProgress(operation, output.stdout)
     : createLineProgress(operation, (line) => {

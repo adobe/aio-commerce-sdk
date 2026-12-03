@@ -88,6 +88,110 @@ describe("aio commerce app doctor --local", () => {
     });
   });
 
+  test("fails the action-references check with each referenced runtime action that doesn't work", async () => {
+    await withProject(
+      {
+        ...APP_PROJECT,
+        "app.commerce.config.ts": [
+          'import { defineConfig } from "@adobe/aio-commerce-lib-app/config";',
+          "",
+          "const event = {",
+          '  description: "A customer logged in",',
+          '  fields: [{ name: "id" }],',
+          '  label: "Customer login",',
+          "};",
+          "",
+          "const webhook = {",
+          '  batch_name: "my_app",',
+          '  method: "POST",',
+          '  webhook_method: "plugin.method",',
+          '  webhook_type: "after",',
+          "};",
+          "",
+          "export default defineConfig({",
+          "  eventing: {",
+          "    commerce: [",
+          "      {",
+          "        events: [",
+          '          { ...event, name: "observer.one", runtimeActions: ["my-pkg/missing"] },',
+          '          { ...event, name: "observer.two", runtimeActions: ["my-pkg/no-file"] },',
+          "        ],",
+          '        provider: { description: "Events of the app", label: "Provider" },',
+          "      },",
+          "    ],",
+          "  },",
+          "  metadata: {",
+          '    description: "An app.",',
+          '    displayName: "My App",',
+          '    id: "my-app",',
+          '    version: "1.0.0",',
+          "  },",
+          "  webhooks: [",
+          "    {",
+          '      description: "A webhook.",',
+          '      label: "Not web",',
+          '      runtimeAction: "my-pkg/not-web",',
+          '      webhook: { ...webhook, hook_name: "not_web" },',
+          "    },",
+          "    {",
+          '      description: "A webhook.",',
+          '      label: "Works",',
+          '      runtimeAction: "my-pkg/works",',
+          '      webhook: { ...webhook, hook_name: "works" },',
+          "    },",
+          "  ],",
+          "});",
+          "",
+        ].join("\n"),
+        "app.config.yaml": [
+          "extensions:",
+          "  commerce/extensibility/1:",
+          "    $include: src/commerce-extensibility-1/ext.config.yaml",
+          "",
+        ].join("\n"),
+        "src/commerce-extensibility-1/actions/action.js": [
+          "export function main(params) {",
+          "  return { body: params };",
+          "}",
+          "",
+        ].join("\n"),
+        "src/commerce-extensibility-1/ext.config.yaml": [
+          "runtimeManifest:",
+          "  packages:",
+          "    my-pkg:",
+          "      actions:",
+          "        no-file:",
+          "          function: actions/no-file.js",
+          "        not-web:",
+          "          function: actions/action.js",
+          "        works:",
+          "          function: actions/action.js",
+          "          web: yes",
+          "",
+        ].join("\n"),
+      },
+      async () => {
+        const { json } = await runJson(Doctor, ["--local"]);
+        const references = json.checks.find(
+          ({ name }: { name: string }) => name === "action-references",
+        );
+
+        expect(references.status).toBe("fail");
+
+        for (const fact of [
+          "eventing.commerce.0.events.0.runtimeActions.0",
+          "eventing.commerce.0.events.1.runtimeActions.0",
+          "webhooks.0.runtimeAction",
+          "src/commerce-extensibility-1/actions/no-file.js",
+        ]) {
+          expect(references.message).toContain(fact);
+        }
+
+        expect(references.message).not.toContain("webhooks.1.runtimeAction");
+      },
+    );
+  });
+
   test("fails when a config field is a password and the encryption key is missing", async () => {
     await withProject(
       { ...APP_PROJECT, ...PASSWORD_FIELD_CONFIG },

@@ -28,7 +28,10 @@ import { CONFIG_NAME } from "./config";
 
 import type { Output } from "#lib/output/streams";
 
-/** The variables that make aio reload the config after pre-app-build and fail the build when the hook fails. */
+/**
+ * The variables that make aio reload the config after pre-app-build and fail the build when the
+ * hook fails.
+ */
 const HOOK_VARIABLES = {
   AIO_FAIL_ON_HOOK_ERROR: "pre-app-build",
   AIO_RELOAD_CONFIG_ON_PRE_HOOKS: "pre-app-build",
@@ -56,7 +59,14 @@ async function setHookVariables(root: string) {
   );
 }
 
-/** Sets the package's name, description and version from the app's metadata, sets the hook variables and runs sync. */
+/**
+ * Sets the package's name, description and version from the app's metadata, sets the hook variables
+ * and runs sync.
+ *
+ * @param root - The project root.
+ * @param metadata - The app's metadata, from its config.
+ * @param output - The command's output.
+ */
 export async function finishInit(
   root: string,
   metadata: { description: string; id: string; version: string },
@@ -87,7 +97,12 @@ export async function finishInit(
   );
 }
 
-/** Creates `package.json` when the project has none. */
+/**
+ * Creates `package.json` when the project has none.
+ *
+ * @param root - The project root.
+ * @param log - Where it prints what it created.
+ */
 export async function ensurePackageJson(root: string, log: Output["log"]) {
   const path = join(root, "package.json");
 

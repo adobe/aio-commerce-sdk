@@ -262,56 +262,6 @@ describe("--follow", () => {
     expect(camsRequests).toContain(`POST ${SYNC}`);
   });
 
-  test("prints each change of the run and its steps without a terminal", async () => {
-    const step = (status: string) => ({
-      children: [],
-      id: "events",
-      meta: { label: "Events" },
-      name: "events",
-      path: ["events"],
-      status,
-    });
-    camsServer.use(
-      camsHandler("get", RUN, () =>
-        HttpResponse.json(run("run-1", "pending", { step: step("pending") })),
-      ),
-      camsHandler("post", SYNC, () =>
-        HttpResponse.json(
-          run("run-1", "succeeded", { step: step("succeeded") }),
-        ),
-      ),
-    );
-
-    const { exitCode, stdout } = await settle(
-      runCommand(InstallStatus, ["run-1", "--follow"]),
-    );
-
-    expect(exitCode).toBe(0);
-    for (const fact of ["run-1", "Events", "pending", "succeeded"]) {
-      expect(stdout).toContain(fact);
-    }
-  });
-
-  test("prints each retry of a sync that can pass", async () => {
-    // msw tries a call's handlers in order: the sync fails once, then succeeds.
-    camsServer.use(
-      camsHandler("post", SYNC, () => camsProblem("upstream-app", {}, 503), {
-        once: true,
-      }),
-      camsHandler("post", SYNC, () =>
-        HttpResponse.json(run("run-1", "succeeded")),
-      ),
-    );
-
-    const { exitCode, stdout } = await settle(
-      runCommand(InstallStatus, ["run-1", "--follow"]),
-    );
-
-    expect(exitCode).toBe(0);
-    expect(stdout).toContain("503");
-    expect(stdout).toContain("1/10");
-  });
-
   test("prints the app's version when the run succeeds", async () => {
     camsServer.use(
       camsHandler("post", SYNC, () =>

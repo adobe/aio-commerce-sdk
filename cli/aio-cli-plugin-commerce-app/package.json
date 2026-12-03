@@ -21,8 +21,9 @@
   "sideEffects": false,
   "type": "module",
   "imports": {
+    "#*": "./source/*.ts",
     "#commands/*": "./source/commands/*/index.ts",
-    "#lib/*": "./source/lib/*.ts",
+    "#templates.json": "./templates.json",
     "#test/*": "./test/*.ts"
   },
   "bin": {

@@ -33,7 +33,7 @@ import type {
 } from "@adobe/aio-commerce-lib-app/project";
 import type { Document, Node, Pair, ToStringOptions } from "yaml";
 
-/** How today's `ext.config.yaml` files are written. */
+/** How the plugin writes `ext.config.yaml` files. */
 export const EXT_CONFIG_OPTIONS: ToStringOptions = {
   defaultStringType: "PLAIN",
   indent: 2,
@@ -47,16 +47,23 @@ function addBlankLineBefore(pair: Pair<Node, Node>) {
   pair.key.spaceBefore = true;
 }
 
-/** The key of a YAML map entry, as a string. */
-export function pairKey(pair: Pair) {
+/**
+ * Reads the key of a YAML map entry as a string.
+ *
+ * @param pair - The entry, whose key may be a scalar node or a plain value.
+ */
+export function getPairKey(pair: Pair) {
   return String(isScalar(pair.key) ? pair.key.value : pair.key);
 }
 
 /**
  * Removes the commands that contain one of `obsolete` from every hook in the `hooks` map of
- * `owner`, an `ext.config.yaml` or an extension point in `app.config.yaml`. A hook left without
- * commands is removed, unless it is in `keep`, which keeps its place in the map, and so is a
- * `hooks` map left empty.
+ * `owner`. A hook left without commands is removed unless it is in `keep`, and an empty `hooks` map
+ * is removed too.
+ *
+ * @param owner - An `ext.config.yaml`, or an extension point's entry in `app.config.yaml`.
+ * @param obsolete - The texts that mark a command as obsolete.
+ * @param keep - The hooks to keep, even without commands.
  */
 export function removeObsoleteHookCommands(
   owner: Document | YAMLMap,
@@ -88,7 +95,7 @@ export function removeObsoleteHookCommands(
     }
 
     changed = true;
-    const name = pairKey(pair);
+    const name = getPairKey(pair);
 
     if (kept.length === 0 && !keep.includes(name)) {
       hooks.delete(pair.key);
@@ -212,7 +219,8 @@ function actionNode(doc: Document, action: ActionNeeds, existing?: YAMLMap) {
 /**
  * Writes the packages lib-app owns.
  *
- * Each package's `actions` map is replaced, keeping the user's inputs and pinned runtime of each action.
+ * Each package's `actions` map is replaced, keeping the user's inputs and pinned runtime of each
+ * action.
  */
 function setPackages(
   doc: Document,

@@ -18,50 +18,78 @@ import {
 import { Errors } from "@oclif/core";
 
 import { toCommandError } from "#lib/command";
-import { CommandError, ExitCode } from "#lib/errors";
+import { CommandError, EXIT_CODES } from "#lib/errors";
 import { runStatus, value } from "#lib/output/style";
 
 import type {
-  FollowRunOptions as CamsFollowRunOptions,
   Extension,
-  LIFECYCLE_OPERATIONS,
-  RunParams,
+  LifecycleOperation,
   RunStatus,
 } from "@aio-commerce-sdk/cams-client";
 import type { Association } from "#lib/cams";
 import type { RunProgress } from "#lib/lifecycle/progress";
 import type { Output } from "#lib/output/streams";
 
-/** A lifecycle operation of an app, as CAMS names it. */
-export type Operation = (typeof LIFECYCLE_OPERATIONS)[number];
-
-/** Each operation's command, its noun, and the extension's status while it runs. */
+/**
+ * Each operation's command, its noun, the extension's status while it runs, and the message of a
+ * start that has nothing to do, for the operations CAMS answers `already-current` for.
+ */
 export const OPERATIONS = {
   install: {
+    alreadyCurrent: "The app is already installed.",
     command: "aio commerce app install",
     noun: "installation",
     runningStatus: "INSTALLING",
   },
   uninstall: {
+    alreadyCurrent: undefined,
     command: "aio commerce app unassociate",
     noun: "uninstallation",
     runningStatus: "UNINSTALLING",
   },
   upgrade: {
+    alreadyCurrent: "The app is already up to date.",
     command: "aio commerce app upgrade",
     noun: "upgrade",
     runningStatus: "UPGRADING",
   },
 } as const;
 
-/** The calls of the CAMS client that read and follow the runs of one operation. */
-export type RunCalls = {
-  followRun: (
-    params: RunParams,
-    options?: CamsFollowRunOptions,
-  ) => AsyncGenerator<RunStatus, void>;
-  getRun: (params: RunParams) => Promise<RunStatus>;
-};
+/**
+ * Picks the calls of the association's CAMS client that read and follow the runs of an operation.
+ *
+ * @param association - The association whose client to use.
+ * @param operation - The operation of the runs.
+ */
+export function getRunCalls(
+  association: Association,
+  operation: LifecycleOperation,
+) {
+  const { client } = association;
+
+  switch (operation) {
+    case "install": {
+      return {
+        followRun: client.followInstallationRun,
+        getRun: client.getInstallationRun,
+      };
+    }
+
+    case "uninstall": {
+      return {
+        followRun: client.followUninstallationRun,
+        getRun: client.getUninstallationRun,
+      };
+    }
+
+    default: {
+      return {
+        followRun: client.followUpgradeRun,
+        getRun: client.getUpgradeRun,
+      };
+    }
+  }
+}
 
 /** The abort reason of a follow that reached its timeout. */
 const TIMED_OUT = Symbol("timed-out");
@@ -69,20 +97,29 @@ const TIMED_OUT = Symbol("timed-out");
 const INTERRUPTED = Symbol("interrupted");
 
 /**
- * One sentence about the state of a run, such as "The installation run run-1 is in-progress.", or
- * "The run run-1 is in-progress." without an operation.
+ * Describes the state of a run in one sentence, such as "The installation run run-1 is
+ * in-progress.", or "The run run-1 is in-progress." without an operation.
+ *
+ * @param operation - The operation of the run, when known.
+ * @param run - Any run, running or finished.
  */
-export function describeRun(operation: Operation | undefined, run: RunStatus) {
+export function describeRun(
+  operation: LifecycleOperation | undefined,
+  run: RunStatus,
+) {
   const verb = isRunFinished(run) ? "" : "is ";
   const noun = operation ? `${OPERATIONS[operation].noun} ` : "";
   return `The ${noun}run ${value(run.id)} ${verb}${runStatus(run.status)}.`;
 }
 
 /**
- * How a run ended for people: {@link describeRun}, and the app's version when the run set one,
- * such as "The upgrade run run-1 succeeded. The app is now at version 2.0.0."
+ * Describes how a run ended for people: {@link describeRun}, and the app's version when the run set
+ * one, such as "The upgrade run run-1 succeeded. The app is now at version 2.0.0."
+ *
+ * @param operation - The operation of the run.
+ * @param run - The run that ended.
  */
-export function describeRunEnd(operation: Operation, run: RunStatus) {
+export function describeRunEnd(operation: LifecycleOperation, run: RunStatus) {
   const version = run.result?.appVersion;
   return version === undefined
     ? describeRun(operation, run)
@@ -90,11 +127,17 @@ export function describeRunEnd(operation: Operation, run: RunStatus) {
 }
 
 /**
- * The error of a run that ended `failed`: its error key as the code, its error message as the hint,
- * and its execution activation in the message, with the error key too when the error has no
- * message.
+ * Creates the error of a run that ended `failed`: its error key as the code, its error message as
+ * the hint, and its execution activation in the message, with the error key too when the error has
+ * no message.
+ *
+ * @param operation - The operation of the run.
+ * @param run - The failed run, with its error and activations when CAMS sent them.
  */
-export function runFailedError(operation: Operation, run: RunStatus) {
+export function createRunFailedError(
+  operation: LifecycleOperation,
+  run: RunStatus,
+) {
   const { error } = run;
   let hint: string | undefined;
   let reason = "";
@@ -119,12 +162,12 @@ export function runFailedError(operation: Operation, run: RunStatus) {
 }
 
 /**
- * The id of the newest installation or uninstallation run in the extension's status history.
+ * Finds the id of the newest installation or uninstallation run in the extension's status history.
  *
  * @param extension - The extension, with its status history.
  * @param operation - The operation whose runs to look for.
  */
-export function historyRunId(
+export function findHistoryRunId(
   extension: Extension,
   operation: "install" | "uninstall",
 ) {
@@ -144,12 +187,13 @@ export function historyRunId(
  * Reads the newest run of the operation without changing anything: CAMS's latest upgrade run, or
  * for installations and uninstallations the newest run in the extension's status history.
  *
+ * @param association - The association whose app runs the operation.
+ * @param operation - The operation of the run.
  * @returns The run, or `null` when there is none.
  */
 export async function findLatestRun(
   association: Association,
-  operation: Operation,
-  getRun: RunCalls["getRun"],
+  operation: LifecycleOperation,
 ) {
   const { client, extensionId } = association;
 
@@ -158,30 +202,34 @@ export async function findLatestRun(
   }
 
   const extension = await client.getExtensionById({ extensionId });
-  const runId = historyRunId(extension, operation);
-  return runId === undefined ? null : await getRun({ extensionId, runId });
+  const runId = findHistoryRunId(extension, operation);
+  return runId === undefined
+    ? null
+    : await getRunCalls(association, operation).getRun({ extensionId, runId });
 }
 
 /**
  * Reads a run without changing anything: the given one, or the newest one of the operation.
  *
+ * @param association - The association whose app runs the operation.
+ * @param operation - The operation of the run.
+ * @param runId - The run to read, or `undefined` for the newest one.
  * @throws A {@link CommandError} If no run id is given and the operation never ran.
  */
 export async function readRun(
   association: Association,
-  operation: Operation,
-  getRun: RunCalls["getRun"],
+  operation: LifecycleOperation,
   runId: string | undefined,
 ) {
   const { extensionId } = association;
   const run = runId
-    ? await getRun({ extensionId, runId })
-    : await findLatestRun(association, operation, getRun);
+    ? await getRunCalls(association, operation).getRun({ extensionId, runId })
+    : await findLatestRun(association, operation);
 
   if (!run) {
     throw new CommandError({
       code: "run-not-found",
-      exitCode: ExitCode.NotFound,
+      exitCode: EXIT_CODES.NOT_FOUND,
       hint: `Start one with \`${OPERATIONS[operation].command}\`.`,
       message: `The app has no ${OPERATIONS[operation].noun} run.`,
     });
@@ -193,10 +241,9 @@ export async function readRun(
 /** The options of {@link followRun}. */
 type FollowRunOptions = {
   association: Association;
-  follow: RunCalls["followRun"];
   /** How many polls in a row may fail before following stops. */
   maxConsecutiveFailures?: number;
-  operation: Operation;
+  operation: LifecycleOperation;
   output: Output;
   /** Prints the run after each poll, and each poll that is tried again. */
   progress?: RunProgress;
@@ -206,11 +253,19 @@ type FollowRunOptions = {
   timeoutMs?: number;
 };
 
-/** The loop of {@link followRun}: a failed run is returned, not thrown. */
-async function syncUntilEnd(options: FollowRunOptions) {
+/**
+ * Follows the run until it ends, the timeout passes or the user presses Ctrl-C, which exits with
+ * 130 and prints the run id on stderr.
+ *
+ * @param options - The run, the association and operation it belongs to, where to print its
+ * progress, and how long and through how many failed polls to follow it.
+ * @returns The run that succeeded, or the latest state with `timedOut` when the timeout passed
+ * first.
+ * @throws A {@link CommandError} If the run failed, or reading it failed.
+ */
+export async function followRun(options: FollowRunOptions) {
   const {
     association,
-    follow,
     maxConsecutiveFailures = DEFAULT_MAX_CONSECUTIVE_FAILURES,
     operation,
     output,
@@ -219,11 +274,16 @@ async function syncUntilEnd(options: FollowRunOptions) {
   } = options;
 
   if (isRunFinished(options.run)) {
+    if (options.run.status === "failed") {
+      throw createRunFailedError(operation, options.run);
+    }
+
     return { run: options.run, timedOut: false };
   }
 
   const { command, noun } = OPERATIONS[operation];
   let latest = options.run;
+  let timedOut = false;
   const controller = new AbortController();
   const timer =
     timeoutMs === undefined
@@ -240,7 +300,7 @@ async function syncUntilEnd(options: FollowRunOptions) {
   progress?.update(latest);
 
   try {
-    const runs = follow(
+    const runs = getRunCalls(association, operation).followRun(
       { extensionId: association.extensionId, runId: latest.id },
       {
         maxConsecutiveFailures,
@@ -255,59 +315,42 @@ async function syncUntilEnd(options: FollowRunOptions) {
       latest = run;
       progress?.update(run);
     }
-
-    return { run: latest, timedOut: false };
   } catch (error) {
     if (controller.signal.reason === TIMED_OUT) {
-      return { run: latest, timedOut: true };
-    }
-
-    if (controller.signal.reason === INTERRUPTED) {
+      timedOut = true;
+    } else if (controller.signal.reason === INTERRUPTED) {
       output.stderrLog.warn(
         `Stopped following the ${noun} run ${value(latest.id)}. It keeps running.`,
       );
 
-      Errors.exit(ExitCode.Interrupted);
+      Errors.exit(EXIT_CODES.INTERRUPTED);
+    } else {
+      const failure = toCommandError(error, association.instance.env);
+      const checkLater = `Check it later with \`${command} status ${latest.id}\`.`;
+      const gaveUp = error instanceof CamsClientError && error.retryable;
+
+      throw new CommandError(
+        {
+          code: failure.code,
+          exitCode: failure.exitCode,
+          hint: gaveUp
+            ? checkLater
+            : [failure.hint, checkLater].filter(Boolean).join("\n"),
+          message: gaveUp
+            ? `Stopped following the ${noun} run ${value(latest.id)}: CAMS did not answer ${maxConsecutiveFailures} times in a row.`
+            : failure.message,
+        },
+        { cause: error },
+      );
     }
-
-    const failure = toCommandError(error, association.instance.env);
-    const checkLater = `Check it later with \`${command} status ${latest.id}\`.`;
-
-    const gaveUp = error instanceof CamsClientError && error.retryable;
-
-    throw new CommandError(
-      {
-        code: failure.code,
-        exitCode: failure.exitCode,
-        hint: gaveUp
-          ? checkLater
-          : [failure.hint, checkLater].filter(Boolean).join("\n"),
-        message: gaveUp
-          ? `Stopped following the ${noun} run ${value(latest.id)}: CAMS did not answer ${maxConsecutiveFailures} times in a row.`
-          : failure.message,
-      },
-      { cause: error },
-    );
   } finally {
     clearTimeout(timer);
     process.removeListener("SIGINT", onInterrupt);
   }
-}
 
-/**
- * Follows the run until it ends, the timeout passes or the user presses Ctrl-C, which exits with
- * 130 and prints the run id on stderr.
- *
- * @returns The run that succeeded, or the latest state with `timedOut` when the timeout passed
- * first.
- * @throws A {@link CommandError} If the run failed, or reading it failed.
- */
-export async function followRun(options: FollowRunOptions) {
-  const followed = await syncUntilEnd(options);
-
-  if (followed.run.status === "failed") {
-    throw runFailedError(options.operation, followed.run);
+  if (latest.status === "failed") {
+    throw createRunFailedError(operation, latest);
   }
 
-  return followed;
+  return { run: latest, timedOut };
 }

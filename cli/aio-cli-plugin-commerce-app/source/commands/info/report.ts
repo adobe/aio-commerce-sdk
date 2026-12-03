@@ -12,11 +12,13 @@
 
 import { styleText } from "node:util";
 
+import { NOT_ASSOCIATED_MESSAGE } from "#lib/cams";
 import { formatMessage, formatTree, value, wrapText } from "#lib/output/style";
 
 import { readFacts, Unreadable } from "./facts";
 
 import type { Config } from "@oclif/core";
+import type { CommandError } from "#lib/errors";
 import type { Facts } from "./facts";
 
 /** The line of a fact that could not be read. */
@@ -24,7 +26,9 @@ function unknownLine({ error }: Unreadable) {
   return `Unknown: ${error.message}`;
 }
 
-/** A list under its label, or `<label>: none` without items, as the report shows other empty facts. */
+/**
+ * A list under its label, or `<label>: none` without items, as the report shows other empty facts.
+ */
 function labeledTree(label: string, items: string[]) {
   return items.length > 0
     ? [`${label}:`, formatTree(items)]
@@ -107,7 +111,7 @@ function camsLines({ cams }: Facts) {
   }
 
   if (!cams.associated) {
-    return ["The workspace is not associated with a Commerce instance."];
+    return [NOT_ASSOCIATED_MESSAGE];
   }
 
   const { extensionId, instance, latestRuns, status, version } = cams;
@@ -159,7 +163,7 @@ function doctorLines({ doctor: { counts, problems } }: Facts) {
  * @param root - The project root.
  * @param config - The configuration of the running CLI, with its plugins.
  * @returns The `--json` document, and the same facts as titled sections of lines for people.
- * @throws If the package manager can't be detected.
+ * @throws A {@link CommandError} If the project has no lib-app or no app config file.
  */
 export async function collectInfo(root: string, config: Config) {
   const facts = await readFacts(root, config);
@@ -175,7 +179,13 @@ export async function collectInfo(root: string, config: Config) {
   };
 }
 
-/** The report for people on a live terminal: a section per kind of fact, wrapped to fit in a box `columns` wide. */
+/**
+ * Formats the report for people on a live terminal: a section per kind of fact, wrapped to fit in a
+ * box `columns` wide.
+ *
+ * @param sections - The titled sections of lines.
+ * @param columns - The width of the terminal.
+ */
 export function formatReport(
   sections: { lines: string[]; title: string }[],
   columns: number,

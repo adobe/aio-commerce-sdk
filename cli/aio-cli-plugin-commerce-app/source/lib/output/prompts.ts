@@ -10,64 +10,35 @@
  * governing permissions and limitations under the License.
  */
 
-import { confirm, isCancel } from "@clack/prompts";
+import { isCancel } from "@clack/prompts";
 import { Errors } from "@oclif/core";
 
-import { CommandError, ExitCode } from "#lib/errors";
+import { EXIT_CODES } from "#lib/errors";
 import { isLiveTerminal } from "#lib/output/streams";
 
 import type { CANCEL_SYMBOL } from "@clack/prompts";
 import type { Output } from "#lib/output/streams";
 
-/** Whether the command may prompt: stdin is a terminal too, on a {@link isLiveTerminal live terminal}. */
+/**
+ * Whether the command may prompt: stdin is a terminal too, on a {@link isLiveTerminal live
+ * terminal}.
+ *
+ * @param output - The command's output.
+ */
 export function canPrompt(output: Output) {
   return process.stdin.isTTY === true && isLiveTerminal(output);
 }
 
-/** Ends the command with exit code 130 when the user cancelled a prompt with Ctrl-C, else returns the answer. */
+/**
+ * Ends the command with exit code 130 when the user cancelled a prompt with Ctrl-C, else returns
+ * the answer.
+ *
+ * @param answer - What the prompt returned.
+ */
 export function answerOrExit<T>(answer: T | typeof CANCEL_SYMBOL) {
   if (isCancel(answer)) {
-    return Errors.exit(ExitCode.Interrupted);
+    return Errors.exit(EXIT_CODES.INTERRUPTED);
   }
 
   return answer;
-}
-
-/**
- * Asks the user to confirm a destructive step, unless `-y` already did.
- *
- * @throws A {@link CommandError} If the command can't prompt and `-y` is missing, or the user declines.
- */
-export async function confirmStep(options: {
-  /** How to check the step before confirming it with `-y`. */
-  hint: string;
-  jsonEnabled: boolean;
-  message: string;
-  output: Output;
-  yes: boolean;
-}) {
-  if (options.yes) {
-    return;
-  }
-
-  if (options.jsonEnabled || !canPrompt(options.output)) {
-    throw new CommandError({
-      code: "confirmation-required",
-      exitCode: ExitCode.Usage,
-      hint: options.hint,
-      message:
-        "This step needs a confirmation, and there is no terminal to ask in.",
-    });
-  }
-
-  const answer = answerOrExit(
-    await confirm({ message: options.message, output: options.output.stdout }),
-  );
-
-  if (!answer) {
-    throw new CommandError({
-      code: "cancelled",
-      message: "Nothing changed.",
-    });
-  }
 }

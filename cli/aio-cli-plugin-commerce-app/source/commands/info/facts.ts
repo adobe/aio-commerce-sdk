@@ -12,7 +12,7 @@
 
 import { readdir } from "node:fs/promises";
 import { release as osRelease, type as osType } from "node:os";
-import { join, relative } from "node:path";
+import { extname, join, relative } from "node:path";
 
 import { stringifyError } from "@adobe/aio-commerce-lib-core/error";
 import { loadAppActions } from "@aio-commerce-sdk/scripting-utils/aio/app-config";
@@ -23,25 +23,22 @@ import {
 import { isPlainObject } from "es-toolkit";
 
 import { readWorkspace } from "#lib/aio/config";
-import { liveChecks } from "#lib/checks/live";
-import { localChecks } from "#lib/checks/local";
+import { runLiveChecks } from "#lib/checks/live";
+import { runLocalChecks } from "#lib/checks/local";
 import { toCommandError } from "#lib/command";
 import {
   APP_CONFIG_PATH,
-  invalidFile,
+  createInvalidFileError,
   readProjectPackageJson,
 } from "#lib/files";
-import { historyRunId } from "#lib/lifecycle/run";
-import {
-  appConfigFormat,
-  parseAppConfig,
-  requireAppConfigFile,
-} from "#lib/project";
+import { findHistoryRunId } from "#lib/lifecycle/run";
+import { parseAppConfig, requireAppConfigFile } from "#lib/project";
 
 import type { Config } from "@oclif/core";
 import type { AsyncReturnType } from "type-fest";
 import type { Check } from "#lib/checks/common";
 import type { LiveDiagnosis } from "#lib/checks/live";
+import type { CommandError } from "#lib/errors";
 import type { PackageJson } from "#lib/files";
 
 /** The name prefix of the SDK libraries whose versions `info` reports. */
@@ -72,7 +69,34 @@ function readAioInfo(config: Config) {
   };
 }
 
-/** Every `@adobe/aio-commerce-*` package that the project declares or has in `node_modules`, with the version it resolves. */
+/**
+ * The format of an app config file, from its extension. A `.js` file has the module type of its
+ * package.
+ */
+function appConfigFormat(path: string, pkg: PackageJson | undefined) {
+  switch (extname(path)) {
+    case ".cjs": {
+      return "cjs";
+    }
+
+    case ".mjs": {
+      return "esm";
+    }
+
+    case ".js": {
+      return pkg?.type === "module" ? "esm" : "cjs";
+    }
+
+    default: {
+      return "ts";
+    }
+  }
+}
+
+/**
+ * Every `@adobe/aio-commerce-*` package that the project declares or has in `node_modules`, with
+ * the version it resolves.
+ */
 async function readLibraries(root: string, pkg: PackageJson | undefined) {
   const declared = Object.keys({
     ...pkg?.dependencies,
@@ -161,7 +185,7 @@ async function readExtensionPoints() {
     // aio's loader reads the app of the working directory, which is the project root.
     return await loadAppActions();
   } catch (error) {
-    throw invalidFile(APP_CONFIG_PATH, stringifyError(error), error);
+    throw createInvalidFileError(APP_CONFIG_PATH, stringifyError(error), error);
   }
 }
 
@@ -198,7 +222,7 @@ async function readCams({ cams }: LiveDiagnosis) {
   }
 
   if (cams.kind === "unreadable") {
-    throw toCommandError(cams.error);
+    throw cams.error;
   }
 
   const { association, extension } = cams;
@@ -207,8 +231,8 @@ async function readCams({ cams }: LiveDiagnosis) {
     extensionId: association.extensionId,
     instance: association.instance,
     latestRuns: {
-      install: historyRunId(extension, "install"),
-      uninstall: historyRunId(extension, "uninstall"),
+      install: findHistoryRunId(extension, "install"),
+      uninstall: findHistoryRunId(extension, "uninstall"),
       upgrade: await readFact(async () => {
         const run = await association.client.getLatestUpgradeRun({
           extensionId: association.extensionId,
@@ -244,14 +268,28 @@ function summarizeChecks(checks: Check[]) {
 }
 
 /**
- * What `info` collects about the plugins, the system, the project and its app. A fact that can't
- * be read is {@link Unreadable}.
+ * Reads what `info` collects about the plugins, the system, the project and its app. A fact that
+ * can't be read is {@link Unreadable}.
+ *
+ * @param root - The project root.
+ * @param config - The configuration of the running CLI, with its plugins.
+ * @throws A {@link CommandError} If the project has no lib-app or no app config file.
  */
 export async function readFacts(root: string, config: Config) {
   const appConfigFile = relative(root, await requireAppConfigFile(root));
   const pkg = readProjectPackageJson(root);
-  const live = liveChecks();
-  const facts = Promise.all([
+  const live = runLiveChecks();
+  const [
+    extensionPoints,
+    libraries,
+    appConfig,
+    format,
+    cams,
+    workspace,
+    local,
+    { checks },
+    packageManager,
+  ] = await Promise.all([
     readFact(readExtensionPoints),
     readFact(async () => await readLibraries(root, await pkg)),
     readFact(async () => summarizeAppConfig(await parseAppConfig(root))),
@@ -261,16 +299,10 @@ export async function readFacts(root: string, config: Config) {
       const { orgId, projectId, workspaceId } = readWorkspace();
       return { orgId, projectId, workspaceId };
     }),
-  ]);
-
-  const [local, { checks }, packageManager] = await Promise.all([
-    localChecks(root),
+    runLocalChecks(root),
     live,
     detectPackageManager(root),
   ]);
-
-  const [extensionPoints, libraries, appConfig, format, cams, workspace] =
-    await facts;
 
   const plugins: Record<string, string> = {};
 

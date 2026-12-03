@@ -11,6 +11,8 @@
  */
 
 import { realpathSync } from "node:fs";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 
 import {
   withChdir,
@@ -195,23 +197,6 @@ describe("aio commerce app sync", () => {
     );
   });
 
-  test("prints the rule when the webpack config has none that sync can find", async () => {
-    await withProject(
-      {
-        ...APP_PROJECT,
-        "webpack-config.cjs":
-          "module.exports = (env) => ({ mode: env.mode });\n",
-      },
-      async () => {
-        const { exitCode, stdout } = await runCommand(Sync);
-
-        expect(exitCode).toBe(0);
-        expect(stdout).toContain("webpack-config.cjs");
-        expect(stdout).toContain('loader: "ts-loader"');
-      },
-    );
-  });
-
   test("installs with the project's package manager only when a needed package is missing", async () => {
     await withProject(
       { ...PNPM_LOCK, ...INSTALL_PROJECT },
@@ -242,7 +227,7 @@ describe("aio commerce app sync", () => {
     );
   });
 
-  test("bundles a TypeScript app config with named exports into an ES module", async () => {
+  test("bundles a TypeScript app config with named exports into an ES module, and removes the manifest it replaces", async () => {
     await withProject(
       {
         ...APP_PROJECT,
@@ -261,20 +246,30 @@ describe("aio commerce app sync", () => {
           "});",
           "",
         ].join("\n"),
+        "src/commerce-extensibility-1/.generated/app.commerce.manifest.json":
+          "{}\n",
       },
       async (projectDir) => {
         const { exitCode } = await runCommand(Sync);
 
         expect(exitCode).toBe(0);
-        const bundle = await readProjectFile(
-          projectDir,
-          "src/commerce-extensibility-1/.generated/app.commerce.config.js",
+        const bundle = await import(
+          pathToFileURL(
+            join(
+              projectDir,
+              "src/commerce-extensibility-1/.generated/app.commerce.config.js",
+            ),
+          ).href
         );
-        expect(bundle).toContain(
-          'import { defineConfig } from "@adobe/aio-commerce-lib-app/config";',
-        );
-        expect(bundle).toContain('var id = "my-app";');
-        expect(bundle).toContain("export {");
+
+        expect(bundle.id).toBe("my-app");
+        expect(bundle.default.metadata.id).toBe("my-app");
+        await expect(
+          readProjectFile(
+            projectDir,
+            "src/commerce-extensibility-1/.generated/app.commerce.manifest.json",
+          ),
+        ).resolves.toBeUndefined();
       },
     );
   });

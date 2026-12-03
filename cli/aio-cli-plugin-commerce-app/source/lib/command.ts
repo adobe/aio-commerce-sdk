@@ -20,7 +20,7 @@ import { Logger } from "tslog";
 
 import { LOGIN_HINT } from "#lib/aio/auth";
 import { ENCRYPTION_KEY_ENV_VAR } from "#lib/encryption";
-import { CommandError, ExitCode } from "#lib/errors";
+import { CommandError, EXIT_CODES } from "#lib/errors";
 import { createLog, silentLog } from "#lib/output/log";
 import { enterProject } from "#lib/project";
 
@@ -111,6 +111,7 @@ function camsHint(
  * Turns any error into the {@link CommandError} that the command reports: the first one in the
  * error and its causes, else a failed call to CAMS with CAMS's code, else `unexpected-error`.
  *
+ * @param error - What the command threw.
  * @param commerceEnv - The deployment type of the Commerce instance the command acts on, which
  * picks the hint of a CAMS error about access to it.
  */
@@ -126,7 +127,9 @@ export function toCommandError(error: unknown, commerceEnv?: CommerceEnv) {
       {
         code: error.code ?? "cams-request-failed",
         exitCode:
-          error.status === HTTP_NOT_FOUND ? ExitCode.NotFound : ExitCode.Failed,
+          error.status === HTTP_NOT_FOUND
+            ? EXIT_CODES.NOT_FOUND
+            : EXIT_CODES.FAILED,
         hint: camsHint(error, commerceEnv),
         message: error.message,
       },
@@ -142,7 +145,8 @@ export function toCommandError(error: unknown, commerceEnv?: CommerceEnv) {
 
 /**
  * Base class of every command in the plugin. It parses the flags into `this.flags`, sets up the
- * diagnostics logger and turns any thrown error into the error output and exit code of the CLI conventions.
+ * diagnostics logger and turns any thrown error into the error output and exit code of the CLI
+ * conventions.
  */
 export abstract class BaseCommand<T extends typeof Command> extends Command {
   public static override baseFlags = {
@@ -196,7 +200,7 @@ export abstract class BaseCommand<T extends typeof Command> extends Command {
    * outside an app project.
    */
   public override async init() {
-    // Read from argv, as oclif's `jsonEnabled` does, so `catch` can log a failed parse.
+    // oclif parses `--verbose` later; read it from argv now, as `jsonEnabled` does.
     this.logger = createLogger(
       this.argv.includes("--verbose") || Boolean(process.env.DEBUG),
       this.output.stderr,
@@ -220,7 +224,7 @@ export abstract class BaseCommand<T extends typeof Command> extends Command {
       throw new CommandError(
         {
           code: "invalid-usage",
-          exitCode: ExitCode.Usage,
+          exitCode: EXIT_CODES.USAGE,
           message: stringifyError(error),
         },
         { cause: error },
@@ -235,6 +239,8 @@ export abstract class BaseCommand<T extends typeof Command> extends Command {
   /**
    * Prints the error as the conventions shape it, on stderr or as the `--json` document, and exits
    * with its exit code.
+   *
+   * @param error - What the command threw.
    */
   protected override catch(error: Error) {
     if (error instanceof Errors.ExitError) {
@@ -263,7 +269,11 @@ export abstract class BaseCommand<T extends typeof Command> extends Command {
     return this.exit(exitCode);
   }
 
-  /** Prints the `--json` document on the command's stdout, as oclif does on the process's. */
+  /**
+   * Prints the `--json` document on the command's stdout, as oclif does on the process's.
+   *
+   * @param json - The command's result or error, printed as indented JSON.
+   */
   protected override logJson(json: unknown) {
     this.output.stdout.write(
       `${ux.colorizeJson(json, { pretty: true, theme: this.config.theme?.json })}\n`,

@@ -16,23 +16,25 @@ import { spawn } from "node:child_process";
 const STDERR = 2;
 
 /** This process's environment without `AIO_LOG_LEVEL` and `DEBUG`, for a child process. */
-export function childEnv() {
+export function buildChildEnv() {
   // aio's libraries log tokens at those levels.
   const { AIO_LOG_LEVEL: _logLevel, DEBUG: _debug, ...env } = process.env;
   return env;
 }
 
 /**
- * Runs a command in `cwd` with the {@link childEnv}, with all of its output on this process's
- * stderr.
+ * Runs a command in `cwd` with the environment of {@link buildChildEnv}, with all of its output on
+ * this process's stderr.
  *
- * @throws An error naming the exit code or the signal if the command fails, or Node's error if it
- * can't start.
+ * @param command - The program to run.
+ * @param args - Its arguments.
+ * @param cwd - The folder to run it in.
+ * @throws An {@link Error} If the command exits with a failure or a signal, or can't start.
  */
 export async function run(command: string, args: string[], cwd: string) {
   const child = spawn(command, args, {
     cwd,
-    env: childEnv(),
+    env: buildChildEnv(),
     shell: process.platform === "win32",
     stdio: ["ignore", STDERR, STDERR],
   });

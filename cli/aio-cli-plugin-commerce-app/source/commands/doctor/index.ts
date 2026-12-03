@@ -14,10 +14,10 @@ import { Flags } from "@oclif/core";
 
 import { associatedInstanceFlag } from "#lib/aio/instance";
 import { reportChecks } from "#lib/checks/common";
-import { liveChecks } from "#lib/checks/live";
-import { localChecks } from "#lib/checks/local";
+import { runLiveChecks } from "#lib/checks/live";
+import { runLocalChecks } from "#lib/checks/local";
 import { BaseCommand } from "#lib/command";
-import { ExitCode } from "#lib/errors";
+import { EXIT_CODES } from "#lib/errors";
 
 import type { Check } from "#lib/checks/common";
 
@@ -38,10 +38,10 @@ export default class Doctor extends BaseCommand<typeof Doctor> {
   };
 
   public async run() {
-    const checks: Check[] = await localChecks(this.projectRoot);
+    const checks: Check[] = await runLocalChecks(this.projectRoot);
 
     if (!this.flags.local) {
-      const live = await liveChecks(this.flags.instance);
+      const live = await runLiveChecks(this.flags.instance);
       checks.push(...live.checks);
     }
 
@@ -52,7 +52,7 @@ export default class Doctor extends BaseCommand<typeof Doctor> {
         this.logJson({ checks });
       }
 
-      return this.exit(ExitCode.Failed);
+      return this.exit(EXIT_CODES.FAILED);
     }
 
     return { checks };

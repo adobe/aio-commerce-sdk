@@ -17,23 +17,29 @@ import {
 } from "@aio-commerce-sdk/scripting-utils/process";
 import { omit } from "es-toolkit";
 
-import { refusalError } from "#lib/lifecycle/refusals";
-import { childEnv } from "#lib/process";
+import { toRefusalError } from "#lib/lifecycle/refusals";
+import { buildChildEnv } from "#lib/process";
 
-import type { RunStatus } from "@aio-commerce-sdk/cams-client";
+import type {
+  LifecycleOperation,
+  RunStatus,
+} from "@aio-commerce-sdk/cams-client";
 import type { ILogObj, Logger } from "tslog";
 import type { Association } from "#lib/cams";
-import type { Operation } from "#lib/lifecycle/run";
+import type { CommandError } from "#lib/errors";
 
 /**
  * Starts the detached watcher that follows the run after the command ends, and for an
  * uninstallation then removes the association. It is not started for a run that ended, nor in CI,
- * where nothing outlives the job, and it logs the path of its log on `logger`.
+ * and it logs the path of its log on `logger`.
  *
+ * @param operation - The operation of the run.
+ * @param run - The run to follow.
+ * @param logger - The command's diagnostics logger.
  * @returns The path of the watcher's log, or `undefined` when no watcher started.
  */
 export function startWatcher(
-  operation: Operation,
+  operation: LifecycleOperation,
   run: RunStatus,
   logger: Logger<ILogObj>,
 ) {
@@ -47,7 +53,7 @@ export function startWatcher(
   const watcher = spawnDetached({
     args: ["commerce", "app", "watch", operation, run.id],
     // No FORCE_COLOR keeps ANSI codes out of the log, and with CI aio's login fails at once.
-    env: { ...omit(childEnv(), ["FORCE_COLOR"]), CI: "true" },
+    env: { ...omit(buildChildEnv(), ["FORCE_COLOR"]), CI: "true" },
     logPath,
     script,
   });
@@ -62,8 +68,9 @@ export function startWatcher(
 
 /**
  * Removes the association once the app is uninstalled. An association that is already gone counts
- * as removed, because the command and its watcher may both get here.
+ * as removed.
  *
+ * @param association - The association to remove.
  * @throws A {@link CommandError} If CAMS refuses, for example while a run is in progress.
  */
 export async function removeAssociation(association: Association) {
@@ -84,7 +91,7 @@ export async function removeAssociation(association: Association) {
     }
 
     default: {
-      throw refusalError("uninstall", deletion);
+      throw toRefusalError("uninstall", deletion);
     }
   }
 }

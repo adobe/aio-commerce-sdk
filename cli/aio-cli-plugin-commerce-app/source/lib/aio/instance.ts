@@ -19,7 +19,7 @@ import aioConfig from "@adobe/aio-lib-core-config";
 import { Flags } from "@oclif/core";
 import * as v from "valibot";
 
-import { CommandError, ExitCode } from "#lib/errors";
+import { CommandError, EXIT_CODES } from "#lib/errors";
 
 import type { CommerceEnv } from "@adobe/aio-commerce-lib-core/commerce";
 import type { CommerceInstance } from "@aio-commerce-sdk/cams-client";
@@ -96,8 +96,10 @@ function readDefaultInstance(): CommerceInstance | undefined {
 }
 
 /**
- * The instance for a new association: `--instance` with `--instance-env`, else the global default.
+ * Selects the instance for a new association: `--instance` with `--instance-env`, else the global
+ * default.
  *
+ * @param flags - `--instance` and `--instance-env`, when given.
  * @throws A {@link CommandError} If there is neither.
  */
 export function selectInstance(flags: {
@@ -115,7 +117,7 @@ export function selectInstance(flags: {
   if (!defaultInstance) {
     throw new CommandError({
       code: "missing-input",
-      exitCode: ExitCode.Usage,
+      exitCode: EXIT_CODES.USAGE,
       hint: "Pass --instance and --instance-env, or select a default with `aio commerce instance use`.",
       message: "No Commerce instance to associate with.",
     });

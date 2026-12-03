@@ -12,6 +12,7 @@
 
 import { parse as parseYaml } from "yaml";
 
+import { createPassedCheck } from "#lib/checks/common";
 import { formatTree } from "#lib/output/style";
 
 import type { Check } from "#lib/checks/common";
@@ -42,23 +43,21 @@ function changesMeaning({ after, before, path }: FileChange) {
 }
 
 /**
- * The `drift` check: whether sync would change the meaning of any file.
+ * Runs the `drift` check: whether sync would change the meaning of any file.
  *
  * @param changes - The changes a sync would make.
  */
-export function driftCheck(changes: FileChange[]) {
+export function checkDrift(changes: FileChange[]) {
   const paths = changes
     .filter((change) => changesMeaning(change))
     .map((change) => change.path);
 
   if (paths.length === 0) {
-    return {
-      fixable: false,
-      message: "The project's files match what app.commerce.config needs.",
-      name: "drift",
-      scope: "local",
-      status: "pass",
-    } satisfies Check;
+    return createPassedCheck(
+      "local",
+      "drift",
+      "The project's files match what app.commerce.config needs.",
+    );
   }
 
   return {

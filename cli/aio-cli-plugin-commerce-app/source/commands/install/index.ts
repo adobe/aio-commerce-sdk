@@ -14,7 +14,8 @@ import { Args } from "@oclif/core";
 
 import { associatedInstanceFlag } from "#lib/aio/instance";
 import { followFlags, LifecycleCommand } from "#lib/lifecycle/command";
-import { ALREADY_INSTALLED, refusalError } from "#lib/lifecycle/refusals";
+import { toRefusalError } from "#lib/lifecycle/refusals";
+import { OPERATIONS } from "#lib/lifecycle/run";
 
 import type { Association } from "#lib/cams";
 
@@ -39,7 +40,6 @@ export default class Install extends LifecycleCommand<typeof Install> {
 
   public async run() {
     const association = await this.requireAssociation(this.flags);
-    const { client } = association;
     const outcome = await this.start(association);
 
     switch (outcome.kind) {
@@ -48,10 +48,6 @@ export default class Install extends LifecycleCommand<typeof Install> {
         return await this.settleStart(
           association,
           "install",
-          {
-            followRun: client.followInstallationRun,
-            getRun: client.getInstallationRun,
-          },
           outcome,
           this.flags,
         );
@@ -63,7 +59,7 @@ export default class Install extends LifecycleCommand<typeof Install> {
       }
 
       case "already-current": {
-        this.output.log.info(ALREADY_INSTALLED);
+        this.output.log.info(OPERATIONS.install.alreadyCurrent);
         return outcome;
       }
 
@@ -72,7 +68,7 @@ export default class Install extends LifecycleCommand<typeof Install> {
       }
 
       default: {
-        throw refusalError("install", outcome);
+        throw toRefusalError("install", outcome);
       }
     }
   }

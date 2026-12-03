@@ -14,6 +14,7 @@ import { stringifyError } from "@adobe/aio-commerce-lib-core/error";
 import {
   detectPackageManager,
   getPackageDependencyInstallPlan,
+  getProjectInstallCommand,
 } from "@aio-commerce-sdk/scripting-utils/project";
 import { build } from "esbuild";
 
@@ -21,10 +22,8 @@ import { ENCRYPTION_KEY_ENV_VAR, ensureEncryptionKey } from "#lib/encryption";
 import { CommandError } from "#lib/errors";
 import {
   APP_CONFIG_PATH,
-  neededPackageNames,
   ProjectFiles,
   readProjectPackageJson,
-  reconcilePackageJson,
   writeChanges,
 } from "#lib/files";
 import { formatTree, value } from "#lib/output/style";
@@ -37,7 +36,11 @@ import {
 } from "#lib/sync/app-config";
 import { EXT_CONFIG_OPTIONS, reconcileExtConfig } from "#lib/sync/ext-config";
 import {
-  missingTypeScriptRule,
+  getNeededPackageNames,
+  reconcilePackageJson,
+} from "#lib/sync/package-json";
+import {
+  describeMissingTypeScriptRule,
   reconcileWebpack,
   TYPESCRIPT_LOADER_PACKAGE,
 } from "#lib/sync/webpack";
@@ -80,14 +83,16 @@ async function applyScaffold(files: ProjectFiles, scaffold: Scaffold) {
 }
 
 /**
- * Works out, in memory, what the project's files must become for what the description declares.
- * It writes nothing. Nothing outside the description is removed, except what it names as obsolete.
+ * Works out, in memory, what the project's files must become for what the description declares. It
+ * writes nothing. Nothing outside the description is removed, except what it names as obsolete.
  *
  * @param root - The project root.
  * @param description - What the project needs, from its lib-app.
- * @param options.scope - The extension point to reconcile, as a hook runs it. The shared files, and the
- * extension points that `app.config.yaml` didn't list yet, are reconciled whatever the scope.
- * @throws A {@link CommandError} If a project file can't be read or can't take what the project needs.
+ * @param options - `scope` is the extension point to reconcile, as a hook runs it. The shared
+ * files, and the extension points that `app.config.yaml` didn't list yet, are reconciled whatever
+ * the scope.
+ * @throws A {@link CommandError} If a project file can't be read or can't take what the project
+ * needs.
  */
 export async function reconcileProject(
   root: string,
@@ -162,13 +167,16 @@ export async function reconcileProject(
   };
 }
 
-/** The packages that `needs` names and the project doesn't resolve at the range `package.json` declares. */
+/**
+ * The packages that `needs` names and the project doesn't resolve at the range `package.json`
+ * declares.
+ */
 async function findMissingPackages(root: string, needs: PackageNeeds[]) {
   const pkg = await readProjectPackageJson(root);
   const declared = { ...pkg?.devDependencies, ...pkg?.dependencies };
 
   const { incompatible, missing } = await getPackageDependencyInstallPlan(
-    neededPackageNames(needs).map((name) => ({
+    getNeededPackageNames(needs).map((name) => ({
       name,
       version: declared[name] ?? "*",
     })),
@@ -223,6 +231,14 @@ function changeKind(
   return after === undefined ? "deleted" : "updated";
 }
 
+/** How sync reports each kind of change, in the order it prints them: a verb and a noun. */
+const CHANGE_REPORTS = [
+  ["generated", "Generated", "file(s)"],
+  ["created", "Created", "file(s)"],
+  ["updated", "Updated", "file(s)"],
+  ["deleted", "Removed", "stale file(s)"],
+] as const;
+
 /**
  * Prints for people whether the extension points were reordered, the changed files by kind, and
  * a webpack config without the TypeScript rule.
@@ -238,37 +254,24 @@ function reportChanges(
     );
   }
 
-  const { created, deleted, generated, updated } = Object.groupBy(
-    changes,
-    (change) => changeKind(change, generatedFiles),
+  const byKind = Object.groupBy(changes, (change) =>
+    changeKind(change, generatedFiles),
   );
 
-  if (generated) {
-    log.success(
-      `Generated ${generated.length} file(s)\n${formatTree(generated.map(({ path }) => path))}`,
-    );
-  }
+  for (const [kind, verb, noun] of CHANGE_REPORTS) {
+    const files = byKind[kind];
 
-  if (created) {
-    log.success(
-      `Created ${created.length} file(s)\n${formatTree(created.map(({ path }) => path))}`,
-    );
-  }
-
-  if (updated) {
-    log.success(
-      `Updated ${updated.length} file(s)\n${formatTree(updated.map(({ path }) => path))}`,
-    );
-  }
-
-  if (deleted) {
-    log.success(
-      `Removed ${deleted.length} stale file(s)\n${formatTree(deleted.map(({ path }) => path))}`,
-    );
+    if (files) {
+      log.success(
+        `${verb} ${files.length} ${noun}\n${formatTree(files.map(({ path }) => path))}`,
+      );
+    }
   }
 
   if (webpack.status === "missing") {
-    const { message, remediation } = missingTypeScriptRule(webpack.path);
+    const { message, remediation } = describeMissingTypeScriptRule(
+      webpack.path,
+    );
     log.warn(`${message} Sync never edits it.\n${remediation}`);
   }
 }
@@ -278,8 +281,8 @@ function reportChanges(
  * files, installs the packages they declare and runs the work that follows.
  *
  * @param root - The project root.
- * @param options.scope - The extension point a hook runs for. See {@link reconcileProject}.
- * @param options.log - Where it prints each step for people.
+ * @param options - `log` is where it prints each step for people, and `scope` the extension point a
+ * hook runs for, as in {@link reconcileProject}.
  * @returns The changed files and the project's description.
  */
 export async function syncProject(
@@ -296,7 +299,7 @@ export async function syncProject(
   const missing = await findMissingPackages(root, reconciliation.packageNeeds);
 
   if (missing.length > 0) {
-    await installPackages(root, { add: false, packages: missing }, log);
+    await installPackages(root, missing, getProjectInstallCommand, log);
   }
 
   const { bundleAppConfig: bundle, encryptionKey } = description.after;

@@ -10,19 +10,21 @@
  * governing permissions and limitations under the License.
  */
 
+import { CommerceSdkErrorBase } from "@adobe/aio-commerce-lib-core/error";
+
 import type { LiteralUnion, ValueOf } from "type-fest";
 
 /** The exit codes of the CLI conventions that the commands use. */
-export const ExitCode = {
-  Failed: 1,
-  Usage: 2,
-  NotFound: 3,
-  NotReady: 4,
-  Interrupted: 130,
+export const EXIT_CODES = {
+  FAILED: 1,
+  USAGE: 2,
+  NOT_FOUND: 3,
+  NOT_READY: 4,
+  INTERRUPTED: 130,
 } as const;
 
-/** An exit code of {@link ExitCode}. */
-type ExitCodeValue = ValueOf<typeof ExitCode>;
+/** An exit code of {@link EXIT_CODES}. */
+type ExitCodeValue = ValueOf<typeof EXIT_CODES>;
 
 /**
  * The codes the plugin defines. A command error carries one of them, or a code that another service
@@ -63,7 +65,9 @@ export type ErrorCode =
 
 /** The fields of a {@link CommandError}. */
 type CommandErrorOptions = {
-  /** Printed as `error.code` under `--json`: an {@link ErrorCode}, or a code another service sent. */
+  /**
+   * Printed as `error.code` under `--json`: an {@link ErrorCode}, or a code another service sent.
+   */
   code: LiteralUnion<ErrorCode, string>;
   /** What went wrong, for people. */
   message: string;
@@ -74,7 +78,7 @@ type CommandErrorOptions = {
 };
 
 /** An error a command reports to the user. The command exits with its `exitCode` (1 by default). */
-export class CommandError extends Error {
+export class CommandError extends CommerceSdkErrorBase {
   /** Printed as `error.code` under `--json`. */
   public readonly code: string;
   /** What the user can do next. */
@@ -83,12 +87,11 @@ export class CommandError extends Error {
   public readonly exitCode: ExitCodeValue;
 
   public constructor(
-    { code, message, hint, exitCode = ExitCode.Failed }: CommandErrorOptions,
+    { code, message, hint, exitCode = EXIT_CODES.FAILED }: CommandErrorOptions,
     options?: ErrorOptions,
   ) {
     super(message, options);
 
-    this.name = "CommandError";
     this.code = code;
     this.hint = hint;
     this.exitCode = exitCode;

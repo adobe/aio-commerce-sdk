@@ -28,10 +28,6 @@ export default class UnassociateStatus extends RunStatusCommand {
       return { kind: "already-unassociated" as const };
     }
 
-    const { client } = association;
-    return await this.showRun(association, "uninstall", {
-      followRun: client.followUninstallationRun,
-      getRun: client.getUninstallationRun,
-    });
+    return await this.showRun(association, "uninstall");
   }
 }

@@ -12,8 +12,13 @@
 
 import { CommandError } from "#lib/errors";
 
-/** The error of an association that CAMS refused, which the preview and the creation both report. */
-export function associationRefusedError(
+/**
+ * Creates the error of an association that CAMS refused.
+ *
+ * @param code - CAMS's code for the refusal.
+ * @param message - CAMS's message, when it sent one.
+ */
+export function createAssociationRefusedError(
   code: string,
   message: string | undefined,
 ) {

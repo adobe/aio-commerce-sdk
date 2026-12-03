@@ -18,21 +18,21 @@ import { generateCode, parseModule } from "magicast";
 import { getDefaultExportOptions } from "magicast/helpers";
 
 import { formatNewFile, readProjectPackageJson } from "#lib/files";
-import {
-  appConfigError,
-  LIB_APP,
-  loadLibApp,
-  loadLibAppConfig,
-} from "#lib/project";
+import { LIB_APP, toAppConfigError } from "#lib/project";
 
+import type * as LibAppConfig from "@adobe/aio-commerce-lib-app/config";
 import type { ProxifiedModule } from "magicast";
+import type { CommandError } from "#lib/errors";
 import type { PackageJson } from "#lib/files";
 import type { Log } from "#lib/output/log";
 
 /** The base name of an app config file, without its extension. */
 export const CONFIG_NAME = "app.commerce.config";
 
-/** The formats of an app config file, as `init --format` names them: TypeScript, an ES module and a CommonJS module. */
+/**
+ * The formats of an app config file, as `init --format` names them: TypeScript, an ES module and a
+ * CommonJS module.
+ */
 export const APP_CONFIG_FORMATS = ["ts", "esm", "cjs"] as const;
 
 /** A format of an app config file. */
@@ -42,7 +42,10 @@ export type AppConfigFormat = (typeof APP_CONFIG_FORMATS)[number];
 const PLACEHOLDER_DESCRIPTION =
   "A custom Adobe Commerce application. Fill description for your app.";
 
-/** The name of a new app config file in a format. It has the `.js` extension when that extension has the format in its package. */
+/**
+ * The name of a new app config file in a format. Uses `.js` when the package's module type already
+ * gives the format.
+ */
 function appConfigFileName(
   format: AppConfigFormat,
   pkg: PackageJson | undefined,
@@ -51,15 +54,15 @@ function appConfigFileName(
 
   switch (format) {
     case "cjs": {
-      return isModule ? "app.commerce.config.cjs" : "app.commerce.config.js";
+      return `${CONFIG_NAME}${isModule ? ".cjs" : ".js"}`;
     }
 
     case "esm": {
-      return isModule ? "app.commerce.config.js" : "app.commerce.config.mjs";
+      return `${CONFIG_NAME}${isModule ? ".js" : ".mjs"}`;
     }
 
     default: {
-      return "app.commerce.config.ts";
+      return `${CONFIG_NAME}.ts`;
     }
   }
 }
@@ -92,12 +95,12 @@ function appId(name: string) {
 }
 
 /**
- * The features that the project's lib-app offers to start an app config with.
+ * Lists the features that the project's lib-app offers to start an app config with.
  *
- * @throws A {@link CommandError} If the project has no lib-app the plugin can read.
+ * @param libAppConfig - The project's lib-app `./config`.
  */
-export function appConfigDomains(root: string) {
-  const defaults = loadLibApp(root).config.COMMERCE_APP_CONFIG_DOMAIN_DEFAULTS;
+export function listAppConfigDomains(libAppConfig: typeof LibAppConfig) {
+  const defaults = libAppConfig.COMMERCE_APP_CONFIG_DOMAIN_DEFAULTS;
   return Object.entries(defaults).map(([value, { label }]) => ({
     label,
     value,
@@ -108,16 +111,20 @@ export function appConfigDomains(root: string) {
  * Writes a new app config file to the project at `root`, with the app's name and the chosen
  * domains' defaults.
  *
+ * @param root - The project root.
+ * @param libAppConfig - The project's lib-app `./config`, which has the domains' defaults and
+ * validates the config.
  * @param answers - The app's name, the file's format and the domains to start with.
  * @param log - Where it prints the file for people.
- * @throws A {@link CommandError} If the project has no lib-app the plugin can read, or lib-app finds the config invalid.
+ * @throws A {@link CommandError} If the project has no lib-app the plugin can read, or lib-app
+ * finds the config invalid.
  */
 export async function createAppConfig(
   root: string,
+  libAppConfig: typeof LibAppConfig,
   answers: { domains: string[]; format: AppConfigFormat; name: string },
   log: Log,
 ) {
-  const libApp = loadLibApp(root);
   const config: Record<string, unknown> = {
     metadata: {
       description: PLACEHOLDER_DESCRIPTION,
@@ -128,7 +135,7 @@ export async function createAppConfig(
   };
 
   const defaults = new Map(
-    Object.entries(libApp.config.COMMERCE_APP_CONFIG_DOMAIN_DEFAULTS),
+    Object.entries(libAppConfig.COMMERCE_APP_CONFIG_DOMAIN_DEFAULTS),
   );
 
   for (const domain of answers.domains) {
@@ -136,9 +143,9 @@ export async function createAppConfig(
   }
 
   try {
-    libApp.config.validateCommerceAppConfig(config);
+    libAppConfig.validateCommerceAppConfig(config);
   } catch (error) {
-    throw appConfigError(error);
+    throw toAppConfigError(error);
   }
 
   const name = appConfigFileName(
@@ -158,20 +165,14 @@ export async function createAppConfig(
 }
 
 /**
- * Sets the display name and the id of the app in the project's app config file, keeping the rest
- * of the file. The file must export by default an object literal, or `defineConfig` of one.
+ * Sets the display name and the id of the app in an app config file, keeping the rest of the file.
+ * The file must export by default an object literal, or `defineConfig` of one.
  *
+ * @param path - The app config file.
  * @param name - The app's display name.
  * @returns Whether it could edit the file.
- * @throws A {@link CommandError} If the project has no lib-app.
  */
-export async function renameApp(root: string, name: string) {
-  const path = await loadLibAppConfig(root).resolveCommerceAppConfig(root);
-
-  if (path === null) {
-    return false;
-  }
-
+export async function renameApp(path: string, name: string) {
   const source = await readFile(path, "utf-8");
   const id = appId(name);
   let module: ProxifiedModule;

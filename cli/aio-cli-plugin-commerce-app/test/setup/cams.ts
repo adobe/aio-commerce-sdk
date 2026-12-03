@@ -57,21 +57,19 @@ export function setupCamsTest() {
     await mkdir(join(projectDir, "src"));
     process.chdir(join(projectDir, "src"));
 
-    vi.stubEnv("AIO_CONFIG_FILE", configFile);
-    vi.stubEnv("AIO_PROJECT_ID", "project-1");
-    vi.stubEnv("AIO_PROJECT_WORKSPACE_ID", "ws-1");
-    vi.stubEnv("AIO_PROJECT_WORKSPACE_NAME", "Stage");
-    vi.stubEnv("AIO_PROJECT_ORG_IMS__ORG__ID", ORG_ID);
-    vi.stubEnv("AIO_IMS_CONTEXTS_CLI_ACCESS__TOKEN_TOKEN", TOKEN);
-    vi.stubEnv(
-      "AIO_IMS_CONTEXTS_CLI_ACCESS__TOKEN_EXPIRY",
-      String(Date.now() + 3_600_000),
-    );
-    vi.stubEnv("AIO_COMMERCE_INSTANCE_URL", undefined);
-    vi.stubEnv("AIO_COMMERCE_INSTANCE_ENV", undefined);
-    vi.stubEnv("AIO_COMMERCE_APP_MANAGEMENT_SERVICE_URL", undefined);
-    vi.stubEnv("AIO_CLI_ENV", undefined);
-    aioConfig.reload();
+    stubAioConfigEnv({
+      AIO_CLI_ENV: undefined,
+      AIO_COMMERCE_APP_MANAGEMENT_SERVICE_URL: undefined,
+      AIO_COMMERCE_INSTANCE_ENV: undefined,
+      AIO_COMMERCE_INSTANCE_URL: undefined,
+      AIO_CONFIG_FILE: configFile,
+      AIO_IMS_CONTEXTS_CLI_ACCESS__TOKEN_EXPIRY: String(Date.now() + 3_600_000),
+      AIO_IMS_CONTEXTS_CLI_ACCESS__TOKEN_TOKEN: TOKEN,
+      AIO_PROJECT_ID: "project-1",
+      AIO_PROJECT_ORG_IMS__ORG__ID: ORG_ID,
+      AIO_PROJECT_WORKSPACE_ID: "ws-1",
+      AIO_PROJECT_WORKSPACE_NAME: "Stage",
+    });
   });
 
   afterEach(async () => {

@@ -55,7 +55,7 @@ Every machine that runs `aio app build`, `aio app run` or `aio app deploy` needs
 
 ```yaml
 - name: Install the aio commerce plugin
-  run: aio plugins install @adobe/aio-cli-plugin-commerce-app
+  run: aio plugins install @adobe/aio-cli-plugin-commerce
 - name: Authenticate
   uses: adobe/aio-apps-action@4.1.0
   with:

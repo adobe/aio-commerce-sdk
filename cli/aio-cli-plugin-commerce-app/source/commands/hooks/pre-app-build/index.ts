@@ -16,9 +16,9 @@ import {
 } from "@aio-commerce-sdk/scripting-utils/env";
 
 import { reportChecks } from "#lib/checks/common";
-import { problemAfterSync } from "#lib/checks/local";
+import { checkActionReferences } from "#lib/checks/references";
 import { BaseCommand } from "#lib/command";
-import { ExitCode } from "#lib/errors";
+import { EXIT_CODES } from "#lib/errors";
 import { hookExtensionFlag } from "#lib/flags";
 import { syncProject } from "#lib/sync/reconcile";
 
@@ -63,11 +63,17 @@ export default class PreAppBuild extends BaseCommand<typeof PreAppBuild> {
       await setNodeEnv("production", root);
     }
 
-    const problem = await problemAfterSync(root, description, scope);
+    const references = await checkActionReferences(
+      root,
+      description.actionReferences.filter(
+        ({ extensionPointId }) =>
+          scope === undefined || extensionPointId === scope,
+      ),
+    );
 
-    if (problem) {
-      reportChecks([problem], log);
-      this.exit(ExitCode.Failed);
+    if (references.status !== "pass") {
+      reportChecks([references], log);
+      this.exit(EXIT_CODES.FAILED);
     }
   }
 

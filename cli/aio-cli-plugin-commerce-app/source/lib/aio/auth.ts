@@ -19,7 +19,9 @@ import { CommandError } from "#lib/errors";
 /** The name of aio's CLI IMS context. */
 const CLI_CONTEXT = "cli";
 
-/** The code of the error `@adobe/aio-lib-ims-oauth` throws when a login would open a browser in CI. */
+/**
+ * The code of the error `@adobe/aio-lib-ims-oauth` throws when a login would open a browser in CI.
+ */
 const CI_LOGIN_ERROR = "IMSOAUTHCLI_LOGIN_CI_ERROR";
 
 /** The hint of an error that a new aio login fixes. */

@@ -12,7 +12,7 @@
 
 import { Flags } from "@oclif/core";
 
-/** `--dry-run`. */
+/** The shared `--dry-run` flag: run every read and check, change nothing. */
 export const dryRunFlag = Flags.boolean({
   description:
     "Run every read and check, and show what would change, without changing it.",
@@ -22,7 +22,7 @@ export const dryRunFlag = Flags.boolean({
 const EXTENSION_DESCRIPTION =
   "The extension point to update, such as commerce/extensibility/1, besides the files every extension point shares. Defaults to every extension point.";
 
-/** `--extension` of `sync`. */
+/** The `--extension` flag of commands run by hand; hooks use {@link hookExtensionFlag}. */
 export const extensionFlag = Flags.string({
   description: EXTENSION_DESCRIPTION,
   helpValue: "<id>",
