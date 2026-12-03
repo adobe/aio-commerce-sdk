@@ -70,7 +70,7 @@ export async function getVariables() {
     new URL("../../pnpm-workspace.yaml", import.meta.url),
     "utf-8",
   );
-  // Node loads this file, and can't import common-utils' extensionless source.
+  // Node loads this file, and can't import runtime-utils' extensionless source.
   const { react } = v.parse(WorkspaceCatalogsSchema, parse(workspace)).catalogs;
 
   return {

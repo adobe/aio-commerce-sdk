@@ -10,7 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
-import { parseOrThrow } from "@aio-commerce-sdk/common-utils/valibot";
+import { parseOrThrow } from "@aio-commerce-sdk/runtime-utils/valibot";
 
 import { readRefusal } from "#lib/refusals";
 import { readBody, send } from "#lib/response";

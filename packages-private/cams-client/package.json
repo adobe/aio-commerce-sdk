@@ -32,7 +32,7 @@
   },
   "dependencies": {
     "@adobe/aio-commerce-lib-core": "workspace:*",
-    "@aio-commerce-sdk/common-utils": "workspace:*",
+    "@aio-commerce-sdk/runtime-utils": "workspace:*",
     "ky": "catalog:",
     "valibot": "catalog:"
   },

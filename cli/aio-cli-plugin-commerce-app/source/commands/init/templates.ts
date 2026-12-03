@@ -26,7 +26,7 @@ import { formatTree } from "@aio-cli-plugin-commerce/common/output/style";
 import {
   nonEmptyStringValueSchema,
   parseOrThrow,
-} from "@aio-commerce-sdk/common-utils/valibot";
+} from "@aio-commerce-sdk/runtime-utils/valibot";
 import { detectPackageManager } from "@aio-commerce-sdk/scripting-utils/project";
 import ky, { HTTPError } from "ky";
 import { dependencyTypes, parse as parseLock } from "lockparse";

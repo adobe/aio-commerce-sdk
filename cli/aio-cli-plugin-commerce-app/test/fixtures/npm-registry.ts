@@ -19,7 +19,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
 
-import { parseOrThrow } from "@aio-commerce-sdk/common-utils/valibot";
+import { parseOrThrow } from "@aio-commerce-sdk/runtime-utils/valibot";
 import { unpackTar } from "modern-tar";
 import * as v from "valibot";
 

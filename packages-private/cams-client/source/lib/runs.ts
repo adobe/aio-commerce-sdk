@@ -11,7 +11,7 @@
  */
 
 import { HTTP_CONFLICT } from "@adobe/aio-commerce-lib-core/responses";
-import { parseOrThrow } from "@aio-commerce-sdk/common-utils/valibot";
+import { parseOrThrow } from "@aio-commerce-sdk/runtime-utils/valibot";
 
 import { CamsClientError } from "#lib/errors";
 import { parseBody, readBody, send } from "#lib/response";

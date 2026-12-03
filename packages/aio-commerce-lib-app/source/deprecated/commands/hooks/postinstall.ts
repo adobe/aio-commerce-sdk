@@ -13,7 +13,7 @@
 import { join } from "node:path";
 
 import { CommerceSdkValidationError } from "@adobe/aio-commerce-lib-core/error";
-import { parseOrThrow } from "@aio-commerce-sdk/common-utils/valibot";
+import { parseOrThrow } from "@aio-commerce-sdk/runtime-utils/valibot";
 import { readOptionalFile } from "@aio-commerce-sdk/scripting-utils/filesystem";
 import {
   COMMAND_SEPARATOR,

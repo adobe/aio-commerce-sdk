@@ -38,7 +38,7 @@
     "@adobe/aio-cli-lib-app-config": "catalog:",
     "@adobe/aio-lib-core-config": "catalog:",
     "@adobe/aio-lib-ims": "catalog:",
-    "@aio-commerce-sdk/common-utils": "workspace:*",
+    "@aio-commerce-sdk/runtime-utils": "workspace:*",
     "@npmcli/package-json": "catalog:",
     "@types/semver": "catalog:",
     "local-pkg": "catalog:",

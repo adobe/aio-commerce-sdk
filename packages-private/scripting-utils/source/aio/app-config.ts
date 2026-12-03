@@ -15,7 +15,7 @@
 import { join } from "node:path";
 
 import { coalesce, load } from "@adobe/aio-cli-lib-app-config";
-import { parseOrThrow } from "@aio-commerce-sdk/common-utils/valibot";
+import { parseOrThrow } from "@aio-commerce-sdk/runtime-utils/valibot";
 import * as v from "valibot";
 
 import type { CommerceSdkValidationError } from "@adobe/aio-commerce-lib-core/error";

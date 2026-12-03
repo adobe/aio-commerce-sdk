@@ -11,7 +11,7 @@
  */
 
 import { LIFECYCLE_OPERATIONS } from "@aio-commerce-sdk/cams-client";
-import { parseOrThrow } from "@aio-commerce-sdk/common-utils/valibot";
+import { parseOrThrow } from "@aio-commerce-sdk/runtime-utils/valibot";
 import {
   OWNER_PID_ENV,
   waitForOwnerExit,

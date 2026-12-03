@@ -23,7 +23,7 @@ import { parseEnv } from "node:util";
 
 import config from "@adobe/aio-lib-core-config";
 import aioIms from "@adobe/aio-lib-ims";
-import { parseOrThrow } from "@aio-commerce-sdk/common-utils/valibot";
+import { parseOrThrow } from "@aio-commerce-sdk/runtime-utils/valibot";
 import * as v from "valibot";
 
 import { readOptionalFile } from "./filesystem/helpers";

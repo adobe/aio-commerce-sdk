@@ -14,7 +14,7 @@ import {
   HTTP_NO_CONTENT,
   HTTP_OK,
 } from "@adobe/aio-commerce-lib-core/responses";
-import { parseOrThrow } from "@aio-commerce-sdk/common-utils/valibot";
+import { parseOrThrow } from "@aio-commerce-sdk/runtime-utils/valibot";
 
 import { ExtensionSchema } from "#api/extensions/schema";
 import { readRefusal } from "#lib/refusals";
