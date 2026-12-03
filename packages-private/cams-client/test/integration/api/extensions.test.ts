@@ -11,7 +11,7 @@
  */
 
 import {
-  camsProblem,
+  createCamsProblem,
   SAMPLE_EXTENSION,
 } from "@aio-commerce-sdk/cams-client/testing";
 import { describe, expect, test } from "vitest";
@@ -104,7 +104,7 @@ describe("updateExtension", () => {
 
   test("returns stale-config when the version to update is not the current one", async () => {
     serve(() =>
-      camsProblem(
+      createCamsProblem(
         "stale-config",
         { detail: "If-Match does not match the current version." },
         412,
@@ -142,7 +142,7 @@ describe("deleteExtension", () => {
 
   test("returns uninstall-required while the app is installed", async () => {
     serve(() =>
-      camsProblem("uninstall-required", {
+      createCamsProblem("uninstall-required", {
         detail: "The app is still installed.",
         retryable: false,
       }),

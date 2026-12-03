@@ -10,18 +10,14 @@
  * governing permissions and limitations under the License.
  */
 
-import {
-  createFailedCheck,
-  createPassedCheck,
-  createSkippedChecks,
-} from "#lib/checks/common";
+import { createFailedCheck, createSkippedChecks } from "#lib/checks/common";
 import { checkDrift } from "#lib/checks/drift";
 import { checkActionReferences } from "#lib/checks/references";
-import { toCommandError } from "#lib/command";
 import {
   ENCRYPTION_KEY_ENV_VAR,
   requireValidEncryptionKey,
 } from "#lib/encryption";
+import { CommandError } from "#lib/errors";
 import { describeProject } from "#lib/project";
 import { reconcileProject } from "#lib/sync/reconcile";
 import { describeMissingTypeScriptRule } from "#lib/sync/webpack";
@@ -38,32 +34,33 @@ import type { WebpackTypeScript } from "#lib/sync/webpack";
  */
 async function encryptionKeyCheck(root: string, needed: boolean) {
   if (!needed) {
-    return createPassedCheck(
-      "local",
-      "encryption-key",
-      "No config field is a password, so no encryption key is needed.",
-    );
+    return {
+      fixable: false,
+      message: "No config field is a password, so no encryption key is needed.",
+      name: "encryption-key",
+      scope: "local",
+      status: "pass",
+    } satisfies Check;
   }
 
   try {
     await requireValidEncryptionKey(root);
   } catch (error) {
-    const { code, hint, message } = toCommandError(error);
     return {
-      fixable: code === "encryption-key-not-set",
-      message,
-      name: "encryption-key",
-      remediation: hint,
-      scope: "local",
-      status: "fail",
-    } satisfies Check;
+      ...createFailedCheck("local", "encryption-key", error),
+      fixable:
+        error instanceof CommandError &&
+        error.code === "encryption-key-not-set",
+    };
   }
 
-  return createPassedCheck(
-    "local",
-    "encryption-key",
-    `${ENCRYPTION_KEY_ENV_VAR}, which the actions with password fields read, is valid.`,
-  );
+  return {
+    fixable: false,
+    message: `${ENCRYPTION_KEY_ENV_VAR}, which the actions with password fields read, is valid.`,
+    name: "encryption-key",
+    scope: "local",
+    status: "pass",
+  } satisfies Check;
 }
 
 /**
@@ -72,11 +69,14 @@ async function encryptionKeyCheck(root: string, needed: boolean) {
  */
 function webpackCheck(webpack: WebpackTypeScript) {
   if (webpack.status === "not-needed") {
-    return createPassedCheck(
-      "local",
-      "webpack",
-      "The actions are JavaScript, so webpack needs no TypeScript rule.",
-    );
+    return {
+      fixable: false,
+      message:
+        "The actions are JavaScript, so webpack needs no TypeScript rule.",
+      name: "webpack",
+      scope: "local",
+      status: "pass",
+    } satisfies Check;
   }
 
   if (webpack.status === "missing") {
@@ -103,16 +103,17 @@ function webpackCheck(webpack: WebpackTypeScript) {
     } satisfies Check;
   }
 
-  return createPassedCheck(
-    "local",
-    "webpack",
-    `${webpack.path} compiles TypeScript actions.`,
-  );
+  return {
+    fixable: false,
+    message: `${webpack.path} compiles TypeScript actions.`,
+    name: "webpack",
+    scope: "local",
+    status: "pass",
+  } satisfies Check;
 }
 
 /**
- * Runs the local checks of `aio commerce app doctor`, in order. A check that can't run is a `skip`.
- * Never throws.
+ * Runs the local checks in order. A check that can't run is a `skip`. Never throws.
  *
  * @param root - The project root.
  */

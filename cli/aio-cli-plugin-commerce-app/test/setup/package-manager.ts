@@ -27,11 +27,12 @@ export type PackageManagerRun = {
 };
 
 /**
- * Puts a fake npm first on `PATH` for every test of the file. It records each command line and exits
- * with `PACKAGE_MANAGER_EXIT_CODE` (0 by default).
+ * Puts a fake npm and pnpm first on `PATH` for every test of the file. Each records its command
+ * line and exits with `PACKAGE_MANAGER_EXIT_CODE` (0 by default).
  *
  * @param options.install - Whether a run also installs: it links the packed lib-app into the
  * project and writes a `package.json` at the lowest version of its range for every other package.
+ *
  * @returns `runs`, which reads the running test's command lines, in order.
  */
 export function useFakePackageManager({ install = false } = {}) {

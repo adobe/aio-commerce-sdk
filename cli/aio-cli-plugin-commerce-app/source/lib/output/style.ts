@@ -77,6 +77,9 @@ export function formatMessage(message: string) {
   });
 }
 
+/** The branches that {@link formatTree} draws. */
+const BRANCHES = ["├── ", "└── "];
+
 /**
  * Draws a list of items as the branches of a tree, one per line.
  *
@@ -86,13 +89,10 @@ export function formatTree(items: string[]) {
   return items
     .map(
       (item, index) =>
-        `  ${index === items.length - 1 ? "└──" : "├──"} ${item}`,
+        `  ${BRANCHES[index === items.length - 1 ? 1 : 0]}${item}`,
     )
     .join("\n");
 }
-
-/** The branches that {@link formatTree} draws. */
-const BRANCHES = ["├── ", "└── "];
 
 /**
  * Wraps each line to `width` columns. A wrapped line continues under its text, past its indent and

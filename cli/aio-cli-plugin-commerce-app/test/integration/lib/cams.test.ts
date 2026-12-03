@@ -11,8 +11,8 @@
  */
 
 import {
-  camsHandler,
-  camsProblem,
+  createCamsHandler,
+  createCamsProblem,
 } from "@aio-commerce-sdk/cams-client/testing";
 import { HttpResponse, http } from "msw";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
@@ -58,7 +58,7 @@ describe("the commands that call CAMS", () => {
     serveAssociation();
     let request: Request | undefined;
     camsServer.use(
-      camsHandler("get", RUN, ({ request: received }) => {
+      createCamsHandler("get", RUN, ({ request: received }) => {
         request = received;
         return HttpResponse.json(run("run-1", "in-progress"));
       }),
@@ -98,7 +98,7 @@ describe("the commands that call CAMS", () => {
     serveAssociation();
     let orgId: string | null = null;
     camsServer.use(
-      camsHandler("get", RUN, ({ request }) => {
+      createCamsHandler("get", RUN, ({ request }) => {
         orgId = request.headers.get("x-org-id");
         return HttpResponse.json(run("run-1", "succeeded"));
       }),
@@ -164,7 +164,7 @@ describe("the commands that call CAMS", () => {
   test("accept --instance for the associated instance", async () => {
     serveAssociation();
     camsServer.use(
-      camsHandler("get", RUN, () =>
+      createCamsHandler("get", RUN, () =>
         HttpResponse.json(run("run-1", "succeeded")),
       ),
     );
@@ -205,7 +205,11 @@ describe("the commands that call CAMS", () => {
   test.each([
     {
       answer: () =>
-        camsProblem("commerce-access-denied", { detail: "No access." }, 403),
+        createCamsProblem(
+          "commerce-access-denied",
+          { detail: "No access." },
+          403,
+        ),
       error: {
         code: "commerce-access-denied",
         hint: expect.any(String),
@@ -215,7 +219,7 @@ describe("the commands that call CAMS", () => {
     },
     {
       answer: () =>
-        camsProblem("attempt-not-found", { detail: "No run." }, 404),
+        createCamsProblem("attempt-not-found", { detail: "No run." }, 404),
       error: { code: "attempt-not-found", message: "No run." },
       exitCode: 3,
     },
@@ -223,7 +227,7 @@ describe("the commands that call CAMS", () => {
     "pass the code of a CAMS failure through and exit with $exitCode",
     async ({ answer, error, exitCode }) => {
       serveAssociation();
-      camsServer.use(camsHandler("get", RUN, answer));
+      camsServer.use(createCamsHandler("get", RUN, answer));
 
       const result = await runJson(InstallStatus, ["run-1"]);
 
@@ -238,7 +242,9 @@ describe("--follow", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     serveAssociation();
     camsServer.use(
-      camsHandler("get", RUN, () => HttpResponse.json(run("run-1", "pending"))),
+      createCamsHandler("get", RUN, () =>
+        HttpResponse.json(run("run-1", "pending")),
+      ),
     );
   });
 
@@ -248,7 +254,7 @@ describe("--follow", () => {
 
   test("syncs the run until it succeeds", async () => {
     camsServer.use(
-      camsHandler("post", SYNC, () =>
+      createCamsHandler("post", SYNC, () =>
         HttpResponse.json(run("run-1", "succeeded")),
       ),
     );
@@ -264,7 +270,7 @@ describe("--follow", () => {
 
   test("prints the app's version when the run succeeds", async () => {
     camsServer.use(
-      camsHandler("post", SYNC, () =>
+      createCamsHandler("post", SYNC, () =>
         HttpResponse.json(
           run("run-1", "succeeded", {
             result: { appVersion: "2.0.0", snapshotId: "snapshot-1" },
@@ -297,7 +303,7 @@ describe("--follow", () => {
     "exits with 1 and the run's error when the run fails (message $message)",
     async ({ expected, message }) => {
       camsServer.use(
-        camsHandler("post", SYNC, () =>
+        createCamsHandler("post", SYNC, () =>
           HttpResponse.json(
             run("run-1", "failed", {
               error: {
@@ -321,8 +327,12 @@ describe("--follow", () => {
 
   test("passes the code of a CAMS failure while following through and names the status command", async () => {
     camsServer.use(
-      camsHandler("post", SYNC, () =>
-        camsProblem("commerce-access-denied", { detail: "No access." }, 403),
+      createCamsHandler("post", SYNC, () =>
+        createCamsProblem(
+          "commerce-access-denied",
+          { detail: "No access." },
+          403,
+        ),
       ),
     );
 
@@ -342,7 +352,9 @@ describe("--follow", () => {
 
   test("stops following after the failures in a row that can pass, with a one-line hint that names the status command", async () => {
     camsServer.use(
-      camsHandler("post", SYNC, () => camsProblem("upstream-app", {}, 503)),
+      createCamsHandler("post", SYNC, () =>
+        createCamsProblem("upstream-app", {}, 503),
+      ),
     );
 
     const { exitCode, json } = await settle(
@@ -362,7 +374,7 @@ describe("--follow", () => {
 
   test("exits with 4 and the latest state when the timeout passes", async () => {
     camsServer.use(
-      camsHandler("post", SYNC, () =>
+      createCamsHandler("post", SYNC, () =>
         HttpResponse.json(run("run-1", "in-progress")),
       ),
     );
@@ -380,7 +392,7 @@ describe("--follow", () => {
 
   test("exits with 130 and prints the run id on stderr on Ctrl-C", async () => {
     camsServer.use(
-      camsHandler("post", SYNC, () => {
+      createCamsHandler("post", SYNC, () => {
         process.emit("SIGINT");
         return HttpResponse.json(run("run-1", "in-progress"));
       }),

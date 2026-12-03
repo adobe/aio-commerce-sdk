@@ -46,7 +46,7 @@ Every command takes `--verbose`, which prints diagnostics to stderr. Setting the
 
 The hooks need an `aio` CLI whose `@adobe/aio-cli-plugin-app` reloads the app config after a `pre-app-build` hook and fails the build when that hook fails (adobe/aio-cli-plugin-app#947, #948 and #949). Two variables turn that on, and `init` writes both to `.env`:
 
-```sh
+```bash
 AIO_RELOAD_CONFIG_ON_PRE_HOOKS=pre-app-build
 AIO_FAIL_ON_HOOK_ERROR=pre-app-build
 ```

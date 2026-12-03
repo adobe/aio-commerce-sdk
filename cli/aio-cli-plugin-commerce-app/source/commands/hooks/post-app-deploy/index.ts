@@ -61,7 +61,7 @@ export default class PostAppDeploy extends LifecycleCommand<
     const config = await readAppConfig(this.projectRoot);
 
     log.step("Checking the status of the app...");
-    const association = await this.findAssociation({});
+    const association = await this.findAssociation();
 
     if (!association) {
       log.info(NOT_ASSOCIATED_MESSAGE);

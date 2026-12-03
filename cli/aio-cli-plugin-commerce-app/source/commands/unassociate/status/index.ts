@@ -21,7 +21,9 @@ export default class UnassociateStatus extends RunStatusCommand {
     "Reads RUN-ID, else the newest uninstallation run, without changing anything. With --follow, it syncs the run until it ends. Once the association is removed there is no run to read, and the command reports the workspace as unassociated with exit code 0.";
 
   public async run() {
-    const association = await this.findAssociation(this.flags);
+    const association = await this.findAssociation({
+      instance: this.flags.instance,
+    });
 
     if (!association) {
       this.output.log.info(NOT_ASSOCIATED_MESSAGE);

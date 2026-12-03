@@ -26,9 +26,6 @@
     "#templates.json": "./templates.json",
     "#test/*": "./test/*.ts"
   },
-  "bin": {
-    "aio-cli-plugin-commerce-app": "./bin/run.js"
-  },
   "files": [
     "bin",
     "dist",

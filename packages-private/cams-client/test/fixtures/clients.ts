@@ -10,7 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
-import { camsHandler } from "@aio-commerce-sdk/cams-client/testing";
+import { createCamsHandler } from "@aio-commerce-sdk/cams-client/testing";
 import { HttpResponse } from "msw";
 
 import {
@@ -88,7 +88,7 @@ export function serve(...answers: HttpResponseResolver[]) {
   });
   apiServer.use(
     ...answers.map((answer, index) =>
-      camsHandler("all", "/*", answer, {
+      createCamsHandler("all", "/*", answer, {
         baseUrl: BASE_URL,
         once: index < answers.length - 1,
       }),

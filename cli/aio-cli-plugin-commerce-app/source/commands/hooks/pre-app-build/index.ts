@@ -19,6 +19,7 @@ import { reportChecks } from "#lib/checks/common";
 import { checkActionReferences } from "#lib/checks/references";
 import { BaseCommand } from "#lib/command";
 import { EXIT_CODES } from "#lib/errors";
+import { APP_CONFIG_PATH } from "#lib/files";
 import { hookExtensionFlag } from "#lib/flags";
 import { syncProject } from "#lib/sync/reconcile";
 
@@ -44,14 +45,13 @@ export default class PreAppBuild extends BaseCommand<typeof PreAppBuild> {
       scope,
     });
 
-    const extensions = description.extensions.filter(
-      ({ extensionPointId }) =>
-        scope === undefined || extensionPointId === scope,
-    );
+    const inScope = ({ extensionPointId }: { extensionPointId: string }) =>
+      scope === undefined || extensionPointId === scope;
+    const extensions = description.extensions.filter(inScope);
 
     if (scope !== undefined && extensions.length === 0) {
       log.warn(
-        `app.commerce.config doesn't need the ${scope} extension point anymore. Remove it from app.config.yaml.`,
+        `app.commerce.config doesn't need the ${scope} extension point anymore. Remove it from ${APP_CONFIG_PATH}.`,
       );
     }
 
@@ -65,10 +65,7 @@ export default class PreAppBuild extends BaseCommand<typeof PreAppBuild> {
 
     const references = await checkActionReferences(
       root,
-      description.actionReferences.filter(
-        ({ extensionPointId }) =>
-          scope === undefined || extensionPointId === scope,
-      ),
+      description.actionReferences.filter(inScope),
     );
 
     if (references.status !== "pass") {

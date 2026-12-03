@@ -12,8 +12,7 @@
 
 import { Args } from "@oclif/core";
 
-import { associatedInstanceFlag } from "#lib/aio/instance";
-import { followFlags, LifecycleCommand } from "#lib/lifecycle/command";
+import { LifecycleCommand, runFlags } from "#lib/lifecycle/command";
 import { toRefusalError } from "#lib/lifecycle/refusals";
 import { OPERATIONS } from "#lib/lifecycle/run";
 
@@ -31,13 +30,10 @@ export default class Upgrade extends LifecycleCommand<typeof Upgrade> {
     }),
   };
 
-  public static override flags = {
-    ...followFlags,
-    instance: associatedInstanceFlag,
-  };
+  public static override flags = runFlags;
 
   public async run() {
-    const association = await this.requireAssociation(this.flags);
+    const association = await this.requireAssociation(this.flags.instance);
     const outcome = await this.start(association);
 
     switch (outcome.kind) {
@@ -67,6 +63,7 @@ export default class Upgrade extends LifecycleCommand<typeof Upgrade> {
    * Starts the upgrade with PLAN-ID, else with the plan of a new preview, which it prints.
    *
    * @param association - The association whose app to upgrade.
+   *
    * @returns The start's outcome, or the preview's refusal.
    */
   private async start({ client, extensionId }: Association) {

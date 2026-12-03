@@ -100,6 +100,7 @@ function readDefaultInstance(): CommerceInstance | undefined {
  * default.
  *
  * @param flags - `--instance` and `--instance-env`, when given.
+ *
  * @throws A {@link CommandError} If there is neither.
  */
 export function selectInstance(flags: {
@@ -132,6 +133,7 @@ export function selectInstance(flags: {
  *
  * @param associated - The associated instance, with its URL as CAMS sent it.
  * @param flag - `--instance`, when given.
+ *
  * @throws A {@link CommandError} If the flag names another instance.
  */
 export function assertSameInstance(
@@ -139,7 +141,7 @@ export function assertSameInstance(
   flag: URL | undefined,
 ) {
   const flagUrl = flag && normalizeBaseUrl(flag.href);
-  // CAMS's URL is not validated; one that doesn't parse names another instance.
+  // CAMS stores the URL without validating it, so a URL that doesn't parse is compared as it is.
   const associatedUrl = URL.canParse(associated.baseUrl)
     ? normalizeBaseUrl(associated.baseUrl)
     : associated.baseUrl;

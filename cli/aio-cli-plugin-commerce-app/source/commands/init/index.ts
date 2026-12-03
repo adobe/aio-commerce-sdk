@@ -24,7 +24,11 @@ import { Flags } from "@oclif/core";
 import { BaseCommand } from "#lib/command";
 import { CommandError, EXIT_CODES } from "#lib/errors";
 import { answerOrExit, canPrompt } from "#lib/output/prompts";
-import { installLibraries, runPackageManager } from "#lib/packages";
+import {
+  DEPENDENCIES_INSTALLED,
+  installLibraries,
+  runPackageManager,
+} from "#lib/packages";
 import {
   findAppConfigFile,
   LIB_APP,
@@ -123,8 +127,10 @@ export default class Init extends BaseCommand<typeof Init> {
   }
 
   /**
-   * The template that `--template` names, else on a terminal in a folder without an app the one
-   * the user picks, or `undefined` to start from scratch.
+   * Picks the template: the one `--template` names, else on a terminal outside an app project the
+   * one the user picks.
+   *
+   * @returns The template, or `undefined` to start from scratch.
    */
   private async chooseTemplate() {
     const { domain, format, template } = this.flags;
@@ -180,6 +186,11 @@ export default class Init extends BaseCommand<typeof Init> {
   /**
    * Downloads the template into the current folder, installs its dependencies, names the app and
    * finishes the init.
+   *
+   * @param template - The template to start from.
+   *
+   * @throws A {@link CommandError} If the folder is in an app project, there is no name and no
+   * terminal, the template can't be copied, or its dependencies can't be installed.
    */
   private async initFromTemplate(template: TemplateSource) {
     const root = process.cwd();
@@ -209,7 +220,7 @@ export default class Init extends BaseCommand<typeof Init> {
       `Installing the template's dependencies with ${packageManager}...`,
     );
     await runPackageManager(getProjectInstallCommand(packageManager), root);
-    log.success.tight("Dependencies installed successfully");
+    log.success.tight(DEPENDENCIES_INSTALLED);
     const configFile = await requireAppConfigFile(root);
 
     if (!(await renameApp(configFile, name))) {
@@ -245,6 +256,7 @@ export default class Init extends BaseCommand<typeof Init> {
    * Takes each answer from its flag, else asks for it.
    *
    * @param domainOptions - The features the project's lib-app offers.
+   *
    * @throws A {@link CommandError} If `--domain` names a feature lib-app doesn't offer.
    */
   private async ask(domainOptions: { label: string; value: string }[]) {

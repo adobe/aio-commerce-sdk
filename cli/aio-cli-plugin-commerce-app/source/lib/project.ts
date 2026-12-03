@@ -51,7 +51,7 @@ export function isLibAppTooOld(version: string) {
   });
 }
 
-/** What the plugin uses from lib-config, in every version since its encryption key functions. */
+/** What the plugin uses from lib-config, which every lib-config with encryption keys has. */
 type LibConfigModule = {
   generateEncryptionKey: () => string;
   validateEncryptionKey: (key: string) => void;
@@ -63,8 +63,8 @@ type LibApp = {
   project: typeof LibAppProject;
 };
 
-/** The hint of a project without a lib-app the plugin can read. */
-const INSTALL_HINT = `Run \`aio commerce app init\`, or add ${LIB_APP}@${LIB_APP_INSTALL_RANGE} to the project with its package manager.`;
+/** How to add a lib-app the plugin can read to a project. */
+const ADD_LIB_APP = `add ${LIB_APP}@${LIB_APP_INSTALL_RANGE} with the project's package manager`;
 
 /**
  * Finds the lib-app that `dir` resolves.
@@ -93,7 +93,7 @@ function requireLibApp(root: string) {
   if (!libApp) {
     throw new CommandError({
       code: "lib-app-not-installed",
-      hint: INSTALL_HINT,
+      hint: `Run \`aio commerce app init\`, or ${ADD_LIB_APP}.`,
       message: `The project has no ${LIB_APP} installed.`,
     });
   }
@@ -112,9 +112,10 @@ function loadConfigEntry(
  * Loads `./config` from the lib-app that the project at `root` installed, whatever its version.
  *
  * @param root - The project root.
+ *
  * @throws A {@link CommandError} If the project has no lib-app.
  */
-export function loadLibAppConfig(root: string) {
+function loadLibAppConfig(root: string) {
   return loadConfigEntry(requireLibApp(root).requireFromLibApp);
 }
 
@@ -142,6 +143,7 @@ export function hasUsableLibApp(root: string) {
  * Loads `./project` and `./config` from the lib-app that the project at `root` installed.
  *
  * @param root - The project root.
+ *
  * @throws A {@link CommandError} If lib-app is missing or older than `./project`.
  */
 export function loadLibApp(root: string): LibApp {
@@ -151,23 +153,21 @@ export function loadLibApp(root: string): LibApp {
     project = libApp.requireFromLibApp(`${LIB_APP}/project`);
   } catch (error) {
     if (
-      !(
-        error instanceof Error &&
-        "code" in error &&
-        error.code === "ERR_PACKAGE_PATH_NOT_EXPORTED"
-      )
+      error instanceof Error &&
+      "code" in error &&
+      error.code === "ERR_PACKAGE_PATH_NOT_EXPORTED"
     ) {
-      throw error;
+      throw new CommandError(
+        {
+          code: "lib-app-too-old",
+          hint: `Update ${LIB_APP} to ${MINIMUM_LIB_APP_VERSION} or later: ${ADD_LIB_APP}.`,
+          message: `The project's ${LIB_APP} ${libApp.version} is too old for this command.`,
+        },
+        { cause: error },
+      );
     }
 
-    throw new CommandError(
-      {
-        code: "lib-app-too-old",
-        hint: `Update ${LIB_APP} to ${MINIMUM_LIB_APP_VERSION} or later: add ${LIB_APP}@${LIB_APP_INSTALL_RANGE} with the project's package manager.`,
-        message: `The project's ${LIB_APP} ${libApp.version} is too old for this command.`,
-      },
-      { cause: error },
-    );
+    throw error;
   }
 
   return { config: loadConfigEntry(libApp.requireFromLibApp), project };
@@ -177,6 +177,7 @@ export function loadLibApp(root: string): LibApp {
  * Loads lib-config from the install of the project's lib-app, whatever its version.
  *
  * @param root - The project root.
+ *
  * @throws A {@link CommandError} If the project has no lib-app.
  */
 export function loadLibConfig(root: string): LibConfigModule {
@@ -195,6 +196,7 @@ const NOT_IN_PROJECT = {
  * parents up to the nearest `package.json`.
  *
  * @param dir - The folder to look from.
+ *
  * @returns The path of the file, or `null` when there is none or `dir` resolves no lib-app.
  */
 export async function findAppConfigFile(dir: string) {
@@ -210,6 +212,7 @@ export async function findAppConfigFile(dir: string) {
  * Finds the app config file as {@link findAppConfigFile} does, in a project that must have one.
  *
  * @param dir - The folder to look from.
+ *
  * @throws A {@link CommandError} If `dir` resolves no lib-app, or there is no app config file.
  */
 export async function requireAppConfigFile(dir: string) {
@@ -271,6 +274,7 @@ export function toAppConfigError(error: unknown) {
  * `./project`.
  *
  * @param root - The project root.
+ *
  * @throws A {@link CommandError} If the project has no lib-app the plugin can read, or lib-app
  * can't read the config.
  */
@@ -289,6 +293,7 @@ export async function readAppConfig(root: string) {
  * version.
  *
  * @param root - The project root.
+ *
  * @throws A {@link CommandError} If the project has no lib-app, or lib-app can't read the config.
  */
 export async function parseAppConfig(root: string) {
@@ -305,6 +310,7 @@ export async function parseAppConfig(root: string) {
  * Describes what the project at `root` needs, with its own lib-app.
  *
  * @param root - The project root.
+ *
  * @throws A {@link CommandError} If the project has no lib-app the plugin can read, no app config,
  * or lib-app can't read it.
  */

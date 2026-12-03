@@ -11,21 +11,25 @@
  */
 
 import { isRunFinished } from "@aio-commerce-sdk/cams-client";
+import { confirm } from "@clack/prompts";
 import { Args, Flags } from "@oclif/core";
 
 import { associatedInstanceFlag } from "#lib/aio/instance";
 import { NOT_ASSOCIATED_MESSAGE } from "#lib/cams";
-import { followFlags, LifecycleCommand } from "#lib/lifecycle/command";
+import { CommandError, EXIT_CODES } from "#lib/errors";
+import {
+  followFlags,
+  LifecycleCommand,
+  removeAssociation,
+} from "#lib/lifecycle/command";
 import { adoptRunInProgress, toRefusalError } from "#lib/lifecycle/refusals";
 import { describeRun } from "#lib/lifecycle/run";
-import { removeAssociation, startWatcher } from "#lib/lifecycle/watcher";
+import { startWatcher } from "#lib/lifecycle/watcher";
+import { answerOrExit, canPrompt } from "#lib/output/prompts";
 import { value } from "#lib/output/style";
-
-import { confirmStep } from "./confirm";
 
 import type { RunStatus } from "@aio-commerce-sdk/cams-client";
 import type { Association } from "#lib/cams";
-import type { CommandError } from "#lib/errors";
 
 /** The hint of an unassociation that stopped before it removed the association. */
 const AGAIN_HINT =
@@ -62,7 +66,9 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
 
   public async run() {
     const { log } = this.output;
-    const association = await this.findAssociation(this.flags);
+    const association = await this.findAssociation({
+      instance: this.flags.instance,
+    });
 
     if (!association) {
       log.info(NOT_ASSOCIATED_MESSAGE);
@@ -70,13 +76,7 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
     }
 
     const { extensionId, instance } = association;
-    await confirmStep({
-      hint: "Check the uninstallation with `aio commerce app unassociate preview`, then add -y to confirm it.",
-      jsonEnabled: this.jsonEnabled(),
-      message: `Uninstall the app from ${instance.baseUrl} (org ${value(association.orgId)}) and remove the association ${value(extensionId)}?`,
-      output: this.output,
-      yes: this.flags.yes,
-    });
+    await this.confirmUninstall(association);
 
     const started = await this.uninstall(association);
     let run: RunStatus | undefined;
@@ -124,9 +124,52 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
   }
 
   /**
+   * Asks the user to confirm the uninstallation, unless `-y` already did.
+   *
+   * @param association - The association whose app to uninstall.
+   *
+   * @throws A {@link CommandError} If the command can't prompt and `-y` is missing, or the user
+   * declines.
+   */
+  private async confirmUninstall({
+    extensionId,
+    instance,
+    orgId,
+  }: Association) {
+    if (this.flags.yes) {
+      return;
+    }
+
+    if (this.jsonEnabled() || !canPrompt(this.output)) {
+      throw new CommandError({
+        code: "confirmation-required",
+        exitCode: EXIT_CODES.USAGE,
+        hint: "Check the uninstallation with `aio commerce app unassociate preview`, then add -y to confirm it.",
+        message:
+          "This step needs a confirmation, and there is no terminal to ask in.",
+      });
+    }
+
+    const answer = answerOrExit(
+      await confirm({
+        message: `Uninstall the app from ${instance.baseUrl} (org ${value(orgId)}) and remove the association ${value(extensionId)}?`,
+        output: this.output.stdout,
+      }),
+    );
+
+    if (!answer) {
+      throw new CommandError({
+        code: "cancelled",
+        message: "Nothing changed.",
+      });
+    }
+  }
+
+  /**
    * Starts the uninstallation, or finds the one in progress.
    *
    * @param association - The association whose app to uninstall.
+   *
    * @returns How the run began and the run, or `undefined` when there was nothing to run.
    * @throws A {@link CommandError} If CAMS refused the uninstallation.
    */
@@ -162,6 +205,7 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
    * else without a plan.
    *
    * @param association - The association whose app to uninstall.
+   *
    * @returns The start's outcome, or the preview's refusal.
    */
   private async start({ client, extensionId }: Association) {

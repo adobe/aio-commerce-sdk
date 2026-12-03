@@ -64,7 +64,7 @@ export type WebpackTypeScript =
     };
 
 /**
- * Describes for doctor and sync a webpack config without the TypeScript rule.
+ * Describes a webpack config without the TypeScript rule: the problem and the rule to add.
  *
  * @param path - The webpack config, relative to the project root.
  */

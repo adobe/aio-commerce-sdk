@@ -64,15 +64,16 @@ export function createInstanceClient(
  * Reads the association of the selected workspace from CAMS, and checks that `--instance`, when
  * given, names its instance.
  *
- * @param flags - The command's flags, with `--instance` when given.
  * @param getToken - Reads the user's access token.
+ * @param instance - The instance that `--instance` names, when given.
+ *
  * @returns The association, or `null` when the workspace is not associated.
  * @throws A {@link CommandError} If the association names no Commerce instance, or `--instance`
  * names another one.
  */
 export async function readAssociation(
-  flags: { instance?: URL },
   getToken: () => Promise<string>,
+  instance?: URL,
 ) {
   const workspace = readWorkspace();
   const workspaceClient = createCamsWorkspaceApiClient({
@@ -98,12 +99,12 @@ export async function readAssociation(
     });
   }
 
-  const instance = { baseUrl: commerceBaseUrl, env: commerceEnv };
-  assertSameInstance(instance, flags.instance);
+  const associated = { baseUrl: commerceBaseUrl, env: commerceEnv };
+  assertSameInstance(associated, instance);
   return {
-    client: createInstanceClient(workspace, instance, getToken),
+    client: createInstanceClient(workspace, associated, getToken),
     extensionId: extension.id,
-    instance,
+    instance: associated,
     orgId: workspace.orgId,
   };
 }

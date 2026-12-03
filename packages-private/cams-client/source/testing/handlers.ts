@@ -16,7 +16,7 @@ import { PROD_CAMS_URL } from "#lib/config";
 
 import type { HttpResponseResolver } from "msw";
 
-/** The options of a {@link camsHandler}. */
+/** The options of {@link createCamsHandler}. */
 export type CamsHandlerOptions = {
   /**
    * The URL of CAMS.
@@ -30,14 +30,14 @@ export type CamsHandlerOptions = {
 };
 
 /**
- * An msw handler for a CAMS route.
+ * Creates an msw handler for a CAMS route.
  *
  * @param method - The HTTP method, or `all`.
  * @param path - The path of the route under the base URL, such as `/v1/extensions/ext-1`.
  * @param resolver - Builds the answer.
  * @param options - See {@link CamsHandlerOptions}.
  */
-export function camsHandler(
+export function createCamsHandler(
   method: "all" | "delete" | "get" | "patch" | "post" | "put",
   path: string,
   resolver: HttpResponseResolver,

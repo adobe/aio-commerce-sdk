@@ -51,6 +51,7 @@ const ReadPackageJsonSchema = v.pick(PackageJsonSchema, [
  * Reads the `package.json` of the project at `root`.
  *
  * @param root - The project root.
+ *
  * @returns Its content, or `undefined` when the project has no `package.json`.
  * @throws A {@link SyntaxError} If the file isn't JSON.
  * @throws A {@link CommerceSdkValidationError} If a field the plugin reads has the wrong type.
@@ -151,7 +152,6 @@ export async function writeChanges(root: string, changes: FileChange[]) {
  * so the changes can be written at the end or only compared.
  */
 export class ProjectFiles {
-  /** The project root. */
   public readonly root: string;
   /** Each file read so far, by path. */
   readonly #entries = new Map<string, FileChange>();
@@ -230,6 +230,7 @@ export class ProjectFiles {
    * @param path - The path of the file, relative to the project root.
    * @param edit - Edits the document in place.
    * @param options - How to write the document.
+   *
    * @returns What `edit` returns.
    * @throws A {@link CommandError} If the file isn't valid YAML.
    */
@@ -263,29 +264,24 @@ export class ProjectFiles {
    * file is written only when its value changed, and created when it doesn't exist.
    *
    * @param edit - Edits the fields in place.
+   *
    * @throws A {@link CommandError} If the file isn't a JSON object, or a field the plugin reads has
    * the wrong type.
    */
   public async editPackageJson(edit: (pkg: PackageJson) => void) {
     const content = await this.read("package.json");
 
-    let value: unknown;
-    try {
-      value = content === undefined ? {} : JSON.parse(content);
-    } catch (error) {
-      throw createInvalidFileError(
-        "package.json",
-        stringifyError(error),
-        error,
-      );
-    }
-
-    if (!isPlainObject(value)) {
-      throw createInvalidFileError("package.json", "it is not a JSON object.");
-    }
-
+    let value: PackageJson;
     let pkg: PackageJson;
     try {
+      const parsed: unknown = content === undefined ? {} : JSON.parse(content);
+
+      // valibot's object schemas accept an array.
+      if (!isPlainObject(parsed)) {
+        throw new Error("it is not a JSON object.");
+      }
+
+      value = parsed;
       pkg = parseOrThrow(
         PackageJsonSchema,
         value,

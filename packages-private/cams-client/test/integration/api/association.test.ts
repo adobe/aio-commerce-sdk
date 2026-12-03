@@ -12,7 +12,7 @@
 
 import { CommerceSdkValidationError } from "@adobe/aio-commerce-lib-core/error";
 import {
-  camsProblem,
+  createCamsProblem,
   SAMPLE_EXTENSION,
 } from "@aio-commerce-sdk/cams-client/testing";
 import { describe, expect, test } from "vitest";
@@ -115,7 +115,7 @@ describe("createAssociation", () => {
     },
   ])("returns duplicate-association $name", async ({ details }) => {
     serve(() =>
-      camsProblem("duplicate-association", {
+      createCamsProblem("duplicate-association", {
         detail: "Already associated.",
         ...details,
       }),
@@ -130,7 +130,7 @@ describe("createAssociation", () => {
 
   test("throws for a duplicate-association without the divergent flag", async () => {
     serve(() =>
-      camsProblem("duplicate-association", {
+      createCamsProblem("duplicate-association", {
         detail: "Already associated.",
         existingId: "ext-1",
       }),
@@ -146,7 +146,7 @@ describe("createAssociation", () => {
 
   test("returns workspace-already-associated with the association on another instance", async () => {
     serve(() =>
-      camsProblem("workspace-already-associated", {
+      createCamsProblem("workspace-already-associated", {
         commerceId: "commerce-2",
         detail:
           "This workspace is already associated with another Commerce instance in this org.",

@@ -138,6 +138,7 @@ function findTemplate(catalog: Template[], name: string) {
  *
  * @param value - The value of `--template`.
  * @param logger - The command's diagnostics logger.
+ *
  * @throws A {@link CommandError} If the catalog has no template of that name, or the repository
  * isn't `<owner>/<repo>`.
  */
@@ -344,6 +345,7 @@ async function lockedLibAppVersion(
  *
  * @param template - The template, for the error.
  * @param files - The template's files.
+ *
  * @throws A {@link CommandError} If the pinned version is older than the plugin's minimum.
  */
 async function requireUsableLockedLibApp(
@@ -376,6 +378,7 @@ async function requireUsableLockedLibApp(
  *
  * @param template - The template to download.
  * @param root - The folder to write it to.
+ *
  * @returns How many files it wrote, and where the template lives on GitHub, for people.
  * @throws A {@link CommandError} If the download fails, the repository has no such folder, the lock
  * file pins a lib-app that is too old, or a file of the template already exists in `root`.

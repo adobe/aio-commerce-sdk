@@ -10,6 +10,8 @@
  * governing permissions and limitations under the License.
  */
 
+// Stands in for the package manager the first argument names, as `useFakePackageManager` describes.
+
 import {
   appendFileSync,
   existsSync,
@@ -22,7 +24,6 @@ import { dirname, join } from "node:path";
 
 import { minVersion } from "semver";
 
-// Stands in for the package manager the first argument names, as `useFakePackageManager` describes.
 const LIB_APP = "@adobe/aio-commerce-lib-app";
 const [command, ...args] = process.argv.slice(2);
 const {

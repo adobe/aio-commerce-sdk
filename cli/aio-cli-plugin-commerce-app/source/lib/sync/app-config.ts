@@ -122,6 +122,7 @@ function assertIncludeEntry(
  * @param doc - The `app.config.yaml` document, edited in place.
  * @param extensions - What each extension point needs.
  * @param obsoleteHookCommands - The commands to remove from the hooks.
+ *
  * @returns The ids of the extension points it added, whether it changed their order, and the
  * `$include` path of each extension point.
  * @throws A {@link CommandError} If a needed extension point has an entry other than `$include` of

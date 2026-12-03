@@ -300,6 +300,7 @@ function removeObsoleteInputs(doc: Document, inputs: ObsoleteInput[]) {
  * @param path - The path of the file, for errors.
  * @param needs - What the extension point needs, or `undefined` when the sync doesn't update it.
  * @param obsoleteHookCommands - The commands to remove from its hooks.
+ *
  * @throws A {@link CommandError} If a hook runs a script file.
  */
 export function reconcileExtConfig(

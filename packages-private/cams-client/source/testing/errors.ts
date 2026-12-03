@@ -16,14 +16,14 @@ import { HttpResponse } from "msw";
 import type { ErrorAnswer } from "#lib/answer";
 
 /**
- * A refusal or error of CAMS itself, as Spring renders it: `application/problem+json` with the
- * `code` and the other fields at the top level.
+ * Creates the answer of a refusal or error of CAMS itself, as Spring renders it:
+ * `application/problem+json` with the `code` and the other fields at the top level.
  *
  * @param code - The code of the problem.
  * @param fields - The other fields, such as `detail` or the details a refusal carries.
  * @param status - The HTTP status.
  */
-export function camsProblem(
+export function createCamsProblem(
   code: string,
   fields: ErrorAnswer["body"] = {},
   status = HTTP_CONFLICT,
@@ -42,13 +42,14 @@ export function camsProblem(
 }
 
 /**
- * A refusal or error of the app, which CAMS passes through as `application/json`.
+ * Creates the answer of a refusal or error of the app, which CAMS passes through as
+ * `application/json`.
  *
  * @param code - The code of the error.
  * @param fields - The other fields, such as `message` or the details a refusal carries.
  * @param status - The HTTP status.
  */
-export function camsAppError(
+export function createCamsAppError(
   code: string,
   fields: ErrorAnswer["body"],
   status = HTTP_CONFLICT,

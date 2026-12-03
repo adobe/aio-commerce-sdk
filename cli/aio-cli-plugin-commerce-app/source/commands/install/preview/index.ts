@@ -18,7 +18,7 @@ export default class InstallPreview extends PreviewCommand {
     "Asks the app for an installation plan without starting it. The app keeps the plan as its pending plan, which `aio commerce app install` starts.";
 
   public async run() {
-    const association = await this.requireAssociation(this.flags);
+    const association = await this.requireAssociation(this.flags.instance);
     const { client, extensionId } = association;
     return await this.reportPreview(
       association,

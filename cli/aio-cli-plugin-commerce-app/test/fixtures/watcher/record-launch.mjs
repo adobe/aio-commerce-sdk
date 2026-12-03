@@ -10,9 +10,10 @@
  * governing permissions and limitations under the License.
  */
 
+// Stands in for the detached watcher: records its arguments and environment to WATCHER_RECORD.
+
 import { renameSync, writeFileSync } from "node:fs";
 
-// Stands in for the detached watcher: records its arguments and environment to WATCHER_RECORD.
 const record = process.env.WATCHER_RECORD;
 const launch = { args: process.argv.slice(2), env: process.env };
 

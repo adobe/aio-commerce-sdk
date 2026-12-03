@@ -18,7 +18,7 @@ export default class UpgradePreview extends PreviewCommand {
     "Asks the app for an upgrade plan to the deployed version without starting it. The app keeps the plan as its pending plan, which `aio commerce app upgrade` starts, and the Commerce App Management Service records that an upgrade is available.";
 
   public async run() {
-    const association = await this.requireAssociation(this.flags);
+    const association = await this.requireAssociation(this.flags.instance);
     const { client, extensionId } = association;
     return await this.reportPreview(
       association,

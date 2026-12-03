@@ -10,7 +10,14 @@
  * governing permissions and limitations under the License.
  */
 
-import type { Log, OutputStream } from "#lib/output/log";
+import type { Writable } from "node:stream";
+import type { Log } from "#lib/output/log";
+
+/** A stream a command writes to. A terminal sets `isTTY` and `columns`. */
+export type OutputStream = Writable & {
+  columns?: number;
+  isTTY?: boolean;
+};
 
 /** The streams a command writes to, which are the process's unless a test passes its own. */
 export type OutputStreams = { stderr: OutputStream; stdout: OutputStream };

@@ -12,8 +12,8 @@
 
 import { CommerceSdkValidationError } from "@adobe/aio-commerce-lib-core/error";
 import {
-  camsAppError,
-  camsProblem,
+  createCamsAppError,
+  createCamsProblem,
   SAMPLE_BLOCKING_ISSUE,
   SAMPLE_EXTENSION,
   SAMPLE_PLAN_PREVIEW,
@@ -132,14 +132,14 @@ describe("the lifecycle calls", () => {
   test.each([
     {
       answer: () =>
-        camsProblem("not-installable", { detail: "Already installed." }),
+        createCamsProblem("not-installable", { detail: "Already installed." }),
       call: () => client.previewInstallation({ extensionId: "ext-1" }),
       expected: { kind: "not-installable", message: "Already installed." },
       name: "previewInstallation",
     },
     {
       answer: () =>
-        camsAppError("missing-required-configuration", {
+        createCamsAppError("missing-required-configuration", {
           fields: ["api-key"],
           message:
             "Required global configuration is missing for install: api-key.",
@@ -156,14 +156,14 @@ describe("the lifecycle calls", () => {
     },
     {
       answer: () =>
-        camsProblem("not-associated", { detail: "Not associated." }),
+        createCamsProblem("not-associated", { detail: "Not associated." }),
       call: () => client.previewUninstallation({ extensionId: "ext-1" }),
       expected: { kind: "not-associated", message: "Not associated." },
       name: "previewUninstallation",
     },
     {
       answer: () =>
-        camsProblem("nothing-to-uninstall", {
+        createCamsProblem("nothing-to-uninstall", {
           detail: "Start without a plan.",
         }),
       call: () =>
@@ -176,7 +176,7 @@ describe("the lifecycle calls", () => {
     },
     {
       answer: () =>
-        camsProblem("upgrade-conflict", {
+        createCamsProblem("upgrade-conflict", {
           detail: "An upgrade runs.",
           retryable: true,
         }),
@@ -186,7 +186,7 @@ describe("the lifecycle calls", () => {
     },
     {
       answer: () =>
-        camsAppError("stale-plan", { message: "The plan is stale." }),
+        createCamsAppError("stale-plan", { message: "The plan is stale." }),
       call: () =>
         client.startUpgrade({ extensionId: "ext-1", planId: "plan-1" }),
       expected: { kind: "stale-plan", message: "The plan is stale." },
@@ -232,7 +232,7 @@ describe("a refusal with details", () => {
     },
   ])("reads $name", async ({ details, expected }) => {
     serve(() =>
-      camsAppError(expected.kind, { message: "Refused", ...details }),
+      createCamsAppError(expected.kind, { message: "Refused", ...details }),
     );
 
     await expect(start()).resolves.toEqual({ message: "Refused", ...expected });
@@ -245,7 +245,7 @@ describe("a refusal with details", () => {
       name: "missing-required-configuration without its fields",
     },
   ])("throws for $name", async ({ code }) => {
-    serve(() => camsAppError(code, { message: "Refused" }));
+    serve(() => createCamsAppError(code, { message: "Refused" }));
     const call = start();
 
     await expect(call).rejects.toBeInstanceOf(CamsClientError);
@@ -353,7 +353,7 @@ describe("getLatestUpgradeRun", () => {
 describe("syncing a run", () => {
   test("returns the run that a 409 attempt-not-open carries", async () => {
     serve(() =>
-      camsProblem("attempt-not-open", {
+      createCamsProblem("attempt-not-open", {
         attempt: SUCCEEDED,
         detail: "The attempt is not the open attempt, so nothing was synced.",
         retryable: false,
@@ -365,7 +365,10 @@ describe("syncing a run", () => {
 
   test("throws a conflict error for an attempt-not-open without the run", async () => {
     serve(() =>
-      camsProblem("attempt-not-open", { detail: "Not open", retryable: false }),
+      createCamsProblem("attempt-not-open", {
+        detail: "Not open",
+        retryable: false,
+      }),
     );
 
     const call = client.syncUpgradeRun(RUN_IDS);
@@ -440,7 +443,7 @@ describe("following a run", () => {
   test("syncs again after a failure that can pass", async () => {
     const received = serve(
       () =>
-        camsProblem(
+        createCamsProblem(
           "upstream-app",
           { detail: "The app did not answer.", retryable: true },
           502,
@@ -495,7 +498,7 @@ describe("following a run", () => {
     serve(
       () => HttpResponse.json(SAMPLE_RUN),
       () =>
-        camsProblem("attempt-not-open", {
+        createCamsProblem("attempt-not-open", {
           attempt: failed,
           detail: "Not open",
           retryable: false,
@@ -511,7 +514,7 @@ describe("following a run", () => {
     serve(
       () => HttpResponse.json(SAMPLE_RUN),
       () =>
-        camsProblem(
+        createCamsProblem(
           "commerce-access-denied",
           { detail: "No access to the instance." },
           403,

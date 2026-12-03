@@ -18,7 +18,7 @@ import {
 } from "@aio-commerce-sdk/scripting-utils/project";
 import { build } from "esbuild";
 
-import { ENCRYPTION_KEY_ENV_VAR, ensureEncryptionKey } from "#lib/encryption";
+import { ensureEncryptionKey } from "#lib/encryption";
 import { CommandError } from "#lib/errors";
 import {
   APP_CONFIG_PATH,
@@ -26,7 +26,7 @@ import {
   readProjectPackageJson,
   writeChanges,
 } from "#lib/files";
-import { formatTree, value } from "#lib/output/style";
+import { formatTree } from "#lib/output/style";
 import { installPackages } from "#lib/packages";
 import { describeProject } from "#lib/project";
 import {
@@ -91,6 +91,7 @@ async function applyScaffold(files: ProjectFiles, scaffold: Scaffold) {
  * @param options - `scope` is the extension point to reconcile, as a hook runs it. The shared
  * files, and the extension points that `app.config.yaml` didn't list yet, are reconciled whatever
  * the scope.
+ *
  * @throws A {@link CommandError} If a project file can't be read or can't take what the project
  * needs.
  */
@@ -283,6 +284,7 @@ function reportChanges(
  * @param root - The project root.
  * @param options - `log` is where it prints each step for people, and `scope` the extension point a
  * hook runs for, as in {@link reconcileProject}.
+ *
  * @returns The changed files and the project's description.
  */
 export async function syncProject(
@@ -308,8 +310,8 @@ export async function syncProject(
     await bundleAppConfig(root, bundle);
   }
 
-  if (encryptionKey && (await ensureEncryptionKey(root))) {
-    log.success(`Added a new ${value(ENCRYPTION_KEY_ENV_VAR)} to .env`);
+  if (encryptionKey) {
+    await ensureEncryptionKey(root, log);
   }
 
   return { changes: reconciliation.changes, description };

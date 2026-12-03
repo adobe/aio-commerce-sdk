@@ -16,7 +16,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import aioConfig from "@adobe/aio-lib-core-config";
-import { camsHandler } from "@aio-commerce-sdk/cams-client/testing";
+import { createCamsHandler } from "@aio-commerce-sdk/cams-client/testing";
 import { HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, beforeEach, vi } from "vitest";
@@ -24,6 +24,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, vi } from "vitest";
 import { extension, ORG_ID, TOKEN } from "#test/fixtures/cams";
 import { APP_PROJECT, createProject } from "#test/fixtures/project";
 
+/** The msw server that answers CAMS for every test of the file. */
 export const camsServer = setupServer();
 
 /** The `method path` of every request CAMS got, in order. */
@@ -105,7 +106,7 @@ export function stubAioConfigEnv(
 /** Associates the workspace with `INSTANCE_URL`, a PaaS instance, as extension `ext-1`. */
 export function serveAssociation() {
   camsServer.use(
-    camsHandler("get", "/v1/workspaces/ws-1/extensions", () =>
+    createCamsHandler("get", "/v1/workspaces/ws-1/extensions", () =>
       HttpResponse.json([extension("INSTALLED")]),
     ),
   );
@@ -114,7 +115,7 @@ export function serveAssociation() {
 /** Leaves the workspace without an association. */
 export function serveNoAssociation() {
   camsServer.use(
-    camsHandler("get", "/v1/workspaces/ws-1/extensions", () =>
+    createCamsHandler("get", "/v1/workspaces/ws-1/extensions", () =>
       HttpResponse.json([]),
     ),
   );

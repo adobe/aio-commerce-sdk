@@ -11,8 +11,8 @@
  */
 
 import {
-  camsHandler,
-  camsProblem,
+  createCamsHandler,
+  createCamsProblem,
   SAMPLE_PLAN_PREVIEW,
 } from "@aio-commerce-sdk/cams-client/testing";
 import { HttpResponse } from "msw";
@@ -307,14 +307,16 @@ describe("aio commerce app hooks post-app-deploy", () => {
   function serveUpgrade(final: ReturnType<typeof run>) {
     serveAssociation();
     camsServer.use(
-      camsHandler("post", "/v1/extensions/ext-1/upgrades/preview", () =>
+      createCamsHandler("post", "/v1/extensions/ext-1/upgrades/preview", () =>
         HttpResponse.json(SAMPLE_PLAN_PREVIEW),
       ),
-      camsHandler("post", "/v1/extensions/ext-1/upgrades", () =>
+      createCamsHandler("post", "/v1/extensions/ext-1/upgrades", () =>
         HttpResponse.json(run("run-1", "pending"), { status: 202 }),
       ),
-      camsHandler("post", "/v1/extensions/ext-1/upgrades/run-1/sync", () =>
-        HttpResponse.json(final),
+      createCamsHandler(
+        "post",
+        "/v1/extensions/ext-1/upgrades/run-1/sync",
+        () => HttpResponse.json(final),
       ),
     );
   }
@@ -371,8 +373,10 @@ describe("aio commerce app hooks post-app-deploy", () => {
       serveCase: () => {
         serveAssociation();
         camsServer.use(
-          camsHandler("post", "/v1/extensions/ext-1/upgrades/preview", () =>
-            camsProblem("already-current"),
+          createCamsHandler(
+            "post",
+            "/v1/extensions/ext-1/upgrades/preview",
+            () => createCamsProblem("already-current"),
           ),
         );
       },

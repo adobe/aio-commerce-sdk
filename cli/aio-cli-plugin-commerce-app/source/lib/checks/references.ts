@@ -15,7 +15,7 @@ import { relative } from "node:path";
 
 import { listExtensionRuntimeActions } from "@aio-commerce-sdk/scripting-utils/aio/app-config";
 
-import { createFailedCheck, createPassedCheck } from "#lib/checks/common";
+import { createFailedCheck } from "#lib/checks/common";
 import { formatTree } from "#lib/output/style";
 
 import type { ActionReference } from "@adobe/aio-commerce-lib-app/project";
@@ -59,11 +59,13 @@ export async function checkActionReferences(
   references: ActionReference[],
 ) {
   if (references.length === 0) {
-    return createPassedCheck(
-      "local",
-      "action-references",
-      "app.commerce.config references no runtime actions.",
-    );
+    return {
+      fixable: false,
+      message: "app.commerce.config references no runtime actions.",
+      name: "action-references",
+      scope: "local",
+      status: "pass",
+    } satisfies Check;
   }
 
   const ids = new Set(references.map((ref) => ref.extensionPointId));
@@ -93,11 +95,13 @@ export async function checkActionReferences(
   }
 
   if (problems.length === 0) {
-    return createPassedCheck(
-      "local",
-      "action-references",
-      `The ${references.length} runtime action(s) app.commerce.config references exist.`,
-    );
+    return {
+      fixable: false,
+      message: `The ${references.length} runtime action(s) app.commerce.config references exist.`,
+      name: "action-references",
+      scope: "local",
+      status: "pass",
+    } satisfies Check;
   }
 
   const hasWebhookActions = references.some((ref) =>

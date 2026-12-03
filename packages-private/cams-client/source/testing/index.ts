@@ -26,7 +26,7 @@ export {
   SAMPLE_RUN,
   SAMPLE_VALIDATION,
 } from "./answers";
-export { camsAppError, camsProblem } from "./errors";
-export { camsHandler } from "./handlers";
+export { createCamsAppError, createCamsProblem } from "./errors";
+export { createCamsHandler } from "./handlers";
 
 export type { CamsHandlerOptions } from "./handlers";

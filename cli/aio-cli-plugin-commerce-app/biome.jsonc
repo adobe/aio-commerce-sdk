@@ -53,6 +53,7 @@
       }
     },
     {
+      // The log module is the one place that wraps clack's log.
       "includes": ["source/lib/output/log.ts"],
       "linter": {
         "rules": {

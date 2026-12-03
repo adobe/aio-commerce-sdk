@@ -28,15 +28,13 @@ import type { CommerceEnv } from "@adobe/aio-commerce-lib-core/commerce";
 import type { CommerceInstance } from "@aio-commerce-sdk/cams-client";
 import type { Config, Interfaces } from "@oclif/core";
 import type { ILogObj } from "tslog";
-import type { OutputStream } from "#lib/output/log";
-import type { Output, OutputStreams } from "#lib/output/streams";
+import type { Output, OutputStream, OutputStreams } from "#lib/output/streams";
 
 /** The flags of a command of type `T`, with the base flags. */
 type CommandFlags<T extends typeof Command> = Interfaces.InferredFlags<
   (typeof BaseCommand)["baseFlags"] & T["flags"]
 >;
 
-/** The arguments of a command of type `T`. */
 type CommandArgs<T extends typeof Command> = Interfaces.InferredArgs<T["args"]>;
 
 /** The keys whose values the diagnostics logger masks. */
@@ -159,9 +157,9 @@ export abstract class BaseCommand<T extends typeof Command> extends Command {
   /** Where the command writes everything it prints. */
   protected readonly output: Output;
 
-  /** The parsed flags. */
+  /** Set by `init`. */
   protected flags!: CommandFlags<T>;
-  /** The parsed arguments. */
+  /** Set by `init`. */
   protected args!: CommandArgs<T>;
   /** The diagnostics logger, which writes to stderr with `--verbose` or `DEBUG`. */
   protected logger!: Logger<ILogObj>;

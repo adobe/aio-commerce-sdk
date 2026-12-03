@@ -45,15 +45,12 @@ export default class EncryptionSetup extends BaseCommand<
 
     if (this.flags["dry-run"]) {
       this.output.log.info(
-        `Would add a new ${value(ENCRYPTION_KEY_ENV_VAR)} to ${envPath}.`,
+        `Would add a new ${value(ENCRYPTION_KEY_ENV_VAR)} to .env.`,
       );
 
       return;
     }
 
-    await writeNewEncryptionKey(this.projectRoot);
-    this.output.log.success(
-      `Added a new ${value(ENCRYPTION_KEY_ENV_VAR)} to ${envPath}.`,
-    );
+    await writeNewEncryptionKey(this.projectRoot, this.output.log);
   }
 }

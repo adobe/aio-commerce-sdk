@@ -162,6 +162,7 @@ function doctorLines({ doctor: { counts, problems } }: Facts) {
  *
  * @param root - The project root.
  * @param config - The configuration of the running CLI, with its plugins.
+ *
  * @returns The `--json` document, and the same facts as titled sections of lines for people.
  * @throws A {@link CommandError} If the project has no lib-app or no app config file.
  */

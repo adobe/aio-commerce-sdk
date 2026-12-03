@@ -28,7 +28,7 @@ import type {
 import type { Association } from "#lib/cams";
 
 /** What to do when the app needs to be installed. */
-export const INSTALL_HINT = "Run `aio commerce app install`.";
+export const INSTALL_HINT = `Run \`${OPERATIONS.install.command}\`.`;
 
 /** The message of an operation that needs the app installed. */
 export const NOT_INSTALLED =
@@ -39,8 +39,8 @@ export const UPGRADE_CONFLICT =
   "Another upgrade of this app is in progress or an automatic upgrade is pending.";
 
 /**
- * Describes in one sentence the run that an `in-progress` refusal names, or another run when it
- * names none that is still running.
+ * Describes the run an `in-progress` refusal names, or says that another run is in progress when it
+ * names none that still runs.
  *
  * @param refusal - The `in-progress` refusal, with its run when CAMS named one.
  */
@@ -123,7 +123,7 @@ export function toRefusalError(
     case "upgrade-conflict": {
       return refused(
         UPGRADE_CONFLICT,
-        "Follow it with `aio commerce app upgrade status --follow`.",
+        `Follow it with \`${OPERATIONS.upgrade.command} status --follow\`.`,
       );
     }
 
@@ -139,6 +139,7 @@ export function toRefusalError(
  * @param association - The association whose app CAMS refused to start.
  * @param operation - The operation that CAMS refused.
  * @param refusal - The refusal, which may name the run.
+ *
  * @throws A {@link CommandError} If no run of this operation is in progress.
  */
 export async function adoptRunInProgress(
@@ -153,7 +154,7 @@ export async function adoptRunInProgress(
       (refusal.kind === "in-progress" ? refusal.run : null) ??
       (await findLatestRun(association, operation));
   } catch (error) {
-    // An older app no longer reports a run that the status history names.
+    // CAMS answers 404 for a status history run that an older app version no longer reports.
     if (error instanceof CamsClientError && error.status === HTTP_NOT_FOUND) {
       throw toRefusalError(operation, refusal);
     }

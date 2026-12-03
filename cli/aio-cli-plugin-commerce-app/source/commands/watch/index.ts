@@ -21,10 +21,9 @@ import { maxBy } from "es-toolkit";
 import * as v from "valibot";
 
 import { NOT_ASSOCIATED_MESSAGE } from "#lib/cams";
-import { LifecycleCommand } from "#lib/lifecycle/command";
+import { LifecycleCommand, removeAssociation } from "#lib/lifecycle/command";
 import { createLineProgress } from "#lib/lifecycle/progress";
 import { describeRunEnd, followRun, readRun } from "#lib/lifecycle/run";
-import { removeAssociation } from "#lib/lifecycle/watcher";
 
 /** How long the watcher waits for a token. */
 const TOKEN_TIMEOUT_MS = 30_000;
@@ -62,7 +61,9 @@ export default class Watch extends LifecycleCommand<typeof Watch> {
     }
 
     log(`Following the ${operation} run ${runId}.`);
-    const association = await this.findAssociation({}, TOKEN_TIMEOUT_MS);
+    const association = await this.findAssociation({
+      tokenTimeoutMs: TOKEN_TIMEOUT_MS,
+    });
 
     if (!association) {
       log(NOT_ASSOCIATED_MESSAGE);

@@ -18,7 +18,7 @@ import {
 
 import { CommandError } from "#lib/errors";
 import { formatTree } from "#lib/output/style";
-import { run } from "#lib/process";
+import { spawnCommand } from "#lib/process";
 import {
   hasUsableLibApp,
   LIB_APP,
@@ -29,6 +29,9 @@ import {
 import type { PackageManager } from "@aio-commerce-sdk/scripting-utils/project";
 import type { Log } from "#lib/output/log";
 
+/** The message of a successful install. */
+export const DEPENDENCIES_INSTALLED = "Dependencies installed successfully";
+
 /** A package manager command line, as scripting-utils builds it. */
 type CommandLine = { args: string[]; command: string };
 
@@ -38,6 +41,7 @@ type CommandLine = { args: string[]; command: string };
  * @param commandLine - The command line, as scripting-utils builds it, such as
  * `getProjectInstallCommand`.
  * @param root - The project root.
+ *
  * @throws A {@link CommandError} If it fails.
  */
 export async function runPackageManager(
@@ -46,7 +50,7 @@ export async function runPackageManager(
 ) {
   const { args, command } = commandLine;
   try {
-    await run(command, args, root);
+    await spawnCommand(command, args, root);
   } catch (error) {
     const line = [command, ...args].join(" ");
     throw new CommandError(
@@ -69,6 +73,7 @@ export async function runPackageManager(
  * @param commandLine - Builds the command line that installs them for the project's package
  * manager.
  * @param log - Where it prints the packages and the success.
+ *
  * @throws A {@link CommandError} If the package manager fails.
  */
 export async function installPackages(
@@ -83,7 +88,7 @@ export async function installPackages(
   );
 
   await runPackageManager(commandLine(packageManager), root);
-  log.success("Dependencies installed successfully");
+  log.success(DEPENDENCIES_INSTALLED);
 }
 
 /**
@@ -92,6 +97,7 @@ export async function installPackages(
  *
  * @param root - The project root.
  * @param log - Where it prints the packages it installs.
+ *
  * @throws A {@link CommandError} If the package manager fails.
  */
 export async function installLibraries(root: string, log: Log) {

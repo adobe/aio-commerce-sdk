@@ -22,8 +22,7 @@ import type {
   LifecycleOperation,
   RunStatus,
 } from "@aio-commerce-sdk/cams-client";
-import type { OutputStream } from "#lib/output/log";
-import type { Output } from "#lib/output/streams";
+import type { Output, OutputStream } from "#lib/output/streams";
 
 /** A step of a run. */
 type RunStep = NonNullable<RunStatus["step"]>;
@@ -94,7 +93,7 @@ function truncate(line: string, width: number) {
 
 /**
  * Redraws the run and its step tree in place on every poll, with the time of the last check and
- * any retry in progress. For a terminal.
+ * any retry in progress. Used on a terminal.
  */
 function createLiveProgress(
   operation: LifecycleOperation,
@@ -137,7 +136,7 @@ function createLiveProgress(
 
 /**
  * Prints a line when the run or one of its steps changes status, each retry, and a heartbeat line
- * when nothing was printed for 30 seconds. For CI logs and the watcher's log file.
+ * when nothing was printed for 30 seconds. Used in CI and in the watcher's log.
  *
  * @param operation - The operation of the run.
  * @param print - Prints one line.

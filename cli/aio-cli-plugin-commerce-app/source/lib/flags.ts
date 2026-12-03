@@ -12,13 +12,11 @@
 
 import { Flags } from "@oclif/core";
 
-/** The shared `--dry-run` flag: run every read and check, change nothing. */
 export const dryRunFlag = Flags.boolean({
   description:
     "Run every read and check, and show what would change, without changing it.",
 });
 
-/** The help of `--extension`. */
 const EXTENSION_DESCRIPTION =
   "The extension point to update, such as commerce/extensibility/1, besides the files every extension point shares. Defaults to every extension point.";
 

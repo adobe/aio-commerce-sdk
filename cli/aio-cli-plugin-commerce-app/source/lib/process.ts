@@ -29,9 +29,14 @@ export function buildChildEnv() {
  * @param command - The program to run.
  * @param args - Its arguments.
  * @param cwd - The folder to run it in.
+ *
  * @throws An {@link Error} If the command exits with a failure or a signal, or can't start.
  */
-export async function run(command: string, args: string[], cwd: string) {
+export async function spawnCommand(
+  command: string,
+  args: string[],
+  cwd: string,
+) {
   const child = spawn(command, args, {
     cwd,
     env: buildChildEnv(),

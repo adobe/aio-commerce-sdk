@@ -34,27 +34,6 @@ const SYNC_COMMAND = "aio commerce app sync";
 const SKIPPED = "Skipped because an earlier check failed.";
 
 /**
- * Creates a passed check.
- *
- * @param scope - Whether the check reads the project's files or calls services.
- * @param name - The check's name.
- * @param message - What passed.
- */
-export function createPassedCheck(
-  scope: Check["scope"],
-  name: string,
-  message: string,
-) {
-  return {
-    fixable: false,
-    message,
-    name,
-    scope,
-    status: "pass",
-  } satisfies Check;
-}
-
-/**
  * Creates a failed check with the error's message and hint.
  *
  * @param scope - Whether the check reads the project's files or calls services.

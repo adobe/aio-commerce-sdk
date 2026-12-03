@@ -12,7 +12,7 @@
 
 import { realpathSync } from "node:fs";
 
-import { camsHandler } from "@aio-commerce-sdk/cams-client/testing";
+import { createCamsHandler } from "@aio-commerce-sdk/cams-client/testing";
 import { HttpResponse } from "msw";
 import { beforeEach, describe, expect, inject, test, vi } from "vitest";
 
@@ -83,7 +83,7 @@ describe("aio commerce app info", () => {
 
     serveAssociation();
     camsServer.use(
-      camsHandler("get", "/v1/extensions/ext-1", () =>
+      createCamsHandler("get", "/v1/extensions/ext-1", () =>
         HttpResponse.json(
           extension("UPGRADE_AVAILABLE", [
             { attemptId: "run-1", seq: 1, status: "INSTALLING" },
@@ -92,7 +92,7 @@ describe("aio commerce app info", () => {
           ]),
         ),
       ),
-      camsHandler("get", "/v1/extensions/ext-1/upgrades", () =>
+      createCamsHandler("get", "/v1/extensions/ext-1/upgrades", () =>
         HttpResponse.json(run("run-2", "succeeded")),
       ),
     );

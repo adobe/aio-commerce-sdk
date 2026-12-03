@@ -14,8 +14,8 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import {
-  camsHandler,
-  camsProblem,
+  createCamsHandler,
+  createCamsProblem,
   SAMPLE_PLAN_PREVIEW,
 } from "@aio-commerce-sdk/cams-client/testing";
 import { HttpResponse } from "msw";
@@ -59,8 +59,20 @@ const RECORD_LAUNCH = join(FIXTURES_DIR, "watcher/record-launch.mjs");
 
 function serveDeletion() {
   camsServer.use(
-    camsHandler("delete", EXTENSION_PATH, () =>
+    createCamsHandler("delete", EXTENSION_PATH, () =>
       HttpResponse.json(UNASSOCIATED),
+    ),
+  );
+}
+
+/** Answers the preview with a plan and its start with the pending run `run-1`. */
+function servePlannedStart() {
+  camsServer.use(
+    createCamsHandler("post", PREVIEW_PATH, () =>
+      HttpResponse.json(SAMPLE_PLAN_PREVIEW),
+    ),
+    createCamsHandler("post", START_PATH, () =>
+      HttpResponse.json(run("run-1", "pending"), { status: 202 }),
     ),
   );
 }
@@ -68,14 +80,9 @@ function serveDeletion() {
 describe("aio commerce app unassociate", () => {
   test("uninstalls with the previewed plan, follows the run, then removes the association", async () => {
     serveAssociation();
+    servePlannedStart();
     camsServer.use(
-      camsHandler("post", PREVIEW_PATH, () =>
-        HttpResponse.json(SAMPLE_PLAN_PREVIEW),
-      ),
-      camsHandler("post", START_PATH, () =>
-        HttpResponse.json(run("run-1", "pending"), { status: 202 }),
-      ),
-      camsHandler("post", SYNC_PATH, () =>
+      createCamsHandler("post", SYNC_PATH, () =>
         HttpResponse.json(run("run-1", "succeeded")),
       ),
     );
@@ -100,7 +107,7 @@ describe("aio commerce app unassociate", () => {
       requests: [WORKSPACE, PREVIEW, START, DELETE],
       serveStart: () => {
         camsServer.use(
-          camsHandler("post", START_PATH, () =>
+          createCamsHandler("post", START_PATH, () =>
             HttpResponse.json({ extension: extension("UNINSTALLED") }),
           ),
         );
@@ -113,15 +120,15 @@ describe("aio commerce app unassociate", () => {
       serveStart: () => {
         // msw tries a call's handlers in order: the start with the plan is refused once.
         camsServer.use(
-          camsHandler(
+          createCamsHandler(
             "post",
             START_PATH,
-            () => camsProblem("nothing-to-uninstall"),
+            () => createCamsProblem("nothing-to-uninstall"),
             {
               once: true,
             },
           ),
-          camsHandler("post", START_PATH, () =>
+          createCamsHandler("post", START_PATH, () =>
             HttpResponse.json({ extension: extension("UNINSTALLED") }),
           ),
         );
@@ -133,7 +140,9 @@ describe("aio commerce app unassociate", () => {
       requests: [WORKSPACE, PREVIEW, START, DELETE],
       serveStart: () => {
         camsServer.use(
-          camsHandler("post", START_PATH, () => camsProblem("not-installed")),
+          createCamsHandler("post", START_PATH, () =>
+            createCamsProblem("not-installed"),
+          ),
         );
       },
     },
@@ -141,7 +150,7 @@ describe("aio commerce app unassociate", () => {
     "uninstalls without a plan and removes the association when $name",
     async ({ previewAnswer, requests, serveStart }) => {
       serveAssociation();
-      camsServer.use(camsHandler("post", PREVIEW_PATH, previewAnswer));
+      camsServer.use(createCamsHandler("post", PREVIEW_PATH, previewAnswer));
       serveStart();
       serveDeletion();
 
@@ -155,14 +164,9 @@ describe("aio commerce app unassociate", () => {
 
   test("exits with 1 and keeps the association when the uninstallation fails", async () => {
     serveAssociation();
+    servePlannedStart();
     camsServer.use(
-      camsHandler("post", PREVIEW_PATH, () =>
-        HttpResponse.json(SAMPLE_PLAN_PREVIEW),
-      ),
-      camsHandler("post", START_PATH, () =>
-        HttpResponse.json(run("run-1", "pending"), { status: 202 }),
-      ),
-      camsHandler("post", SYNC_PATH, () =>
+      createCamsHandler("post", SYNC_PATH, () =>
         HttpResponse.json(
           run("run-1", "failed", {
             error: { key: "cleanup-failed", path: ["installation"] },
@@ -210,14 +214,7 @@ describe("aio commerce app unassociate", () => {
       WATCHER_RECORD: record,
     });
     serveAssociation();
-    camsServer.use(
-      camsHandler("post", PREVIEW_PATH, () =>
-        HttpResponse.json(SAMPLE_PLAN_PREVIEW),
-      ),
-      camsHandler("post", START_PATH, () =>
-        HttpResponse.json(run("run-1", "pending"), { status: 202 }),
-      ),
-    );
+    servePlannedStart();
 
     // The plugin starts the watcher with its own binary, which it reads from `process.argv`.
     const [, binary] = process.argv;

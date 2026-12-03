@@ -12,8 +12,8 @@
 
 import { CommerceSdkValidationError } from "@adobe/aio-commerce-lib-core/error";
 import {
-  camsAppError,
-  camsProblem,
+  createCamsAppError,
+  createCamsProblem,
   SAMPLE_PLAN_PREVIEW,
 } from "@aio-commerce-sdk/cams-client/testing";
 import { TimeoutError } from "ky";
@@ -59,7 +59,7 @@ describe("a call of the API client", () => {
 
   test("returns a refusal that is an outcome of the call", async () => {
     serve(() =>
-      camsProblem("already-current", {
+      createCamsProblem("already-current", {
         detail: "The app is up to date.",
         retryable: false,
       }),
@@ -72,7 +72,9 @@ describe("a call of the API client", () => {
   });
 
   test("throws a conflict error for a 409 that is not an outcome of the call", async () => {
-    serve(() => camsAppError("unreadable-state", { message: "Unreadable" }));
+    serve(() =>
+      createCamsAppError("unreadable-state", { message: "Unreadable" }),
+    );
 
     const call = client.previewUpgrade(PARAMS);
 
@@ -87,7 +89,7 @@ describe("a call of the API client", () => {
 
   test("throws an error that names the request CAMS answered", async () => {
     serve(() =>
-      camsProblem(
+      createCamsProblem(
         "commerce-access-denied",
         { detail: "No access to the instance." },
         403,

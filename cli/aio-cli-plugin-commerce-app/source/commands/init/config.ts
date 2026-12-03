@@ -21,6 +21,7 @@ import { formatNewFile, readProjectPackageJson } from "#lib/files";
 import { LIB_APP, toAppConfigError } from "#lib/project";
 
 import type * as LibAppConfig from "@adobe/aio-commerce-lib-app/config";
+import type { CommerceSdkValidationError } from "@adobe/aio-commerce-lib-core/error";
 import type { ProxifiedModule } from "magicast";
 import type { CommandError } from "#lib/errors";
 import type { PackageJson } from "#lib/files";
@@ -116,8 +117,11 @@ export function listAppConfigDomains(libAppConfig: typeof LibAppConfig) {
  * validates the config.
  * @param answers - The app's name, the file's format and the domains to start with.
  * @param log - Where it prints the file for people.
- * @throws A {@link CommandError} If the project has no lib-app the plugin can read, or lib-app
- * finds the config invalid.
+ *
+ * @throws A {@link CommandError} If lib-app finds the config invalid.
+ * @throws A {@link SyntaxError} If `package.json` isn't JSON.
+ * @throws A {@link CommerceSdkValidationError} If a field of `package.json` that the plugin reads
+ * has the wrong type.
  */
 export async function createAppConfig(
   root: string,
@@ -170,6 +174,7 @@ export async function createAppConfig(
  *
  * @param path - The app config file.
  * @param name - The app's display name.
+ *
  * @returns Whether it could edit the file.
  */
 export async function renameApp(path: string, name: string) {
@@ -177,7 +182,8 @@ export async function renameApp(path: string, name: string) {
   const id = appId(name);
   let module: ProxifiedModule;
   try {
-    // magicast throws for a default export it can't edit, the assignment for a missing `metadata`.
+    // magicast throws for a default export it can't edit, and the assignment throws when there
+    // is no `metadata`.
     module = parseModule(source);
     const { metadata } = getDefaultExportOptions(module);
     metadata.displayName = name;

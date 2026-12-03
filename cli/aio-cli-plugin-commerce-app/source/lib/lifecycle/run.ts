@@ -31,8 +31,7 @@ import type { RunProgress } from "#lib/lifecycle/progress";
 import type { Output } from "#lib/output/streams";
 
 /**
- * Each operation's command, its noun, the extension's status while it runs, and the message of a
- * start that has nothing to do, for the operations CAMS answers `already-current` for.
+ * The command, noun and running status of each operation, and its message for `already-current`.
  */
 export const OPERATIONS = {
   install: {
@@ -61,10 +60,7 @@ export const OPERATIONS = {
  * @param association - The association whose client to use.
  * @param operation - The operation of the runs.
  */
-export function getRunCalls(
-  association: Association,
-  operation: LifecycleOperation,
-) {
+function getRunCalls(association: Association, operation: LifecycleOperation) {
   const { client } = association;
 
   switch (operation) {
@@ -127,9 +123,8 @@ export function describeRunEnd(operation: LifecycleOperation, run: RunStatus) {
 }
 
 /**
- * Creates the error of a run that ended `failed`: its error key as the code, its error message as
- * the hint, and its execution activation in the message, with the error key too when the error has
- * no message.
+ * Creates the error of a failed run. Its code is the run's error key, its hint the error message,
+ * and its message names the execution activation.
  *
  * @param operation - The operation of the run.
  * @param run - The failed run, with its error and activations when CAMS sent them.
@@ -166,6 +161,8 @@ export function createRunFailedError(
  *
  * @param extension - The extension, with its status history.
  * @param operation - The operation whose runs to look for.
+ *
+ * @returns The run id, or `undefined` when the history has none.
  */
 export function findHistoryRunId(
   extension: Extension,
@@ -189,6 +186,7 @@ export function findHistoryRunId(
  *
  * @param association - The association whose app runs the operation.
  * @param operation - The operation of the run.
+ *
  * @returns The run, or `null` when there is none.
  */
 export async function findLatestRun(
@@ -214,6 +212,7 @@ export async function findLatestRun(
  * @param association - The association whose app runs the operation.
  * @param operation - The operation of the run.
  * @param runId - The run to read, or `undefined` for the newest one.
+ *
  * @throws A {@link CommandError} If no run id is given and the operation never ran.
  */
 export async function readRun(
@@ -257,8 +256,8 @@ type FollowRunOptions = {
  * Follows the run until it ends, the timeout passes or the user presses Ctrl-C, which exits with
  * 130 and prints the run id on stderr.
  *
- * @param options - The run, the association and operation it belongs to, where to print its
- * progress, and how long and through how many failed polls to follow it.
+ * @param options - What to follow and how.
+ *
  * @returns The run that succeeded, or the latest state with `timedOut` when the timeout passed
  * first.
  * @throws A {@link CommandError} If the run failed, or reading it failed.

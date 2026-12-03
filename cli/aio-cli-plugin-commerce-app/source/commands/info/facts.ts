@@ -211,10 +211,9 @@ async function readFact<T>(read: () => Promise<T> | T) {
 
 /**
  * What `info` shows of CAMS, from what the live checks read: the association of the workspace,
- * the app's status and the ids of its latest runs. The upgrade run, which takes a request of its
- * own, is {@link Unreadable} when it can't be read.
- *
- * @throws The error that kept the live checks from reading the association or its extension.
+ * the app's status and the ids of its latest runs. It is {@link Unreadable} when the live checks
+ * couldn't read the association or its extension. The upgrade run takes a request of its own, so it
+ * is {@link Unreadable} on its own when that request fails.
  */
 async function readCams({ cams }: LiveDiagnosis) {
   if (cams.kind === "not-associated") {
@@ -222,7 +221,7 @@ async function readCams({ cams }: LiveDiagnosis) {
   }
 
   if (cams.kind === "unreadable") {
-    throw cams.error;
+    return new Unreadable(cams.error);
   }
 
   const { association, extension } = cams;
@@ -273,36 +272,28 @@ function summarizeChecks(checks: Check[]) {
  *
  * @param root - The project root.
  * @param config - The configuration of the running CLI, with its plugins.
+ *
  * @throws A {@link CommandError} If the project has no lib-app or no app config file.
  */
 export async function readFacts(root: string, config: Config) {
   const appConfigFile = relative(root, await requireAppConfigFile(root));
   const pkg = readProjectPackageJson(root);
   const live = runLiveChecks();
-  const [
-    extensionPoints,
-    libraries,
-    appConfig,
-    format,
-    cams,
-    workspace,
-    local,
-    { checks },
-    packageManager,
-  ] = await Promise.all([
-    readFact(readExtensionPoints),
-    readFact(async () => await readLibraries(root, await pkg)),
-    readFact(async () => summarizeAppConfig(await parseAppConfig(root))),
-    readFact(async () => appConfigFormat(appConfigFile, await pkg)),
-    readFact(async () => await readCams(await live)),
-    readFact(() => {
-      const { orgId, projectId, workspaceId } = readWorkspace();
-      return { orgId, projectId, workspaceId };
-    }),
-    runLocalChecks(root),
-    live,
-    detectPackageManager(root),
-  ]);
+  const extensionPoints = readFact(readExtensionPoints);
+  const libraries = readFact(async () => await readLibraries(root, await pkg));
+  const appConfig = readFact(async () =>
+    summarizeAppConfig(await parseAppConfig(root)),
+  );
+  const format = readFact(async () =>
+    appConfigFormat(appConfigFile, await pkg),
+  );
+  const cams = live.then(readCams);
+  const workspace = readFact(() => {
+    const { orgId, projectId, workspaceId } = readWorkspace();
+    return { orgId, projectId, workspaceId };
+  });
+  const local = runLocalChecks(root);
+  const packageManager = detectPackageManager(root);
 
   const plugins: Record<string, string> = {};
 
@@ -314,17 +305,21 @@ export async function readFacts(root: string, config: Config) {
     }
   }
 
+  const { checks } = await live;
   return {
-    appBuilder: { extensionPoints, workspace },
-    appConfig,
-    cams,
-    doctor: summarizeChecks([...local, ...checks]),
-    project: { appConfigFile, format, root },
+    appBuilder: {
+      extensionPoints: await extensionPoints,
+      workspace: await workspace,
+    },
+    appConfig: await appConfig,
+    cams: await cams,
+    doctor: summarizeChecks([...(await local), ...checks]),
+    project: { appConfigFile, format: await format, root },
     versions: {
       aio: readAioInfo(config),
-      libraries,
+      libraries: await libraries,
       node: process.versions.node,
-      packageManager,
+      packageManager: await packageManager,
       plugins,
     },
   };

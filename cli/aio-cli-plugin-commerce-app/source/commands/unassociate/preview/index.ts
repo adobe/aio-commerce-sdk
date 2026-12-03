@@ -21,7 +21,9 @@ export default class UnassociatePreview extends PreviewCommand {
     "Asks the app for an uninstallation plan without starting it. `aio commerce app unassociate` runs that plan and then removes the association. Exits with 0 when the workspace is not associated.";
 
   public async run() {
-    const association = await this.findAssociation(this.flags);
+    const association = await this.findAssociation({
+      instance: this.flags.instance,
+    });
 
     if (!association) {
       this.output.log.info(NOT_ASSOCIATED_MESSAGE);

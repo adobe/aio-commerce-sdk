@@ -21,7 +21,7 @@ The `aio commerce` plugins follow one written contract for flags, exit codes, er
 ## Code
 
 - No trivial helpers. Write the expression, or use es-toolkit for a real generic helper.
-- No type guards or shape checks over our own values. Validate external input (the network, the CLI, aio's config, environment variables, files, a child process's output) once where it enters, with valibot and `parseOrThrow`, then trust the types.
+- No type guards or shape checks over our own values. Validate external input (the network, the CLI, aio's config, environment variables, files, a child process's output) once where it enters, with valibot and common-utils' parse helper, then trust the types.
 - Search the SDK before you write anything, and reuse what it has.
 - Name a module for what it does, not for who calls it.
 - JSDoc follows the SDK convention in the repository's root `AGENTS.md`. Other comments only for a quirk of an external system, a lint suppression of a faulty rule, or a link to the issue behind a constraint, each in one short sentence.
@@ -43,4 +43,4 @@ Every new or changed test follows these rules. Older tests break them in places;
 
 ## Tooling
 
-Biome, tsdown and Vitest, as in the rest of the SDK. Run `pnpm build`, `pnpm typecheck`, `pnpm check:ci` and `pnpm test` in this folder before a commit. The built plugin must run from the repository with `./bin/run.js`: SDK workspace packages are `devDependencies`, which the build bundles, and third-party packages are `dependencies`.
+Biome, tsdown and Vitest, as in the rest of the SDK. Run `pnpm build`, `pnpm typecheck`, `pnpm check:ci` and `pnpm test` in this folder before a commit. The built plugin must run from the repository through its bin script: SDK workspace packages are `devDependencies`, which the build bundles, and third-party packages are `dependencies`.

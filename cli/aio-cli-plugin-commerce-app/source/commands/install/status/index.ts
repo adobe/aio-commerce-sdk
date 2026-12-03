@@ -18,7 +18,7 @@ export default class InstallStatus extends RunStatusCommand {
     "Reads RUN-ID, else the newest installation run, without changing anything. With --follow, it syncs the run until it ends, which records its outcome in the Commerce App Management Service. Exits with 1 when the run failed.";
 
   public async run() {
-    const association = await this.requireAssociation(this.flags);
+    const association = await this.requireAssociation(this.flags.instance);
     return await this.showRun(association, "install");
   }
 }

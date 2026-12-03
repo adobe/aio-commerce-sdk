@@ -12,6 +12,7 @@
 
 import { CommerceSdkErrorBase } from "@adobe/aio-commerce-lib-core/error";
 
+import type { CommerceSdkErrorBaseOptions } from "@adobe/aio-commerce-lib-core/error";
 import type { LiteralUnion, ValueOf } from "type-fest";
 
 /** The exit codes of the CLI conventions that the commands use. */
@@ -77,7 +78,7 @@ type CommandErrorOptions = {
   exitCode?: ExitCodeValue;
 };
 
-/** An error a command reports to the user. The command exits with its `exitCode` (1 by default). */
+/** An error a command reports to the user. The command exits with its `exitCode`. */
 export class CommandError extends CommerceSdkErrorBase {
   /** Printed as `error.code` under `--json`. */
   public readonly code: string;
@@ -88,7 +89,7 @@ export class CommandError extends CommerceSdkErrorBase {
 
   public constructor(
     { code, message, hint, exitCode = EXIT_CODES.FAILED }: CommandErrorOptions,
-    options?: ErrorOptions,
+    options?: CommerceSdkErrorBaseOptions,
   ) {
     super(message, options);
 

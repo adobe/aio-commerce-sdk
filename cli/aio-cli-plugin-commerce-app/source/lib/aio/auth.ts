@@ -52,6 +52,9 @@ async function resolveContextName() {
  * missing login opens aio's browser login.
  *
  * @param timeoutMs - How long a token read may take, for a process that can't answer a login.
+ *
+ * @returns A function that reads the token, and throws a {@link CommandError} if aio has no valid
+ * login.
  */
 export function createTokenReader(timeoutMs?: number) {
   // Resolving the context writes aio's config, so a reader does it once.

@@ -4,7 +4,7 @@ An oclif plugin for the `aio` CLI with the `aio commerce app` commands, which cr
 
 ## Installation
 
-```sh
+```bash
 aio plugins install @adobe/aio-cli-plugin-commerce
 ```
 

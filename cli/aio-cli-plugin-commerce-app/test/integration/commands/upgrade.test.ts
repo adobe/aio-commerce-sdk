@@ -11,8 +11,8 @@
  */
 
 import {
-  camsHandler,
-  camsProblem,
+  createCamsHandler,
+  createCamsProblem,
 } from "@aio-commerce-sdk/cams-client/testing";
 import { HttpResponse } from "msw";
 import { describe, expect, test } from "vitest";
@@ -28,14 +28,16 @@ describe("aio commerce app upgrade", () => {
   test("follows the latest upgrade run when another upgrade is running", async () => {
     serveAssociation();
     camsServer.use(
-      camsHandler("post", "/v1/extensions/ext-1/upgrades/preview", () =>
-        camsProblem("upgrade-conflict", { retryable: true }),
+      createCamsHandler("post", "/v1/extensions/ext-1/upgrades/preview", () =>
+        createCamsProblem("upgrade-conflict", { retryable: true }),
       ),
-      camsHandler("get", "/v1/extensions/ext-1/upgrades", () =>
+      createCamsHandler("get", "/v1/extensions/ext-1/upgrades", () =>
         HttpResponse.json(run("run-9", "in-progress")),
       ),
-      camsHandler("post", "/v1/extensions/ext-1/upgrades/run-9/sync", () =>
-        HttpResponse.json(run("run-9", "succeeded")),
+      createCamsHandler(
+        "post",
+        "/v1/extensions/ext-1/upgrades/run-9/sync",
+        () => HttpResponse.json(run("run-9", "succeeded")),
       ),
     );
 
@@ -48,8 +50,8 @@ describe("aio commerce app upgrade", () => {
   test("exits with 0 when the app is already up to date", async () => {
     serveAssociation();
     camsServer.use(
-      camsHandler("post", "/v1/extensions/ext-1/upgrades/preview", () =>
-        camsProblem("already-current"),
+      createCamsHandler("post", "/v1/extensions/ext-1/upgrades/preview", () =>
+        createCamsProblem("already-current"),
       ),
     );
 

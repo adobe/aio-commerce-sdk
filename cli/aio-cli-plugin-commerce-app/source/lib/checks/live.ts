@@ -18,12 +18,9 @@ import {
   NOT_ASSOCIATED_MESSAGE,
   readAssociation,
 } from "#lib/cams";
-import {
-  createFailedCheck,
-  createPassedCheck,
-  createSkippedChecks,
-} from "#lib/checks/common";
+import { createFailedCheck, createSkippedChecks } from "#lib/checks/common";
 import { INSTALL_HINT, NOT_INSTALLED } from "#lib/lifecycle/refusals";
+import { OPERATIONS } from "#lib/lifecycle/run";
 
 import type { Extension, ExtensionStatus } from "@aio-commerce-sdk/cams-client";
 import type { Workspace } from "#lib/aio/config";
@@ -40,6 +37,8 @@ export type LiveDiagnosis = {
     | { kind: "not-associated" }
     | { kind: "unreadable"; error: unknown };
 };
+
+const { install, uninstall, upgrade } = OPERATIONS;
 
 /** How the lifecycle check reports an app that is not installed. */
 const NOT_INSTALLED_STATE = {
@@ -62,13 +61,12 @@ const LIFECYCLE: Record<
   INSTALLED: INSTALLED_STATE,
   INSTALLING: {
     message: "An installation is in progress.",
-    remediation: "Run `aio commerce app install status --follow`.",
+    remediation: `Run \`${install.command} status --follow\`.`,
     status: "warn",
   },
   PARTIALLY_INSTALLED: {
     message: "The last installation or uninstallation failed.",
-    remediation:
-      "Run `aio commerce app install` or `aio commerce app unassociate` to try again.",
+    remediation: `Run \`${install.command}\` or \`${uninstall.command}\` to try again.`,
     status: "fail",
   },
   UNASSOCIATED: {
@@ -79,24 +77,23 @@ const LIFECYCLE: Record<
   UNINSTALLED: NOT_INSTALLED_STATE,
   UNINSTALLING: {
     message: "An uninstallation is in progress.",
-    remediation: "Run `aio commerce app unassociate status --follow`.",
+    remediation: `Run \`${uninstall.command} status --follow\`.`,
     status: "warn",
   },
   UPGRADE_AVAILABLE: {
     message: "The app is installed, and an upgrade is available.",
-    remediation:
-      "Run `aio commerce app upgrade preview`, then `aio commerce app upgrade`.",
+    remediation: `Run \`${upgrade.command} preview\`, then \`${upgrade.command}\`.`,
     status: "warn",
   },
   UPGRADE_FAILED: {
     message: "The last upgrade failed.",
-    remediation: "Run `aio commerce app upgrade` to try again.",
+    remediation: `Run \`${upgrade.command}\` to try again.`,
     status: "fail",
   },
   UPGRADE_SUCCEEDED: INSTALLED_STATE,
   UPGRADING: {
     message: "An upgrade is in progress.",
-    remediation: "Run `aio commerce app upgrade status --follow`.",
+    remediation: `Run \`${upgrade.command} status --follow\`.`,
     status: "warn",
   },
 };
@@ -136,18 +133,19 @@ function associationCheck(association: Association, instance?: URL) {
   }
 
   const { baseUrl, env } = association.instance;
-  return createPassedCheck(
-    "live",
-    "association",
-    `Associated with ${baseUrl} (${env}).`,
-  );
+  return {
+    fixable: false,
+    message: `Associated with ${baseUrl} (${env}).`,
+    name: "association",
+    scope: "live",
+    status: "pass",
+  } satisfies Check;
 }
 
 /**
- * Runs the live checks of `aio commerce app doctor`, in order: a workspace is selected, aio is
- * logged in, the workspace is associated, with `instance` when given, and the app is installed. A
- * check that fails skips the ones after it, but a mismatched `instance` still reads the lifecycle.
- * Never throws.
+ * Runs the live checks in order: a workspace is selected, aio is logged in, the workspace is
+ * associated, with `instance` when given, and the app is installed. A check that fails skips the
+ * ones after it, but a mismatched `instance` still reads the lifecycle. Never throws.
  *
  * @param instance - The instance that `--instance` names, which the association must match.
  */
@@ -168,13 +166,13 @@ export async function runLiveChecks(instance?: URL) {
     } satisfies LiveDiagnosis;
   }
 
-  checks.push(
-    createPassedCheck(
-      "live",
-      "workspace",
-      `Workspace ${workspace.workspaceName ?? workspace.workspaceId} of project ${workspace.projectId}.`,
-    ),
-  );
+  checks.push({
+    fixable: false,
+    message: `Workspace ${workspace.workspaceName ?? workspace.workspaceId} of project ${workspace.projectId}.`,
+    name: "workspace",
+    scope: "live",
+    status: "pass",
+  });
 
   const getToken = createTokenReader();
   try {
@@ -191,11 +189,17 @@ export async function runLiveChecks(instance?: URL) {
     } satisfies LiveDiagnosis;
   }
 
-  checks.push(createPassedCheck("live", "login", "aio is logged in."));
+  checks.push({
+    fixable: false,
+    message: "aio is logged in.",
+    name: "login",
+    scope: "live",
+    status: "pass",
+  });
 
   let association: Association | null;
   try {
-    association = await readAssociation({}, getToken);
+    association = await readAssociation(getToken);
   } catch (error) {
     checks.push(
       createFailedCheck("live", "association", error),

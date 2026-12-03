@@ -10,7 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
-import { camsHandler } from "@aio-commerce-sdk/cams-client/testing";
+import { createCamsHandler } from "@aio-commerce-sdk/cams-client/testing";
 import { HttpResponse } from "msw";
 import { beforeEach, describe, expect, test } from "vitest";
 
@@ -44,7 +44,7 @@ describe("aio commerce app doctor", () => {
     async ({ currentStatus, lifecycle }) => {
       serveAssociation();
       camsServer.use(
-        camsHandler("get", "/v1/extensions/ext-1", () =>
+        createCamsHandler("get", "/v1/extensions/ext-1", () =>
           HttpResponse.json(extension(currentStatus)),
         ),
       );
@@ -119,7 +119,7 @@ describe("aio commerce app doctor", () => {
   test("fails the association check when --instance names another instance", async () => {
     serveAssociation();
     camsServer.use(
-      camsHandler("get", "/v1/extensions/ext-1", () =>
+      createCamsHandler("get", "/v1/extensions/ext-1", () =>
         HttpResponse.json(extension("INSTALLED")),
       ),
     );

@@ -17,7 +17,6 @@ import {
 } from "@aio-commerce-sdk/scripting-utils/process";
 import { omit } from "es-toolkit";
 
-import { toRefusalError } from "#lib/lifecycle/refusals";
 import { buildChildEnv } from "#lib/process";
 
 import type {
@@ -25,8 +24,6 @@ import type {
   RunStatus,
 } from "@aio-commerce-sdk/cams-client";
 import type { ILogObj, Logger } from "tslog";
-import type { Association } from "#lib/cams";
-import type { CommandError } from "#lib/errors";
 
 /**
  * Starts the detached watcher that follows the run after the command ends, and for an
@@ -36,6 +33,7 @@ import type { CommandError } from "#lib/errors";
  * @param operation - The operation of the run.
  * @param run - The run to follow.
  * @param logger - The command's diagnostics logger.
+ *
  * @returns The path of the watcher's log, or `undefined` when no watcher started.
  */
 export function startWatcher(
@@ -52,7 +50,8 @@ export function startWatcher(
   const logPath = getTempLogPath(`aio-commerce-app-${operation}-${run.id}`);
   const watcher = spawnDetached({
     args: ["commerce", "app", "watch", operation, run.id],
-    // No FORCE_COLOR keeps ANSI codes out of the log, and with CI aio's login fails at once.
+    // Without FORCE_COLOR the log has no ANSI codes, and with CI aio's login fails instead of
+    // opening a browser.
     env: { ...omit(buildChildEnv(), ["FORCE_COLOR"]), CI: "true" },
     logPath,
     script,
@@ -64,34 +63,4 @@ export function startWatcher(
 
   logger.debug(`The watcher logs to ${logPath}`);
   return logPath;
-}
-
-/**
- * Removes the association once the app is uninstalled. An association that is already gone counts
- * as removed.
- *
- * @param association - The association to remove.
- * @throws A {@link CommandError} If CAMS refuses, for example while a run is in progress.
- */
-export async function removeAssociation(association: Association) {
-  const deletion = await association.client.deleteExtension({
-    extensionId: association.extensionId,
-  });
-
-  switch (deletion.kind) {
-    case "unassociated": {
-      return {
-        appCleanup: deletion.unassociation.appCleanup,
-        kind: deletion.kind,
-      };
-    }
-
-    case "already-unassociated": {
-      return { kind: deletion.kind };
-    }
-
-    default: {
-      throw toRefusalError("uninstall", deletion);
-    }
-  }
 }

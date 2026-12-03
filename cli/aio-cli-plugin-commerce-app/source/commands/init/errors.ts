@@ -12,6 +12,8 @@
 
 import { CommandError, EXIT_CODES } from "#lib/errors";
 
+import { CONFIG_NAME } from "./config";
+
 /**
  * Creates the error of `init` without a terminal when the answer that `flag` gives is missing.
  *
@@ -23,6 +25,6 @@ export function createMissingInputError(flag: string, what: string) {
     code: "missing-input",
     exitCode: EXIT_CODES.USAGE,
     hint: `Pass ${flag}.`,
-    message: `The project has no app.commerce.config, and there is no terminal to ask for ${what}.`,
+    message: `The project has no ${CONFIG_NAME}, and there is no terminal to ask for ${what}.`,
   });
 }

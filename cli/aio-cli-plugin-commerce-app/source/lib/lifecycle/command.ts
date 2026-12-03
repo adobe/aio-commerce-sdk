@@ -68,6 +68,7 @@ const UNIT_MS = new Map([
  * Parses a duration such as `90s`, `20m` or `1h` into milliseconds.
  *
  * @param input - The duration as the user wrote it.
+ *
  * @throws An {@link Error} If the duration is not a positive whole number followed by `s`, `m` or
  * `h`.
  */
@@ -100,6 +101,9 @@ export const followFlags = {
   })(),
 };
 
+/** `--follow`, `--timeout` and `--instance` of a command that starts or shows a run. */
+export const runFlags = { ...followFlags, instance: associatedInstanceFlag };
+
 /** The punctuation that ends a sentence. */
 const SENTENCE_END = /[.!?]$/u;
 
@@ -114,31 +118,61 @@ const INSTALLED_STATUSES = new Set<ExtensionStatus>([
   "UPGRADING",
 ]);
 
+/**
+ * Removes the association once the app is uninstalled. An association that is already gone counts
+ * as removed.
+ *
+ * @param association - The association to remove.
+ *
+ * @throws A {@link CommandError} If CAMS refuses, for example while a run is in progress.
+ */
+export async function removeAssociation(association: Association) {
+  const deletion = await association.client.deleteExtension({
+    extensionId: association.extensionId,
+  });
+
+  switch (deletion.kind) {
+    case "unassociated": {
+      return {
+        appCleanup: deletion.unassociation.appCleanup,
+        kind: deletion.kind,
+      };
+    }
+
+    case "already-unassociated": {
+      return { kind: deletion.kind };
+    }
+
+    default: {
+      throw toRefusalError("uninstall", deletion);
+    }
+  }
+}
+
 /** Base of the commands that start, read or follow lifecycle runs. */
 export abstract class LifecycleCommand<
   T extends typeof Command,
 > extends BaseCommand<T> {
-  // oclif's help stops inheriting `baseFlags` at the first class without static properties.
+  // Also keeps oclif's help inheriting `baseFlags`, which stops at the first class without statics.
   public static override enableJsonFlag = true;
 
   /**
    * Reads the association the command acts on, and keeps its instance for the hint of a CAMS
    * error about access to it.
    *
-   * @param flags - The command's flags, with `--instance` when given.
-   * @param tokenTimeoutMs - How long reading the access token may take, for a process that can't
-   * answer a login.
+   * @param options - `instance` is the instance that `--instance` names, and `tokenTimeoutMs` how
+   * long reading the access token may take, for a process that can't answer a login.
+   *
    * @returns The association, or `null` when the workspace is not associated.
    * @throws A {@link CommandError} If the association names no instance, or `--instance` names
    * another one.
    */
   protected async findAssociation(
-    flags: { instance?: URL },
-    tokenTimeoutMs?: number,
+    options: { instance?: URL; tokenTimeoutMs?: number } = {},
   ) {
     const association = await readAssociation(
-      flags,
-      createTokenReader(tokenTimeoutMs),
+      createTokenReader(options.tokenTimeoutMs),
+      options.instance,
     );
 
     this.instance = association?.instance;
@@ -149,12 +183,13 @@ export abstract class LifecycleCommand<
    * Reads the association the command acts on, as {@link findAssociation} does, for a command that
    * needs one.
    *
-   * @param flags - The command's flags, with `--instance` when given.
+   * @param instance - The instance that `--instance` names, when given.
+   *
    * @throws A {@link CommandError} If the workspace is not associated, the association names no
    * instance, or `--instance` names another one.
    */
-  protected async requireAssociation(flags: { instance?: URL }) {
-    const association = await this.findAssociation(flags);
+  protected async requireAssociation(instance?: URL) {
+    const association = await this.findAssociation({ instance });
 
     if (!association) {
       throw new CommandError({
@@ -192,6 +227,7 @@ export abstract class LifecycleCommand<
    * @param operation - The operation of the run.
    * @param run - The run to follow.
    * @param timeoutMs - How long to follow it.
+   *
    * @returns The run that succeeded, or the latest state with `timedOut` when the timeout passed
    * first.
    * @throws A {@link CommandError} If the run failed, or reading it failed.
@@ -222,6 +258,7 @@ export abstract class LifecycleCommand<
    * @param operation - The operation of the run.
    * @param run - The run to print or follow.
    * @param flags - `--follow` and `--timeout`.
+   *
    * @returns The run, as it ended when the command followed it.
    * @throws A {@link CommandError} If the run failed.
    */
@@ -278,6 +315,7 @@ export abstract class LifecycleCommand<
    * @param operation - The operation that started.
    * @param outcome - The start's outcome: the started run, or the refusal for a run in progress.
    * @param flags - `--follow` and `--timeout`.
+   *
    * @throws A {@link CommandError} If the run failed, or no run of the operation is in progress.
    */
   protected async settleStart(
@@ -342,12 +380,12 @@ export abstract class LifecycleCommand<
   }
 
   /**
-   * Tells an installed app from one in a state that allows no installation, such as a failed
-   * upgrade or a removed association, after CAMS refused an installation with `not-installable`,
-   * which it answers for both.
+   * Checks that the app is installed after a `not-installable` refusal, which CAMS also answers for
+   * an app in a state that allows no installation, such as a failed upgrade.
    *
    * @param association - The association whose app CAMS refused to install.
    * @param refusal - The `not-installable` refusal.
+   *
    * @returns The `already-installed` result, with the app's status.
    * @throws A {@link CommandError} If the app is not installed.
    */
@@ -384,10 +422,7 @@ export abstract class RunStatusCommand extends LifecycleCommand<
     "run-id": Args.string({ description: "The run to show." }),
   };
 
-  public static override flags = {
-    ...followFlags,
-    instance: associatedInstanceFlag,
-  };
+  public static override flags = runFlags;
 
   /**
    * Prints RUN-ID, else the newest run of the operation, and with `--follow` first follows it until
@@ -395,6 +430,7 @@ export abstract class RunStatusCommand extends LifecycleCommand<
    *
    * @param association - The association whose app runs the operation.
    * @param operation - The operation of the run.
+   *
    * @returns The run's status as `kind`, and the run.
    * @throws A {@link CommandError} If there is no such run, or it failed.
    */
@@ -429,6 +465,7 @@ export abstract class PreviewCommand extends LifecycleCommand<
    * @param association - The association whose app previewed the operation.
    * @param operation - The operation previewed, whose command and noun the messages name.
    * @param outcome - The answer of the client's preview call for the operation.
+   *
    * @throws A {@link CommandError} If CAMS refused the preview.
    */
   protected async reportPreview(

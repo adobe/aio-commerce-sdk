@@ -11,8 +11,8 @@
  */
 
 import {
-  camsHandler,
-  camsProblem,
+  createCamsHandler,
+  createCamsProblem,
   SAMPLE_BLOCKING_ISSUE,
   SAMPLE_PLAN_PREVIEW,
 } from "@aio-commerce-sdk/cams-client/testing";
@@ -43,7 +43,7 @@ describe("aio commerce app install preview", () => {
     },
     {
       answer: () =>
-        camsProblem("plan-blocked", { issues: [SAMPLE_BLOCKING_ISSUE] }),
+        createCamsProblem("plan-blocked", { issues: [SAMPLE_BLOCKING_ISSUE] }),
       exitCode: 1,
       json: {
         error: {
@@ -57,7 +57,11 @@ describe("aio commerce app install preview", () => {
   ])("exits with $exitCode for $name", async ({ answer, exitCode, json }) => {
     serveAssociation();
     camsServer.use(
-      camsHandler("post", "/v1/extensions/ext-1/installation/preview", answer),
+      createCamsHandler(
+        "post",
+        "/v1/extensions/ext-1/installation/preview",
+        answer,
+      ),
     );
 
     const result = await runJson(InstallPreview);
@@ -71,13 +75,15 @@ describe("aio commerce app install", () => {
   test("starts the plan of a new preview", async () => {
     serveAssociation();
     camsServer.use(
-      camsHandler("post", "/v1/extensions/ext-1/installation/preview", () =>
-        HttpResponse.json(SAMPLE_PLAN_PREVIEW),
+      createCamsHandler(
+        "post",
+        "/v1/extensions/ext-1/installation/preview",
+        () => HttpResponse.json(SAMPLE_PLAN_PREVIEW),
       ),
     );
     let body: unknown;
     camsServer.use(
-      camsHandler(
+      createCamsHandler(
         "post",
         "/v1/extensions/ext-1/installation",
         async ({ request }) => {
@@ -97,10 +103,12 @@ describe("aio commerce app install", () => {
   test("prints the plan, the started run and how to follow it", async () => {
     serveAssociation();
     camsServer.use(
-      camsHandler("post", "/v1/extensions/ext-1/installation/preview", () =>
-        HttpResponse.json(SAMPLE_PLAN_PREVIEW),
+      createCamsHandler(
+        "post",
+        "/v1/extensions/ext-1/installation/preview",
+        () => HttpResponse.json(SAMPLE_PLAN_PREVIEW),
       ),
-      camsHandler("post", "/v1/extensions/ext-1/installation", () =>
+      createCamsHandler("post", "/v1/extensions/ext-1/installation", () =>
         HttpResponse.json(run("run-1", "pending"), { status: 202 }),
       ),
     );
@@ -115,7 +123,7 @@ describe("aio commerce app install", () => {
   test("starts PLAN-ID without a new preview", async () => {
     serveAssociation();
     camsServer.use(
-      camsHandler("post", "/v1/extensions/ext-1/installation", () =>
+      createCamsHandler("post", "/v1/extensions/ext-1/installation", () =>
         HttpResponse.json(run("run-1", "pending"), { status: 202 }),
       ),
     );
@@ -131,7 +139,7 @@ describe("aio commerce app install", () => {
   test("starts without a plan when the app has none", async () => {
     serveAssociation();
     camsServer.use(
-      camsHandler(
+      createCamsHandler(
         "post",
         "/v1/extensions/ext-1/installation/preview",
         () => new HttpResponse(null, { status: 204 }),
@@ -139,7 +147,7 @@ describe("aio commerce app install", () => {
     );
     let body = "";
     camsServer.use(
-      camsHandler(
+      createCamsHandler(
         "post",
         "/v1/extensions/ext-1/installation",
         async ({ request }) => {
@@ -162,18 +170,24 @@ describe("aio commerce app install", () => {
   test.each([
     {
       answer: () =>
-        camsProblem("in-progress", { attempt: run("run-2", "in-progress") }),
+        createCamsProblem("in-progress", {
+          attempt: run("run-2", "in-progress"),
+        }),
       name: "the run the refusal names",
     },
     {
-      answer: () => camsProblem("in-progress"),
+      answer: () => createCamsProblem("in-progress"),
       name: "the newest run in the status history",
     },
   ])("adopts $name when an installation is in progress", async ({ answer }) => {
     serveAssociation();
     camsServer.use(
-      camsHandler("post", "/v1/extensions/ext-1/installation/preview", answer),
-      camsHandler("get", "/v1/extensions/ext-1", () =>
+      createCamsHandler(
+        "post",
+        "/v1/extensions/ext-1/installation/preview",
+        answer,
+      ),
+      createCamsHandler("get", "/v1/extensions/ext-1", () =>
         HttpResponse.json(
           extension("INSTALLING", [
             { attemptId: "run-1", seq: 1, status: "INSTALLING" },
@@ -182,7 +196,7 @@ describe("aio commerce app install", () => {
           ]),
         ),
       ),
-      camsHandler("get", "/v1/extensions/ext-1/installation/run-2", () =>
+      createCamsHandler("get", "/v1/extensions/ext-1/installation/run-2", () =>
         HttpResponse.json(run("run-2", "in-progress")),
       ),
     );
@@ -229,10 +243,10 @@ describe("aio commerce app install", () => {
     async ({ currentStatus, exitCode, json }) => {
       serveAssociation();
       camsServer.use(
-        camsHandler("post", "/v1/extensions/ext-1/installation", () =>
-          camsProblem("not-installable"),
+        createCamsHandler("post", "/v1/extensions/ext-1/installation", () =>
+          createCamsProblem("not-installable"),
         ),
-        camsHandler("get", "/v1/extensions/ext-1", () =>
+        createCamsHandler("get", "/v1/extensions/ext-1", () =>
           HttpResponse.json(extension(currentStatus)),
         ),
       );
@@ -247,10 +261,13 @@ describe("aio commerce app install", () => {
   test("exits with 1 and names the run when another operation is in progress", async () => {
     serveAssociation();
     camsServer.use(
-      camsHandler("post", "/v1/extensions/ext-1/installation/preview", () =>
-        camsProblem("in-progress", {
-          attempt: run("run-7", "pending", { operation: "upgrade" }),
-        }),
+      createCamsHandler(
+        "post",
+        "/v1/extensions/ext-1/installation/preview",
+        () =>
+          createCamsProblem("in-progress", {
+            attempt: run("run-7", "pending", { operation: "upgrade" }),
+          }),
       ),
     );
 
@@ -264,18 +281,20 @@ describe("aio commerce app install", () => {
   test("exits with 1 when the run in progress is gone from an older app", async () => {
     serveAssociation();
     camsServer.use(
-      camsHandler("post", "/v1/extensions/ext-1/installation/preview", () =>
-        camsProblem("in-progress"),
+      createCamsHandler(
+        "post",
+        "/v1/extensions/ext-1/installation/preview",
+        () => createCamsProblem("in-progress"),
       ),
-      camsHandler("get", "/v1/extensions/ext-1", () =>
+      createCamsHandler("get", "/v1/extensions/ext-1", () =>
         HttpResponse.json(
           extension("INSTALLING", [
             { attemptId: "run-2", seq: 1, status: "INSTALLING" },
           ]),
         ),
       ),
-      camsHandler("get", "/v1/extensions/ext-1/installation/run-2", () =>
-        camsProblem("attempt-not-found", {}, 404),
+      createCamsHandler("get", "/v1/extensions/ext-1/installation/run-2", () =>
+        createCamsProblem("attempt-not-found", {}, 404),
       ),
     );
 
@@ -288,8 +307,8 @@ describe("aio commerce app install", () => {
   test("exits with 1 and says to preview again when the plan is stale", async () => {
     serveAssociation();
     camsServer.use(
-      camsHandler("post", "/v1/extensions/ext-1/installation", () =>
-        camsProblem("stale-plan"),
+      createCamsHandler("post", "/v1/extensions/ext-1/installation", () =>
+        createCamsProblem("stale-plan"),
       ),
     );
 
@@ -308,7 +327,7 @@ describe("aio commerce app install status", () => {
   test("exits with 3 when the app never ran an installation", async () => {
     serveAssociation();
     camsServer.use(
-      camsHandler("get", "/v1/extensions/ext-1", () =>
+      createCamsHandler("get", "/v1/extensions/ext-1", () =>
         HttpResponse.json(extension("ASSOCIATED")),
       ),
     );

@@ -10,7 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
-import { camsHandler } from "@aio-commerce-sdk/cams-client/testing";
+import { createCamsHandler } from "@aio-commerce-sdk/cams-client/testing";
 import { HttpResponse } from "msw";
 import { describe, expect, test } from "vitest";
 
@@ -33,7 +33,7 @@ const DELETE = "DELETE /v1/extensions/ext-1";
 
 function serveNewestStatus(status: ExtensionStatus, attemptId: string) {
   camsServer.use(
-    camsHandler("get", "/v1/extensions/ext-1", () =>
+    createCamsHandler("get", "/v1/extensions/ext-1", () =>
       HttpResponse.json(
         extension(status, [
           { attemptId: "run-1", seq: 1, status: "UNINSTALLING" },
@@ -46,11 +46,13 @@ function serveNewestStatus(status: ExtensionStatus, attemptId: string) {
 
 function serveUninstallRun(final: "failed" | "succeeded") {
   camsServer.use(
-    camsHandler("get", "/v1/extensions/ext-1/uninstallation/run-1", () =>
+    createCamsHandler("get", "/v1/extensions/ext-1/uninstallation/run-1", () =>
       HttpResponse.json(run("run-1", "pending")),
     ),
-    camsHandler("post", "/v1/extensions/ext-1/uninstallation/run-1/sync", () =>
-      HttpResponse.json(run("run-1", final)),
+    createCamsHandler(
+      "post",
+      "/v1/extensions/ext-1/uninstallation/run-1/sync",
+      () => HttpResponse.json(run("run-1", final)),
     ),
   );
 }
@@ -75,7 +77,9 @@ describe("aio commerce app watch", () => {
       serveAssociation();
       serveUninstallRun("succeeded");
       serveNewestStatus("UNINSTALLED", "run-1");
-      camsServer.use(camsHandler("delete", "/v1/extensions/ext-1", answer));
+      camsServer.use(
+        createCamsHandler("delete", "/v1/extensions/ext-1", answer),
+      );
 
       const { exitCode } = await runCommand(Watch, ["uninstall", "run-1"]);
 

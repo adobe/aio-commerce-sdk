@@ -11,8 +11,8 @@
  */
 
 import {
-  camsHandler,
-  camsProblem,
+  createCamsHandler,
+  createCamsProblem,
 } from "@aio-commerce-sdk/cams-client/testing";
 import { HttpResponse } from "msw";
 import { describe, expect, test } from "vitest";
@@ -58,7 +58,7 @@ describe("aio commerce app associate", () => {
     stubAioConfigEnv(DEFAULT_INSTANCE);
     let request: Request | undefined;
     camsServer.use(
-      camsHandler(
+      createCamsHandler(
         "post",
         "/v1/extensions/association",
         ({ request: received }) => {
@@ -83,7 +83,7 @@ describe("aio commerce app associate", () => {
   test.each([
     {
       answer: () =>
-        camsProblem("duplicate-association", {
+        createCamsProblem("duplicate-association", {
           divergent: false,
           existingId: "ext-1",
         }),
@@ -93,7 +93,7 @@ describe("aio commerce app associate", () => {
     },
     {
       answer: () =>
-        camsProblem("workspace-already-associated", {
+        createCamsProblem("workspace-already-associated", {
           commerceId: "commerce-2",
           existingId: "ext-2",
         }),
@@ -111,7 +111,9 @@ describe("aio commerce app associate", () => {
     "exits with $exitCode when the workspace is already associated $name",
     async ({ answer, exitCode, json }) => {
       stubAioConfigEnv(DEFAULT_INSTANCE);
-      camsServer.use(camsHandler("post", "/v1/extensions/association", answer));
+      camsServer.use(
+        createCamsHandler("post", "/v1/extensions/association", answer),
+      );
 
       const result = await runJson(Associate);
 
@@ -131,7 +133,7 @@ describe("aio commerce app associate", () => {
   test("--dry-run checks the association with the service and creates nothing", async () => {
     stubAioConfigEnv(DEFAULT_INSTANCE);
     camsServer.use(
-      camsHandler("post", "/v1/extensions/association/preview", () =>
+      createCamsHandler("post", "/v1/extensions/association/preview", () =>
         HttpResponse.json({
           app: {
             appId: "app-1",
@@ -162,7 +164,7 @@ describe("aio commerce app associate", () => {
   test("--dry-run exits with 1 when the service says the app can't be associated", async () => {
     stubAioConfigEnv(DEFAULT_INSTANCE);
     camsServer.use(
-      camsHandler("post", "/v1/extensions/association/preview", () =>
+      createCamsHandler("post", "/v1/extensions/association/preview", () =>
         HttpResponse.json({
           canAssociate: false,
           message: "The app config is invalid.",
