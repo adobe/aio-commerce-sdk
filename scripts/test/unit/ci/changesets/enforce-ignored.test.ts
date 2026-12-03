@@ -13,7 +13,7 @@
 import { withTempFiles } from "@aio-commerce-sdk/test-utils/filesystem";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
-import checkIgnoredPackages from "#ci/changesets/enforce-ignored";
+import enforceIgnored from "#ci/changesets/enforce-ignored";
 import { asCore, createCoreMock } from "#test/fixtures/release";
 
 afterEach(() => {
@@ -90,7 +90,7 @@ async function runCheck({
     },
     async (tempDir) => {
       vi.stubEnv("GITHUB_WORKSPACE", tempDir);
-      await checkIgnoredPackages(asCore(core));
+      await enforceIgnored(asCore(core));
     },
   );
 
