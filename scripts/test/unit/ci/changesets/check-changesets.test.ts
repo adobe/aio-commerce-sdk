@@ -13,7 +13,7 @@
 import { withTempFiles } from "@aio-commerce-sdk/test-utils/filesystem";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
-import checkIgnoredPackages from "#ci/changesets/check-ignored-packages";
+import checkIgnoredPackages from "#ci/changesets/check-changesets";
 import { asCore, createCoreMock } from "#test/fixtures/release";
 
 afterEach(() => {
@@ -97,7 +97,7 @@ async function runCheck({
   return core;
 }
 
-describe("changesets/check-ignored-packages.ts", () => {
+describe("changesets/check-changesets.ts", () => {
   test("passes when every changeset names published packages", async () => {
     const core = await runCheck({
       changesets: { "published-change": PUBLISHED_CHANGESET },
