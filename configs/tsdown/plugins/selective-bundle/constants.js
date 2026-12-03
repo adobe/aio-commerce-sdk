@@ -10,56 +10,8 @@
  * governing permissions and limitations under the License.
  */
 
-import { readdir, readFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
-
-// The dir where the private packages are located.
-export const PRIVATE_PACKAGES_DIR = join(
-  dirname(fileURLToPath(import.meta.url)),
-  "../../../../packages-private",
-);
-
-// Get the list of private packages in the private packages directory.
-export const PRIVATE_PACKAGES = (
-  await readdir(PRIVATE_PACKAGES_DIR, {
-    withFileTypes: true,
-  })
-)
-  .filter((dir) => dir.isDirectory())
-  .map((dir) => ({
-    name: dir.name,
-    path: join(PRIVATE_PACKAGES_DIR, dir.name),
-  }));
-
-// Info about the private packages, including their dependencies and peer dependencies.
-export const PRIVATE_PACKAGES_INFO = await Promise.all(
-  PRIVATE_PACKAGES.map(async (pkg) => {
-    /** @type {import("type-fest").PackageJson} */
-    const pkgJson = JSON.parse(
-      await readFile(join(pkg.path, "package.json"), "utf-8"),
-    );
-
-    return {
-      deps: {
-        ...pkgJson.dependencies,
-        ...pkgJson.peerDependencies,
-      },
-      name: `${pkgJson.name}`,
-      path: pkg.path,
-    };
-  }),
-);
-
-/**
- * Flattened lookup of every dependency declared across all private packages.
- * @type {Map<string, { source: string; version: string }>}
- */
-export const PRIVATE_DEPS_LOOKUP = new Map(
-  PRIVATE_PACKAGES_INFO.flatMap((pkg) =>
-    Object.entries(pkg.deps).map(([dep, version]) => [
-      dep,
-      { source: pkg.name, version },
-    ]),
-  ),
-);
+/** Workspace folders whose packages are bundled into the packages that import them. A missing folder is skipped. */
+export const BUNDLED_PACKAGE_FOLDERS = [
+  "packages-private",
+  "packages-internal",
+];

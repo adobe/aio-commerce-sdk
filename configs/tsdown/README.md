@@ -78,6 +78,26 @@ dist/
 - **Legal Comments**: Preserved inline in the output
 - **Source Maps**: Not included by default
 
+## Selective Bundling
+
+The base configuration bundles the source of the workspace's private packages into the package being built, and keeps their third-party dependencies external. After tree-shaking, it writes `.build/package.json`, a copy of the package's `package.json` that also declares those surviving dependencies; `sdk-prepack` swaps it in when the package is packed.
+
+- Every package in `packages-private/` and `packages-internal/` is bundled this way, whether it is `private` or not.
+- A package that lives elsewhere can be bundled the same way by listing its name, resolved from the package being built:
+
+  ```typescript
+  import { baseConfig } from "@aio-commerce-sdk/config-tsdown/tsdown.config.base";
+  import { selectiveBundlePlugin } from "@aio-commerce-sdk/config-tsdown/selective-bundle";
+  import { mergeConfig } from "tsdown";
+
+  export default {
+    ...mergeConfig(baseConfig, { entry: ["source/index.ts"] }),
+    plugins: [selectiveBundlePlugin({ privatePackages: ["@scope/shared"] })],
+  };
+  ```
+
+- When several bundled packages declare the same dependency, the narrowest range is declared, and every other range must contain it. When the package being built declares the dependency itself, as a dependency or a peer, its own range is kept and must fit inside that one. `catalog:` and `workspace:` specifiers are resolved before comparing. The build fails when the ranges can't be reconciled.
+
 ## Customization
 
 While the base configuration should work for most packages, you can override any setting:

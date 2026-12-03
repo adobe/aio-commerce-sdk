@@ -17,9 +17,7 @@ import {
   realpathSync,
   writeFileSync,
 } from "node:fs";
-import { resolve, sep } from "node:path";
-
-import { PRIVATE_DEPS_LOOKUP } from "./constants.js";
+import { resolve } from "node:path";
 
 /**
  * Gets the bare module name from an import source string.
@@ -45,15 +43,6 @@ export function resolveRealPath(filePath) {
 }
 
 /**
- * Checks if a file is inside a bundled package.
- * @param {string} filePath
- * @param {string[]} dirs
- */
-export function isInsideBundledPackage(filePath, dirs) {
-  return dirs.some((dir) => filePath.startsWith(dir + sep) || filePath === dir);
-}
-
-/**
  * Collects the surviving externals from a bundle.
  * @param {import('rolldown').OutputBundle} bundle
  */
@@ -74,33 +63,8 @@ export function collectSurvivingExternals(bundle) {
 }
 
 /**
- * Intersects the externals that survived tree-shaking with the known
- * private package dependencies.
- *
- * @param {import('rolldown').OutputBundle} bundle
- * @param {Set<string>} externalizedByPlugin
- */
-export function buildManifest(bundle, externalizedByPlugin) {
-  /** @type {Record<string, { source: string; version: string }>} */
-  const manifest = {};
-
-  for (const ext of collectSurvivingExternals(bundle)) {
-    if (!externalizedByPlugin.has(ext)) {
-      continue;
-    }
-
-    const info = PRIVATE_DEPS_LOOKUP.get(ext);
-    if (info) {
-      manifest[ext] = info;
-    }
-  }
-
-  return manifest;
-}
-
-/**
  * Creates a copy of the package's package.json with the manifest deps
- * merged in (skipping any already declared).
+ * merged in (skipping any it already declares as a dependency or peer).
  *
  * @param {string} packageRoot
  * @param {Record<string, { source: string; version: string }>} manifest
@@ -113,7 +77,9 @@ export function buildEnrichedPackageJson(packageRoot, manifest) {
   pkg.dependencies ??= {};
 
   for (const [name, info] of Object.entries(manifest)) {
-    pkg.dependencies[name] ??= info.version;
+    if (!(name in pkg.dependencies || name in (pkg.peerDependencies ?? {}))) {
+      pkg.dependencies[name] = info.version;
+    }
   }
 
   pkg.dependencies = Object.fromEntries(
