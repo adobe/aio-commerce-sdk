@@ -23,6 +23,21 @@
   "branchPrefix": "renovate/",
   "commitMessagePrefix": "RENOVATE: ",
 
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Update the facade's common package, which the app plugin pins by commit, when the facade's aio-commerce-cli branch moves",
+      "managerFilePatterns": [
+        "/^cli/aio-cli-plugin-commerce-app/package\\.json$/"
+      ],
+      "matchStrings": [
+        "\"(?<depName>@aio-cli-plugin-commerce/common)\": \"github:adobe-commerce/aio-cli-plugin-commerce#(?<currentDigest>[0-9a-f]{40})&path:/packages/common\""
+      ],
+      "currentValueTemplate": "aio-commerce-cli",
+      "datasourceTemplate": "git-refs",
+      "packageNameTemplate": "https://github.com/adobe-commerce/aio-cli-plugin-commerce"
+    }
+  ],
   "labels": ["dependencies"],
   "postUpdateOptions": ["pnpmDedupe"],
   "packageRules": [
