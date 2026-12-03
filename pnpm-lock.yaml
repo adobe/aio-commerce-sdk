@@ -6,6 +6,9 @@ importers:
   .:
     configDependencies: {}
     packageManagerDependencies:
+      '@pnpm/exe':
+        specifier: 12.23.0
+        version: 12.23.0
       pnpm:
         specifier: 12.23.0
         version: 12.23.0
@@ -100,6 +103,10 @@ packages:
     cpu: [x64]
     os: [win32]
 
+  '@pnpm/exe@12.23.0':
+    resolution: {integrity: sha512-ZxkcgirAe9PKSxOPSm7uOko6XSLojJAhdAY1LtRUTfBwR5vnSHuUiOUdwQeTQcRIjwD4VS7MyHm5B2JOoZMFwA==}
+    engines: {node: '>=18'}
+    hasBin: true
 
   pnpm@12.23.0:
     resolution: {integrity: sha512-AtqU/68TP0YHQyKv5VL5DUC19xriWa77zNrMUIWx1hfpjWXgEx9XSLm2dEWXjuUFXX1ZpHPx7vDVBIVP781ZdQ==}
@@ -156,6 +163,24 @@ snapshots:
   '@pnpm/exe.win32-x64@12.23.0':
     optional: true
 
+  '@pnpm/exe@12.23.0':
+    optionalDependencies:
+      '@pnpm/exe.android-arm64': 12.23.0
+      '@pnpm/exe.android-x64': 12.23.0
+      '@pnpm/exe.darwin-arm64': 12.23.0
+      '@pnpm/exe.darwin-x64': 12.23.0
+      '@pnpm/exe.freebsd-x64': 12.23.0
+      '@pnpm/exe.linux-arm64': 12.23.0
+      '@pnpm/exe.linux-arm64-musl': 12.23.0
+      '@pnpm/exe.linux-loong64': 12.23.0
+      '@pnpm/exe.linux-ppc64': 12.23.0
+      '@pnpm/exe.linux-riscv64': 12.23.0
+      '@pnpm/exe.linux-s390x': 12.23.0
+      '@pnpm/exe.linux-x64': 12.23.0
+      '@pnpm/exe.linux-x64-musl': 12.23.0
+      '@pnpm/exe.netbsd-x64': 12.23.0
+      '@pnpm/exe.win32-arm64': 12.23.0
+      '@pnpm/exe.win32-x64': 12.23.0
 
   pnpm@12.23.0:
     optionalDependencies:
@@ -356,6 +381,9 @@ importers:
       '@adobe/aio-lib-core-config':
         specifier: 'catalog:'
         version: 5.0.1(supports-color@8.1.1)
+      '@adobe/aio-lib-ims':
+        specifier: 'catalog:'
+        version: 8.1.2(supports-color@8.1.1)
       '@clack/prompts':
         specifier: 'catalog:'
         version: 1.9.0
@@ -365,6 +393,9 @@ importers:
       esbuild:
         specifier: ^0.28.2
         version: 0.28.2
+      fast-wrap-ansi:
+        specifier: ^0.2.2
+        version: 0.2.2
       ky:
         specifier: 'catalog:'
         version: 1.14.3
@@ -389,6 +420,9 @@ importers:
       semver:
         specifier: 'catalog:'
         version: 7.8.6
+      tslog:
+        specifier: ^5.5.0
+        version: 5.5.0
       valibot:
         specifier: 'catalog:'
         version: 1.5.0(typescript@6.0.3)
@@ -402,9 +436,6 @@ importers:
       '@adobe/aio-commerce-lib-app':
         specifier: workspace:*
         version: link:../../packages/aio-commerce-lib-app
-      '@adobe/aio-lib-ims':
-        specifier: 'catalog:'
-        version: 8.1.2(supports-color@8.1.1)
       '@aio-cli-plugin-commerce/common':
         specifier: github:adobe-commerce/aio-cli-plugin-commerce#aio-commerce-cli&path:/packages/common
         version: https://codeload.github.com/adobe-commerce/aio-cli-plugin-commerce/tar.gz/a05134a3afbc45de9d6f1531780e9e7aade39187#path:/packages/common(@adobe/aio-lib-core-config@5.0.1(supports-color@8.1.1))(@adobe/aio-lib-ims@8.1.2(supports-color@8.1.1))(@clack/prompts@1.9.0)(@oclif/core@4.14.0)(fast-wrap-ansi@0.2.2)(tslog@5.5.0)(valibot@1.5.0(typescript@6.0.3))
@@ -441,18 +472,12 @@ importers:
       es-toolkit:
         specifier: ^1.53.2
         version: 1.53.2
-      fast-wrap-ansi:
-        specifier: ^0.2.2
-        version: 0.2.2
       msw:
         specifier: 'catalog:'
         version: 3.0.8(@types/node@24.19.4)(graphql@16.15.0)(supports-color@8.1.1)(typescript@6.0.3)(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))
       oclif:
         specifier: ^4.22.0
         version: 4.24.0(@types/node@24.19.4)(supports-color@8.1.1)
-      tslog:
-        specifier: ^5.5.0
-        version: 5.5.0
       tsx:
         specifier: ^4.23.13
         version: 4.23.15

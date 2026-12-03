@@ -82,9 +82,11 @@
   "dependencies": {
     "@adobe/aio-commerce-lib-core": "workspace:*",
     "@adobe/aio-lib-core-config": "catalog:",
+    "@adobe/aio-lib-ims": "catalog:",
     "@clack/prompts": "catalog:",
     "@oclif/core": "^4.14.0",
     "esbuild": "^0.28.2",
+    "fast-wrap-ansi": "^0.2.2",
     "ky": "catalog:",
     "local-pkg": "catalog:",
     "lockparse": "catalog:",
@@ -93,13 +95,13 @@
     "package-manager-detector": "catalog:",
     "prettier": "catalog:",
     "semver": "catalog:",
+    "tslog": "^5.5.0",
     "valibot": "catalog:",
     "yaml": "catalog:"
   },
   "devDependencies": {
     "@adobe/aio-cli-lib-app-config": "catalog:",
     "@adobe/aio-commerce-lib-app": "workspace:*",
-    "@adobe/aio-lib-ims": "catalog:",
     "@aio-cli-plugin-commerce/common": "github:adobe-commerce/aio-cli-plugin-commerce#aio-commerce-cli&path:/packages/common",
     "@aio-commerce-sdk/cams-client": "workspace:*",
     "@aio-commerce-sdk/config-tsdown": "workspace:*",
@@ -112,10 +114,8 @@
     "@npmcli/package-json": "catalog:",
     "@types/semver": "catalog:",
     "es-toolkit": "^1.53.2",
-    "fast-wrap-ansi": "^0.2.2",
     "msw": "catalog:",
     "oclif": "^4.22.0",
-    "tslog": "^5.5.0",
     "tsx": "^4.23.13",
     "type-fest": "catalog:",
     "typescript": "catalog:"

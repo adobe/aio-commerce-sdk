@@ -48,5 +48,6 @@ Biome, tsdown and Vitest, as in the rest of the SDK. Run `pnpm build`, `pnpm typ
 
 - Run the commands from source through the development bin script, which needs no build. The built plugin doesn't run inside the repository, where lib-core resolves to its TypeScript source; unreleased SDK changes reach a real install through an alpha snapshot.
 - lib-core is a runtime dependency. lib-app is a devDependency: the plugin uses only its types and loads the project's own lib-app.
-- The SDK's private and internal packages and the facade's common package (a git dependency) are devDependencies, which the build bundles. The build keeps their third-party imports external and adds them to the packed `dependencies`.
-- `dependencies` list only what the plugin's own source imports. A third-party package that only the bundled code imports is a devDependency, so the built plugin can load it in the repository when packing writes the oclif manifest.
+- The SDK's private and internal packages and the facade's common package (a git dependency) are devDependencies, which the build bundles.
+- `dependencies` list what the plugin's own source imports and the peers of the packages it bundles. The plugin hosts those peers, so it never passes them on as peers.
+- The build adds the dependencies of the bundled SDK packages to the packed `dependencies`. They are devDependencies only so the built plugin can load them in the repository when packing writes the oclif manifest.
