@@ -10,7 +10,8 @@
  * governing permissions and limitations under the License.
  */
 
-import { HttpResponse, http } from "msw";
+import { camsHandler } from "@aio-commerce-sdk/cams-client/testing";
+import { HttpResponse } from "msw";
 
 import {
   createCamsInstanceApiClient,
@@ -22,6 +23,16 @@ import type { Options } from "ky";
 import type { HttpResponseResolver, JsonBodyType } from "msw";
 
 export const BASE_URL = "https://service.example.com";
+
+/** A request the service received. */
+type ReceivedRequest = {
+  method: string;
+
+  /** The path with the query string, without the base URL. */
+  path: string;
+  headers: Headers;
+  body: string;
+};
 
 export const AUTH = {
   getToken: async () => "user-token",
@@ -50,40 +61,34 @@ export function createWorkspaceClient() {
   });
 }
 
-/** What the service received. */
-type ReceivedRequest = {
-  body: string;
-  headers: Headers;
-  method: string;
-  path: string;
-};
-
 /**
  * Answers the requests with `answers` in order, each once, and every request after them with the
- * last one. Records each request in order.
+ * last one.
  *
  * @param answers - The resolvers that build the answers.
+ * @returns The requests the service received, in order.
  */
 export function serve(...answers: HttpResponseResolver[]) {
   const received: ReceivedRequest[] = [];
-  apiServer.use(
-    ...answers.map((respond, index) =>
-      http.all(
-        `${BASE_URL}/*`,
-        async (info) => {
-          const { request } = info;
-          const url = new URL(request.url);
-          received.push({
-            body: await request.clone().text(),
-            headers: request.headers,
-            method: request.method,
-            path: url.pathname + url.search,
-          });
+  apiServer.events.on("request:start", async ({ request }) => {
+    const url = new URL(request.url);
+    const entry = {
+      body: "",
+      headers: request.headers,
+      method: request.method,
+      path: url.pathname + url.search,
+    };
 
-          return respond(info);
-        },
-        { once: index < answers.length - 1 },
-      ),
+    // msw doesn't await its listeners, so the entry goes in before the body is read to keep the order.
+    received.push(entry);
+    entry.body = await request.clone().text();
+  });
+  apiServer.use(
+    ...answers.map((answer, index) =>
+      camsHandler("all", "/*", answer, {
+        baseUrl: BASE_URL,
+        once: index < answers.length - 1,
+      }),
     ),
   );
 
@@ -98,20 +103,4 @@ export function serveJson(body: JsonBodyType, status = 200) {
 /** Answers every request with an empty 204, and records each request. */
 export function serveNoContent() {
   return serve(() => new HttpResponse(null, { status: 204 }));
-}
-
-/**
- * A problem of CAMS itself, as Spring renders an `ApiException`: `application/problem+json` with
- * the `code` and the extra properties at the top level.
- */
-export function problem(status: number, body: Record<string, unknown>) {
-  return new HttpResponse(
-    JSON.stringify({ status, title: "Error", type: "about:blank", ...body }),
-    { headers: { "Content-Type": "application/problem+json" }, status },
-  );
-}
-
-/** An error of the app that CAMS passes through as `application/json`, with its `code` and `message`. */
-export function appError(status: number, body: Record<string, unknown>) {
-  return HttpResponse.json(body, { status });
 }

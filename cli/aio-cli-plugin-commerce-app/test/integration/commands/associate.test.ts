@@ -10,21 +10,22 @@
  * governing permissions and limitations under the License.
  */
 
+import {
+  camsHandler,
+  camsProblem,
+} from "@aio-commerce-sdk/cams-client/testing";
 import { HttpResponse } from "msw";
 import { describe, expect, test } from "vitest";
 
 import Associate from "#commands/associate";
+import { extension, INSTANCE_URL, ORG_ID } from "#test/fixtures/cams";
+import { runJson } from "#test/fixtures/run-command";
 import {
   camsRequests,
-  extension,
-  INSTANCE_URL,
-  ORG_ID,
-  problem,
-  serve,
+  camsServer,
   setupCamsTest,
   stubAioConfigEnv,
-} from "#test/fixtures/cams";
-import { runJson } from "#test/fixtures/run-command";
+} from "#test/setup/cams";
 
 setupCamsTest();
 
@@ -56,10 +57,16 @@ describe("aio commerce app associate", () => {
   ])("associates the workspace with $name", async ({ argv, env, url }) => {
     stubAioConfigEnv(DEFAULT_INSTANCE);
     let request: Request | undefined;
-    serve("post", "/v1/extensions/association", ({ request: received }) => {
-      request = received.clone();
-      return HttpResponse.json(ASSOCIATION, { status: 201 });
-    });
+    camsServer.use(
+      camsHandler(
+        "post",
+        "/v1/extensions/association",
+        ({ request: received }) => {
+          request = received.clone();
+          return HttpResponse.json(ASSOCIATION, { status: 201 });
+        },
+      ),
+    );
 
     const { exitCode, json } = await runJson(Associate, argv);
 
@@ -76,7 +83,7 @@ describe("aio commerce app associate", () => {
   test.each([
     {
       answer: () =>
-        problem("duplicate-association", {
+        camsProblem("duplicate-association", {
           divergent: false,
           existingId: "ext-1",
         }),
@@ -86,7 +93,7 @@ describe("aio commerce app associate", () => {
     },
     {
       answer: () =>
-        problem("workspace-already-associated", {
+        camsProblem("workspace-already-associated", {
           commerceId: "commerce-2",
           existingId: "ext-2",
         }),
@@ -104,7 +111,7 @@ describe("aio commerce app associate", () => {
     "exits with $exitCode when the workspace is already associated $name",
     async ({ answer, exitCode, json }) => {
       stubAioConfigEnv(DEFAULT_INSTANCE);
-      serve("post", "/v1/extensions/association", answer);
+      camsServer.use(camsHandler("post", "/v1/extensions/association", answer));
 
       const result = await runJson(Associate);
 
@@ -123,20 +130,22 @@ describe("aio commerce app associate", () => {
 
   test("--dry-run checks the association with the service and creates nothing", async () => {
     stubAioConfigEnv(DEFAULT_INSTANCE);
-    serve("post", "/v1/extensions/association/preview", () =>
-      HttpResponse.json({
-        app: {
-          appId: "app-1",
-          displayName: "My App",
-          projectId: "project-1",
-          projectName: "my-app",
-          version: "1.0.0",
-          workspaceId: "ws-1",
-          workspaceName: "Stage",
-        },
-        appConfig: { metadata: { displayName: "My App", version: "1.0.0" } },
-        canAssociate: true,
-      }),
+    camsServer.use(
+      camsHandler("post", "/v1/extensions/association/preview", () =>
+        HttpResponse.json({
+          app: {
+            appId: "app-1",
+            displayName: "My App",
+            projectId: "project-1",
+            projectName: "my-app",
+            version: "1.0.0",
+            workspaceId: "ws-1",
+            workspaceName: "Stage",
+          },
+          appConfig: { metadata: { displayName: "My App", version: "1.0.0" } },
+          canAssociate: true,
+        }),
+      ),
     );
 
     const { exitCode, json } = await runJson(Associate, ["--dry-run"]);
@@ -152,12 +161,14 @@ describe("aio commerce app associate", () => {
 
   test("--dry-run exits with 1 when the service says the app can't be associated", async () => {
     stubAioConfigEnv(DEFAULT_INSTANCE);
-    serve("post", "/v1/extensions/association/preview", () =>
-      HttpResponse.json({
-        canAssociate: false,
-        message: "The app config is invalid.",
-        reasonCode: "invalid-app-config",
-      }),
+    camsServer.use(
+      camsHandler("post", "/v1/extensions/association/preview", () =>
+        HttpResponse.json({
+          canAssociate: false,
+          message: "The app config is invalid.",
+          reasonCode: "invalid-app-config",
+        }),
+      ),
     );
 
     const { exitCode, json } = await runJson(Associate, ["--dry-run"]);

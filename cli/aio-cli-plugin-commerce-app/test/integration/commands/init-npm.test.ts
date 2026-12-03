@@ -32,15 +32,15 @@ import {
 
 import Init from "#commands/init";
 import { serveCatalog, serveRepository } from "#test/fixtures/github";
+import { packedPackages, startRegistry } from "#test/fixtures/npm-registry";
 import {
   expectProjectFiles,
   NPM_LOCK,
   readProjectFile,
 } from "#test/fixtures/project";
-import { packedPackages, startRegistry } from "#test/fixtures/registry";
 import { runCommand } from "#test/fixtures/run-command";
 
-import type { Registry } from "#test/fixtures/registry";
+import type { Registry } from "#test/fixtures/npm-registry";
 
 /** Packages the project resolves from its own `node_modules` after the command. */
 function installed(projectDir: string, names: string[]) {

@@ -11,19 +11,17 @@
  */
 
 import { CommerceSdkValidationError } from "@adobe/aio-commerce-lib-core/error";
+import {
+  camsAppError,
+  camsProblem,
+  SAMPLE_PLAN_PREVIEW,
+} from "@aio-commerce-sdk/cams-client/testing";
 import { TimeoutError } from "ky";
 import { delay, HttpResponse } from "msw";
 import { describe, expect, test, vi } from "vitest";
 
 import { CamsClientError } from "#lib/errors";
-import {
-  appError,
-  createInstanceClient,
-  problem,
-  serve,
-  serveJson,
-} from "#test/fixtures/clients";
-import { PLAN_PREVIEW } from "#test/fixtures/responses";
+import { createInstanceClient, serve, serveJson } from "#test/fixtures/clients";
 import { setupApiTestLifecycle } from "#test/setup/api";
 
 setupApiTestLifecycle();
@@ -51,7 +49,7 @@ function cutOff(init: ResponseInit = {}) {
 
 describe("a call of the API client", () => {
   test("refuses invalid parameters without sending a request", async () => {
-    const received = serveJson(PLAN_PREVIEW);
+    const received = serveJson(SAMPLE_PLAN_PREVIEW);
 
     await expect(
       client.previewUpgrade({ extensionId: "" }),
@@ -61,8 +59,7 @@ describe("a call of the API client", () => {
 
   test("returns a refusal that is an outcome of the call", async () => {
     serve(() =>
-      problem(409, {
-        code: "already-current",
+      camsProblem("already-current", {
         detail: "The app is up to date.",
         retryable: false,
       }),
@@ -75,9 +72,7 @@ describe("a call of the API client", () => {
   });
 
   test("throws a conflict error for a 409 that is not an outcome of the call", async () => {
-    serve(() =>
-      appError(409, { code: "unreadable-state", message: "Unreadable" }),
-    );
+    serve(() => camsAppError("unreadable-state", { message: "Unreadable" }));
 
     const call = client.previewUpgrade(PARAMS);
 
@@ -92,10 +87,11 @@ describe("a call of the API client", () => {
 
   test("throws an error that tells what CAMS answered to which request", async () => {
     serve(() =>
-      problem(403, {
-        code: "commerce-access-denied",
-        detail: "No access to the instance.",
-      }),
+      camsProblem(
+        "commerce-access-denied",
+        { detail: "No access to the instance." },
+        403,
+      ),
     );
 
     const call = client.previewUpgrade(PARAMS);
@@ -125,7 +121,7 @@ describe("a call of the API client", () => {
   });
 
   test("rejects an answer that does not have the expected shape", async () => {
-    serveJson({ ...PLAN_PREVIEW, plan: { operation: "upgrade" } });
+    serveJson({ ...SAMPLE_PLAN_PREVIEW, plan: { operation: "upgrade" } });
 
     const call = client.previewUpgrade(PARAMS);
 
@@ -205,7 +201,7 @@ describe("a call of the API client", () => {
     try {
       serve(async () => {
         await delay("infinite");
-        return HttpResponse.json(PLAN_PREVIEW);
+        return HttpResponse.json(SAMPLE_PLAN_PREVIEW);
       });
       const call = client.previewUpgrade(PARAMS);
       let failed = false;

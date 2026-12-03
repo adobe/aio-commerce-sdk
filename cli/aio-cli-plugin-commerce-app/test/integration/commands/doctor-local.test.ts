@@ -22,7 +22,6 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import Doctor from "#commands/doctor";
 import Sync from "#commands/sync";
 import { installLibAppWithoutProject } from "#test/fixtures/lib-app";
-import { useFakePackageManager } from "#test/fixtures/package-manager";
 import {
   APP_PROJECT,
   NPM_LOCK,
@@ -30,6 +29,7 @@ import {
   withProject,
 } from "#test/fixtures/project";
 import { runCommand, runJson } from "#test/fixtures/run-command";
+import { useFakePackageManager } from "#test/setup/package-manager";
 
 useFakePackageManager();
 

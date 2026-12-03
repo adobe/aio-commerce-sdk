@@ -10,15 +10,16 @@
  * governing permissions and limitations under the License.
  */
 
+import { execFile } from "node:child_process";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { promisify } from "node:util";
 
 import { getPackageInfo } from "local-pkg";
 
-import { run } from "#lib/process";
 import { LIB_APP } from "#lib/project";
-import { packedPackages, startRegistry } from "#test/fixtures/registry";
+import { packedPackages, startRegistry } from "#test/fixtures/npm-registry";
 
 import type { TestProject } from "vitest/node";
 
@@ -62,17 +63,18 @@ export default async function setup(project: TestProject) {
   );
 
   const registry = await startRegistry(packages);
-  // `run` gives npm this process's environment.
-  const { env } = process;
-  process.env = { ...env, ...registry.env };
 
   try {
-    await run("npm", ["install", "--ignore-scripts"], dir);
+    await promisify(execFile)("npm", ["install", "--ignore-scripts"], {
+      cwd: dir,
+      env: { ...process.env, ...registry.env },
+      shell: process.platform === "win32",
+      timeout: 300_000,
+    });
   } catch (error) {
     await rm(dir, { force: true, recursive: true });
     throw error;
   } finally {
-    process.env = env;
     await registry.close();
   }
 

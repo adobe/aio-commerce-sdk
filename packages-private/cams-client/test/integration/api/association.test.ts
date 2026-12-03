@@ -11,16 +11,14 @@
  */
 
 import { CommerceSdkValidationError } from "@adobe/aio-commerce-lib-core/error";
+import {
+  camsProblem,
+  SAMPLE_EXTENSION,
+} from "@aio-commerce-sdk/cams-client/testing";
 import { describe, expect, test } from "vitest";
 
 import { CamsClientError } from "#lib/errors";
-import {
-  createInstanceClient,
-  problem,
-  serve,
-  serveJson,
-} from "#test/fixtures/clients";
-import { EXTENSION } from "#test/fixtures/responses";
+import { createInstanceClient, serve, serveJson } from "#test/fixtures/clients";
 import { setupApiTestLifecycle } from "#test/setup/api";
 
 setupApiTestLifecycle();
@@ -87,7 +85,7 @@ describe("previewAssociation", () => {
 describe("createAssociation", () => {
   test("posts the project and the workspace and returns the created extension", async () => {
     const answer = {
-      ...EXTENSION,
+      ...SAMPLE_EXTENSION,
       currentStatus: "ASSOCIATED",
       scopeSync: "STALE",
     };
@@ -117,8 +115,7 @@ describe("createAssociation", () => {
     },
   ])("returns duplicate-association $name", async ({ details }) => {
     serve(() =>
-      problem(409, {
-        code: "duplicate-association",
+      camsProblem("duplicate-association", {
         detail: "Already associated.",
         ...details,
       }),
@@ -133,8 +130,7 @@ describe("createAssociation", () => {
 
   test("throws for a duplicate-association without the divergent flag", async () => {
     serve(() =>
-      problem(409, {
-        code: "duplicate-association",
+      camsProblem("duplicate-association", {
         detail: "Already associated.",
         existingId: "ext-1",
       }),
@@ -150,8 +146,7 @@ describe("createAssociation", () => {
 
   test("returns workspace-already-associated with the association on another instance", async () => {
     serve(() =>
-      problem(409, {
-        code: "workspace-already-associated",
+      camsProblem("workspace-already-associated", {
         commerceId: "commerce-2",
         detail:
           "This workspace is already associated with another Commerce instance in this org.",

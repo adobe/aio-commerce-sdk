@@ -10,17 +10,19 @@
  * governing permissions and limitations under the License.
  */
 
+import {
+  camsProblem,
+  SAMPLE_EXTENSION,
+} from "@aio-commerce-sdk/cams-client/testing";
 import { describe, expect, test } from "vitest";
 
 import { CamsClientError } from "#lib/errors";
 import {
   createInstanceClient,
-  problem,
   serve,
   serveJson,
   serveNoContent,
 } from "#test/fixtures/clients";
-import { EXTENSION } from "#test/fixtures/responses";
 import { setupApiTestLifecycle } from "#test/setup/api";
 
 setupApiTestLifecycle();
@@ -28,14 +30,16 @@ setupApiTestLifecycle();
 const client = createInstanceClient();
 const UNASSOCIATION = {
   appCleanup: "DONE",
-  extension: { ...EXTENSION, currentStatus: "UNASSOCIATED" },
+  extension: { ...SAMPLE_EXTENSION, currentStatus: "UNASSOCIATED" },
 };
 
 describe("getAllExtensions", () => {
   test("lists the extensions of the Commerce instance", async () => {
-    const received = serveJson([EXTENSION]);
+    const received = serveJson([SAMPLE_EXTENSION]);
 
-    await expect(client.getAllExtensions()).resolves.toEqual([EXTENSION]);
+    await expect(client.getAllExtensions()).resolves.toEqual([
+      SAMPLE_EXTENSION,
+    ]);
     expect(received).toMatchObject([
       { body: "", method: "GET", path: "/v1/extensions" },
     ]);
@@ -44,18 +48,18 @@ describe("getAllExtensions", () => {
 
 describe("getExtensionById", () => {
   test("gets the extension by its id", async () => {
-    const received = serveJson(EXTENSION);
+    const received = serveJson(SAMPLE_EXTENSION);
 
     await expect(
       client.getExtensionById({ extensionId: "ext-1" }),
-    ).resolves.toEqual(EXTENSION);
+    ).resolves.toEqual(SAMPLE_EXTENSION);
     expect(received).toMatchObject([
       { method: "GET", path: "/v1/extensions/ext-1" },
     ]);
   });
 
   test("throws for an extension without a field that CAMS always sends", async () => {
-    const { configuration: _, ...withoutConfiguration } = EXTENSION;
+    const { configuration: _, ...withoutConfiguration } = SAMPLE_EXTENSION;
     serveJson(withoutConfiguration);
 
     await expect(
@@ -66,7 +70,7 @@ describe("getExtensionById", () => {
 
 describe("updateExtension", () => {
   test("patches the given fields with the version to update", async () => {
-    const received = serveJson(EXTENSION);
+    const received = serveJson(SAMPLE_EXTENSION);
 
     await expect(
       client.updateExtension({
@@ -75,7 +79,7 @@ describe("updateExtension", () => {
         ifMatch: '"3"',
         title: "New title",
       }),
-    ).resolves.toEqual({ extension: EXTENSION, kind: "updated" });
+    ).resolves.toEqual({ extension: SAMPLE_EXTENSION, kind: "updated" });
     expect(received).toMatchObject([
       {
         body: '{"disabled":true,"title":"New title"}',
@@ -87,7 +91,7 @@ describe("updateExtension", () => {
   });
 
   test("keeps the headers of the request options and sends no If-Match without a version", async () => {
-    const received = serveJson(EXTENSION);
+    const received = serveJson(SAMPLE_EXTENSION);
 
     await client.updateExtension(
       { description: "New", extensionId: "ext-1" },
@@ -100,10 +104,11 @@ describe("updateExtension", () => {
 
   test("returns stale-config when the version to update is not the current one", async () => {
     serve(() =>
-      problem(412, {
-        code: "stale-config",
-        detail: "If-Match does not match the current version.",
-      }),
+      camsProblem(
+        "stale-config",
+        { detail: "If-Match does not match the current version." },
+        412,
+      ),
     );
 
     await expect(
@@ -137,8 +142,7 @@ describe("deleteExtension", () => {
 
   test("returns uninstall-required while the app is installed", async () => {
     serve(() =>
-      problem(409, {
-        code: "uninstall-required",
+      camsProblem("uninstall-required", {
         detail: "The app is still installed.",
         retryable: false,
       }),

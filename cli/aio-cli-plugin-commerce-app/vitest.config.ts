@@ -19,8 +19,8 @@ export default mergeConfig(
     test: {
       // aio's login reads CI when it loads, and in CI it fails instead of opening a browser.
       env: { CI: "true" },
-      globalSetup: ["./test/global-setup.ts"],
-      setupFiles: ["./test/setup.ts"],
+      globalSetup: ["./test/setup/install-lib-app.ts"],
+      setupFiles: ["./test/setup/reset-env.ts"],
       unstubEnvs: true,
     },
   }),

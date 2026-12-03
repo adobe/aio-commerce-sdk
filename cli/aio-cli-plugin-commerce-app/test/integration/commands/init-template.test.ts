@@ -28,7 +28,6 @@ import {
   serveCatalog,
   serveRepository,
 } from "#test/fixtures/github";
-import { useFakePackageManager } from "#test/fixtures/package-manager";
 import {
   APP_PROJECT,
   readFileTree,
@@ -36,6 +35,7 @@ import {
   withProject,
 } from "#test/fixtures/project";
 import { runCommand } from "#test/fixtures/run-command";
+import { useFakePackageManager } from "#test/setup/package-manager";
 
 const packageManager = useFakePackageManager({ install: true });
 

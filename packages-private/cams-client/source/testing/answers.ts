@@ -10,8 +10,20 @@
  * governing permissions and limitations under the License.
  */
 
-/** An extension as CAMS returns it, with the fields it sends as `null`. */
-export const EXTENSION = {
+import type * as v from "valibot";
+import type { ExtensionSchema } from "#api/extensions/schema";
+import type {
+  PlanningIssueSchema,
+  PlanPreviewSchema,
+  RunStatusSchema,
+  ValidationSchema,
+} from "#lib/schema";
+
+/**
+ * An installed extension `ext-1` on the PaaS instance at `https://commerce.example.com`, with the
+ * fields CAMS can send as `null` filled in.
+ */
+export const SAMPLE_EXTENSION = {
   configuration: {
     appConfig: {
       businessConfig: { schema: [] },
@@ -61,14 +73,13 @@ export const EXTENSION = {
   supportEmail: "support@example.com",
   title: "My App",
   updatedAt: "2026-01-02T00:00:00Z",
-};
+} satisfies v.InferInput<typeof ExtensionSchema>;
 
-/** A run of an installation as the app returns it through CAMS. */
-export const RUN = {
+/** The run `run-1` in progress, with one pending child step, for any lifecycle operation. */
+export const SAMPLE_RUN = {
   activations: { start: "activation-1" },
   data: {},
   id: "run-1",
-  operation: "install",
   planId: "plan-1",
   previousAttemptId: null,
   previousPlanId: null,
@@ -91,10 +102,10 @@ export const RUN = {
     path: [],
     status: "in-progress",
   },
-};
+} satisfies v.InferInput<typeof RunStatusSchema>;
 
-/** The validation of an installation. */
-export const VALIDATION = {
+/** A valid validation of an installation, with one warning. */
+export const SAMPLE_VALIDATION = {
   result: {
     children: [
       {
@@ -118,11 +129,11 @@ export const VALIDATION = {
   },
   summary: { errors: 0, totalIssues: 1, warnings: 1 },
   valid: true,
-};
+} satisfies v.InferInput<typeof ValidationSchema>;
 
-/** A plan for review with its validation. */
-export const PLAN_PREVIEW = {
-  ...VALIDATION,
+/** The installation plan `plan-1` for review, with {@link SAMPLE_VALIDATION}. */
+export const SAMPLE_PLAN_PREVIEW = {
+  ...SAMPLE_VALIDATION,
   plan: {
     domains: [],
     id: "plan-1",
@@ -131,14 +142,14 @@ export const PLAN_PREVIEW = {
     sourceVersion: null,
     targetVersion: "1.0.0",
   },
-};
+} satisfies v.InferInput<typeof PlanPreviewSchema>;
 
 /** A blocking issue of a plan, as the app returns it. */
-export const BLOCKING_ISSUE = {
+export const SAMPLE_BLOCKING_ISSUE = {
   blocking: true,
   code: "missing-scope",
   domain: "events",
   message: "A scope is missing",
   path: ["events"],
   severity: "error",
-};
+} satisfies v.InferInput<typeof PlanningIssueSchema>;

@@ -35,7 +35,8 @@ const EXT_CONFIG = "src/commerce-extensibility-1/ext.config.yaml";
 const HOOK =
   "aio commerce app hooks pre-app-build --extension commerce/extensibility/1";
 
-const NEW_WEBPACK_CONFIG = await fixtureFiles("sync-typescript/new/expected");
+const { "webpack-config.cjs": NEW_WEBPACK_CONFIG } =
+  await fixtureFiles("sync/app/expected");
 
 const EXTENSIBILITY: ExtensionNeeds = {
   extConfigPath: EXT_CONFIG,
@@ -497,7 +498,7 @@ describe("reconcileProject", () => {
       {
         case: "creates webpack-config.cjs with the TypeScript rule and declares its loader",
         expected: {
-          ...NEW_WEBPACK_CONFIG,
+          "webpack-config.cjs": NEW_WEBPACK_CONFIG,
           "package.json": [
             "{",
             '  "devDependencies": {',

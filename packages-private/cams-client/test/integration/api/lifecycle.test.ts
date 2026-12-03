@@ -11,25 +11,25 @@
  */
 
 import { CommerceSdkValidationError } from "@adobe/aio-commerce-lib-core/error";
+import {
+  camsAppError,
+  camsProblem,
+  SAMPLE_BLOCKING_ISSUE,
+  SAMPLE_EXTENSION,
+  SAMPLE_PLAN_PREVIEW,
+  SAMPLE_RUN,
+  SAMPLE_VALIDATION,
+} from "@aio-commerce-sdk/cams-client/testing";
 import { HttpResponse } from "msw";
 import { describe, expect, test, vi } from "vitest";
 
 import { CamsClientError } from "#lib/errors";
 import {
-  appError,
   createInstanceClient,
-  problem,
   serve,
   serveJson,
   serveNoContent,
 } from "#test/fixtures/clients";
-import {
-  BLOCKING_ISSUE,
-  EXTENSION,
-  PLAN_PREVIEW,
-  RUN,
-  VALIDATION,
-} from "#test/fixtures/responses";
 import { setupApiTestLifecycle } from "#test/setup/api";
 
 setupApiTestLifecycle();
@@ -37,7 +37,7 @@ setupApiTestLifecycle();
 const client = createInstanceClient();
 const RUN_IDS = { extensionId: "ext-1", runId: "run-1" };
 const SUCCEEDED = {
-  ...RUN,
+  ...SAMPLE_RUN,
   completedAt: "2026-01-01T00:01:00Z",
   result: { appVersion: "2.0.0", snapshotId: "snapshot-1" },
   status: "succeeded",
@@ -86,24 +86,24 @@ describe("the lifecycle calls", () => {
     "the $name calls go to $path",
     async ({ follow, get, path, preview, start, sync }) => {
       const received = serve(
-        () => HttpResponse.json(PLAN_PREVIEW),
-        () => HttpResponse.json(RUN, { status: 202 }),
+        () => HttpResponse.json(SAMPLE_PLAN_PREVIEW),
+        () => HttpResponse.json(SAMPLE_RUN, { status: 202 }),
         () => HttpResponse.json(SUCCEEDED),
         () => HttpResponse.json(SUCCEEDED),
-        () => HttpResponse.json(RUN),
+        () => HttpResponse.json(SAMPLE_RUN),
       );
       const ids = { extensionId: "e/1", runId: "r/1" };
 
       await expect(preview({ extensionId: "e/1" })).resolves.toEqual({
         kind: "planned",
-        preview: PLAN_PREVIEW,
+        preview: SAMPLE_PLAN_PREVIEW,
       });
       await expect(
         start({ extensionId: "e/1", planId: "plan-1" }),
-      ).resolves.toEqual({ kind: "started", run: RUN });
+      ).resolves.toEqual({ kind: "started", run: SAMPLE_RUN });
       await expect(sync(ids)).resolves.toEqual(SUCCEEDED);
       await expect(collect(follow(ids))).resolves.toEqual([SUCCEEDED]);
-      await expect(get(ids)).resolves.toEqual(RUN);
+      await expect(get(ids)).resolves.toEqual(SAMPLE_RUN);
 
       expect(received).toMatchObject([
         { body: "", method: "POST", path: `${path}/preview` },
@@ -132,15 +132,14 @@ describe("the lifecycle calls", () => {
   test.each([
     {
       answer: () =>
-        problem(409, { code: "not-installable", detail: "Already installed." }),
+        camsProblem("not-installable", { detail: "Already installed." }),
       call: () => client.previewInstallation({ extensionId: "ext-1" }),
       expected: { kind: "not-installable", message: "Already installed." },
       name: "previewInstallation",
     },
     {
       answer: () =>
-        appError(409, {
-          code: "missing-required-configuration",
+        camsAppError("missing-required-configuration", {
           fields: ["api-key"],
           message:
             "Required global configuration is missing for install: api-key.",
@@ -157,15 +156,14 @@ describe("the lifecycle calls", () => {
     },
     {
       answer: () =>
-        problem(409, { code: "not-associated", detail: "Not associated." }),
+        camsProblem("not-associated", { detail: "Not associated." }),
       call: () => client.previewUninstallation({ extensionId: "ext-1" }),
       expected: { kind: "not-associated", message: "Not associated." },
       name: "previewUninstallation",
     },
     {
       answer: () =>
-        problem(409, {
-          code: "nothing-to-uninstall",
+        camsProblem("nothing-to-uninstall", {
           detail: "Start without a plan.",
         }),
       call: () =>
@@ -178,8 +176,7 @@ describe("the lifecycle calls", () => {
     },
     {
       answer: () =>
-        problem(409, {
-          code: "upgrade-conflict",
+        camsProblem("upgrade-conflict", {
           detail: "An upgrade runs.",
           retryable: true,
         }),
@@ -189,7 +186,7 @@ describe("the lifecycle calls", () => {
     },
     {
       answer: () =>
-        appError(409, { code: "stale-plan", message: "The plan is stale." }),
+        camsAppError("stale-plan", { message: "The plan is stale." }),
       call: () =>
         client.startUpgrade({ extensionId: "ext-1", planId: "plan-1" }),
       expected: { kind: "stale-plan", message: "The plan is stale." },
@@ -211,8 +208,11 @@ describe("a refusal with details", () => {
 
   test.each([
     {
-      details: { attempt: RUN },
-      expected: { kind: "in-progress", run: RUN },
+      details: { attempt: { ...SAMPLE_RUN, operation: "upgrade" } },
+      expected: {
+        kind: "in-progress",
+        run: { ...SAMPLE_RUN, operation: "upgrade" },
+      },
       name: "in-progress with the run the app names",
     },
     {
@@ -226,13 +226,13 @@ describe("a refusal with details", () => {
       name: "in-progress with a run it cannot read",
     },
     {
-      details: { issues: [BLOCKING_ISSUE] },
-      expected: { issues: [BLOCKING_ISSUE], kind: "plan-blocked" },
+      details: { issues: [SAMPLE_BLOCKING_ISSUE] },
+      expected: { issues: [SAMPLE_BLOCKING_ISSUE], kind: "plan-blocked" },
       name: "plan-blocked with its issues",
     },
   ])("reads $name", async ({ details, expected }) => {
     serve(() =>
-      appError(409, { code: expected.kind, message: "Refused", ...details }),
+      camsAppError(expected.kind, { message: "Refused", ...details }),
     );
 
     await expect(start()).resolves.toEqual({ message: "Refused", ...expected });
@@ -245,7 +245,7 @@ describe("a refusal with details", () => {
       name: "missing-required-configuration without its fields",
     },
   ])("throws for $name", async ({ code }) => {
-    serve(() => appError(409, { code, message: "Refused" }));
+    serve(() => camsAppError(code, { message: "Refused" }));
     const call = start();
 
     await expect(call).rejects.toBeInstanceOf(CamsClientError);
@@ -257,15 +257,15 @@ describe("a refusal with details", () => {
 
 describe("previewInstallation", () => {
   test("returns the validation of an app without lifecycle plans", async () => {
-    serveJson(VALIDATION);
+    serveJson(SAMPLE_VALIDATION);
 
     await expect(
       client.previewInstallation({ extensionId: "ext-1" }),
-    ).resolves.toEqual({ kind: "validated", validation: VALIDATION });
+    ).resolves.toEqual({ kind: "validated", validation: SAMPLE_VALIDATION });
   });
 
   test("throws for a plan that does not have the expected shape", async () => {
-    serveJson({ ...VALIDATION, plan: { id: "plan-1" } });
+    serveJson({ ...SAMPLE_VALIDATION, plan: { id: "plan-1" } });
 
     await expect(
       client.previewInstallation({ extensionId: "ext-1" }),
@@ -312,15 +312,15 @@ describe("starting without a plan", () => {
   );
 
   test("returns the installed extension when there was nothing to run", async () => {
-    serveJson(EXTENSION);
+    serveJson(SAMPLE_EXTENSION);
 
     await expect(
       client.startInstallation({ extensionId: "ext-1" }),
-    ).resolves.toEqual({ extension: EXTENSION, kind: "installed" });
+    ).resolves.toEqual({ extension: SAMPLE_EXTENSION, kind: "installed" });
   });
 
   test("returns the uninstalled extension when there was nothing to run", async () => {
-    const uninstalled = { ...EXTENSION, currentStatus: "UNINSTALLED" };
+    const uninstalled = { ...SAMPLE_EXTENSION, currentStatus: "UNINSTALLED" };
     serveJson({ extension: uninstalled });
 
     await expect(
@@ -331,11 +331,11 @@ describe("starting without a plan", () => {
 
 describe("getLatestUpgradeRun", () => {
   test("gets the latest upgrade run", async () => {
-    const received = serveJson(RUN);
+    const received = serveJson(SAMPLE_RUN);
 
     await expect(
       client.getLatestUpgradeRun({ extensionId: "ext-1" }),
-    ).resolves.toEqual(RUN);
+    ).resolves.toEqual(SAMPLE_RUN);
     expect(received).toMatchObject([
       { method: "GET", path: "/v1/extensions/ext-1/upgrades" },
     ]);
@@ -353,9 +353,8 @@ describe("getLatestUpgradeRun", () => {
 describe("syncing a run", () => {
   test("returns the run that a 409 attempt-not-open carries", async () => {
     serve(() =>
-      problem(409, {
+      camsProblem("attempt-not-open", {
         attempt: SUCCEEDED,
-        code: "attempt-not-open",
         detail: "The attempt is not the open attempt, so nothing was synced.",
         retryable: false,
       }),
@@ -366,11 +365,7 @@ describe("syncing a run", () => {
 
   test("throws a conflict error for an attempt-not-open without the run", async () => {
     serve(() =>
-      problem(409, {
-        code: "attempt-not-open",
-        detail: "Not open",
-        retryable: false,
-      }),
+      camsProblem("attempt-not-open", { detail: "Not open", retryable: false }),
     );
 
     const call = client.syncUpgradeRun(RUN_IDS);
@@ -398,15 +393,19 @@ describe("syncing a run", () => {
 describe("following a run", () => {
   test("yields each run until it finishes", async () => {
     const received = serve(
-      () => HttpResponse.json({ ...RUN, status: "pending" }),
-      () => HttpResponse.json(RUN),
+      () => HttpResponse.json({ ...SAMPLE_RUN, status: "pending" }),
+      () => HttpResponse.json(SAMPLE_RUN),
       () => HttpResponse.json(SUCCEEDED),
-      () => HttpResponse.json(RUN),
+      () => HttpResponse.json(SAMPLE_RUN),
     );
 
     await expect(
       collect(client.followUpgradeRun(RUN_IDS, { pollInterval: 0 })),
-    ).resolves.toEqual([{ ...RUN, status: "pending" }, RUN, SUCCEEDED]);
+    ).resolves.toEqual([
+      { ...SAMPLE_RUN, status: "pending" },
+      SAMPLE_RUN,
+      SUCCEEDED,
+    ]);
     expect(received).toHaveLength(3);
   });
 
@@ -417,7 +416,7 @@ describe("following a run", () => {
     });
     try {
       serve(
-        () => HttpResponse.json(RUN),
+        () => HttpResponse.json(SAMPLE_RUN),
         () => HttpResponse.json(SUCCEEDED),
       );
       const syncedAt: number[] = [];
@@ -441,11 +440,11 @@ describe("following a run", () => {
   test("syncs again after a failure that can pass", async () => {
     const received = serve(
       () =>
-        problem(502, {
-          code: "upstream-app",
-          detail: "The app did not answer.",
-          retryable: true,
-        }),
+        camsProblem(
+          "upstream-app",
+          { detail: "The app did not answer.", retryable: true },
+          502,
+        ),
       () => HttpResponse.json(SUCCEEDED),
     );
 
@@ -475,7 +474,7 @@ describe("following a run", () => {
     serve(
       badGateway,
       badGateway,
-      () => HttpResponse.json(RUN),
+      () => HttpResponse.json(SAMPLE_RUN),
       badGateway,
       badGateway,
       () => HttpResponse.json(SUCCEEDED),
@@ -488,17 +487,16 @@ describe("following a run", () => {
           pollInterval: 0,
         }),
       ),
-    ).resolves.toEqual([RUN, SUCCEEDED]);
+    ).resolves.toEqual([SAMPLE_RUN, SUCCEEDED]);
   });
 
   test("ends with the finished run that a 409 attempt-not-open carries", async () => {
-    const failed = { ...RUN, status: "failed" };
+    const failed = { ...SAMPLE_RUN, status: "failed" };
     serve(
-      () => HttpResponse.json(RUN),
+      () => HttpResponse.json(SAMPLE_RUN),
       () =>
-        problem(409, {
+        camsProblem("attempt-not-open", {
           attempt: failed,
-          code: "attempt-not-open",
           detail: "Not open",
           retryable: false,
         }),
@@ -506,17 +504,18 @@ describe("following a run", () => {
 
     await expect(
       collect(client.followUpgradeRun(RUN_IDS, { pollInterval: 0 })),
-    ).resolves.toEqual([RUN, failed]);
+    ).resolves.toEqual([SAMPLE_RUN, failed]);
   });
 
   test("throws a failure that repeating cannot fix", async () => {
     serve(
-      () => HttpResponse.json(RUN),
+      () => HttpResponse.json(SAMPLE_RUN),
       () =>
-        problem(403, {
-          code: "commerce-access-denied",
-          detail: "No access to the instance.",
-        }),
+        camsProblem(
+          "commerce-access-denied",
+          { detail: "No access to the instance." },
+          403,
+        ),
     );
     const seen: unknown[] = [];
 
@@ -532,11 +531,11 @@ describe("following a run", () => {
     await expect(following).rejects.toMatchObject({
       code: "commerce-access-denied",
     });
-    expect(seen).toEqual([RUN]);
+    expect(seen).toEqual([SAMPLE_RUN]);
   });
 
   test("stops with the reason of the signal while it waits", async () => {
-    const received = serve(() => HttpResponse.json(RUN));
+    const received = serve(() => HttpResponse.json(SAMPLE_RUN));
     const controller = new AbortController();
     const reason = new Error("Stopped");
 

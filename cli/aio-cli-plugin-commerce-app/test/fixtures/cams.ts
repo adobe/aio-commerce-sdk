@@ -10,181 +10,29 @@
  * governing permissions and limitations under the License.
  */
 
-import { randomUUID } from "node:crypto";
-import { mkdir, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-
-import aioConfig from "@adobe/aio-lib-core-config";
-import { HttpResponse, http } from "msw";
-import { setupServer } from "msw/node";
-import { afterAll, afterEach, beforeAll, beforeEach, vi } from "vitest";
-
-import { APP_PROJECT, createProject } from "#test/fixtures/project";
+import {
+  SAMPLE_EXTENSION,
+  SAMPLE_RUN,
+} from "@aio-commerce-sdk/cams-client/testing";
 
 import type { ExtensionStatus } from "@aio-commerce-sdk/cams-client";
-import type { HttpResponseResolver } from "msw";
 
-export const CAMS_URL = "https://app-management.api.commerce.adobe.com";
 export const INSTANCE_URL = "https://commerce.example.com";
 export const ORG_ID = "org-1@AdobeOrg";
 export const TOKEN = "user-token";
 
-export const camsServer = setupServer();
-
-/** The `method path` of every request CAMS got, in order. */
-export const camsRequests: string[] = [];
-
-/**
- * Runs every test of the file against an msw server for CAMS, in the `src` folder of a new
- * {@link APP_PROJECT} with the packed lib-app linked.
- *
- * aio's config comes from environment variables: a workspace, a valid login and no global default
- * instance.
- *
- * @returns The folder of the running test's project, in `projectDir`.
- */
-export function setupCamsTest() {
-  const startDir = process.cwd();
-  let configFile = "";
-  let projectDir = "";
-
-  beforeAll(() => {
-    camsServer.listen({ onUnhandledFrame: "error" });
-    camsServer.events.on("request:start", ({ request }) => {
-      camsRequests.push(`${request.method} ${new URL(request.url).pathname}`);
-    });
-  });
-
-  beforeEach(async () => {
-    configFile = join(tmpdir(), `aio-config-${randomUUID()}`);
-    camsRequests.length = 0;
-    projectDir = await createProject(APP_PROJECT);
-    await mkdir(join(projectDir, "src"));
-    process.chdir(join(projectDir, "src"));
-
-    vi.stubEnv("AIO_CONFIG_FILE", configFile);
-    vi.stubEnv("AIO_PROJECT_ID", "project-1");
-    vi.stubEnv("AIO_PROJECT_WORKSPACE_ID", "ws-1");
-    vi.stubEnv("AIO_PROJECT_WORKSPACE_NAME", "Stage");
-    vi.stubEnv("AIO_PROJECT_ORG_IMS__ORG__ID", ORG_ID);
-    vi.stubEnv("AIO_IMS_CONTEXTS_CLI_ACCESS__TOKEN_TOKEN", TOKEN);
-    vi.stubEnv(
-      "AIO_IMS_CONTEXTS_CLI_ACCESS__TOKEN_EXPIRY",
-      String(Date.now() + 3_600_000),
-    );
-    vi.stubEnv("AIO_COMMERCE_INSTANCE_URL", undefined);
-    vi.stubEnv("AIO_COMMERCE_INSTANCE_ENV", undefined);
-    vi.stubEnv("AIO_COMMERCE_APP_MANAGEMENT_SERVICE_URL", undefined);
-    vi.stubEnv("AIO_CLI_ENV", undefined);
-    aioConfig.reload();
-  });
-
-  afterEach(async () => {
-    camsServer.resetHandlers();
-    process.chdir(startDir);
-    await rm(configFile, { force: true });
-    await rm(projectDir, { force: true, recursive: true });
-  });
-
-  afterAll(() => camsServer.close());
-
-  return {
-    get projectDir() {
-      return projectDir;
-    },
-  };
-}
-
-/**
- * Stubs environment variables of aio's config and makes aio's config read them again, as a new
- * process would.
- */
-export function stubAioConfigEnv(
-  variables: Record<string, string | undefined>,
-) {
-  for (const [name, value] of Object.entries(variables)) {
-    vi.stubEnv(name, value);
-  }
-
-  aioConfig.reload();
-}
-
-/** Serves `resolver` for the CAMS route at `path`. */
-export function serve(
-  method: "delete" | "get" | "post",
-  path: string,
-  resolver: HttpResponseResolver,
-  options?: { once: boolean },
-) {
-  camsServer.use(http[method](`${CAMS_URL}${path}`, resolver, options));
-}
-
-/** Answers like CAMS refusing a request: a problem with the code and the details. */
-export function problem(
-  code: string,
-  details: Record<string, unknown> = {},
-  status = 409,
-) {
-  return HttpResponse.json(
-    { code, detail: `Refused: ${code}`, ...details },
-    { headers: { "content-type": "application/problem+json" }, status },
-  );
-}
-
-/** Associates the workspace with `INSTANCE_URL`, a PaaS instance, as extension `ext-1`. */
-export function serveAssociation() {
-  serve("get", "/v1/workspaces/ws-1/extensions", () =>
-    HttpResponse.json([extension("INSTALLED")]),
-  );
-}
-
-/** Leaves the workspace without an association. */
-export function serveNoAssociation() {
-  serve("get", "/v1/workspaces/ws-1/extensions", () => HttpResponse.json([]));
-}
-
-/** A run as the app reports it through CAMS. */
+/** A run as the app reports it through CAMS, without child steps. */
 export function run(
   id: string,
   status: "failed" | "in-progress" | "pending" | "succeeded",
   details: Record<string, unknown> = {},
 ) {
   return {
+    ...SAMPLE_RUN,
     id,
-    startedAt: "2026-01-01T00:00:00Z",
     status,
-    step: {
-      children: [],
-      id: "root",
-      meta: { label: "Installation" },
-      name: "installation",
-      path: ["installation"],
-      status,
-    },
+    step: { ...SAMPLE_RUN.step, children: [], status },
     ...details,
-  };
-}
-
-/** A plan for review, without issues. */
-export function planPreview(id: string) {
-  return {
-    plan: {
-      id,
-      issues: [],
-      operation: "install",
-      sourceVersion: null,
-      targetVersion: "1.0.0",
-    },
-    result: {
-      children: [],
-      issues: [],
-      meta: { label: "Installation" },
-      name: "installation",
-      path: ["installation"],
-    },
-    summary: { errors: 0, totalIssues: 0, warnings: 0 },
-    valid: true,
   };
 }
 
@@ -194,44 +42,17 @@ export function extension(
   history: { attemptId?: string; seq: number; status: ExtensionStatus }[] = [],
 ) {
   return {
+    ...SAMPLE_EXTENSION,
     configuration: {
-      appConfig: { metadata: { displayName: "My App", version: "1.0.0" } },
-      icon: null,
-      project: { id: "project-1" },
+      ...SAMPLE_EXTENSION.configuration,
       status: history.map(({ attemptId = null, seq, status }) => ({
+        ...SAMPLE_EXTENSION.configuration.status[0],
         attemptId,
-        error: null,
         seq,
-        source: "USER",
         status,
-        timestamp: "2026-01-01T00:00:00Z",
-        upgradeMode: null,
-        userDisplayName: "Jane Doe",
-        version: null,
       })),
-      workspace: { id: "ws-1", name: "Stage" },
     },
-    createdAt: "2026-01-01T00:00:00Z",
     currentStatus,
-    currentVersion: "1.0.0",
-    description: null,
-    disabled: false,
     expiresAt: currentStatus === "UNASSOCIATED" ? "2026-02-01T00:00:00Z" : null,
-    extId: "app-1",
-    extName: "my-app",
-    extensionPoints: [],
-    id: "ext-1",
-    name: "org-1-my-app",
-    rowVersion: 1,
-    scope: {
-      commerceBaseUrl: INSTANCE_URL,
-      commerceEnv: "paas",
-      commerceId: "commerce-1",
-      workspaceId: "ws-1",
-      workspaceName: "Stage",
-    },
-    supportEmail: null,
-    title: "My App",
-    updatedAt: "2026-01-01T00:00:00Z",
   };
 }

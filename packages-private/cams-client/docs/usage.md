@@ -44,3 +44,25 @@ if (started.kind === "started") {
 ## Outcomes and errors
 
 Each function returns the documented answers of CAMS as outcomes whose `kind` names them, such as `planned`, `started`, `stale-plan` or `in-progress`. Every other failure throws a `CamsClientError`, whose `code`, `status`, `retryable` and `origin` tell what went wrong and whether CAMS or the app refused the request. `followUpgradeRun`, `followInstallationRun` and `followUninstallationRun` sync a run until it succeeds or fails. They stop when the `signal` of their options aborts, and throw the last failure after `maxConsecutiveFailures` syncs in a row failed in a way that can pass (10 by default). `startInstallation` and `startUninstallation` also take no `planId`, for an app without lifecycle plans or after a preview returned `no-plan`.
+
+## Testing
+
+The `@aio-commerce-sdk/cams-client/testing` entry point mocks CAMS for the tests of code that calls it. It needs msw, an optional peer dependency, so import it only from tests: the runtime entry never loads it. `camsHandler` builds an msw handler for a CAMS route, at the production URL unless `baseUrl` says otherwise, and can record the requests it answers. The `SAMPLE_*` answers follow the client's schemas, so a change of the contract breaks them at type check, and `camsProblem` and `camsAppError` answer with a refusal of CAMS or of the app.
+
+```ts
+import {
+  camsHandler,
+  camsProblem,
+  SAMPLE_EXTENSION,
+} from "@aio-commerce-sdk/cams-client/testing";
+import { HttpResponse } from "msw";
+
+server.use(
+  camsHandler("get", "/v1/extensions/ext-1", () =>
+    HttpResponse.json({ ...SAMPLE_EXTENSION, currentStatus: "UNASSOCIATED" }),
+  ),
+  camsHandler("post", "/v1/extensions/ext-1/upgrades/preview", () =>
+    camsProblem("already-current"),
+  ),
+);
+```

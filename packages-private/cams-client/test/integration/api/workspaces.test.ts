@@ -10,17 +10,17 @@
  * governing permissions and limitations under the License.
  */
 
+import { SAMPLE_EXTENSION } from "@aio-commerce-sdk/cams-client/testing";
 import { describe, expect, test } from "vitest";
 
 import { createWorkspaceClient, serveJson } from "#test/fixtures/clients";
-import { EXTENSION } from "#test/fixtures/responses";
 import { setupApiTestLifecycle } from "#test/setup/api";
 
 setupApiTestLifecycle();
 
 const client = createWorkspaceClient();
 const UNASSOCIATED = {
-  ...EXTENSION,
+  ...SAMPLE_EXTENSION,
   currentStatus: "UNASSOCIATED",
   expiresAt: "2026-02-01T00:00:00Z",
   id: "ext-0",
@@ -28,14 +28,14 @@ const UNASSOCIATED = {
 
 describe("getWorkspaceExtension", () => {
   test("gets the extension of the workspace that is not unassociated, with its id, scope and status", async () => {
-    const received = serveJson([UNASSOCIATED, EXTENSION]);
+    const received = serveJson([UNASSOCIATED, SAMPLE_EXTENSION]);
 
     await expect(
       client.getWorkspaceExtension({ workspaceId: "ws/1" }),
     ).resolves.toEqual({
       currentStatus: "INSTALLED",
       id: "ext-1",
-      scope: EXTENSION.scope,
+      scope: SAMPLE_EXTENSION.scope,
     });
     expect(received).toMatchObject([
       { method: "GET", path: "/v1/workspaces/ws%2F1/extensions" },

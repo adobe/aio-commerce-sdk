@@ -20,7 +20,6 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 
 import Sync from "#commands/sync";
 import { installLibAppWithoutProject } from "#test/fixtures/lib-app";
-import { useFakePackageManager } from "#test/fixtures/package-manager";
 import {
   APP_PROJECT,
   expectProjectFiles,
@@ -34,6 +33,7 @@ import {
   withProject,
 } from "#test/fixtures/project";
 import { runCommand } from "#test/fixtures/run-command";
+import { useFakePackageManager } from "#test/setup/package-manager";
 
 const packageManager = useFakePackageManager();
 

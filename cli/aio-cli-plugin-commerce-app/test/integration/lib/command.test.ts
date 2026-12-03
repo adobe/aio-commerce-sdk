@@ -16,14 +16,39 @@ import {
   withChdir,
   withTempFiles,
 } from "@aio-commerce-sdk/scripting-utils/filesystem";
+import { Flags } from "@oclif/core";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
 import EncryptionDoctor from "#commands/config/encryption/doctor";
-import { FailingJsonCommand } from "#test/fixtures/failing-json-command";
+import { BaseCommand } from "#lib/command";
+import { CommandError } from "#lib/errors";
 import { APP_PROJECT, withProject } from "#test/fixtures/project";
 import { runCommand, runJson } from "#test/fixtures/run-command";
 
 const VALID_KEY = "0123456789abcdef".repeat(4);
+
+/** A command with `--json` that fails the way `--fail` says. */
+class FailingJsonCommand extends BaseCommand<typeof FailingJsonCommand> {
+  public static override enableJsonFlag = true;
+
+  public static override flags = {
+    fail: Flags.option({
+      options: ["command-error", "unexpected-error"] as const,
+    })({ required: true }),
+  };
+
+  public run(): Promise<void> {
+    if (this.flags.fail === "command-error") {
+      throw new CommandError({
+        code: "not-associated",
+        hint: "Run `aio commerce app associate` first.",
+        message: "The workspace is not associated with an instance.",
+      });
+    }
+
+    throw new Error("Something broke.");
+  }
+}
 
 describe("BaseCommand", () => {
   beforeEach(() => {

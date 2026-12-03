@@ -10,26 +10,25 @@
  * governing permissions and limitations under the License.
  */
 
+import {
+  camsHandler,
+  camsProblem,
+} from "@aio-commerce-sdk/cams-client/testing";
 import { HttpResponse, http } from "msw";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import InstallStatus from "#commands/install/status";
+import { INSTANCE_URL, ORG_ID, run, TOKEN } from "#test/fixtures/cams";
+import { writeProjectFiles } from "#test/fixtures/project";
+import { runCommand, runJson } from "#test/fixtures/run-command";
 import {
   camsRequests,
   camsServer,
-  INSTANCE_URL,
-  ORG_ID,
-  problem,
-  run,
-  serve,
   serveAssociation,
   serveNoAssociation,
   setupCamsTest,
   stubAioConfigEnv,
-  TOKEN,
-} from "#test/fixtures/cams";
-import { writeProjectFiles } from "#test/fixtures/project";
-import { runCommand, runJson } from "#test/fixtures/run-command";
+} from "#test/setup/cams";
 
 const cams = setupCamsTest();
 
@@ -58,10 +57,12 @@ describe("the commands that call CAMS", () => {
   test("send the login token, the workspace's org and the associated instance", async () => {
     serveAssociation();
     let request: Request | undefined;
-    serve("get", RUN, ({ request: received }) => {
-      request = received;
-      return HttpResponse.json(run("run-1", "in-progress"));
-    });
+    camsServer.use(
+      camsHandler("get", RUN, ({ request: received }) => {
+        request = received;
+        return HttpResponse.json(run("run-1", "in-progress"));
+      }),
+    );
 
     const { exitCode, json } = await runJson(InstallStatus, ["run-1"]);
 
@@ -96,10 +97,12 @@ describe("the commands that call CAMS", () => {
     });
     serveAssociation();
     let orgId: string | null = null;
-    serve("get", RUN, ({ request }) => {
-      orgId = request.headers.get("x-org-id");
-      return HttpResponse.json(run("run-1", "succeeded"));
-    });
+    camsServer.use(
+      camsHandler("get", RUN, ({ request }) => {
+        orgId = request.headers.get("x-org-id");
+        return HttpResponse.json(run("run-1", "succeeded"));
+      }),
+    );
 
     const { exitCode } = await runJson(InstallStatus, ["run-1"]);
 
@@ -160,7 +163,11 @@ describe("the commands that call CAMS", () => {
 
   test("accept --instance for the associated instance", async () => {
     serveAssociation();
-    serve("get", RUN, () => HttpResponse.json(run("run-1", "succeeded")));
+    camsServer.use(
+      camsHandler("get", RUN, () =>
+        HttpResponse.json(run("run-1", "succeeded")),
+      ),
+    );
 
     const { exitCode, json } = await runJson(InstallStatus, [
       "run-1",
@@ -198,7 +205,7 @@ describe("the commands that call CAMS", () => {
   test.each([
     {
       answer: () =>
-        problem("commerce-access-denied", { detail: "No access." }, 403),
+        camsProblem("commerce-access-denied", { detail: "No access." }, 403),
       error: {
         code: "commerce-access-denied",
         hint: expect.any(String),
@@ -207,7 +214,8 @@ describe("the commands that call CAMS", () => {
       exitCode: 1,
     },
     {
-      answer: () => problem("attempt-not-found", { detail: "No run." }, 404),
+      answer: () =>
+        camsProblem("attempt-not-found", { detail: "No run." }, 404),
       error: { code: "attempt-not-found", message: "No run." },
       exitCode: 3,
     },
@@ -215,7 +223,7 @@ describe("the commands that call CAMS", () => {
     "pass the code of a CAMS failure through and exit with $exitCode",
     async ({ answer, error, exitCode }) => {
       serveAssociation();
-      serve("get", RUN, answer);
+      camsServer.use(camsHandler("get", RUN, answer));
 
       const result = await runJson(InstallStatus, ["run-1"]);
 
@@ -229,7 +237,9 @@ describe("--follow", () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     serveAssociation();
-    serve("get", RUN, () => HttpResponse.json(run("run-1", "pending")));
+    camsServer.use(
+      camsHandler("get", RUN, () => HttpResponse.json(run("run-1", "pending"))),
+    );
   });
 
   afterEach(() => {
@@ -237,7 +247,11 @@ describe("--follow", () => {
   });
 
   test("syncs the run until it succeeds", async () => {
-    serve("post", SYNC, () => HttpResponse.json(run("run-1", "succeeded")));
+    camsServer.use(
+      camsHandler("post", SYNC, () =>
+        HttpResponse.json(run("run-1", "succeeded")),
+      ),
+    );
 
     const { exitCode, json } = await settle(
       runJson(InstallStatus, ["run-1", "--follow"]),
@@ -257,11 +271,15 @@ describe("--follow", () => {
       path: ["events"],
       status,
     });
-    serve("get", RUN, () =>
-      HttpResponse.json(run("run-1", "pending", { step: step("pending") })),
-    );
-    serve("post", SYNC, () =>
-      HttpResponse.json(run("run-1", "succeeded", { step: step("succeeded") })),
+    camsServer.use(
+      camsHandler("get", RUN, () =>
+        HttpResponse.json(run("run-1", "pending", { step: step("pending") })),
+      ),
+      camsHandler("post", SYNC, () =>
+        HttpResponse.json(
+          run("run-1", "succeeded", { step: step("succeeded") }),
+        ),
+      ),
     );
 
     const { exitCode, stdout } = await settle(
@@ -275,11 +293,15 @@ describe("--follow", () => {
   });
 
   test("prints each retry of a sync that can pass", async () => {
-    // msw answers with the newest handler first: the sync fails once, then succeeds.
-    serve("post", SYNC, () => HttpResponse.json(run("run-1", "succeeded")));
-    serve("post", SYNC, () => problem("upstream-app", {}, 503), {
-      once: true,
-    });
+    // msw tries a call's handlers in order: the sync fails once, then succeeds.
+    camsServer.use(
+      camsHandler("post", SYNC, () => camsProblem("upstream-app", {}, 503), {
+        once: true,
+      }),
+      camsHandler("post", SYNC, () =>
+        HttpResponse.json(run("run-1", "succeeded")),
+      ),
+    );
 
     const { exitCode, stdout } = await settle(
       runCommand(InstallStatus, ["run-1", "--follow"]),
@@ -291,11 +313,13 @@ describe("--follow", () => {
   });
 
   test("prints the app's version when the run succeeds", async () => {
-    serve("post", SYNC, () =>
-      HttpResponse.json(
-        run("run-1", "succeeded", {
-          result: { appVersion: "2.0.0", snapshotId: "snapshot-1" },
-        }),
+    camsServer.use(
+      camsHandler("post", SYNC, () =>
+        HttpResponse.json(
+          run("run-1", "succeeded", {
+            result: { appVersion: "2.0.0", snapshotId: "snapshot-1" },
+          }),
+        ),
       ),
     );
 
@@ -322,15 +346,17 @@ describe("--follow", () => {
   ])(
     "exits with 1 and the run's error when the run fails (message $message)",
     async ({ expected, message }) => {
-      serve("post", SYNC, () =>
-        HttpResponse.json(
-          run("run-1", "failed", {
-            error: {
-              key: "events-failed",
-              message,
-              path: ["installation", "events"],
-            },
-          }),
+      camsServer.use(
+        camsHandler("post", SYNC, () =>
+          HttpResponse.json(
+            run("run-1", "failed", {
+              error: {
+                key: "events-failed",
+                message,
+                path: ["installation", "events"],
+              },
+            }),
+          ),
         ),
       );
 
@@ -344,8 +370,10 @@ describe("--follow", () => {
   );
 
   test("passes the code of a CAMS failure while following through and names the status command", async () => {
-    serve("post", SYNC, () =>
-      problem("commerce-access-denied", { detail: "No access." }, 403),
+    camsServer.use(
+      camsHandler("post", SYNC, () =>
+        camsProblem("commerce-access-denied", { detail: "No access." }, 403),
+      ),
     );
 
     const { exitCode, json } = await settle(
@@ -363,7 +391,9 @@ describe("--follow", () => {
   });
 
   test("stops following after the failures in a row that can pass, with a one-line hint that names the status command", async () => {
-    serve("post", SYNC, () => problem("upstream-app", {}, 503));
+    camsServer.use(
+      camsHandler("post", SYNC, () => camsProblem("upstream-app", {}, 503)),
+    );
 
     const { exitCode, json } = await settle(
       runJson(InstallStatus, ["run-1", "--follow"]),
@@ -381,7 +411,11 @@ describe("--follow", () => {
   });
 
   test("exits with 4 and the latest state when the timeout passes", async () => {
-    serve("post", SYNC, () => HttpResponse.json(run("run-1", "in-progress")));
+    camsServer.use(
+      camsHandler("post", SYNC, () =>
+        HttpResponse.json(run("run-1", "in-progress")),
+      ),
+    );
 
     const { exitCode, json } = await settle(
       runJson(InstallStatus, ["run-1", "--follow", "--timeout", "1s"]),
@@ -395,10 +429,12 @@ describe("--follow", () => {
   });
 
   test("exits with 130 and prints the run id on stderr on Ctrl-C", async () => {
-    serve("post", SYNC, () => {
-      process.emit("SIGINT");
-      return HttpResponse.json(run("run-1", "in-progress"));
-    });
+    camsServer.use(
+      camsHandler("post", SYNC, () => {
+        process.emit("SIGINT");
+        return HttpResponse.json(run("run-1", "in-progress"));
+      }),
+    );
 
     const { exitCode, stderr, stdout } = await settle(
       runCommand(InstallStatus, ["run-1", "--json", "--follow"]),

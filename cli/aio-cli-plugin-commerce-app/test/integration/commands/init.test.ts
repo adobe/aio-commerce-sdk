@@ -17,7 +17,6 @@ import {
 import { describe, expect, test } from "vitest";
 
 import Init from "#commands/init";
-import { useFakePackageManager } from "#test/fixtures/package-manager";
 import {
   expectProjectFiles,
   NPM_LOCK,
@@ -25,6 +24,7 @@ import {
   withProject,
 } from "#test/fixtures/project";
 import { runCommand } from "#test/fixtures/run-command";
+import { useFakePackageManager } from "#test/setup/package-manager";
 
 const packageManager = useFakePackageManager({ install: true });
 

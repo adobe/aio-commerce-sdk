@@ -12,28 +12,26 @@
 
 import { realpathSync } from "node:fs";
 
+import { camsHandler } from "@aio-commerce-sdk/cams-client/testing";
 import { HttpResponse } from "msw";
 import { beforeEach, describe, expect, inject, test, vi } from "vitest";
 
 import Info from "#commands/info";
 import Sync from "#commands/sync";
-import {
-  camsRequests,
-  extension,
-  INSTANCE_URL,
-  ORG_ID,
-  run,
-  serve,
-  serveAssociation,
-  setupCamsTest,
-} from "#test/fixtures/cams";
-import { useFakePackageManager } from "#test/fixtures/package-manager";
+import { extension, INSTANCE_URL, ORG_ID, run } from "#test/fixtures/cams";
 import {
   fixtureFiles,
   NPM_LOCK,
   writeProjectFiles,
 } from "#test/fixtures/project";
 import { runCommand } from "#test/fixtures/run-command";
+import {
+  camsRequests,
+  camsServer,
+  serveAssociation,
+  setupCamsTest,
+} from "#test/setup/cams";
+import { useFakePackageManager } from "#test/setup/package-manager";
 
 useFakePackageManager();
 
@@ -84,17 +82,19 @@ describe("aio commerce app info", () => {
     vi.stubEnv("AIO_RUNTIME_NAMESPACE", "1234-myapp-stage");
 
     serveAssociation();
-    serve("get", "/v1/extensions/ext-1", () =>
-      HttpResponse.json(
-        extension("UPGRADE_AVAILABLE", [
-          { attemptId: "run-1", seq: 1, status: "INSTALLING" },
-          { seq: 2, status: "INSTALLED" },
-          { seq: 3, status: "UPGRADE_AVAILABLE" },
-        ]),
+    camsServer.use(
+      camsHandler("get", "/v1/extensions/ext-1", () =>
+        HttpResponse.json(
+          extension("UPGRADE_AVAILABLE", [
+            { attemptId: "run-1", seq: 1, status: "INSTALLING" },
+            { seq: 2, status: "INSTALLED" },
+            { seq: 3, status: "UPGRADE_AVAILABLE" },
+          ]),
+        ),
       ),
-    );
-    serve("get", "/v1/extensions/ext-1/upgrades", () =>
-      HttpResponse.json(run("run-2", "succeeded")),
+      camsHandler("get", "/v1/extensions/ext-1/upgrades", () =>
+        HttpResponse.json(run("run-2", "succeeded")),
+      ),
     );
   });
 

@@ -10,32 +10,33 @@
  * governing permissions and limitations under the License.
  */
 
+import {
+  camsHandler,
+  camsProblem,
+} from "@aio-commerce-sdk/cams-client/testing";
 import { HttpResponse } from "msw";
 import { describe, expect, test } from "vitest";
 
 import Upgrade from "#commands/upgrade";
-import {
-  problem,
-  run,
-  serve,
-  serveAssociation,
-  setupCamsTest,
-} from "#test/fixtures/cams";
+import { run } from "#test/fixtures/cams";
 import { runJson } from "#test/fixtures/run-command";
+import { camsServer, serveAssociation, setupCamsTest } from "#test/setup/cams";
 
 setupCamsTest();
 
 describe("aio commerce app upgrade", () => {
   test("follows the latest upgrade run when another upgrade is running", async () => {
     serveAssociation();
-    serve("post", "/v1/extensions/ext-1/upgrades/preview", () =>
-      problem("upgrade-conflict", { retryable: true }),
-    );
-    serve("get", "/v1/extensions/ext-1/upgrades", () =>
-      HttpResponse.json(run("run-9", "in-progress")),
-    );
-    serve("post", "/v1/extensions/ext-1/upgrades/run-9/sync", () =>
-      HttpResponse.json(run("run-9", "succeeded")),
+    camsServer.use(
+      camsHandler("post", "/v1/extensions/ext-1/upgrades/preview", () =>
+        camsProblem("upgrade-conflict", { retryable: true }),
+      ),
+      camsHandler("get", "/v1/extensions/ext-1/upgrades", () =>
+        HttpResponse.json(run("run-9", "in-progress")),
+      ),
+      camsHandler("post", "/v1/extensions/ext-1/upgrades/run-9/sync", () =>
+        HttpResponse.json(run("run-9", "succeeded")),
+      ),
     );
 
     const { exitCode, json } = await runJson(Upgrade, ["--follow"]);
@@ -46,8 +47,10 @@ describe("aio commerce app upgrade", () => {
 
   test("exits with 0 when the app is already up to date", async () => {
     serveAssociation();
-    serve("post", "/v1/extensions/ext-1/upgrades/preview", () =>
-      problem("already-current"),
+    camsServer.use(
+      camsHandler("post", "/v1/extensions/ext-1/upgrades/preview", () =>
+        camsProblem("already-current"),
+      ),
     );
 
     const { exitCode, json } = await runJson(Upgrade);

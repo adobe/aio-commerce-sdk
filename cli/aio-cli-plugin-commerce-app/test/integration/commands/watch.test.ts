@@ -10,20 +10,20 @@
  * governing permissions and limitations under the License.
  */
 
+import { camsHandler } from "@aio-commerce-sdk/cams-client/testing";
 import { HttpResponse } from "msw";
 import { describe, expect, test } from "vitest";
 
 import Watch from "#commands/watch";
+import { extension, run } from "#test/fixtures/cams";
+import { runCommand } from "#test/fixtures/run-command";
 import {
   camsRequests,
-  extension,
-  run,
-  serve,
+  camsServer,
   serveAssociation,
   serveNoAssociation,
   setupCamsTest,
-} from "#test/fixtures/cams";
-import { runCommand } from "#test/fixtures/run-command";
+} from "#test/setup/cams";
 
 import type { ExtensionStatus } from "@aio-commerce-sdk/cams-client";
 
@@ -32,22 +32,26 @@ setupCamsTest();
 const DELETE = "DELETE /v1/extensions/ext-1";
 
 function serveNewestStatus(status: ExtensionStatus, attemptId: string) {
-  serve("get", "/v1/extensions/ext-1", () =>
-    HttpResponse.json(
-      extension(status, [
-        { attemptId: "run-1", seq: 1, status: "UNINSTALLING" },
-        { attemptId, seq: 2, status },
-      ]),
+  camsServer.use(
+    camsHandler("get", "/v1/extensions/ext-1", () =>
+      HttpResponse.json(
+        extension(status, [
+          { attemptId: "run-1", seq: 1, status: "UNINSTALLING" },
+          { attemptId, seq: 2, status },
+        ]),
+      ),
     ),
   );
 }
 
 function serveUninstallRun(final: "failed" | "succeeded") {
-  serve("get", "/v1/extensions/ext-1/uninstallation/run-1", () =>
-    HttpResponse.json(run("run-1", "pending")),
-  );
-  serve("post", "/v1/extensions/ext-1/uninstallation/run-1/sync", () =>
-    HttpResponse.json(run("run-1", final)),
+  camsServer.use(
+    camsHandler("get", "/v1/extensions/ext-1/uninstallation/run-1", () =>
+      HttpResponse.json(run("run-1", "pending")),
+    ),
+    camsHandler("post", "/v1/extensions/ext-1/uninstallation/run-1/sync", () =>
+      HttpResponse.json(run("run-1", final)),
+    ),
   );
 }
 
@@ -71,7 +75,7 @@ describe("aio commerce app watch", () => {
       serveAssociation();
       serveUninstallRun("succeeded");
       serveNewestStatus("UNINSTALLED", "run-1");
-      serve("delete", "/v1/extensions/ext-1", answer);
+      camsServer.use(camsHandler("delete", "/v1/extensions/ext-1", answer));
 
       const { exitCode } = await runCommand(Watch, ["uninstall", "run-1"]);
 

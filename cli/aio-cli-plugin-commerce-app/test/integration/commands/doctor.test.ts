@@ -10,21 +10,22 @@
  * governing permissions and limitations under the License.
  */
 
+import { camsHandler } from "@aio-commerce-sdk/cams-client/testing";
 import { HttpResponse } from "msw";
 import { beforeEach, describe, expect, test } from "vitest";
 
 import Doctor from "#commands/doctor";
 import Sync from "#commands/sync";
+import { extension } from "#test/fixtures/cams";
+import { runCommand, runJson } from "#test/fixtures/run-command";
 import {
-  extension,
-  serve,
+  camsServer,
   serveAssociation,
   serveNoAssociation,
   setupCamsTest,
   stubAioConfigEnv,
-} from "#test/fixtures/cams";
-import { useFakePackageManager } from "#test/fixtures/package-manager";
-import { runCommand, runJson } from "#test/fixtures/run-command";
+} from "#test/setup/cams";
+import { useFakePackageManager } from "#test/setup/package-manager";
 
 useFakePackageManager();
 
@@ -42,8 +43,10 @@ describe("aio commerce app doctor", () => {
     "exits with 0 when no check fails ($currentStatus)",
     async ({ currentStatus, lifecycle }) => {
       serveAssociation();
-      serve("get", "/v1/extensions/ext-1", () =>
-        HttpResponse.json(extension(currentStatus)),
+      camsServer.use(
+        camsHandler("get", "/v1/extensions/ext-1", () =>
+          HttpResponse.json(extension(currentStatus)),
+        ),
       );
 
       const { exitCode, json } = await runJson(Doctor);
@@ -115,8 +118,10 @@ describe("aio commerce app doctor", () => {
 
   test("fails the association check when --instance names another instance", async () => {
     serveAssociation();
-    serve("get", "/v1/extensions/ext-1", () =>
-      HttpResponse.json(extension("INSTALLED")),
+    camsServer.use(
+      camsHandler("get", "/v1/extensions/ext-1", () =>
+        HttpResponse.json(extension("INSTALLED")),
+      ),
     );
 
     const { exitCode, json } = await runJson(Doctor, [

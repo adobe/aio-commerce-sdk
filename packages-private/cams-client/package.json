@@ -12,6 +12,7 @@
   },
   "exports": {
     ".": "./source/index.ts",
+    "./testing": "./source/testing/index.ts",
     "./package.json": "./package.json"
   },
   "scripts": {
@@ -41,6 +42,14 @@
     "@aio-commerce-sdk/config-vitest": "workspace:*",
     "msw": "catalog:",
     "typescript": "catalog:"
+  },
+  "peerDependencies": {
+    "msw": "catalog:"
+  },
+  "peerDependenciesMeta": {
+    "msw": {
+      "optional": true
+    }
   },
   "engines": {
     "node": ">=22 <=26"

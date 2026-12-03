@@ -19,5 +19,8 @@ export const apiServer = setupServer();
 export function setupApiTestLifecycle() {
   beforeAll(() => apiServer.listen({ onUnhandledFrame: "error" }));
   afterAll(() => apiServer.close());
-  afterEach(() => apiServer.resetHandlers());
+  afterEach(() => {
+    apiServer.resetHandlers();
+    apiServer.events.removeAllListeners();
+  });
 }

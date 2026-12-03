@@ -10,6 +10,11 @@
  * governing permissions and limitations under the License.
  */
 
+import {
+  camsHandler,
+  camsProblem,
+  SAMPLE_PLAN_PREVIEW,
+} from "@aio-commerce-sdk/cams-client/testing";
 import { HttpResponse } from "msw";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
@@ -17,18 +22,7 @@ import PostAppDeploy from "#commands/hooks/post-app-deploy";
 import PreAppBuild from "#commands/hooks/pre-app-build";
 import PreAppDev from "#commands/hooks/pre-app-dev";
 import PreAppRun from "#commands/hooks/pre-app-run";
-import {
-  camsRequests,
-  planPreview,
-  problem,
-  run,
-  serve,
-  serveAssociation,
-  serveNoAssociation,
-  setupCamsTest,
-  stubAioConfigEnv,
-} from "#test/fixtures/cams";
-import { useFakePackageManager } from "#test/fixtures/package-manager";
+import { run } from "#test/fixtures/cams";
 import {
   APP_PROJECT,
   expectProjectFiles,
@@ -37,6 +31,15 @@ import {
   writeProjectFiles,
 } from "#test/fixtures/project";
 import { runCommand } from "#test/fixtures/run-command";
+import {
+  camsRequests,
+  camsServer,
+  serveAssociation,
+  serveNoAssociation,
+  setupCamsTest,
+  stubAioConfigEnv,
+} from "#test/setup/cams";
+import { useFakePackageManager } from "#test/setup/package-manager";
 
 useFakePackageManager();
 
@@ -303,14 +306,16 @@ describe("aio commerce app hooks post-app-deploy", () => {
 
   function serveUpgrade(final: ReturnType<typeof run>) {
     serveAssociation();
-    serve("post", "/v1/extensions/ext-1/upgrades/preview", () =>
-      HttpResponse.json(planPreview("plan-1")),
-    );
-    serve("post", "/v1/extensions/ext-1/upgrades", () =>
-      HttpResponse.json(run("run-1", "pending"), { status: 202 }),
-    );
-    serve("post", "/v1/extensions/ext-1/upgrades/run-1/sync", () =>
-      HttpResponse.json(final),
+    camsServer.use(
+      camsHandler("post", "/v1/extensions/ext-1/upgrades/preview", () =>
+        HttpResponse.json(SAMPLE_PLAN_PREVIEW),
+      ),
+      camsHandler("post", "/v1/extensions/ext-1/upgrades", () =>
+        HttpResponse.json(run("run-1", "pending"), { status: 202 }),
+      ),
+      camsHandler("post", "/v1/extensions/ext-1/upgrades/run-1/sync", () =>
+        HttpResponse.json(final),
+      ),
     );
   }
 
@@ -365,8 +370,10 @@ describe("aio commerce app hooks post-app-deploy", () => {
       name: "the app is up to date",
       serveCase: () => {
         serveAssociation();
-        serve("post", "/v1/extensions/ext-1/upgrades/preview", () =>
-          problem("already-current"),
+        camsServer.use(
+          camsHandler("post", "/v1/extensions/ext-1/upgrades/preview", () =>
+            camsProblem("already-current"),
+          ),
         );
       },
     },
