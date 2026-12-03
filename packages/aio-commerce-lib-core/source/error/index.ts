@@ -15,7 +15,7 @@
  * @packageDocumentation
  */
 
-export { CommerceSdkErrorBase, ERROR_BRAND } from "./base-error";
+export { CommerceSdkErrorBase } from "./base-error";
 export { stringifyError } from "./stringify-error";
 export { CommerceSdkValidationError } from "./validation-error";
 

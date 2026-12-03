@@ -48,16 +48,14 @@ try {
 
 ### Recognizing Errors Across Copies
 
-A project can load more than one copy of the SDK: two versions installed side by side, or a library that bundles its own. `instanceof CommerceSdkErrorBase` and `instanceof CommerceSdkValidationError` match errors from any of those copies, and so do the error classes the SDK libraries export. Give your own subclass a brand under the `ERROR_BRAND` key to get the same behavior; without one, `instanceof` only matches instances of that exact class.
+A project can load more than one copy of the SDK: two versions installed side by side, or a library that bundles its own. `instanceof CommerceSdkErrorBase` and `instanceof CommerceSdkValidationError` match errors from any of those copies, and so do the error classes the SDK libraries export. Give your own subclass a brand under `CommerceSdkErrorBase.brandKey` to get the same behavior; without one, `instanceof` only matches instances of that exact class.
 
 ```typescript
-import {
-  CommerceSdkErrorBase,
-  ERROR_BRAND,
-} from "@adobe/aio-commerce-lib-core/error";
+import { CommerceSdkErrorBase } from "@adobe/aio-commerce-lib-core/error";
 
 class ApiError extends CommerceSdkErrorBase {
-  static override readonly [ERROR_BRAND] = Symbol.for("my-app/ApiError");
+  static override readonly [CommerceSdkErrorBase.brandKey] =
+    Symbol.for("my-app/ApiError");
 }
 ```
 

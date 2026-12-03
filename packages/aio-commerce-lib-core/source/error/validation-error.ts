@@ -13,7 +13,7 @@
 import { cyanBright, dim, whiteBright, yellowBright } from "ansis";
 import { getDotPath } from "valibot";
 
-import { CommerceSdkErrorBase, ERROR_BRAND } from "./base-error";
+import { CommerceSdkErrorBase } from "./base-error";
 
 import type { BaseIssue, GenericIssue } from "valibot";
 import type { CommerceSdkErrorOptions } from "./base-error";
@@ -101,9 +101,8 @@ export type CommerceSdkValidationErrorOptions = CommerceSdkErrorOptions<{
  * ```
  */
 export class CommerceSdkValidationError extends CommerceSdkErrorBase {
-  public static override readonly [ERROR_BRAND]: symbol = Symbol.for(
-    "@adobe/aio-commerce-sdk/CommerceSdkValidationError",
-  );
+  public static override readonly [CommerceSdkErrorBase.brandKey]: symbol =
+    Symbol.for("@adobe/aio-commerce-sdk/CommerceSdkValidationError");
 
   public readonly issues: GenericIssue[];
 
