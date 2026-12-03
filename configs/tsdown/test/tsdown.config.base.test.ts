@@ -17,7 +17,7 @@ import { withTempFiles } from "@aio-commerce-sdk/test-utils/filesystem";
 import { build, mergeConfig } from "tsdown";
 import { expect, test } from "vitest";
 
-import { baseConfig } from "../tsdown.config.base.js";
+import { baseConfig } from "../tsdown.config.base.ts";
 
 test("a build removes the .build folder left by an earlier build", async () => {
   const files = {

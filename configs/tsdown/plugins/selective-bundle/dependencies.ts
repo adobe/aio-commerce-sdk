@@ -17,27 +17,26 @@ import { join } from "node:path";
 import semver from "semver";
 import { parse } from "yaml";
 
-import { findInstalledPackage } from "./packages.js";
+import { findInstalledPackage } from "#plugins/selective-bundle/packages";
 
-/**
- * @typedef {import("./packages.js").PackageInfo} PackageInfo
- * @typedef {Record<string, Record<string, string>>} Catalogs
- */
+import type { PackageInfo } from "#plugins/selective-bundle/packages";
 
-/**
- * @typedef {Object} RangeDeclaration
- * @property {string} source - The package that declares the dependency.
- * @property {"dependencies" | "peerDependencies"} field
- * @property {string} specifier - As written, for example `catalog:` or `^1.2.0`.
- * @property {string | null} range - `null` when the specifier has no semver range.
- */
+export type Catalogs = Record<string, Record<string, string>>;
 
-/**
- * Returns the named catalogs, with the default catalog under `default`.
- * @param {string} workspaceRoot
- * @returns {Promise<Catalogs>}
- */
-export async function readCatalogs(workspaceRoot) {
+export type RangeDeclaration = {
+  /** The package that declares the dependency. */
+  source: string;
+  field: "dependencies" | "peerDependencies";
+
+  /** As written, for example `catalog:` or `^1.2.0`. */
+  specifier: string;
+
+  /** `null` when the specifier has no semver range. */
+  range: string | null;
+};
+
+/** Returns the named catalogs, with the default catalog under `default`. */
+export async function readCatalogs(workspaceRoot: string): Promise<Catalogs> {
   const { catalog = {}, catalogs = {} } =
     parse(
       await readFile(join(workspaceRoot, "pnpm-workspace.yaml"), "utf-8"),
@@ -46,13 +45,12 @@ export async function readCatalogs(workspaceRoot) {
   return { default: catalog, ...catalogs };
 }
 
-/**
- * @param {string} specifier
- * @param {string} dependency
- * @param {PackageInfo} pkg
- * @param {Catalogs} catalogs
- */
-function resolveRange(specifier, dependency, pkg, catalogs) {
+function resolveRange(
+  specifier: string,
+  dependency: string,
+  pkg: PackageInfo,
+  catalogs: Catalogs,
+) {
   if (specifier.startsWith("catalog:")) {
     const catalog = specifier.slice("catalog:".length) || "default";
     return catalogs[catalog]?.[dependency] ?? null;
@@ -79,15 +77,12 @@ function resolveRange(specifier, dependency, pkg, catalogs) {
   return semver.validRange(specifier) ? specifier : null;
 }
 
-/**
- * @param {PackageInfo} pkg
- * @param {string} dependency
- * @param {Catalogs} catalogs
- * @returns {RangeDeclaration[]}
- */
-export function readDeclarations(pkg, dependency, catalogs) {
-  /** @type {const} */
-  const fields = ["dependencies", "peerDependencies"];
+export function readDeclarations(
+  pkg: PackageInfo,
+  dependency: string,
+  catalogs: Catalogs,
+): RangeDeclaration[] {
+  const fields = ["dependencies", "peerDependencies"] as const;
 
   return fields.flatMap((field) => {
     const specifier = pkg[field][dependency];
@@ -106,11 +101,7 @@ export function readDeclarations(pkg, dependency, catalogs) {
   });
 }
 
-/**
- * @param {RangeDeclaration} declaration
- * @param {RangeDeclaration} other
- */
-function isWithin(declaration, other) {
+function isWithin(declaration: RangeDeclaration, other: RangeDeclaration) {
   if (declaration.specifier === other.specifier) {
     return true;
   }
@@ -126,13 +117,16 @@ function isWithin(declaration, other) {
 /**
  * Returns the narrowest bundled declaration. Every other bundled declaration must contain it, and every declaration of
  * the package being built must fit inside it.
- * @param {string} dependency
- * @param {RangeDeclaration[]} bundled - From the bundled packages that import the dependency.
- * @param {RangeDeclaration[]} own - From the package being built.
+ * @param bundled - From the bundled packages that import the dependency.
+ * @param own - From the package being built.
  * @throws {Error} With code `DEPENDENCY_RANGE_CONFLICT`, the `dependency` and all the `declarations`, when a range
  * doesn't fit.
  */
-export function reconcileRanges(dependency, bundled, own) {
+export function reconcileRanges(
+  dependency: string,
+  bundled: RangeDeclaration[],
+  own: RangeDeclaration[],
+) {
   const narrowest = bundled.find((declaration) =>
     bundled.every((other) => isWithin(declaration, other)),
   );

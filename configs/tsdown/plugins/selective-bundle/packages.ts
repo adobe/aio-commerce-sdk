@@ -15,20 +15,19 @@ import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, join, matchesGlob } from "node:path";
 
-/**
- * @typedef {Object} PackageInfo
- * @property {string} name
- * @property {string} path - With symlinks resolved.
- * @property {Record<string, string>} dependencies
- * @property {Record<string, string>} peerDependencies
- */
+import type { PackageJson } from "type-fest";
 
-/**
- * Returns the real path of the package that Node resolves from `fromDir`, or `undefined` when it finds none.
- * @param {string} fromDir
- * @param {string} name
- */
-export function findInstalledPackage(fromDir, name) {
+export type PackageInfo = {
+  name: string;
+
+  /** With symlinks resolved. */
+  path: string;
+  dependencies: Record<string, string>;
+  peerDependencies: Record<string, string>;
+};
+
+/** Returns the real path of the package that Node resolves from `fromDir`, or `undefined` when it finds none. */
+export function findInstalledPackage(fromDir: string, name: string) {
   const searchPaths =
     createRequire(join(fromDir, "package.json")).resolve.paths(name) ?? [];
   const directory = searchPaths
@@ -40,10 +39,9 @@ export function findInstalledPackage(fromDir, name) {
 
 /**
  * Returns the closest folder at or above `fromDir` that has a `pnpm-workspace.yaml`.
- * @param {string} fromDir
  * @throws {Error} When no folder has one.
  */
-export function findWorkspaceRoot(fromDir) {
+export function findWorkspaceRoot(fromDir: string) {
   for (let directory = fromDir; ; directory = dirname(directory)) {
     if (existsSync(join(directory, "pnpm-workspace.yaml"))) {
       return directory;
@@ -55,40 +53,32 @@ export function findWorkspaceRoot(fromDir) {
   }
 }
 
-/**
- * @param {string} directory
- * @returns {Promise<PackageInfo>}
- */
-export async function readPackageInfo(directory) {
-  /** @type {import("type-fest").PackageJson} */
-  const pkg = JSON.parse(
-    await readFile(join(directory, "package.json"), "utf-8"),
-  );
+async function readPackageJson(directory: string): Promise<PackageJson> {
+  return JSON.parse(await readFile(join(directory, "package.json"), "utf-8"));
+}
+
+export async function readPackageInfo(directory: string): Promise<PackageInfo> {
+  const pkg = await readPackageJson(directory);
 
   return {
-    dependencies: /** @type {Record<string, string>} */ (
-      pkg.dependencies ?? {}
-    ),
+    dependencies: (pkg.dependencies ?? {}) as Record<string, string>,
     name: `${pkg.name}`,
     path: realpathSync(directory),
-    peerDependencies: /** @type {Record<string, string>} */ (
-      pkg.peerDependencies ?? {}
-    ),
+    peerDependencies: (pkg.peerDependencies ?? {}) as Record<string, string>,
   };
 }
 
 /**
  * Returns the packages that the package being built declares and whose names match one of `patterns`, sorted by name.
  * It leaves out a declared package that isn't installed.
- * @param {string} packageRoot - The package being built.
- * @param {string[]} patterns - Package names or globs, such as `@scope/*`.
- * @returns {Promise<PackageInfo[]>}
+ * @param packageRoot - The package being built.
+ * @param patterns - Package names or globs, such as `@scope/*`.
  */
-export async function readBundledPackages(packageRoot, patterns) {
-  /** @type {import("type-fest").PackageJson} */
-  const pkg = JSON.parse(
-    await readFile(join(packageRoot, "package.json"), "utf-8"),
-  );
+export async function readBundledPackages(
+  packageRoot: string,
+  patterns: string[],
+) {
+  const pkg = await readPackageJson(packageRoot);
   const declared = new Set(
     [pkg.dependencies, pkg.devDependencies, pkg.peerDependencies].flatMap(
       (field) => Object.keys(field ?? {}),

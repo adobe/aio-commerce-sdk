@@ -12,7 +12,9 @@
 
 import { join } from "node:path";
 
-import { selectiveBundlePlugin } from "#plugins/selective-bundle/plugin.js";
+import { selectiveBundlePlugin } from "#plugins/selective-bundle/plugin";
+
+import type { UserConfig } from "tsdown";
 
 const OUT_DIR = "./dist";
 const ADOBE_LICENSE_BANNER = `
@@ -34,9 +36,8 @@ const ADOBE_LICENSE_BANNER = `
 /**
  * Base configuration to extend from for all TSDown configurations.
  * @see https://tsdown.dev/options/config-file
- * @type {import("tsdown").UserConfig}
  */
-export const baseConfig = {
+export const baseConfig: UserConfig = {
   banner: ADOBE_LICENSE_BANNER,
 
   // sdk-prepack packs `.build/package.json`, so a file from an older build must not survive the next one.

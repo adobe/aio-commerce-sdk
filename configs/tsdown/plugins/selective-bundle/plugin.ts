@@ -1,5 +1,3 @@
-// @ts-check
-
 /*
  * Copyright 2026 Adobe. All rights reserved.
  * This file is licensed to you under the Apache License, Version 2.0 (the "License");
@@ -18,40 +16,48 @@ import {
   readCatalogs,
   readDeclarations,
   reconcileRanges,
-} from "./dependencies.js";
+} from "#plugins/selective-bundle/dependencies";
 import {
   buildEnrichedPackageJson,
   collectSurvivingExternals,
   getBareModuleName,
   resolveRealPath,
   writeBuildArtifacts,
-} from "./helpers.js";
+} from "#plugins/selective-bundle/helpers";
 import {
   findWorkspaceRoot,
   readBundledPackages,
   readPackageInfo,
-} from "./packages.js";
+} from "#plugins/selective-bundle/packages";
 
-/**
- * @typedef {Object} SelectiveBundleOptions
- * @property {string[]} [bundle] - Package names or globs, such as `@scope/*`. The plugin bundles a package that matches
- * one and that the package being built declares as a dependency, dev dependency or peer.
- */
+import type { OutputBundle, Plugin } from "rolldown";
+import type { Catalogs } from "#plugins/selective-bundle/dependencies";
+import type { ManifestEntry } from "#plugins/selective-bundle/helpers";
+import type { PackageInfo } from "#plugins/selective-bundle/packages";
 
-/**
- * @typedef {Object} BuildContext
- * @property {string} packageRoot
- * @property {import("./packages.js").PackageInfo} target - The package being built.
- * @property {import("./packages.js").PackageInfo[]} bundled - Sorted by name.
- * @property {import("./dependencies.js").Catalogs} catalogs
- */
+export type SelectiveBundleOptions = {
+  /**
+   * Package names or globs, such as `@scope/*`. The plugin bundles a package that matches one and that the package
+   * being built declares as a dependency, dev dependency or peer.
+   */
+  bundle?: string[];
+};
 
-/**
- * @param {string} packageRoot
- * @param {string[]} patterns
- * @returns {Promise<BuildContext>}
- */
-async function readBuildContext(packageRoot, patterns) {
+type BuildContext = {
+  packageRoot: string;
+
+  /** The package being built. */
+  target: PackageInfo;
+
+  /** Sorted by name. */
+  bundled: PackageInfo[];
+  catalogs: Catalogs;
+};
+
+async function readBuildContext(
+  packageRoot: string,
+  patterns: string[],
+): Promise<BuildContext> {
   const workspaceRoot = findWorkspaceRoot(packageRoot);
   const [target, bundled, catalogs] = await Promise.all([
     readPackageInfo(packageRoot),
@@ -62,14 +68,13 @@ async function readBuildContext(packageRoot, patterns) {
   return { bundled, catalogs, packageRoot, target };
 }
 
-/**
- * @param {BuildContext} context
- * @param {import("rolldown").OutputBundle} bundle
- * @param {Map<string, Set<string>>} externalized - The bundled packages that import each external dependency.
- */
-function buildManifest(context, bundle, externalized) {
-  /** @type {Record<string, import("./helpers.js").ManifestEntry>} */
-  const manifest = {};
+/** @param externalized - The bundled packages that import each external dependency. */
+function buildManifest(
+  context: BuildContext,
+  bundle: OutputBundle,
+  externalized: Map<string, Set<string>>,
+) {
+  const manifest: Record<string, ManifestEntry> = {};
   const surviving = [...collectSurvivingExternals(bundle)]
     .filter((dependency) => externalized.has(dependency))
     .sort();
@@ -101,18 +106,14 @@ function buildManifest(context, bundle, externalized) {
 /**
  * Bundles the code of the packages that match `bundle`, and keeps their third-party dependencies external. Writes
  * `.build/package.json` with the dependencies that survive tree-shaking, and fails the build when their ranges conflict.
- *
- * @param {SelectiveBundleOptions} [options]
- * @returns {import('rolldown').Plugin}
  */
-export function selectiveBundlePlugin({ bundle: patterns = [] } = {}) {
-  /** @type {Promise<BuildContext> | undefined} */
-  let contextPromise;
-  /** @type {BuildContext} */
-  let context;
+export function selectiveBundlePlugin({
+  bundle: patterns = [],
+}: SelectiveBundleOptions = {}): Plugin {
+  let contextPromise: Promise<BuildContext> | undefined;
+  let context: BuildContext;
 
-  /** @type {Map<string, Set<string>>} */
-  const externalized = new Map();
+  const externalized = new Map<string, Set<string>>();
 
   return {
     async buildStart({ cwd }) {

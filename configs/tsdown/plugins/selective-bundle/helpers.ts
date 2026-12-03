@@ -19,22 +19,27 @@ import {
 } from "node:fs";
 import { resolve } from "node:path";
 
-/**
- * Gets the bare module name from an import source string.
- * @param {string} source
- */
-export function getBareModuleName(source) {
+import type { OutputBundle } from "rolldown";
+import type { PackageJson } from "type-fest";
+
+export type ManifestEntry = {
+  field: "dependencies" | "peerDependencies";
+
+  /** The bundled package whose range is declared. */
+  source: string;
+  version: string;
+};
+
+/** Gets the bare module name from an import source string. */
+export function getBareModuleName(source: string) {
   if (source.startsWith("@")) {
     return source.split("/").slice(0, 2).join("/");
   }
   return source.split("/")[0];
 }
 
-/**
- * Resolves the real path of a file.
- * @param {string} filePath
- */
-export function resolveRealPath(filePath) {
+/** Resolves the real path of a file. */
+export function resolveRealPath(filePath: string) {
   try {
     return realpathSync(filePath);
   } catch {
@@ -42,12 +47,9 @@ export function resolveRealPath(filePath) {
   }
 }
 
-/**
- * Collects the surviving externals from a bundle.
- * @param {import('rolldown').OutputBundle} bundle
- */
-export function collectSurvivingExternals(bundle) {
-  const externals = new Set();
+/** Collects the surviving externals from a bundle. */
+export function collectSurvivingExternals(bundle: OutputBundle) {
+  const externals = new Set<string>();
 
   for (const chunk of Object.values(bundle)) {
     if (chunk.type !== "chunk") {
@@ -62,17 +64,7 @@ export function collectSurvivingExternals(bundle) {
   return externals;
 }
 
-/**
- * @typedef {Object} ManifestEntry
- * @property {"dependencies" | "peerDependencies"} field
- * @property {string} source - The bundled package whose range is declared.
- * @property {string} version
- */
-
-/**
- * @param {Record<string, string>} dependencies
- */
-function sortByName(dependencies) {
+function sortByName(dependencies: Record<string, string>) {
   return Object.fromEntries(
     Object.entries(dependencies).sort(([a], [b]) => a.localeCompare(b)),
   );
@@ -81,12 +73,12 @@ function sortByName(dependencies) {
 /**
  * Returns the package's `package.json` with each manifest entry added to its field, unless the package already
  * declares that dependency or peer.
- *
- * @param {string} packageRoot
- * @param {Record<string, ManifestEntry>} manifest
  */
-export function buildEnrichedPackageJson(packageRoot, manifest) {
-  const pkg = JSON.parse(
+export function buildEnrichedPackageJson(
+  packageRoot: string,
+  manifest: Record<string, ManifestEntry>,
+) {
+  const pkg: PackageJson = JSON.parse(
     readFileSync(resolve(packageRoot, "package.json"), "utf-8"),
   );
 
@@ -98,22 +90,22 @@ export function buildEnrichedPackageJson(packageRoot, manifest) {
     }
   }
 
-  pkg.dependencies = sortByName(pkg.dependencies);
+  pkg.dependencies = sortByName(pkg.dependencies as Record<string, string>);
   if (pkg.peerDependencies) {
-    pkg.peerDependencies = sortByName(pkg.peerDependencies);
+    pkg.peerDependencies = sortByName(
+      pkg.peerDependencies as Record<string, string>,
+    );
   }
 
   return pkg;
 }
 
-/**
- * Writes the manifest and enriched package.json to the .build/ directory.
- *
- * @param {string} buildDir
- * @param {Record<string, ManifestEntry>} manifest
- * @param {object} enrichedPkg
- */
-export function writeBuildArtifacts(buildDir, manifest, enrichedPkg) {
+/** Writes the manifest and enriched package.json to the .build/ directory. */
+export function writeBuildArtifacts(
+  buildDir: string,
+  manifest: Record<string, ManifestEntry>,
+  enrichedPkg: PackageJson,
+) {
   if (!existsSync(buildDir)) {
     mkdirSync(buildDir, { recursive: true });
   }

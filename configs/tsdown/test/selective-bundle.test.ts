@@ -17,7 +17,9 @@ import { withTempFiles } from "@aio-commerce-sdk/test-utils/filesystem";
 import { build } from "tsdown";
 import { describe, expect, test } from "vitest";
 
-import { selectiveBundlePlugin } from "#plugins/selective-bundle/plugin.js";
+import { selectiveBundlePlugin } from "#plugins/selective-bundle/plugin";
+
+import type { SelectiveBundleOptions } from "#plugins/selective-bundle/plugin";
 
 const WORKSPACE = [
   "packages:",
@@ -27,12 +29,11 @@ const WORKSPACE = [
   "  dep-a: ^1.0.0",
 ].join("\n");
 
-/**
- * @param {string} directory
- * @param {Record<string, unknown>} manifest
- * @param {string[]} [imports]
- */
-function fixturePackage(directory, manifest, imports = []) {
+function fixturePackage(
+  directory: string,
+  manifest: Record<string, unknown>,
+  imports: string[] = [],
+) {
   const source = [
     ...imports.map(
       (dependency, index) => `import d${index} from "${dependency}";`,
@@ -51,14 +52,20 @@ function fixturePackage(directory, manifest, imports = []) {
   };
 }
 
-/**
- * Builds `packages/target` with tsdown and returns the `.build/package.json` the plugin writes.
- * @param {Object} fixture
- * @param {Record<string, string>} fixture.files
- * @param {Record<string, string>} fixture.links - Maps each `node_modules` path to the package folder it links to.
- * @param {import("#plugins/selective-bundle/plugin.js").SelectiveBundleOptions} [fixture.options]
- */
-async function buildTarget({ files, links, options = { bundle: ["@fx/*"] } }) {
+type Fixture = {
+  files: Record<string, string>;
+
+  /** Maps each `node_modules` path to the package folder it links to. */
+  links: Record<string, string>;
+  options?: SelectiveBundleOptions;
+};
+
+/** Builds `packages/target` with tsdown and returns the `.build/package.json` the plugin writes. */
+async function buildTarget({
+  files,
+  links,
+  options = { bundle: ["@fx/*"] },
+}: Fixture) {
   return await withTempFiles(
     { "pnpm-workspace.yaml": WORKSPACE, ...files },
     async (root) => {
@@ -89,11 +96,13 @@ async function buildTarget({ files, links, options = { bundle: ["@fx/*"] } }) {
 }
 
 /**
- * @param {Record<string, unknown>} manifest
- * @param {Record<string, string>} imports - Maps each package name to its folder. The target declares each one as a
- * dev dependency unless `manifest` declares it.
+ * @param imports - Maps each package name to its folder. The target declares each one as a dev dependency unless
+ * `manifest` declares it.
  */
-function targetPackage(manifest, imports) {
+function targetPackage(
+  manifest: Record<string, unknown>,
+  imports: Record<string, string>,
+) {
   const source = Object.keys(imports)
     .map((name, index) => `export { default as p${index} } from "${name}";`)
     .join("\n");
