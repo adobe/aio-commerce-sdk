@@ -10,13 +10,22 @@
  * governing permissions and limitations under the License.
  */
 
+import { selectiveBundlePlugin } from "@aio-commerce-sdk/config-tsdown/selective-bundle";
 import { baseConfig } from "@aio-commerce-sdk/config-tsdown/tsdown.config.base";
 import { mergeConfig } from "tsdown";
 
 // oclif takes a command's id from its path under dist/commands, and a folder's `index` is the folder's command.
-export default mergeConfig(baseConfig, {
-  dts: false,
-  entry: { "commands/commerce/app/*": "./source/commands/**/index.ts" },
-  format: "esm",
-  outDir: "dist",
-});
+export default {
+  ...mergeConfig(baseConfig, {
+    dts: false,
+    entry: { "commands/commerce/app/*": "./source/commands/**/index.ts" },
+    format: "esm",
+    outDir: "dist",
+  }),
+  // mergeConfig appends plugin lists, so this one replaces the base config's bundle plugin.
+  plugins: [
+    selectiveBundlePlugin({
+      bundle: ["@aio-commerce-sdk/*", "@aio-cli-plugin-commerce/common"],
+    }),
+  ],
+};
