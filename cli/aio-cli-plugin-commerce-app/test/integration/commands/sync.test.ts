@@ -93,7 +93,7 @@ describe("aio commerce app sync", () => {
       });
     });
 
-    test("exits with 1 and shows the issues when the app config is invalid", async () => {
+    test("exits with 1 and shows each issue once when the app config is invalid", async () => {
       await withProject(
         {
           ...APP_PROJECT,
@@ -115,7 +115,9 @@ describe("aio commerce app sync", () => {
           const { exitCode, stderr } = await runCommand(Sync);
 
           expect(exitCode).toBe(1);
-          expect(stderr).toContain("metadata.id");
+          expect(
+            stderr.split("\n").filter((line) => line.includes("metadata.id")),
+          ).toHaveLength(1);
         },
       );
     });

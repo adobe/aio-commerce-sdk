@@ -257,13 +257,21 @@ export async function enterProject() {
  * @param error - What lib-app threw.
  */
 export function toAppConfigError(error: unknown) {
-  const hint =
-    error instanceof CommerceSdkValidationError
-      ? error.display(false)
-      : undefined;
+  if (!(error instanceof CommerceSdkValidationError)) {
+    return new CommandError(
+      { code: "invalid-app-config", message: stringifyError(error) },
+      { cause: error },
+    );
+  }
+
+  // display() puts the message above the issue tree, and the command error already carries the message.
+  const display = error.display(false);
+  const hint = display.startsWith(`${error.message}\n`)
+    ? display.slice(error.message.length + 1)
+    : display;
 
   return new CommandError(
-    { code: "invalid-app-config", hint, message: stringifyError(error) },
+    { code: "invalid-app-config", hint, message: error.message },
     { cause: error },
   );
 }
