@@ -49,7 +49,7 @@ type CamsClientErrorOptions = CommerceSdkErrorBaseOptions & {
  * does not have the expected shape.
  */
 export class CamsClientError extends CommerceSdkErrorBase {
-  public static override readonly brand = Symbol.for(
+  public static override readonly brand: symbol = Symbol.for(
     "@adobe/aio-commerce-sdk/CamsClientError",
   );
 
@@ -89,7 +89,7 @@ export class CamsClientError extends CommerceSdkErrorBase {
 
 /** Thrown when CAMS refuses a request with a 409. Its `code` tells why. */
 export class CamsConflictError extends CamsClientError {
-  public static override readonly brand = Symbol.for(
+  public static override readonly brand: symbol = Symbol.for(
     "@adobe/aio-commerce-sdk/CamsConflictError",
   );
 }
