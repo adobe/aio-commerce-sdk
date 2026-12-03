@@ -19,7 +19,7 @@ import {
 import {
   HttpActionRouter,
   logger as withLogger,
-} from "@aio-commerce-sdk/common-utils/actions";
+} from "@aio-commerce-sdk/runtime-utils/actions";
 import * as v from "valibot";
 
 import { SDK_LIB_VERSIONS_HEADERS } from "#actions/version";
@@ -31,7 +31,7 @@ import { getConfigDomains } from "#config/schema/domains";
 import { buildOpenApiSpec, getOpenApiCacheKey, getServerUrl } from "./openapi";
 
 import type { RuntimeActionParams } from "@adobe/aio-commerce-lib-core/params";
-import type { BaseContext } from "@aio-commerce-sdk/common-utils/actions";
+import type { BaseContext } from "@aio-commerce-sdk/runtime-utils/actions";
 import type { CommerceAppConfig } from "#config/schema/app";
 
 /** The arguments required to create the runtime action for the app-config action. */

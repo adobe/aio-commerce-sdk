@@ -10,7 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
-import { nonEmptyStringValueSchema } from "@aio-commerce-sdk/common-utils/valibot";
+import { nonEmptyStringValueSchema } from "@aio-commerce-sdk/runtime-utils/valibot";
 import * as v from "valibot";
 
 // Each segment follows OpenWhisk entity naming: word characters, spaces, `@`, `.` and `-`, no leading or trailing space.

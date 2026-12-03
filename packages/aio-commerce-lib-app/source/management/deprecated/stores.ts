@@ -11,12 +11,12 @@
  */
 
 import { noContent, ok } from "@adobe/aio-commerce-lib-core/responses";
-import { createCombinedStore } from "@aio-commerce-sdk/common-utils/storage";
+import { createCombinedStore } from "@aio-commerce-sdk/runtime-utils/storage";
 
 import { isCompletedState } from "#management/index";
 
 import type { ActionResponse } from "@adobe/aio-commerce-lib-core/responses";
-import type { KeyValueStore } from "@aio-commerce-sdk/common-utils/storage";
+import type { KeyValueStore } from "@aio-commerce-sdk/runtime-utils/storage";
 import type { WorkflowRunState } from "#management/common/workflow/types";
 
 /** Creates a workflow state store with the given prefix. */

@@ -33,7 +33,7 @@ import {
 
 /**
  * @typedef {Object} PrivatePackageInfo
- * @property {string} name - npm package name (e.g. `@aio-commerce-sdk/common-utils`)
+ * @property {string} name - npm package name (e.g. `@aio-commerce-sdk/runtime-utils`)
  * @property {string} path - Absolute path to the package directory
  * @property {Record<string, string>} deps - Combined dependencies + peerDependencies (name → version)
  */

@@ -1,4 +1,4 @@
-# `@aio-commerce-sdk/common-utils` Documentation
+# `@aio-commerce-sdk/runtime-utils` Documentation
 
 ## Overview
 
@@ -38,7 +38,7 @@ const router = new HttpActionRouter({
 
 ## Valibot Utilities
 
-The package exports Valibot-related utilities through the `@aio-commerce-sdk/common-utils/valibot` entrypoint.
+The package exports Valibot-related utilities through the `@aio-commerce-sdk/runtime-utils/valibot` entrypoint.
 
 ### Schema Factories
 
@@ -50,7 +50,7 @@ import {
   booleanValueSchema,
   alphaNumericOrUnderscoreSchema,
   alphaNumericOrUnderscoreOrHyphenSchema,
-} from "@aio-commerce-sdk/common-utils/valibot";
+} from "@aio-commerce-sdk/runtime-utils/valibot";
 
 // Create a string schema with a descriptive error message
 const nameSchema = stringValueSchema("name");
@@ -70,7 +70,7 @@ const slugSchema = alphaNumericOrUnderscoreOrHyphenSchema("slug");
 A utility function that parses input using a Valibot schema and throws a `CommerceSdkValidationError` if validation fails:
 
 ```typescript
-import { parseOrThrow } from "@aio-commerce-sdk/common-utils/valibot";
+import { parseOrThrow } from "@aio-commerce-sdk/runtime-utils/valibot";
 import * as v from "valibot";
 
 const userSchema = v.object({

@@ -11,7 +11,7 @@
  */
 
 import { buildErrorResponse, ok } from "@adobe/aio-commerce-lib-core/responses";
-import { parseOrThrow } from "@aio-commerce-sdk/common-utils/valibot";
+import { parseOrThrow } from "@aio-commerce-sdk/runtime-utils/valibot";
 
 import { normalizeViewButtonWorkerParams } from "../lib/view-button-request";
 import { InvoiceViewButtonRequestSchema } from "./schema";
