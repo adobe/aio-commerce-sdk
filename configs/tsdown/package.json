@@ -24,13 +24,15 @@
     "test": "vitest run --coverage",
     "test:watch": "vitest --coverage"
   },
+  "dependencies": {
+    "semver": "^7.8.5",
+    "yaml": "catalog:"
+  },
   "devDependencies": {
     "@aio-commerce-sdk/config-vitest": "workspace:*",
     "@aio-commerce-sdk/test-utils": "workspace:*",
     "rolldown": "1.3.4",
-    "semver": "^7.8.5",
     "tsdown": "^0.23.0",
-    "type-fest": "catalog:",
-    "yaml": "catalog:"
+    "type-fest": "catalog:"
   }
 }
