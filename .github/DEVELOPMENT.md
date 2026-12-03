@@ -447,7 +447,7 @@ This interactive command will:
 >
 > Most of the time **you should create a different changeset per-package you want to bump**, and specify only the changes of that package. Otherwise, you'll end up with the same `CHANGELOG` message in multiple packages, explaining changes that are not related to the package you're bumping.
 >
-> Not all PRs may require a version bump (a changeset file), for example, you may only want to change an internal package or fix some typos. These kind of changes should not require a version bump. Stick to the [semantic versioning rules](#semantic-versioning).
+> Not all PRs may require a version bump (a changeset file), for example, you may only want to fix some typos. These kind of changes should not require a version bump. Stick to the [semantic versioning rules](#semantic-versioning). A change to a private package that a published package bundles is released through that published package; see [Private packages](#private-packages).
 
 After that, a new file is generated in the `.changeset` folder at the repository root. You will notice the file has a random name. You can change it if you want, but it will not make a difference. Changeset files are identified by the content of the file.
 
@@ -501,6 +501,12 @@ Once your feature PR is merged to `main`:
 2. Packages are published to the public npm registry with ephemeral snapshot versions (e.g., `1.2.5-beta-20260313T120000`).
 3. Nothing is committed. Changeset files stay in `.changeset/` until promotion to `release`.
 4. A GitHub pre-release is created with release notes assembled from the pending changesets.
+
+#### Private packages
+
+Private packages that are only bundled into published packages or used to build and test them (the ones under `packages-private/`, `configs/`, `scripts/` and `turbo/`) are never versioned. They are listed in the `ignore` option of [`.changeset/config.json`](../.changeset/config.json), have no `CHANGELOG.md`, and a changeset must never name them: a PR check fails when one does. When you change one, put the changeset on the published packages that the change affects, and add none if no published package is affected. When you add a new package of this kind, add it to `ignore`.
+
+The Commerce plugins are the exception: they are private too, but they are released to the skills channel, so they are versioned and changesets name them (see below).
 
 #### Commerce plugins
 
