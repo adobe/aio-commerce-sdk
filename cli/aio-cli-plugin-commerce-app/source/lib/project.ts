@@ -22,6 +22,7 @@ import { CommandError } from "@aio-cli-plugin-commerce/common/errors";
 import { findNearestPackageJson } from "@aio-commerce-sdk/scripting-utils/project";
 import { getPackageInfoSync } from "local-pkg";
 import { satisfies } from "semver";
+import * as v from "valibot";
 
 import type * as LibAppConfig from "@adobe/aio-commerce-lib-app/config";
 import type * as LibAppProject from "@adobe/aio-commerce-lib-app/project";
@@ -65,6 +66,11 @@ type RequireFromLibApp = {
   (id: typeof LIB_CONFIG): LibConfigModule;
   resolve: NodeJS.RequireResolve;
 };
+
+/** The error Node throws when a package doesn't export the requested entry point. */
+const PackagePathNotExportedSchema = v.object({
+  code: v.literal("ERR_PACKAGE_PATH_NOT_EXPORTED"),
+});
 
 /** How to add a lib-app the plugin can read to a project. */
 const ADD_LIB_APP = `add ${LIB_APP}@${LIB_APP_INSTALL_RANGE} with the project's package manager`;
@@ -151,11 +157,7 @@ export function loadLibApp(root: string) {
   try {
     project = libApp.requireFromLibApp(`${LIB_APP}/project`);
   } catch (error) {
-    if (
-      error instanceof Error &&
-      "code" in error &&
-      error.code === "ERR_PACKAGE_PATH_NOT_EXPORTED"
-    ) {
+    if (v.is(PackagePathNotExportedSchema, error)) {
       throw new CommandError(
         {
           code: "lib-app-too-old",

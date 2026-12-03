@@ -22,6 +22,7 @@ import {
   getOrCreateMap,
   getOrCreateSeq,
 } from "@aio-commerce-sdk/scripting-utils/yaml/helpers";
+import * as v from "valibot";
 import { isMap, isScalar, YAMLMap } from "yaml";
 
 import type {
@@ -80,7 +81,7 @@ export function removeObsoleteHookCommands(
   for (const pair of [...hooks.items]) {
     const value = isScalar(pair.value) ? pair.value.value : pair.value;
 
-    if (typeof value !== "string") {
+    if (!v.is(v.string(), value)) {
       continue;
     }
 

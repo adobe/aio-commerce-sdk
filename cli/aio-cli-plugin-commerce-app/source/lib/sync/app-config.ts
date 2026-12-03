@@ -17,6 +17,7 @@ import {
   getOrCreateMap,
   getOrCreateSeq,
 } from "@aio-commerce-sdk/scripting-utils/yaml/helpers";
+import * as v from "valibot";
 import { isMap, isNode } from "yaml";
 
 import { APP_CONFIG_PATH } from "#lib/files";
@@ -73,7 +74,7 @@ function sortExtensions(extensions: YAMLMap, ids: string[]) {
 /** The `$include` path of an extension point's entry in `app.config.yaml`, when it has one. */
 function includePath(entry: YAMLMap) {
   const include = entry.get("$include");
-  return typeof include === "string" ? posix.normalize(include) : undefined;
+  return v.is(v.string(), include) ? posix.normalize(include) : undefined;
 }
 
 /** The `$include` path of each extension point in `app.config.yaml`. */

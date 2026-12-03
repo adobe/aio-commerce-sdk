@@ -12,6 +12,11 @@
 
 import { readFile, writeFile } from "node:fs/promises";
 
+import * as v from "valibot";
+
+/** The error Node throws when a file doesn't exist. */
+const FileNotFoundSchema = v.object({ code: v.literal("ENOENT") });
+
 /**
  * Reads a text file that may not exist.
  *
@@ -23,7 +28,7 @@ export async function readOptionalFile(filePath: string) {
   try {
     return await readFile(filePath, "utf-8");
   } catch (error) {
-    if (error instanceof Error && "code" in error && error.code === "ENOENT") {
+    if (v.is(FileNotFoundSchema, error)) {
       return;
     }
 

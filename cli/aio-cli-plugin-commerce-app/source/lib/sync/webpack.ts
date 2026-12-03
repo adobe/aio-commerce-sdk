@@ -93,6 +93,15 @@ const TypeScriptConfigSchema = v.object({
   }),
 });
 
+/** A webpack config, or a list of configs, with the TypeScript rule. */
+const WebpackConfigSchema = v.union([
+  TypeScriptConfigSchema,
+  v.pipe(
+    v.array(v.unknown()),
+    v.someItem((entry) => v.is(TypeScriptConfigSchema, entry)),
+  ),
+]);
+
 /**
  * Makes App Builder's webpack build compile TypeScript actions. Without a webpack config, it
  * creates one with the TypeScript rule. It never edits the project's config: a config that exports
@@ -127,9 +136,7 @@ export async function reconcileWebpack(
     return { path, status: "missing" } satisfies WebpackTypeScript;
   }
 
-  const hasRule = (Array.isArray(config) ? config : [config]).some((entry) =>
-    v.is(TypeScriptConfigSchema, entry),
-  );
+  const hasRule = v.is(WebpackConfigSchema, config);
 
   return {
     path,
