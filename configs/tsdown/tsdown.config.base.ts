@@ -67,11 +67,7 @@ export const baseConfig: UserConfig = {
     minifyInternalExports: true,
   },
 
-  plugins: [
-    selectiveBundlePlugin({
-      bundle: ["@aio-commerce-sdk/*", "@aio-cli-plugin-commerce/common"],
-    }),
-  ],
+  plugins: [selectiveBundlePlugin({ bundle: ["@aio-commerce-sdk/*"] })],
 
   publint: true,
   treeshake: true,
