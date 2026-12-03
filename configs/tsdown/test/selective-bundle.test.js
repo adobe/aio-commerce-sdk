@@ -170,6 +170,68 @@ describe("selectiveBundlePlugin", () => {
     ]);
   });
 
+  test("reads a listed package that also lives in a bundled folder once", async () => {
+    const { files, links } = targetPackage(
+      {},
+      {
+        "@fx/alpha": "packages-private/alpha",
+        "@fx/beta": "packages-private/beta",
+      },
+    );
+
+    await expect(
+      buildTarget({
+        files: {
+          ...files,
+          ...fixturePackage(
+            "packages-private/alpha",
+            { dependencies: { "dep-a": "^1.0.0" }, name: "@fx/alpha" },
+            ["dep-a"],
+          ),
+          ...fixturePackage(
+            "packages-private/beta",
+            { dependencies: { "dep-a": "^2.0.0" }, name: "@fx/beta" },
+            ["dep-a"],
+          ),
+        },
+        links,
+        options: { privatePackages: ["@fx/alpha"] },
+      }),
+    ).rejects.toMatchObject({
+      errors: [
+        {
+          declarations: [
+            { source: "@fx/alpha", specifier: "^1.0.0" },
+            { source: "@fx/beta", specifier: "^2.0.0" },
+          ],
+          pluginCode: "DEPENDENCY_RANGE_CONFLICT",
+        },
+      ],
+    });
+  });
+
+  test("skips a folder without a package.json in a bundled folder", async () => {
+    const { files, links } = targetPackage(
+      {},
+      { "@fx/alpha": "packages-private/alpha" },
+    );
+
+    const pkg = await buildTarget({
+      files: {
+        ...files,
+        "packages-private/leftover/dist/index.js": "export {};",
+        ...fixturePackage(
+          "packages-private/alpha",
+          { dependencies: { "dep-a": "^1.0.0" }, name: "@fx/alpha" },
+          ["dep-a"],
+        ),
+      },
+      links,
+    });
+
+    expect(pkg.dependencies).toEqual({ "dep-a": "^1.0.0" });
+  });
+
   test("fails when a listed package cannot be resolved", async () => {
     const { files, links } = targetPackage({}, {});
 

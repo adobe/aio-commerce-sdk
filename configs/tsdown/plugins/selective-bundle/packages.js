@@ -82,7 +82,8 @@ export async function readPackageInfo(directory) {
 
 /**
  * Reads the packages that get bundled into the package being built: every package in the workspace's bundled folders,
- * plus the packages listed by name, resolved from the package being built.
+ * plus the packages listed by name, resolved from the package being built. Each package appears once, and folders
+ * without a `package.json` are skipped.
  * @param {string} packageRoot - The directory of the package being built.
  * @param {string} workspaceRoot - The root of the workspace.
  * @param {string[]} privatePackages - Names of other packages to bundle.
@@ -108,7 +109,8 @@ export async function readBundledPackages(
 
       return entries
         .filter((entry) => entry.isDirectory())
-        .map((entry) => join(workspaceRoot, folder, entry.name));
+        .map((entry) => join(workspaceRoot, folder, entry.name))
+        .filter((directory) => existsSync(join(directory, "package.json")));
     }),
   );
 
@@ -129,6 +131,7 @@ export async function readBundledPackages(
   const packages = await Promise.all(
     [...folders.flat(), ...listed].map(readPackageInfo),
   );
+  const byName = new Map(packages.map((pkg) => [pkg.name, pkg]));
 
-  return packages.sort((a, b) => a.name.localeCompare(b.name));
+  return [...byName.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
