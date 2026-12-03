@@ -13,7 +13,7 @@
 import { join } from "node:path";
 import { inspect } from "node:util";
 
-import { withTempFiles } from "@aio-commerce-sdk/scripting-utils/filesystem";
+import { withTempFiles } from "@aio-commerce-sdk/test-utils/filesystem";
 import { stringify } from "yaml";
 
 import { EXTENSION_POINT_ORDER } from "#commands/common/extension-points";

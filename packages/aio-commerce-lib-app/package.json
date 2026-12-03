@@ -108,6 +108,7 @@
     "@aio-commerce-sdk/runtime-utils": "workspace:*",
     "@aio-commerce-sdk/scripting-utils": "workspace:*",
     "@aio-commerce-sdk/scripts": "workspace:*",
+    "@aio-commerce-sdk/test-utils": "workspace:*",
     "@pnpm/lockfile.fs": "^1100.1.7",
     "@react-spectrum/s2": "catalog:react",
     "@types/react": "catalog:react",

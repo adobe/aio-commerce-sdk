@@ -89,6 +89,7 @@
     "@aio-commerce-sdk/runtime-utils": "workspace:*",
     "@aio-commerce-sdk/scripting-utils": "workspace:*",
     "@aio-commerce-sdk/scripts": "workspace:*",
+    "@aio-commerce-sdk/test-utils": "workspace:*",
     "msw": "catalog:",
     "typescript": "catalog:"
   },

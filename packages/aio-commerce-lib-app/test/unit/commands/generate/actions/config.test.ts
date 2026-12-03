@@ -12,8 +12,8 @@
 
 import { join } from "node:path";
 
-import { withTempFiles } from "@aio-commerce-sdk/scripting-utils/filesystem";
 import { createOrUpdateExtConfig } from "@aio-commerce-sdk/scripting-utils/yaml";
+import { withTempFiles } from "@aio-commerce-sdk/test-utils/filesystem";
 import { describe, expect, test } from "vitest";
 
 import { PACKAGE_NAME } from "#commands/constants";

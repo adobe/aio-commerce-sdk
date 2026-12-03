@@ -51,6 +51,7 @@
     "@aio-commerce-sdk/config-typedoc": "workspace:*",
     "@aio-commerce-sdk/config-typescript": "workspace:*",
     "@aio-commerce-sdk/config-vitest": "workspace:*",
+    "@aio-commerce-sdk/test-utils": "workspace:*",
     "@types/npmcli__package-json": "^4.0.4",
     "typescript": "catalog:"
   },

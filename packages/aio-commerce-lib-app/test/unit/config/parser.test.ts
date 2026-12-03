@@ -10,7 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
-import { withTempFiles } from "@aio-commerce-sdk/scripting-utils/filesystem";
+import { withTempFiles } from "@aio-commerce-sdk/test-utils/filesystem";
 import { describe, expect, test } from "vitest";
 
 import {

@@ -12,10 +12,10 @@
 
 import { join } from "node:path";
 
+import { withTempFiles } from "@aio-commerce-sdk/test-utils/filesystem";
 import { describe, expect, test } from "vitest";
 import { Document, isMap, isSeq } from "yaml";
 
-import { withTempFiles } from "#filesystem/temp";
 import { getOrCreateMap, getOrCreateSeq, readYamlFile } from "#yaml/helpers";
 
 describe("readYamlFile", () => {
