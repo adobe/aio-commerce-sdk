@@ -1,23 +1,17 @@
 # `BranchStep\<TName *extends* `string`=`string`, TConfig *extends* `CommerceAppConfigOutputModel`=`CommerceAppConfigOutputModel`, TStepCtx *extends* `Record`\<`string`, `unknown`\> = `Record`\<`string`, `unknown`\>, TChildren *extends* [`AnyStep`](AnyStep.md)[] = [`AnyStep`](AnyStep.md)[]\>`
 
 ```ts
-type BranchStep<
-  TName extends string = string,
-  TConfig extends CommerceAppConfigOutputModel = CommerceAppConfigOutputModel,
-  TStepCtx extends Record<string, unknown> = Record<string, unknown>,
-  TChildren extends AnyStep[] = AnyStep[],
-> = StepBase<TName, TConfig> & {
+type BranchStep<TName extends string = string, TConfig extends CommerceAppConfigOutputModel = CommerceAppConfigOutputModel, TStepCtx extends Record<string, unknown> = Record<string, unknown>, TChildren extends AnyStep[] = AnyStep[]> = StepBase<TName, TConfig> & {
   children: TChildren;
   context?: StepContextFactory<TStepCtx>;
   type: "branch";
-  validate?: (
-    config: TConfig,
-    context: ValidationExecutionContext<TStepCtx>,
-  ) => ValidationIssue[] | Promise<ValidationIssue[]>;
+  validate?: (config: TConfig, context: ValidationExecutionContext<TStepCtx>) => 
+     | ValidationIssue[]
+    | Promise<ValidationIssue[]>;
 };
 ```
 
-Defined in: [aio-commerce-lib-app/source/management/common/workflow/step.ts:164](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-app/source/management/common/workflow/step.ts#L164)
+Defined in: [aio-commerce-lib-app/source/management/common/workflow/step.ts:164](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-app/source/management/common/workflow/step.ts#L164)
 
 A branch step that contains children (no execution).
 
@@ -57,7 +51,7 @@ type: "branch";
 ### ~~validate?~~
 
 ```ts
-validate?: (config: TConfig, context: ValidationExecutionContext<TStepCtx>) =>
+validate?: (config: TConfig, context: ValidationExecutionContext<TStepCtx>) => 
   | ValidationIssue[]
 | Promise<ValidationIssue[]>;
 ```

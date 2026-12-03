@@ -1,12 +1,10 @@
 # `ForwardedImsAuthSource`
 
 ```ts
-type ForwardedImsAuthSource = v.InferOutput<
-  typeof ForwardedImsAuthSourceSchema
->;
+type ForwardedImsAuthSource = v.InferOutput<typeof ForwardedImsAuthSourceSchema>;
 ```
 
-Defined in: [ims-auth/forwarding.ts:65](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-auth/source/lib/ims-auth/forwarding.ts#L65)
+Defined in: [ims-auth/forwarding.ts:65](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-auth/source/lib/ims-auth/forwarding.ts#L65)
 
 Discriminated union for different sources of forwarded IMS auth credentials.
 

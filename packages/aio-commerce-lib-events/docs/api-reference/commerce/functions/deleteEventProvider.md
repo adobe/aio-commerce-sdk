@@ -2,15 +2,15 @@
 
 ```ts
 function deleteEventProvider(
-  httpClient: AdobeCommerceHttpClient,
-  params: {
-    provider_id: string;
-  },
-  fetchOptions?: Options,
+   httpClient: AdobeCommerceHttpClient, 
+   params: {
+  provider_id: string;
+}, 
+   fetchOptions?: Options
 ): Promise<void>;
 ```
 
-Defined in: [commerce/api/event-providers/endpoints.ts:148](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-events/source/commerce/api/event-providers/endpoints.ts#L148)
+Defined in: [commerce/api/event-providers/endpoints.ts:148](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-events/source/commerce/api/event-providers/endpoints.ts#L148)
 
 Deletes the event provider with the given ID from the Commerce instance.
 All event subscriptions that use this provider must be deleted first.

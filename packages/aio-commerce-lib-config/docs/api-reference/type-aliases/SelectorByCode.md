@@ -3,13 +3,13 @@
 ```ts
 type SelectorByCode = {
   by: {
-    _tag: "code";
-    code: string;
+     _tag: "code";
+     code: string;
   };
 };
 ```
 
-Defined in: [config-utils.ts:646](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-config/source/config-utils.ts#L646)
+Defined in: [config-utils.ts:650](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-config/source/config-utils.ts#L650)
 
 Selector type for identifying a scope by its code only.
 
@@ -21,10 +21,10 @@ Selector type for identifying a scope by its code only.
 by: {
   _tag: "code";
   code: string;
-}
+};
 ```
 
-Defined in: [config-utils.ts:647](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-config/source/config-utils.ts#L647)
+Defined in: [config-utils.ts:651](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-config/source/config-utils.ts#L651)
 
 #### \_tag
 

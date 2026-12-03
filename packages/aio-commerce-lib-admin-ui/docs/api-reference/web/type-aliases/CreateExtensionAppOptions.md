@@ -4,14 +4,14 @@
 type CreateExtensionAppOptions = {
   menu?: ReactNode;
   metadata: {
-    extensionId: string;
+     extensionId: string;
   };
   root?: HTMLElement;
   routes?: ExtensionRoute[];
 };
 ```
 
-Defined in: [aio-commerce-lib-admin-ui/source/web/react/extension/create-app.tsx:32](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-admin-ui/source/web/react/extension/create-app.tsx#L32)
+Defined in: [aio-commerce-lib-admin-ui/source/web/react/extension/create-app.tsx:32](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-admin-ui/source/web/react/extension/create-app.tsx#L32)
 
 Configuration options when instantiating an extension app.
 
@@ -23,7 +23,7 @@ Configuration options when instantiating an extension app.
 menu?: ReactNode;
 ```
 
-Defined in: [aio-commerce-lib-admin-ui/source/web/react/extension/create-app.tsx:40](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-admin-ui/source/web/react/extension/create-app.tsx#L40)
+Defined in: [aio-commerce-lib-admin-ui/source/web/react/extension/create-app.tsx:40](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-admin-ui/source/web/react/extension/create-app.tsx#L40)
 
 The optional app page opened from the Commerce Admin menu and by default in Experience Cloud Shell.
 
@@ -34,10 +34,10 @@ The optional app page opened from the Commerce Admin menu and by default in Expe
 ```ts
 metadata: {
   extensionId: string;
-}
+};
 ```
 
-Defined in: [aio-commerce-lib-admin-ui/source/web/react/extension/create-app.tsx:34](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-admin-ui/source/web/react/extension/create-app.tsx#L34)
+Defined in: [aio-commerce-lib-admin-ui/source/web/react/extension/create-app.tsx:34](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-admin-ui/source/web/react/extension/create-app.tsx#L34)
 
 General metadata about the extension app.
 
@@ -57,7 +57,7 @@ The unique identifier for the extension app.
 root?: HTMLElement;
 ```
 
-Defined in: [aio-commerce-lib-admin-ui/source/web/react/extension/create-app.tsx:43](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-admin-ui/source/web/react/extension/create-app.tsx#L43)
+Defined in: [aio-commerce-lib-admin-ui/source/web/react/extension/create-app.tsx:43](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-admin-ui/source/web/react/extension/create-app.tsx#L43)
 
 Optional root element where the app will be mounted.
 
@@ -69,6 +69,6 @@ Optional root element where the app will be mounted.
 routes?: ExtensionRoute[];
 ```
 
-Defined in: [aio-commerce-lib-admin-ui/source/web/react/extension/create-app.tsx:46](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-admin-ui/source/web/react/extension/create-app.tsx#L46)
+Defined in: [aio-commerce-lib-admin-ui/source/web/react/extension/create-app.tsx:46](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-admin-ui/source/web/react/extension/create-app.tsx#L46)
 
 Additional path-based routes for the extension app.

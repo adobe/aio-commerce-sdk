@@ -4,7 +4,7 @@
 function byCode(code: string): SelectorByCode;
 ```
 
-Defined in: [config-utils.ts:748](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-config/source/config-utils.ts#L748)
+Defined in: [config-utils.ts:752](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-config/source/config-utils.ts#L752)
 
 Creates a scope selector that identifies a scope by its code only.
 

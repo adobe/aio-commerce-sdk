@@ -1,13 +1,10 @@
 # `getCreditMemoViewButtonAclResourceId()`
 
 ```ts
-function getCreditMemoViewButtonAclResourceId(
-  metadataId: string,
-  buttonId: string,
-): string;
+function getCreditMemoViewButtonAclResourceId(metadataId: string, buttonId: string): string;
 ```
 
-Defined in: [aio-commerce-lib-admin-ui/source/credit-memo-view-buttons/acl-resource-id.ts:28](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-admin-ui/source/credit-memo-view-buttons/acl-resource-id.ts#L28)
+Defined in: [aio-commerce-lib-admin-ui/source/credit-memo-view-buttons/acl-resource-id.ts:28](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-admin-ui/source/credit-memo-view-buttons/acl-resource-id.ts#L28)
 
 Derives the Commerce ACL resource ID for a credit memo view button.
 App and button IDs are trimmed, lowercased, and sanitized independently.

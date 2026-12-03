@@ -1,13 +1,10 @@
 # `allNonEmpty()`
 
 ```ts
-function allNonEmpty<T extends string[]>(
-  params: Record<string, unknown>,
-  required: T,
-): params is Record<string, unknown> & Record<T[number], unknown>;
+function allNonEmpty<T extends string[]>(params: Record<string, unknown>, required: T): params is Record<string, unknown> & Record<T[number], unknown>;
 ```
 
-Defined in: [params/helpers.ts:34](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-core/source/params/helpers.ts#L34)
+Defined in: [params/helpers.ts:34](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-core/source/params/helpers.ts#L34)
 
 Checks if all required parameters are non-empty.
 

@@ -12,7 +12,7 @@ type CustomScopeInput = {
 };
 ```
 
-Defined in: [types/api.ts:97](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-config/source/types/api.ts#L97)
+Defined in: [types/api.ts:100](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-config/source/types/api.ts#L100)
 
 Input type for a custom scope definition.
 
@@ -24,7 +24,7 @@ Input type for a custom scope definition.
 children?: CustomScopeInput[];
 ```
 
-Defined in: [types/api.ts:111](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-config/source/types/api.ts#L111)
+Defined in: [types/api.ts:114](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-config/source/types/api.ts#L114)
 
 Optional child scopes for hierarchical structures.
 
@@ -36,7 +36,7 @@ Optional child scopes for hierarchical structures.
 code: string;
 ```
 
-Defined in: [types/api.ts:101](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-config/source/types/api.ts#L101)
+Defined in: [types/api.ts:104](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-config/source/types/api.ts#L104)
 
 Unique code identifier for the scope.
 
@@ -48,7 +48,7 @@ Unique code identifier for the scope.
 id?: string;
 ```
 
-Defined in: [types/api.ts:99](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-config/source/types/api.ts#L99)
+Defined in: [types/api.ts:102](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-config/source/types/api.ts#L102)
 
 Optional scope ID. If not provided, a new scope will be created.
 
@@ -60,7 +60,7 @@ Optional scope ID. If not provided, a new scope will be created.
 is_editable: boolean;
 ```
 
-Defined in: [types/api.ts:107](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-config/source/types/api.ts#L107)
+Defined in: [types/api.ts:110](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-config/source/types/api.ts#L110)
 
 Whether the scope configuration can be edited.
 
@@ -72,7 +72,7 @@ Whether the scope configuration can be edited.
 is_final: boolean;
 ```
 
-Defined in: [types/api.ts:109](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-config/source/types/api.ts#L109)
+Defined in: [types/api.ts:112](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-config/source/types/api.ts#L112)
 
 Whether this is a final (leaf) scope that cannot have children.
 
@@ -84,7 +84,7 @@ Whether this is a final (leaf) scope that cannot have children.
 label: string;
 ```
 
-Defined in: [types/api.ts:103](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-config/source/types/api.ts#L103)
+Defined in: [types/api.ts:106](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-config/source/types/api.ts#L106)
 
 Human-readable label for the scope.
 
@@ -96,6 +96,6 @@ Human-readable label for the scope.
 level?: string;
 ```
 
-Defined in: [types/api.ts:105](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-config/source/types/api.ts#L105)
+Defined in: [types/api.ts:108](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-config/source/types/api.ts#L108)
 
 Optional level. Defaults to base level if not provided.

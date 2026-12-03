@@ -12,6 +12,18 @@ function parseCommerceAppConfig(cwd?: string): Promise<{
         label: string;
      }[];
      creditMemo?: {
+        customAttributeGridColumns?: {
+           columns: {
+              aclProtected?: ...;
+              align: ...;
+              attribute_code: ...;
+              filter?: ...;
+              id: ...;
+              label: ...;
+           }[];
+           description?: string;
+           label?: string;
+        };
         gridColumns?: {
            columns: {
               aclProtected?: ...;
@@ -340,6 +352,7 @@ function parseCommerceAppConfig(cwd?: string): Promise<{
            label: string;
            value: string;
         }[];
+        requiredFor?: (... | ... | ...)[];
         selectionMode: "single";
         type: "list";
       }
@@ -353,8 +366,27 @@ function parseCommerceAppConfig(cwd?: string): Promise<{
            label: string;
            value: string;
         }[];
+        requiredFor?: (... | ... | ...)[];
         selectionMode: "multiple";
         type: "list";
+      }
+        | {
+        default: string;
+        description?: string;
+        env?: (... | ...)[];
+        label?: string;
+        name: string;
+        requiredFor?: (... | ... | ...)[];
+        type: "text";
+      }
+        | {
+        default: boolean;
+        description?: string;
+        env?: (... | ...)[];
+        label?: string;
+        name: string;
+        requiredFor?: (... | ... | ...)[];
+        type: "boolean";
       }
         | {
         default: SingleDefaultFactory;
@@ -363,6 +395,7 @@ function parseCommerceAppConfig(cwd?: string): Promise<{
         label?: string;
         name: string;
         options: OptionsFactory;
+        requiredFor?: (... | ... | ...)[];
         selectionMode: "single";
         type: "dynamicList";
       }
@@ -373,16 +406,9 @@ function parseCommerceAppConfig(cwd?: string): Promise<{
         label?: string;
         name: string;
         options: OptionsFactory;
+        requiredFor?: (... | ... | ...)[];
         selectionMode: "multiple";
         type: "dynamicList";
-      }
-        | {
-        default: string;
-        description?: string;
-        env?: (... | ...)[];
-        label?: string;
-        name: string;
-        type: "text";
       }
         | {
         default: "";
@@ -390,6 +416,7 @@ function parseCommerceAppConfig(cwd?: string): Promise<{
         env?: (... | ...)[];
         label?: string;
         name: string;
+        requiredFor?: (... | ... | ...)[];
         type: "password";
       }
         | {
@@ -398,6 +425,7 @@ function parseCommerceAppConfig(cwd?: string): Promise<{
         env?: (... | ...)[];
         label?: string;
         name: string;
+        requiredFor?: (... | ... | ...)[];
         type: "email";
       }
         | {
@@ -406,6 +434,7 @@ function parseCommerceAppConfig(cwd?: string): Promise<{
         env?: (... | ...)[];
         label?: string;
         name: string;
+        requiredFor?: (... | ... | ...)[];
         type: "url";
       }
         | {
@@ -414,15 +443,8 @@ function parseCommerceAppConfig(cwd?: string): Promise<{
         env?: (... | ...)[];
         label?: string;
         name: string;
+        requiredFor?: (... | ... | ...)[];
         type: "tel";
-      }
-        | {
-        default: boolean;
-        description?: string;
-        env?: (... | ...)[];
-        label?: string;
-        name: string;
-        type: "boolean";
      })[];
   };
   eventing?: {
@@ -555,7 +577,7 @@ function parseCommerceAppConfig(cwd?: string): Promise<{
 }>;
 ```
 
-Defined in: [aio-commerce-lib-app/source/config/lib/parser.ts:168](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-app/source/config/lib/parser.ts#L168)
+Defined in: [aio-commerce-lib-app/source/config/lib/parser.ts:168](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-app/source/config/lib/parser.ts#L168)
 
 Read the commerce app config file and parse its contents into its schema.
 
@@ -581,6 +603,18 @@ The config file must export a default export with the configuration object.
 `label`: `string`;
 \}[];
 `creditMemo?`: \{
+`customAttributeGridColumns?`: \{
+`columns`: \{
+`aclProtected?`: ...;
+`align`: ...;
+`attribute_code`: ...;
+`filter?`: ...;
+`id`: ...;
+`label`: ...;
+\}[];
+`description?`: `string`;
+`label?`: `string`;
+\};
 `gridColumns?`: \{
 `columns`: \{
 `aclProtected?`: ...;
@@ -909,6 +943,7 @@ The config file must export a default export with the configuration object.
 `label`: `string`;
 `value`: `string`;
 \}[];
+`requiredFor?`: (... \| ... \| ...)[];
 `selectionMode`: `"single"`;
 `type`: `"list"`;
 \}
@@ -922,8 +957,27 @@ The config file must export a default export with the configuration object.
 `label`: `string`;
 `value`: `string`;
 \}[];
+`requiredFor?`: (... \| ... \| ...)[];
 `selectionMode`: `"multiple"`;
 `type`: `"list"`;
+\}
+\| \{
+`default`: `string`;
+`description?`: `string`;
+`env?`: (... \| ...)[];
+`label?`: `string`;
+`name`: `string`;
+`requiredFor?`: (... \| ... \| ...)[];
+`type`: `"text"`;
+\}
+\| \{
+`default`: `boolean`;
+`description?`: `string`;
+`env?`: (... \| ...)[];
+`label?`: `string`;
+`name`: `string`;
+`requiredFor?`: (... \| ... \| ...)[];
+`type`: `"boolean"`;
 \}
 \| \{
 `default`: `SingleDefaultFactory`;
@@ -932,6 +986,7 @@ The config file must export a default export with the configuration object.
 `label?`: `string`;
 `name`: `string`;
 `options`: `OptionsFactory`;
+`requiredFor?`: (... \| ... \| ...)[];
 `selectionMode`: `"single"`;
 `type`: `"dynamicList"`;
 \}
@@ -942,16 +997,9 @@ The config file must export a default export with the configuration object.
 `label?`: `string`;
 `name`: `string`;
 `options`: `OptionsFactory`;
+`requiredFor?`: (... \| ... \| ...)[];
 `selectionMode`: `"multiple"`;
 `type`: `"dynamicList"`;
-\}
-\| \{
-`default`: `string`;
-`description?`: `string`;
-`env?`: (... \| ...)[];
-`label?`: `string`;
-`name`: `string`;
-`type`: `"text"`;
 \}
 \| \{
 `default`: `""`;
@@ -959,6 +1007,7 @@ The config file must export a default export with the configuration object.
 `env?`: (... \| ...)[];
 `label?`: `string`;
 `name`: `string`;
+`requiredFor?`: (... \| ... \| ...)[];
 `type`: `"password"`;
 \}
 \| \{
@@ -967,6 +1016,7 @@ The config file must export a default export with the configuration object.
 `env?`: (... \| ...)[];
 `label?`: `string`;
 `name`: `string`;
+`requiredFor?`: (... \| ... \| ...)[];
 `type`: `"email"`;
 \}
 \| \{
@@ -975,6 +1025,7 @@ The config file must export a default export with the configuration object.
 `env?`: (... \| ...)[];
 `label?`: `string`;
 `name`: `string`;
+`requiredFor?`: (... \| ... \| ...)[];
 `type`: `"url"`;
 \}
 \| \{
@@ -983,15 +1034,8 @@ The config file must export a default export with the configuration object.
 `env?`: (... \| ...)[];
 `label?`: `string`;
 `name`: `string`;
+`requiredFor?`: (... \| ... \| ...)[];
 `type`: `"tel"`;
-\}
-\| \{
-`default`: `boolean`;
-`description?`: `string`;
-`env?`: (... \| ...)[];
-`label?`: `string`;
-`name`: `string`;
-`type`: `"boolean"`;
 \})[];
 \};
 `eventing?`: \{

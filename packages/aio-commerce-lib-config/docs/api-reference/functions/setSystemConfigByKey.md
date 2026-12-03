@@ -2,13 +2,13 @@
 
 ```ts
 function setSystemConfigByKey(
-  key: string,
-  value: unknown,
-  ttlSeconds?: number,
+   key: string, 
+   value: unknown, 
+   ttlSeconds?: number
 ): Promise<void>;
 ```
 
-Defined in: [modules/configuration/system-config.ts:49](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-config/source/modules/configuration/system-config.ts#L49)
+Defined in: [modules/configuration/system-config.ts:49](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-config/source/modules/configuration/system-config.ts#L49)
 
 Stores or clears a system configuration value by key.
 

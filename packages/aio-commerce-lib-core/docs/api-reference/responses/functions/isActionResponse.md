@@ -1,12 +1,10 @@
 # `isActionResponse()`
 
 ```ts
-function isActionResponse(
-  response: unknown,
-): response is ActionResponse<BodyRecord, BodyRecordWithMessage, HeadersRecord>;
+function isActionResponse(response: unknown): response is ActionResponse<BodyRecord, BodyRecordWithMessage, HeadersRecord>;
 ```
 
-Defined in: [responses/helpers.ts:154](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-core/source/responses/helpers.ts#L154)
+Defined in: [responses/helpers.ts:154](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-core/source/responses/helpers.ts#L154)
 
 Determines whether a value is a standardized SDK action response.
 

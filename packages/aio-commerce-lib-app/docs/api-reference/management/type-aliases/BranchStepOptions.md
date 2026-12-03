@@ -1,15 +1,10 @@
 # `BranchStepOptions\<TName *extends* `string`, TConfig *extends* `CommerceAppConfigOutputModel`, TStepCtx *extends* `Record`\<`string`, `unknown`\> = `Record`\<`string`, `unknown`\>, TChildren *extends* [`AnyStep`](AnyStep.md)[] = [`AnyStep`](AnyStep.md)[]\>`
 
 ```ts
-type BranchStepOptions<
-  TName extends string,
-  TConfig extends CommerceAppConfigOutputModel,
-  TStepCtx extends Record<string, unknown> = Record<string, unknown>,
-  TChildren extends AnyStep[] = AnyStep[],
-> = Omit<BranchStep<TName, TConfig, TStepCtx, TChildren>, "type">;
+type BranchStepOptions<TName extends string, TConfig extends CommerceAppConfigOutputModel, TStepCtx extends Record<string, unknown> = Record<string, unknown>, TChildren extends AnyStep[] = AnyStep[]> = Omit<BranchStep<TName, TConfig, TStepCtx, TChildren>, "type">;
 ```
 
-Defined in: [aio-commerce-lib-app/source/management/common/workflow/step.ts:250](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-app/source/management/common/workflow/step.ts#L250)
+Defined in: [aio-commerce-lib-app/source/management/common/workflow/step.ts:250](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-app/source/management/common/workflow/step.ts#L250)
 
 Options for defining a branch step.
 

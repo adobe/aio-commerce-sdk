@@ -1,14 +1,14 @@
 # `SyncImsCredentialsResult`
 
 ```ts
-type SyncImsCredentialsResult =
+type SyncImsCredentialsResult = 
   | {
-      ok: true;
-    }
+  ok: true;
+}
   | {
-      ok: false;
-      reason: "missing-env" | "no-ims-context";
-    };
+  ok: false;
+  reason: "missing-env" | "no-ims-context";
+};
 ```
 
-Defined in: [env.ts:116](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages-private/scripting-utils/source/env.ts#L116)
+Defined in: [env.ts:116](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages-private/scripting-utils/source/env.ts#L116)

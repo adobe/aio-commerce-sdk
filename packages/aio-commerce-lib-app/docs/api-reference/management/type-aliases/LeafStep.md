@@ -1,31 +1,17 @@
 # `LeafStep\<TName *extends* `string`=`string`, TConfig *extends* `CommerceAppConfigOutputModel`=`CommerceAppConfigOutputModel`, TStepCtx *extends* `Record`\<`string`, `unknown`\> = `Record`\<`string`, `unknown`\>, TOutput = `unknown`, TPlan *extends* `DomainPlan`=`DomainPlan`, TSnapshotData *extends* [`WorkflowData`](WorkflowData.md) = [`WorkflowData`](WorkflowData.md)\>`
 
 ```ts
-type LeafStep<
-  TName extends string = string,
-  TConfig extends CommerceAppConfigOutputModel = CommerceAppConfigOutputModel,
-  TStepCtx extends Record<string, unknown> = Record<string, unknown>,
-  TOutput = unknown,
-  TPlan extends DomainPlan = DomainPlan,
-  TSnapshotData extends WorkflowData = WorkflowData,
-> = StepBase<TName, TConfig> & {
-  install: (
-    config: TConfig,
-    context: ExecutionContext<TStepCtx>,
-  ) => TOutput | Promise<TOutput>;
+type LeafStep<TName extends string = string, TConfig extends CommerceAppConfigOutputModel = CommerceAppConfigOutputModel, TStepCtx extends Record<string, unknown> = Record<string, unknown>, TOutput = unknown, TPlan extends DomainPlan = DomainPlan, TSnapshotData extends WorkflowData = WorkflowData> = StepBase<TName, TConfig> & {
+  install: (config: TConfig, context: ExecutionContext<TStepCtx>) => TOutput | Promise<TOutput>;
   type: "leaf";
-  uninstall?: (
-    config: TConfig,
-    context: ExecutionContext<TStepCtx>,
-  ) => void | Promise<void>;
-  validate?: (
-    config: TConfig,
-    context: ValidationExecutionContext<TStepCtx>,
-  ) => ValidationIssue[] | Promise<ValidationIssue[]>;
+  uninstall?: (config: TConfig, context: ExecutionContext<TStepCtx>) => void | Promise<void>;
+  validate?: (config: TConfig, context: ValidationExecutionContext<TStepCtx>) => 
+     | ValidationIssue[]
+    | Promise<ValidationIssue[]>;
 } & Partial<ResourceCapability<TConfig, TStepCtx, TPlan, TSnapshotData>>;
 ```
 
-Defined in: [aio-commerce-lib-app/source/management/common/workflow/step.ts:119](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-app/source/management/common/workflow/step.ts#L119)
+Defined in: [aio-commerce-lib-app/source/management/common/workflow/step.ts:119](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-app/source/management/common/workflow/step.ts#L119)
 
 A leaf step that executes work (no children).
 
@@ -48,8 +34,7 @@ May optionally contribute the resource-reconciliation capability; `plan` and
 ### ~~install~~
 
 ```ts
-install: (config: TConfig, context: ExecutionContext<TStepCtx>) =>
-  TOutput | (Promise<TOutput>);
+install: (config: TConfig, context: ExecutionContext<TStepCtx>) => TOutput | Promise<TOutput>;
 ```
 
 The execution handler for the step.
@@ -103,7 +88,7 @@ Use `plan` and `apply`. Uninstalling is a plan with no target.
 ### ~~validate?~~
 
 ```ts
-validate?: (config: TConfig, context: ValidationExecutionContext<TStepCtx>) =>
+validate?: (config: TConfig, context: ValidationExecutionContext<TStepCtx>) => 
   | ValidationIssue[]
 | Promise<ValidationIssue[]>;
 ```

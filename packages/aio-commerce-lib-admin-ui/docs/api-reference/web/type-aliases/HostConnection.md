@@ -7,7 +7,7 @@ type HostConnection = {
 };
 ```
 
-Defined in: [aio-commerce-lib-admin-ui/source/web/react/commerce/types.ts:47](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-admin-ui/source/web/react/commerce/types.ts#L47)
+Defined in: [aio-commerce-lib-admin-ui/source/web/react/commerce/types.ts:47](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-admin-ui/source/web/react/commerce/types.ts#L47)
 
 Actions for closing the extension iframe and returning control to the Commerce Admin.
 
@@ -19,7 +19,7 @@ Actions for closing the extension iframe and returning control to the Commerce A
 close: () => Promise<void>;
 ```
 
-Defined in: [aio-commerce-lib-admin-ui/source/web/react/commerce/types.ts:49](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-admin-ui/source/web/react/commerce/types.ts#L49)
+Defined in: [aio-commerce-lib-admin-ui/source/web/react/commerce/types.ts:49](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-admin-ui/source/web/react/commerce/types.ts#L49)
 
 Closes the iframe and navigates back to the originating grid or detail page.
 
@@ -35,7 +35,7 @@ Closes the iframe and navigates back to the originating grid or detail page.
 closeWithError: () => Promise<void>;
 ```
 
-Defined in: [aio-commerce-lib-admin-ui/source/web/react/commerce/types.ts:52](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-admin-ui/source/web/react/commerce/types.ts#L52)
+Defined in: [aio-commerce-lib-admin-ui/source/web/react/commerce/types.ts:52](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-admin-ui/source/web/react/commerce/types.ts#L52)
 
 Closes the iframe and navigates back, flagging the originating page that an error occurred.
 

@@ -1,12 +1,10 @@
 # `getExecCommand()`
 
 ```ts
-function getExecCommand(
-  packageManager: "npm" | "pnpm" | "yarn" | "bun",
-): string;
+function getExecCommand(packageManager: "npm" | "pnpm" | "yarn" | "bun"): string;
 ```
 
-Defined in: [project.ts:359](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages-private/scripting-utils/source/project.ts#L359)
+Defined in: [project.ts:355](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages-private/scripting-utils/source/project.ts#L355)
 
 Get the exec command that runs a **locally installed** binary from
 `node_modules/.bin` for the given package manager.

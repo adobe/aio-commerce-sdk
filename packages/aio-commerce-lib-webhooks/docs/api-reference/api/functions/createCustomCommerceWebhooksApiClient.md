@@ -1,18 +1,10 @@
 # `createCustomCommerceWebhooksApiClient()`
 
 ```ts
-function createCustomCommerceWebhooksApiClient<
-  TFunctions extends Record<
-    string,
-    ApiFunction<AdobeCommerceHttpClient, any[], any>
-  >,
->(
-  params: CommerceHttpClientParams,
-  functions: TFunctions,
-): ApiClientRecord<AdobeCommerceHttpClient, TFunctions>;
+function createCustomCommerceWebhooksApiClient<TFunctions extends Record<string, ApiFunction<AdobeCommerceHttpClient, any[], any>>>(params: CommerceHttpClientParams, functions: TFunctions): ApiClientRecord<AdobeCommerceHttpClient, TFunctions>;
 ```
 
-Defined in: [lib/api-client.ts:58](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-webhooks/source/lib/api-client.ts#L58)
+Defined in: [lib/api-client.ts:58](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-webhooks/source/lib/api-client.ts#L58)
 
 Creates a customized Commerce Webhooks API client with a user-specified set of endpoint functions.
 

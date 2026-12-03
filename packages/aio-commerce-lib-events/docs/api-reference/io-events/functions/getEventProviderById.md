@@ -2,16 +2,16 @@
 
 ```ts
 function getEventProviderById(
-  httpClient: AdobeIoEventsHttpClient,
-  params: {
-    providerId: string;
-    withEventMetadata?: boolean;
-  },
-  fetchOptions?: Options,
+   httpClient: AdobeIoEventsHttpClient, 
+   params: {
+  providerId: string;
+  withEventMetadata?: boolean;
+}, 
+   fetchOptions?: Options
 ): Promise<IoEventProviderHalModel>;
 ```
 
-Defined in: [io-events/api/event-providers/endpoints.ts:88](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-events/source/io-events/api/event-providers/endpoints.ts#L88)
+Defined in: [io-events/api/event-providers/endpoints.ts:88](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-events/source/io-events/api/event-providers/endpoints.ts#L88)
 
 Gets an event provider by ID.
 

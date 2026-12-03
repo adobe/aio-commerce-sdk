@@ -2,24 +2,23 @@
 
 ```ts
 function updateEventProvider(
-  httpClient: AdobeCommerceHttpClient,
-  params: {
-    description?: string;
-    id: number;
-    instance_id: string;
-    label?: string;
-    provider_id: string;
-    workspace_configuration?:
-      | string
-      | {
-          [key: string]: unknown;
-        };
-  },
-  fetchOptions?: Options,
+   httpClient: AdobeCommerceHttpClient, 
+   params: {
+  description?: string;
+  id: number;
+  instance_id: string;
+  label?: string;
+  provider_id: string;
+  workspace_configuration?:   | string
+     | {
+   [key: string]: unknown;
+   };
+}, 
+   fetchOptions?: Options
 ): Promise<CommerceEventProvider>;
 ```
 
-Defined in: [commerce/api/event-providers/endpoints.ts:122](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-events/source/commerce/api/event-providers/endpoints.ts#L122)
+Defined in: [commerce/api/event-providers/endpoints.ts:122](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-events/source/commerce/api/event-providers/endpoints.ts#L122)
 
 Updates an event provider in the Commerce instance bound to the given [AdobeCommerceHttpClient](https://github.com/adobe/aio-commerce-sdk/blob/main/packages/aio-commerce-lib-api/docs/api-reference/classes/AdobeCommerceHttpClient.md).
 Omitted `label`, `description` and `workspace_configuration` keep their stored values.

@@ -1,4 +1,4 @@
-# `@adobe/aio-commerce-lib-app`: `v2.2.0`
+# `@adobe/aio-commerce-lib-app`: `v2.3.0`
 
 ## Modules
 

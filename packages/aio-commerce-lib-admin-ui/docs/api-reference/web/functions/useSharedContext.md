@@ -4,7 +4,7 @@
 function useSharedContext(): Result<SharedContext>;
 ```
 
-Defined in: [aio-commerce-lib-admin-ui/source/web/react/commerce/context/shared-context.tsx:67](https://github.com/adobe/aio-commerce-sdk/blob/6e9704065e17b124069637c99898c47981974e20/packages/aio-commerce-lib-admin-ui/source/web/react/commerce/context/shared-context.tsx#L67)
+Defined in: [aio-commerce-lib-admin-ui/source/web/react/commerce/context/shared-context.tsx:67](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages/aio-commerce-lib-admin-ui/source/web/react/commerce/context/shared-context.tsx#L67)
 
 Returns the current Commerce shared context. The guest connection is already established by
 the time this can be called (see SharedContextProvider).
