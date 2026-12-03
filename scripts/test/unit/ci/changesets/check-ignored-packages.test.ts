@@ -21,13 +21,27 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-const CONFIG = JSON.stringify({
-  ignore: ["@aio-commerce-sdk/runtime-utils"],
-});
+const WORKSPACE = {
+  "package.json": JSON.stringify({ name: "@fx/root", private: true }),
+  "packages-private/runtime-utils/package.json": JSON.stringify({
+    name: "@fx/runtime-utils",
+    private: true,
+    version: "0.0.0",
+  }),
+  "packages/core/package.json": JSON.stringify({
+    name: "@fx/core",
+    version: "1.0.0",
+  }),
+  "pnpm-workspace.yaml": [
+    "packages:",
+    "  - packages/*",
+    "  - packages-private/*",
+  ].join("\n"),
+};
 
 const PUBLISHED_CHANGESET = [
   "---",
-  '"@adobe/aio-commerce-lib-core": minor',
+  '"@fx/core": minor',
   "---",
   "",
   "A change.",
@@ -35,7 +49,7 @@ const PUBLISHED_CHANGESET = [
 
 const IGNORED_CHANGESET = [
   "---",
-  '"@aio-commerce-sdk/runtime-utils": patch',
+  '"@fx/runtime-utils": patch',
   "---",
   "",
   "A change.",
@@ -43,16 +57,29 @@ const IGNORED_CHANGESET = [
 
 const MIXED_CHANGESET = [
   "---",
-  '"@adobe/aio-commerce-lib-app": patch',
-  '"@aio-commerce-sdk/runtime-utils": patch',
+  '"@fx/core": patch',
+  '"@fx/runtime-utils": patch',
   "---",
   "",
   "A change.",
 ].join("\n");
 
-async function runCheck(changesets: Record<string, string>) {
+/**
+ * Runs the check on the fixture workspace.
+ * @param options.ignore - The `ignore` option of `.changeset/config.json`.
+ * @param options.files - Changesets, by id, and files that replace the fixture's.
+ */
+async function runCheck({
+  changesets = {},
+  files = {},
+  ignore = ["@fx/runtime-utils"],
+}: {
+  changesets?: Record<string, string>;
+  files?: Record<string, string>;
+  ignore?: string[];
+}) {
   const core = createCoreMock();
-  const files = Object.fromEntries(
+  const changesetFiles = Object.fromEntries(
     Object.entries(changesets).map(([id, content]) => [
       `.changeset/${id}.md`,
       content,
@@ -60,7 +87,12 @@ async function runCheck(changesets: Record<string, string>) {
   );
 
   await withTempFiles(
-    { ".changeset/config.json": CONFIG, ...files },
+    {
+      ...WORKSPACE,
+      ".changeset/config.json": JSON.stringify({ ignore }),
+      ...changesetFiles,
+      ...files,
+    },
     async (tempDir) => {
       vi.stubEnv("GITHUB_WORKSPACE", tempDir);
       await checkIgnoredPackages(asCore(core));
@@ -72,21 +104,24 @@ async function runCheck(changesets: Record<string, string>) {
 
 describe("changesets/check-ignored-packages.ts", () => {
   test("passes when every changeset names published packages", async () => {
-    const core = await runCheck({ "published-change": PUBLISHED_CHANGESET });
+    const core = await runCheck({
+      changesets: { "published-change": PUBLISHED_CHANGESET },
+    });
+
     expect(core.setFailed).not.toHaveBeenCalled();
   });
 
   test("fails on a changeset that names only ignored packages", async () => {
     const core = await runCheck({
-      "ignored-change": IGNORED_CHANGESET,
-      "published-change": PUBLISHED_CHANGESET,
+      changesets: {
+        "ignored-change": IGNORED_CHANGESET,
+        "published-change": PUBLISHED_CHANGESET,
+      },
     });
 
     expect(core.setFailed).toHaveBeenCalledOnce();
     expect(core.setFailed).toHaveBeenCalledWith(
-      expect.stringContaining(
-        "ignored-change: @aio-commerce-sdk/runtime-utils",
-      ),
+      expect.stringContaining("ignored-change: @fx/runtime-utils"),
     );
     expect(core.setFailed).not.toHaveBeenCalledWith(
       expect.stringContaining("published-change"),
@@ -94,10 +129,50 @@ describe("changesets/check-ignored-packages.ts", () => {
   });
 
   test("fails on a changeset that mixes ignored and published packages", async () => {
-    const core = await runCheck({ "mixed-change": MIXED_CHANGESET });
+    const core = await runCheck({
+      changesets: { "mixed-change": MIXED_CHANGESET },
+    });
 
     expect(core.setFailed).toHaveBeenCalledWith(
-      expect.stringContaining("mixed-change: @aio-commerce-sdk/runtime-utils"),
+      expect.stringContaining("mixed-change: @fx/runtime-utils"),
+    );
+  });
+
+  test("fails when a package in packages-private is not ignored", async () => {
+    const core = await runCheck({ ignore: [] });
+
+    expect(core.setFailed).toHaveBeenCalledOnce();
+    expect(core.setFailed).toHaveBeenCalledWith(
+      expect.stringContaining("@fx/runtime-utils"),
+    );
+  });
+
+  test("fails when an ignored package has a version other than 0.0.0", async () => {
+    const core = await runCheck({
+      files: {
+        "packages-private/runtime-utils/package.json": JSON.stringify({
+          name: "@fx/runtime-utils",
+          private: true,
+          version: "1.0.0",
+        }),
+      },
+    });
+
+    expect(core.setFailed).toHaveBeenCalledOnce();
+    expect(core.setFailed).toHaveBeenCalledWith(
+      expect.stringContaining("@fx/runtime-utils: 1.0.0"),
+    );
+  });
+
+  test("matches ignore entries as globs", async () => {
+    const core = await runCheck({
+      changesets: { "ignored-change": IGNORED_CHANGESET },
+      ignore: ["@fx/runtime-*"],
+    });
+
+    expect(core.setFailed).toHaveBeenCalledOnce();
+    expect(core.setFailed).toHaveBeenCalledWith(
+      expect.stringContaining("ignored-change: @fx/runtime-utils"),
     );
   });
 });
