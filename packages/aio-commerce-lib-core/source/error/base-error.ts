@@ -12,6 +12,11 @@
 
 import util from "node:util";
 
+/** Key of the instance property that holds the brands of an error's class chain. */
+const BRANDS: unique symbol = Symbol.for(
+  "@adobe/aio-commerce-sdk/error-brands",
+);
+
 /** Defines the base options for {@link CommerceSdkErrorBase}. */
 export type CommerceSdkErrorBaseOptions = ErrorOptions & {
   traceId?: string;
@@ -51,6 +56,21 @@ export type CommerceSdkErrorOptions<
  * ```
  */
 export abstract class CommerceSdkErrorBase extends Error {
+  /**
+   * Identifies the class across copies of the SDK. A subclass that declares its own brand
+   * is recognized by `instanceof` even when the error comes from another copy of its code,
+   * such as a different version or a bundled build.
+   * @example
+   * ```ts
+   * class ApiError extends CommerceSdkErrorBase {
+   *   static override readonly brand = Symbol.for("my-app/ApiError");
+   * }
+   * ```
+   */
+  public static readonly brand: symbol = Symbol.for(
+    "@adobe/aio-commerce-sdk/CommerceSdkErrorBase",
+  );
+
   public readonly traceId?: string;
 
   /**
@@ -74,7 +94,42 @@ export abstract class CommerceSdkErrorBase extends Error {
     // Automatically set the name based on the constructor name
     this.name = new.target.name || "CommerceSdkError";
     this.traceId = traceId;
+
+    const brands = new Set([CommerceSdkErrorBase.brand]);
+    let target: typeof CommerceSdkErrorBase = new.target;
+
+    while (target !== CommerceSdkErrorBase) {
+      if (Object.hasOwn(target, "brand")) {
+        brands.add(target.brand);
+      }
+
+      target = Object.getPrototypeOf(target);
+    }
+
+    Object.defineProperty(this, BRANDS, { value: brands });
   }
+
+  // biome-ignore-start lint/complexity/noThisInStatic: `this` is the class on the right of `instanceof`, which may be a subclass.
+  /**
+   * Checks whether the value is an instance of the class. A class with its own `brand` also
+   * matches errors built by another copy of that class.
+   * @param value - The value to check.
+   */
+  public static [Symbol.hasInstance](value: unknown) {
+    if (Function.prototype[Symbol.hasInstance].call(this, value)) {
+      return true;
+    }
+
+    return (
+      Object.hasOwn(this, "brand") &&
+      typeof value === "object" &&
+      value !== null &&
+      BRANDS in value &&
+      value[BRANDS] instanceof Set &&
+      value[BRANDS].has(this.brand)
+    );
+  }
+  // biome-ignore-end lint/complexity/noThisInStatic: see above
 
   /**
    * Checks if the error is any CommerceSdkErrorBase instance.

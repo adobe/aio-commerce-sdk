@@ -101,6 +101,10 @@ export type CommerceSdkValidationErrorOptions = CommerceSdkErrorOptions<{
  * ```
  */
 export class CommerceSdkValidationError extends CommerceSdkErrorBase {
+  public static override readonly brand = Symbol.for(
+    "@adobe/aio-commerce-sdk/CommerceSdkValidationError",
+  );
+
   public readonly issues: GenericIssue[];
 
   /**

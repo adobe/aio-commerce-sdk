@@ -46,6 +46,16 @@ try {
 }
 ```
 
+### Recognizing Errors Across Copies
+
+A project can load more than one copy of the SDK: two versions installed side by side, or a library that bundles its own. `instanceof CommerceSdkErrorBase` and `instanceof CommerceSdkValidationError` match errors from any of those copies, and so do the error classes the SDK libraries export. Give your own subclass a `brand` to get the same behavior; without one, `instanceof` only matches instances of that exact class.
+
+```typescript
+class ApiError extends CommerceSdkErrorBase {
+  static override readonly brand = Symbol.for("my-app/ApiError");
+}
+```
+
 ## CommerceSdkValidationError
 
 Specialized error for validation failures with pretty-printing support.

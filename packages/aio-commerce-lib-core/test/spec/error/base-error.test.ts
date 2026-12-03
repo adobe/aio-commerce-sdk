@@ -10,9 +10,9 @@
  * governing permissions and limitations under the License.
  */
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { CommerceSdkErrorBase } from "#error/index";
+import { CommerceSdkErrorBase, CommerceSdkValidationError } from "#error/index";
 
 import type { CommerceSdkErrorBaseOptions } from "#error/base-error";
 
@@ -289,6 +289,47 @@ describe("CommerceSdkErrorBase", () => {
       expect(error).toBeInstanceOf(CommerceSdkErrorBase);
       expect(error).toBeInstanceOf(Level1Error);
       expect(error).toBeInstanceOf(Level2Error);
+    });
+  });
+
+  describe("instanceof across copies", () => {
+    async function importOtherCopy() {
+      vi.resetModules();
+      return await import("#error/index");
+    }
+
+    it("should recognize errors built by another copy of the classes", async () => {
+      const other = await importOtherCopy();
+      const validationError = new other.CommerceSdkValidationError("Invalid", {
+        issues: [],
+      });
+
+      class OtherCopyError extends other.CommerceSdkErrorBase {}
+      const baseError = new OtherCopyError("Test error", {});
+
+      expect(other.CommerceSdkErrorBase).not.toBe(CommerceSdkErrorBase);
+      expect(validationError).toBeInstanceOf(CommerceSdkValidationError);
+      expect(validationError).toBeInstanceOf(CommerceSdkErrorBase);
+      expect(baseError).toBeInstanceOf(CommerceSdkErrorBase);
+      expect(baseError).not.toBeInstanceOf(CommerceSdkValidationError);
+    });
+
+    it("should keep the prototype check for a subclass without its own brand", async () => {
+      const other = await importOtherCopy();
+
+      class UserError extends CommerceSdkErrorBase {}
+      class OtherCopyUserError extends other.CommerceSdkErrorBase {}
+
+      expect(new OtherCopyUserError("Test error", {})).not.toBeInstanceOf(
+        UserError,
+      );
+    });
+
+    it("should recognize an instance made without running the constructor", () => {
+      const error = Object.create(TestError.prototype);
+
+      expect(error).toBeInstanceOf(TestError);
+      expect(error).toBeInstanceOf(CommerceSdkErrorBase);
     });
   });
 
