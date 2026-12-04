@@ -7,7 +7,7 @@
 - pnpm monorepo managed with Turborepo; workspace packages in `packages/`, `packages-private/`, `configs/`, `turbo/`
 - `packages/aio-commerce-sdk` — meta-package that re-exports all public libraries
 - `packages/aio-commerce-lib-*` — individual public libraries (api, app, auth, config, core, events, webhooks)
-- `packages-private/` holds the internal utilities that aren't published to npm: common-utils, scripting-utils and test-utils
+- `packages-private/` holds the internal utilities that aren't published to npm: runtime-utils, scripting-utils and test-utils
 - `scripts/` (`@aio-commerce-sdk/scripts`) — workspace-wide scripting utilities (e.g. prepack/postpack hooks); private, not published
 - Each package is self-contained: its own `package.json`, `tsconfig.json`, tests, and build output in `dist/`
 

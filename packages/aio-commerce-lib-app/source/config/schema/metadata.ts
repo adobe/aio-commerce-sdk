@@ -10,7 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
-import { alphaNumericOrHyphenSchema } from "@aio-commerce-sdk/common-utils/valibot";
+import { alphaNumericOrHyphenSchema } from "@aio-commerce-sdk/runtime-utils/valibot";
 import * as v from "valibot";
 
 import type { AnyCommerceAppConfig } from "./app";

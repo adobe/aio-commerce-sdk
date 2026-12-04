@@ -11,7 +11,7 @@
  */
 
 import { CommerceEnvSchema } from "@adobe/aio-commerce-lib-core/commerce";
-import { parseOrThrow } from "@aio-commerce-sdk/common-utils/valibot";
+import { parseOrThrow } from "@aio-commerce-sdk/runtime-utils/valibot";
 
 import type { BusinessConfigSchema } from "@adobe/aio-commerce-lib-config";
 import type { CommerceEnv } from "@adobe/aio-commerce-lib-core/commerce";

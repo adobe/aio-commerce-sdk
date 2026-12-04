@@ -13,7 +13,7 @@
 import { writeFile } from "node:fs/promises";
 import { join, relative } from "node:path";
 
-import { inspect } from "@aio-commerce-sdk/common-utils/logging";
+import { inspect } from "@aio-commerce-sdk/runtime-utils/logging";
 import { isESM } from "@aio-commerce-sdk/scripting-utils/project";
 import {
   getOrCreateMap,

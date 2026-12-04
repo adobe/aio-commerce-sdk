@@ -83,7 +83,7 @@ vi.mock("@adobe/aio-commerce-lib-config", async (importOriginal) => ({
   initialize: initializeConfigMock,
 }));
 
-vi.mock("@aio-commerce-sdk/common-utils/storage", () => ({
+vi.mock("@aio-commerce-sdk/runtime-utils/storage", () => ({
   createCombinedStore: createCombinedStoreMock,
 }));
 

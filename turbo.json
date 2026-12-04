@@ -16,7 +16,11 @@
     },
     "build": {
       "dependsOn": ["^build"],
-      "outputs": ["dist/**"]
+      "outputs": [
+        "dist/**",
+        ".build/package.json",
+        ".build/.transitive-deps.json"
+      ]
     },
 
     "pack": {

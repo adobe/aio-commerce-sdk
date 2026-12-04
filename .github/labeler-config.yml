@@ -40,9 +40,9 @@
   - changed-files:
       - any-glob-to-any-file: "packages-private/scripting-utils/**"
 
-"private-pkg: common-utils":
+"private-pkg: runtime-utils":
   - changed-files:
-      - any-glob-to-any-file: "packages-private/common-utils/**"
+      - any-glob-to-any-file: "packages-private/runtime-utils/**"
 
 "private-pkg: test-utils":
   - changed-files:

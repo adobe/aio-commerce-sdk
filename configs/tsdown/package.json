@@ -5,10 +5,11 @@
   "description": "TSDown configuration for the AIO Commerce SDK",
   "type": "module",
   "imports": {
-    "#plugins/*": "./plugins/*"
+    "#plugins/*": "./plugins/*.ts"
   },
   "exports": {
-    "./tsdown.config.base": "./tsdown.config.base.js",
+    "./tsdown.config.base": "./tsdown.config.base.ts",
+    "./smart-bundle": "./plugins/smart-bundle/plugin.ts",
     "./package.json": "./package.json"
   },
   "scripts": {
@@ -19,10 +20,22 @@
     "format": "biome format --write --no-errors-on-unmatched",
     "format:check": "biome format --no-errors-on-unmatched",
     "lint": "biome lint --no-errors-on-unmatched",
-    "lint:fix": "biome lint --write --no-errors-on-unmatched"
+    "lint:fix": "biome lint --write --no-errors-on-unmatched",
+    "test": "vitest run --coverage",
+    "test:watch": "vitest --coverage",
+    "typecheck": "tsc --noEmit && echo '✅ No type errors found.'"
+  },
+  "dependencies": {
+    "semver": "^7.8.5",
+    "yaml": "catalog:"
   },
   "devDependencies": {
+    "@aio-commerce-sdk/config-typescript": "workspace:*",
+    "@aio-commerce-sdk/config-vitest": "workspace:*",
+    "@aio-commerce-sdk/test-utils": "workspace:*",
+    "@types/semver": "^7.7.1",
     "rolldown": "1.3.4",
+    "tsdown": "^0.23.0",
     "type-fest": "catalog:"
   }
 }

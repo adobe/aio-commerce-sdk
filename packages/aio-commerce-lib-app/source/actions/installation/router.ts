@@ -18,7 +18,7 @@ import {
 import {
   HttpActionRouter,
   logger as withLogger,
-} from "@aio-commerce-sdk/common-utils/actions";
+} from "@aio-commerce-sdk/runtime-utils/actions";
 
 import { SDK_LIB_VERSIONS_HEADERS } from "#actions/version";
 import { LifecycleRequestContextSchema } from "#management/common/schema";
