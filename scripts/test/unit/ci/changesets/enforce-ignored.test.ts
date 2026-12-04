@@ -35,6 +35,7 @@ const WORKSPACE = {
   "pnpm-workspace.yaml": [
     "packages:",
     "  - packages/*",
+    "  - packages-internal/*",
     "  - packages-private/*",
   ].join("\n"),
 };
@@ -139,6 +140,23 @@ describe("changesets/enforce-ignored.ts", () => {
     expect(core.setFailed).toHaveBeenCalledOnce();
     expect(core.setFailed).toHaveBeenCalledWith(
       expect.stringContaining("@fx/runtime-utils"),
+    );
+  });
+
+  test("fails when a package in packages-internal is not ignored", async () => {
+    const core = await runCheck({
+      files: {
+        "packages-internal/cams-client/package.json": JSON.stringify({
+          name: "@fx/cams-client",
+          private: true,
+          version: "0.0.0",
+        }),
+      },
+    });
+
+    expect(core.setFailed).toHaveBeenCalledOnce();
+    expect(core.setFailed).toHaveBeenCalledWith(
+      expect.stringContaining("@fx/cams-client"),
     );
   });
 

@@ -18,7 +18,10 @@ import { runGitHubScript } from "#ci/release/utils";
 
 import type { AsyncFunctionArguments } from "#ci/release/types";
 
-const PRIVATE_PACKAGES_FOLDER = "packages-private";
+const PRIVATE_PACKAGE_FOLDERS = ["packages-internal", "packages-private"];
+const FOLDER_NAMES = PRIVATE_PACKAGE_FOLDERS.map((folder) => `${folder}/`).join(
+  " and ",
+);
 const UNVERSIONED = "0.0.0";
 const PATH_SEPARATOR = /[\\/]/u;
 
@@ -27,8 +30,9 @@ function section(heading: string, lines: string[]) {
 }
 
 /**
- * Fails the job when a pending changeset names an ignored package, when a package in `packages-private/` isn't
- * ignored, or when an ignored package's version isn't `0.0.0`. It expands `ignore` globs the way Changesets does.
+ * Fails the job when a pending changeset names an ignored package, when a package in `packages-internal/` or
+ * `packages-private/` isn't ignored, or when an ignored package's version isn't `0.0.0`. It expands `ignore` globs the
+ * way Changesets does.
  */
 export default async function main(core: AsyncFunctionArguments["core"]) {
   return await runGitHubScript(core, async () => {
@@ -57,8 +61,9 @@ export default async function main(core: AsyncFunctionArguments["core"]) {
     const notIgnored = packages.packages
       .filter(
         ({ packageJson, relativeDir }) =>
-          relativeDir.split(PATH_SEPARATOR)[0] === PRIVATE_PACKAGES_FOLDER &&
-          !ignored.has(packageJson.name),
+          PRIVATE_PACKAGE_FOLDERS.includes(
+            relativeDir.split(PATH_SEPARATOR)[0] ?? "",
+          ) && !ignored.has(packageJson.name),
       )
       .map(({ packageJson }) => packageJson.name);
 
@@ -75,7 +80,7 @@ export default async function main(core: AsyncFunctionArguments["core"]) {
         namingIgnored,
       ),
       ...section(
-        `Add these packages in ${PRIVATE_PACKAGES_FOLDER}/ to ignore in .changeset/config.json:`,
+        `Add these packages in ${FOLDER_NAMES} to ignore in .changeset/config.json:`,
         notIgnored,
       ),
       ...section(
@@ -90,7 +95,7 @@ export default async function main(core: AsyncFunctionArguments["core"]) {
     }
 
     core.info(
-      `No changeset names an ignored package, every package in ${PRIVATE_PACKAGES_FOLDER}/ is ignored, and every ignored package is at ${UNVERSIONED}.`,
+      `No changeset names an ignored package, every package in ${FOLDER_NAMES} is ignored, and every ignored package is at ${UNVERSIONED}.`,
     );
   });
 }
