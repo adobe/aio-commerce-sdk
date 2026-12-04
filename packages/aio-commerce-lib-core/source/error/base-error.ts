@@ -12,6 +12,22 @@
 
 import util from "node:util";
 
+import * as v from "valibot";
+
+const BRAND_KEY: unique symbol = Symbol.for(
+  "@adobe/aio-commerce-sdk/error-brand",
+);
+
+const INSTANCE_BRANDS: unique symbol = Symbol.for(
+  "@adobe/aio-commerce-sdk/error-brands",
+);
+
+// An error or a `Set` from another realm fails `instanceof Error` and `instanceof Set`, so these schemas check shape.
+const BrandSetSchema = v.object({ has: v.function() });
+const ErrorSchema = v.custom<object>(
+  (input) => Object.prototype.toString.call(input) === "[object Error]",
+);
+
 /** Defines the base options for {@link CommerceSdkErrorBase}. */
 export type CommerceSdkErrorBaseOptions = ErrorOptions & {
   traceId?: string;
@@ -51,6 +67,24 @@ export type CommerceSdkErrorOptions<
  * ```
  */
 export abstract class CommerceSdkErrorBase extends Error {
+  /**
+   * Key for the brand of an error class. When a subclass declares its own brand under this key, `instanceof` also
+   * matches errors built by another copy of that subclass, for example one from another installed version.
+   * @example
+   * ```ts
+   * import { CommerceSdkErrorBase } from "@adobe/aio-commerce-lib-core/error";
+   *
+   * class ApiError extends CommerceSdkErrorBase {
+   *   static override readonly [CommerceSdkErrorBase.brandKey] = Symbol.for("my-app/ApiError");
+   * }
+   * ```
+   */
+  public static readonly brandKey: typeof BRAND_KEY = BRAND_KEY;
+
+  public static readonly [BRAND_KEY]: symbol = Symbol.for(
+    "@adobe/aio-commerce-sdk/CommerceSdkErrorBase",
+  );
+
   public readonly traceId?: string;
 
   /**
@@ -74,7 +108,40 @@ export abstract class CommerceSdkErrorBase extends Error {
     // Automatically set the name based on the constructor name
     this.name = new.target.name || "CommerceSdkError";
     this.traceId = traceId;
+
+    const brands = new Set([CommerceSdkErrorBase[BRAND_KEY]]);
+    let target: typeof CommerceSdkErrorBase | null = new.target;
+
+    // `Reflect.construct` can pass a `new.target` that doesn't extend this class.
+    while (target !== null && target !== CommerceSdkErrorBase) {
+      if (Object.hasOwn(target, BRAND_KEY)) {
+        brands.add(target[BRAND_KEY]);
+      }
+
+      target = Object.getPrototypeOf(target);
+    }
+
+    Object.defineProperty(this, INSTANCE_BRANDS, { value: brands });
   }
+
+  // biome-ignore-start lint/complexity/noThisInStatic: `this` is the class on the right of `instanceof`, which may be a subclass.
+  /**
+   * Also matches errors built by another copy of the class, when the class declares its own brand under
+   * {@link CommerceSdkErrorBase.brandKey}.
+   */
+  public static [Symbol.hasInstance](value: unknown) {
+    if (Function.prototype[Symbol.hasInstance].call(this, value)) {
+      return true;
+    }
+
+    if (!(Object.hasOwn(this, BRAND_KEY) && v.is(ErrorSchema, value))) {
+      return false;
+    }
+
+    const brands: unknown = Reflect.get(value, INSTANCE_BRANDS);
+    return v.is(BrandSetSchema, brands) && brands.has(this[BRAND_KEY]) === true;
+  }
+  // biome-ignore-end lint/complexity/noThisInStatic: see above
 
   /**
    * Checks if the error is any CommerceSdkErrorBase instance.
