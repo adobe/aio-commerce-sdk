@@ -1,7 +1,7 @@
 {
   "name": "@aio-commerce-sdk/config-vitest",
 
-  "version": "0.0.0",
+  "version": "1.0.0",
   "private": true,
   "description": "Vitest configuration for the AIO Commerce SDK",
   "type": "module",

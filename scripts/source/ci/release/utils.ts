@@ -15,7 +15,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { applyEdits, modify } from "jsonc-parser";
 
 import type { JSONPath } from "jsonc-parser";
-import type { AsyncFunctionArguments } from "#ci/release/types";
+import type { AsyncFunctionArguments } from "./types.ts";
 
 /** Runs the given action in a safe way and returns the result. */
 export function runGitHubScript<T>(

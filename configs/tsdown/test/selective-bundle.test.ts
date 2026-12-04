@@ -13,7 +13,7 @@
 import { mkdir, readFile, symlink } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
-import { withTempFiles } from "@aio-commerce-sdk/test-utils/filesystem";
+import { withTempFiles } from "@aio-commerce-sdk/scripting-utils/filesystem";
 import { build } from "tsdown";
 import { describe, expect, test } from "vitest";
 

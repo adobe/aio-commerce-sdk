@@ -15,7 +15,7 @@ import { join } from "node:path";
 import {
   withChdir,
   withTempFiles,
-} from "@aio-commerce-sdk/test-utils/filesystem";
+} from "@aio-commerce-sdk/scripting-utils/filesystem";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
 import { exec, run } from "#commands/encryption/validate/main";

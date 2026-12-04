@@ -5,7 +5,7 @@
 This package provides utility functions for Adobe Commerce SDK scripts and build tools. It includes helpers for:
 
 - **[Project Utilities](#project-utilities)**: Package detection, file finding, and project structure helpers
-- **[Filesystem Utilities](#filesystem-utilities)**: Creating empty files
+- **[Filesystem Utilities](#filesystem-utilities)**: Temporary file management
 - **[YAML Utilities](#yaml-utilities)**: YAML document manipulation and code generation
 - **[Process Utilities](#process-utilities)**: Detached background processes that outlive their starter
 
@@ -112,12 +112,23 @@ const dependencies = mergePackageJsonDependencies(
 
 ## Filesystem Utilities
 
-`touch` creates an empty file when it doesn't exist, and leaves an existing file as it is:
+Helpers for working with temporary files:
 
 ```typescript
-import { touch } from "@aio-commerce-sdk/scripting-utils/filesystem";
+import { withTempFiles } from "@aio-commerce-sdk/scripting-utils/filesystem";
 
-await touch("output.log");
+// Create temporary files and execute a callback
+const result = await withTempFiles(
+  {
+    "config.json": JSON.stringify({ key: "value" }),
+    "data/input.txt": "Hello, World!",
+  },
+  async (tempDir) => {
+    // Work with files in tempDir
+    // Files are automatically cleaned up after the callback
+    return processFiles(tempDir);
+  },
+);
 ```
 
 ## YAML Utilities

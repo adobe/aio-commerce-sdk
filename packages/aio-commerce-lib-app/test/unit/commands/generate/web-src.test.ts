@@ -12,7 +12,7 @@
 
 import { readFile } from "node:fs/promises";
 
-import { withTempFiles } from "@aio-commerce-sdk/test-utils/filesystem";
+import { withTempFiles } from "@aio-commerce-sdk/scripting-utils/filesystem";
 import { describe, expect, test } from "vitest";
 
 import { prepareWebSourceImportAlias } from "#commands/generate/web-src";

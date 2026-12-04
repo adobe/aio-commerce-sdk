@@ -11,7 +11,7 @@
  */
 
 import { CommerceEnvSchema } from "@adobe/aio-commerce-lib-core/commerce";
-import { nonEmptyStringValueSchema } from "@aio-commerce-sdk/runtime-utils/valibot";
+import { nonEmptyStringValueSchema } from "@aio-commerce-sdk/common-utils/valibot";
 import * as v from "valibot";
 
 import type { CustomScopeInput } from "@adobe/aio-commerce-lib-config";

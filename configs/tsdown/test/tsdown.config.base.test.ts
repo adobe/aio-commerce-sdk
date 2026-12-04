@@ -13,7 +13,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
-import { withTempFiles } from "@aio-commerce-sdk/test-utils/filesystem";
+import { withTempFiles } from "@aio-commerce-sdk/scripting-utils/filesystem";
 import { build, mergeConfig } from "tsdown";
 import { expect, test } from "vitest";
 

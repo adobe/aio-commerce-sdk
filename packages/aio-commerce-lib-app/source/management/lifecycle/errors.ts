@@ -18,10 +18,7 @@ import type { CommerceSdkErrorBaseOptions } from "@adobe/aio-commerce-lib-core/e
  * Base error for lifecycle orchestration failures. Catch this to handle every
  * planning, start and execution failure in a single clause.
  */
-export class LifecycleOrchestrationError extends CommerceSdkErrorBase {
-  public static override readonly [CommerceSdkErrorBase.brandKey]: symbol =
-    Symbol.for("@adobe/aio-commerce-sdk/LifecycleOrchestrationError");
-}
+export class LifecycleOrchestrationError extends CommerceSdkErrorBase {}
 
 /**
  * Thrown when the snapshot referenced as the lifecycle baseline can no longer
@@ -31,9 +28,6 @@ export class LifecycleOrchestrationError extends CommerceSdkErrorBase {
  * baseline, resolves the error.
  */
 export class LifecycleBaselineNotFoundError extends LifecycleOrchestrationError {
-  public static override readonly [CommerceSdkErrorBase.brandKey]: symbol =
-    Symbol.for("@adobe/aio-commerce-sdk/LifecycleBaselineNotFoundError");
-
   public constructor(options?: CommerceSdkErrorBaseOptions) {
     super("The lifecycle baseline snapshot is missing", options);
   }
@@ -46,9 +40,6 @@ export class LifecycleBaselineNotFoundError extends LifecycleOrchestrationError 
  * Running a planning pass first resolves the error.
  */
 export class LifecycleStateNotInitializedError extends LifecycleOrchestrationError {
-  public static override readonly [CommerceSdkErrorBase.brandKey]: symbol =
-    Symbol.for("@adobe/aio-commerce-sdk/LifecycleStateNotInitializedError");
-
   public constructor(options?: CommerceSdkErrorBaseOptions) {
     super("Lifecycle orchestration state has not been initialized", options);
   }
@@ -62,9 +53,6 @@ export class LifecycleStateNotInitializedError extends LifecycleOrchestrationErr
  * deadline, resolves the error.
  */
 export class LifecycleAttemptInProgressError extends LifecycleOrchestrationError {
-  public static override readonly [CommerceSdkErrorBase.brandKey]: symbol =
-    Symbol.for("@adobe/aio-commerce-sdk/LifecycleAttemptInProgressError");
-
   public constructor(options?: CommerceSdkErrorBaseOptions) {
     super("A lifecycle attempt is already in progress", options);
   }
@@ -77,9 +65,6 @@ export class LifecycleAttemptInProgressError extends LifecycleOrchestrationError
  * Replanning and starting the returned plan resolves the error.
  */
 export class PendingLifecyclePlanNotFoundError extends LifecycleOrchestrationError {
-  public static override readonly [CommerceSdkErrorBase.brandKey]: symbol =
-    Symbol.for("@adobe/aio-commerce-sdk/PendingLifecyclePlanNotFoundError");
-
   public readonly planId: string;
 
   public constructor(planId: string, options?: CommerceSdkErrorBaseOptions) {
@@ -95,11 +80,6 @@ export class PendingLifecyclePlanNotFoundError extends LifecycleOrchestrationErr
  * Replanning with the current action version resolves the error.
  */
 export class LifecyclePlanActionVersionMismatchError extends LifecycleOrchestrationError {
-  public static override readonly [CommerceSdkErrorBase.brandKey]: symbol =
-    Symbol.for(
-      "@adobe/aio-commerce-sdk/LifecyclePlanActionVersionMismatchError",
-    );
-
   public readonly actionVersion: string;
 
   public constructor(
@@ -120,9 +100,6 @@ export class LifecyclePlanActionVersionMismatchError extends LifecycleOrchestrat
  * Fixing the reported issues and replanning resolves the error.
  */
 export class BlockedLifecyclePlanError extends LifecycleOrchestrationError {
-  public static override readonly [CommerceSdkErrorBase.brandKey]: symbol =
-    Symbol.for("@adobe/aio-commerce-sdk/BlockedLifecyclePlanError");
-
   public readonly planId: string;
 
   public constructor(planId: string, options?: CommerceSdkErrorBaseOptions) {
@@ -138,9 +115,6 @@ export class BlockedLifecyclePlanError extends LifecycleOrchestrationError {
  * Starting the attempt with a future deadline resolves the error.
  */
 export class InvalidStartDeadlineError extends LifecycleOrchestrationError {
-  public static override readonly [CommerceSdkErrorBase.brandKey]: symbol =
-    Symbol.for("@adobe/aio-commerce-sdk/InvalidStartDeadlineError");
-
   public readonly executionDeadline: string;
 
   public constructor(
@@ -159,9 +133,6 @@ export class InvalidStartDeadlineError extends LifecycleOrchestrationError {
  * Replanning and starting a new attempt resolves the error.
  */
 export class LifecycleAttemptNotFoundError extends LifecycleOrchestrationError {
-  public static override readonly [CommerceSdkErrorBase.brandKey]: symbol =
-    Symbol.for("@adobe/aio-commerce-sdk/LifecycleAttemptNotFoundError");
-
   public readonly attemptId: string;
 
   public constructor(attemptId: string, options?: CommerceSdkErrorBaseOptions) {
@@ -177,9 +148,6 @@ export class LifecycleAttemptNotFoundError extends LifecycleOrchestrationError {
  * Replanning and starting a new attempt resolves the error.
  */
 export class StaleLifecycleAttemptError extends LifecycleOrchestrationError {
-  public static override readonly [CommerceSdkErrorBase.brandKey]: symbol =
-    Symbol.for("@adobe/aio-commerce-sdk/StaleLifecycleAttemptError");
-
   public readonly attemptId: string;
 
   public constructor(attemptId: string, options?: CommerceSdkErrorBaseOptions) {
@@ -196,11 +164,6 @@ export class StaleLifecycleAttemptError extends LifecycleOrchestrationError {
  * resolves the error.
  */
 export class LifecycleAttemptActionVersionMismatchError extends LifecycleOrchestrationError {
-  public static override readonly [CommerceSdkErrorBase.brandKey]: symbol =
-    Symbol.for(
-      "@adobe/aio-commerce-sdk/LifecycleAttemptActionVersionMismatchError",
-    );
-
   public readonly actionVersion: string;
 
   public constructor(
@@ -223,9 +186,6 @@ export class LifecycleAttemptActionVersionMismatchError extends LifecycleOrchest
  * execution deadline, resolves the error.
  */
 export class LifecycleAttemptAlreadyExecutingError extends LifecycleOrchestrationError {
-  public static override readonly [CommerceSdkErrorBase.brandKey]: symbol =
-    Symbol.for("@adobe/aio-commerce-sdk/LifecycleAttemptAlreadyExecutingError");
-
   public readonly attemptId: string;
 
   public constructor(attemptId: string, options?: CommerceSdkErrorBaseOptions) {
@@ -241,9 +201,6 @@ export class LifecycleAttemptAlreadyExecutingError extends LifecycleOrchestratio
  * Re-invoking the execution with a future deadline resolves the error.
  */
 export class InvalidExecutionDeadlineError extends LifecycleOrchestrationError {
-  public static override readonly [CommerceSdkErrorBase.brandKey]: symbol =
-    Symbol.for("@adobe/aio-commerce-sdk/InvalidExecutionDeadlineError");
-
   public readonly executionDeadline: string;
 
   public constructor(
@@ -262,11 +219,6 @@ export class InvalidExecutionDeadlineError extends LifecycleOrchestrationError {
  * Replanning and starting a new attempt resolves the error.
  */
 export class DispatchedLifecycleAttemptNotFoundError extends LifecycleOrchestrationError {
-  public static override readonly [CommerceSdkErrorBase.brandKey]: symbol =
-    Symbol.for(
-      "@adobe/aio-commerce-sdk/DispatchedLifecycleAttemptNotFoundError",
-    );
-
   public readonly attemptId: string;
 
   public constructor(attemptId: string, options?: CommerceSdkErrorBaseOptions) {

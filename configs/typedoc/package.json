@@ -1,6 +1,6 @@
 {
   "name": "@aio-commerce-sdk/config-typedoc",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "private": true,
   "description": "Typedoc configuration for the AIO Commerce SDK",
   "type": "module",

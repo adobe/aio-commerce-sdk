@@ -13,7 +13,7 @@
 import {
   booleanValueSchema,
   stringValueSchema,
-} from "@aio-commerce-sdk/runtime-utils/valibot";
+} from "@aio-commerce-sdk/common-utils/valibot";
 import * as v from "valibot";
 
 /** Valid delivery types for event registrations. */

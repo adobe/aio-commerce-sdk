@@ -13,9 +13,9 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { runGitHubScript } from "#ci/release/utils";
+import { runGitHubScript } from "./utils.ts";
 
-import type { AsyncFunctionArguments } from "#ci/release/types";
+import type { AsyncFunctionArguments } from "./types.ts";
 
 const DEFAULT_SNAPSHOT_TAG = "beta";
 const STATUS_OUTPUT_FILE = "changeset-status.json";

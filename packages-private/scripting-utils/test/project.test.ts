@@ -14,9 +14,9 @@ import { existsSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
 
-import { withTempFiles } from "@aio-commerce-sdk/test-utils/filesystem";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
+import { withTempFiles } from "#filesystem/temp";
 import {
   appendCommand,
   detectPackageManager,

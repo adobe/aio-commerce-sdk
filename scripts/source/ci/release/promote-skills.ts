@@ -13,9 +13,9 @@
 import { cp, mkdir, readdir, readFile, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
-import { readJson, replaceInJson, runGitHubScript } from "#ci/release/utils";
+import { readJson, replaceInJson, runGitHubScript } from "./utils.ts";
 
-import type { AsyncFunctionArguments } from "#ci/release/types";
+import type { AsyncFunctionArguments } from "./types.ts";
 
 const SOURCE_REPOSITORY = "adobe/aio-commerce-sdk";
 const TARGET_OWNER = "adobe";

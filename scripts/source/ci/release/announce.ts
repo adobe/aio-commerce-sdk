@@ -10,14 +10,14 @@
  * governing permissions and limitations under the License.
  */
 
-import { runGitHubScript } from "#ci/release/utils";
+import { runGitHubScript } from "./utils.ts";
 
 import type {
   AnnounceEnvironment,
   AsyncFunctionArguments,
   PublishedPackage,
   SlackPayload,
-} from "#ci/release/types";
+} from "./types.ts";
 
 const REPOSITORY = "adobe/aio-commerce-sdk";
 const REPOSITORY_URL = `https://github.com/${REPOSITORY}`;

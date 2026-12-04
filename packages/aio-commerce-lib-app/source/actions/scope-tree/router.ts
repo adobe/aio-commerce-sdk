@@ -26,8 +26,8 @@ import {
 import {
   HttpActionRouter,
   logger as withLogger,
-} from "@aio-commerce-sdk/runtime-utils/actions";
-import { inspect } from "@aio-commerce-sdk/runtime-utils/logging";
+} from "@aio-commerce-sdk/common-utils/actions";
+import { inspect } from "@aio-commerce-sdk/common-utils/logging";
 
 import { SDK_LIB_VERSIONS_HEADERS } from "#actions/version";
 import { LIFECYCLE_HTTP_CLIENT_TIMEOUT_MS } from "#management/common/constants";

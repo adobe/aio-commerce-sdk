@@ -15,7 +15,7 @@ import { noContent, ok } from "@adobe/aio-commerce-lib-core/responses";
 import {
   HttpActionRouter,
   logger as withLogger,
-} from "@aio-commerce-sdk/runtime-utils/actions";
+} from "@aio-commerce-sdk/common-utils/actions";
 
 import { SDK_LIB_VERSIONS_HEADERS } from "#actions/version";
 import {
@@ -25,7 +25,7 @@ import {
 
 import { AssociationRequestBodySchema } from "./schema";
 
-import type { BaseContext } from "@aio-commerce-sdk/runtime-utils/actions";
+import type { BaseContext } from "@aio-commerce-sdk/common-utils/actions";
 
 /** The context for the association action. */
 type AssociationActionContext = BaseContext;

@@ -16,7 +16,7 @@ import { basename, join } from "node:path";
 
 // Generate actions takes an explicit projectRoot, so these tests seed a temp
 // project and pass it in directly.
-import { withTempFiles } from "@aio-commerce-sdk/test-utils/filesystem";
+import { withTempFiles } from "@aio-commerce-sdk/scripting-utils/filesystem";
 import { consola } from "consola";
 import { afterEach, describe, expect, test, vi } from "vitest";
 

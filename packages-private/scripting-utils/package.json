@@ -1,6 +1,6 @@
 {
   "name": "@aio-commerce-sdk/scripting-utils",
-  "version": "0.0.0",
+  "version": "0.4.0",
   "private": true,
   "description": "Utility functions for Adobe Commerce SDK scripts and build tools",
   "license": "Apache-2.0",
@@ -51,7 +51,6 @@
     "@aio-commerce-sdk/config-typedoc": "workspace:*",
     "@aio-commerce-sdk/config-typescript": "workspace:*",
     "@aio-commerce-sdk/config-vitest": "workspace:*",
-    "@aio-commerce-sdk/test-utils": "workspace:*",
     "@types/npmcli__package-json": "^4.0.4",
     "typescript": "catalog:"
   },

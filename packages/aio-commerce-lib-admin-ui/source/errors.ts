@@ -15,19 +15,13 @@ import { CommerceSdkErrorBase } from "@adobe/aio-commerce-lib-core/error";
 import type { CommerceSdkErrorOptions } from "@adobe/aio-commerce-lib-core/error";
 
 /** Base error for Admin UI SDK permission helper failures. */
-export class AdminUiPermissionError extends CommerceSdkErrorBase {
-  public static override readonly [CommerceSdkErrorBase.brandKey]: symbol =
-    Symbol.for("@adobe/aio-commerce-sdk/AdminUiPermissionError");
-}
+export class AdminUiPermissionError extends CommerceSdkErrorBase {}
 
 /** Options for {@link AdminUiPermissionDeniedError}. */
 export type AdminUiPermissionDeniedErrorOptions = CommerceSdkErrorOptions;
 
 /** Error thrown when the current user is denied access to an Admin UI SDK ACL resource. */
 export class AdminUiPermissionDeniedError extends AdminUiPermissionError {
-  public static override readonly [CommerceSdkErrorBase.brandKey]: symbol =
-    Symbol.for("@adobe/aio-commerce-sdk/AdminUiPermissionDeniedError");
-
   public readonly resource: string;
 
   public constructor(

@@ -13,10 +13,10 @@
 import { readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 
-import { withTempFiles } from "@aio-commerce-sdk/test-utils/filesystem";
 import { describe, expect, test } from "vitest";
 
 import { touch } from "#filesystem/helpers";
+import { withTempFiles } from "#filesystem/temp";
 
 describe("touch", () => {
   test("creates a file when it does not exist", async () => {

@@ -1,6 +1,6 @@
 {
   "name": "@aio-commerce-sdk/generators",
-  "version": "0.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "Generators used to scaffold code within the AIO Commerce SDK monorepo",
   "type": "commonjs",

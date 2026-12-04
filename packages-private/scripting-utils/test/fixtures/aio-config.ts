@@ -14,8 +14,9 @@ import { join } from "node:path";
 
 // @ts-expect-error - The library doesn't export types.
 import config from "@adobe/aio-lib-core-config";
-import { withTempFiles } from "@aio-commerce-sdk/test-utils/filesystem";
 import { vi } from "vitest";
+
+import { withTempFiles } from "#filesystem/temp";
 
 /**
  * Points the real `@adobe/aio-lib-core-config` store at a temporary config
