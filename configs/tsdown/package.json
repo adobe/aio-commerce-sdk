@@ -9,7 +9,7 @@
   },
   "exports": {
     "./tsdown.config.base": "./tsdown.config.base.ts",
-    "./selective-bundle": "./plugins/selective-bundle/plugin.ts",
+    "./smart-bundle": "./plugins/smart-bundle/plugin.ts",
     "./package.json": "./package.json"
   },
   "scripts": {

@@ -17,9 +17,9 @@ import { join } from "node:path";
 import semver from "semver";
 import { parse } from "yaml";
 
-import { findInstalledPackage } from "#plugins/selective-bundle/packages";
+import { findInstalledPackage } from "#plugins/smart-bundle/packages";
 
-import type { PackageInfo } from "#plugins/selective-bundle/packages";
+import type { PackageInfo } from "#plugins/smart-bundle/packages";
 
 export type Catalogs = Record<string, Record<string, string>>;
 

@@ -16,26 +16,26 @@ import {
   readCatalogs,
   readDeclarations,
   reconcileRanges,
-} from "#plugins/selective-bundle/dependencies";
+} from "#plugins/smart-bundle/dependencies";
 import {
   buildEnrichedPackageJson,
   collectSurvivingExternals,
   getBareModuleName,
   resolveRealPath,
   writeBuildArtifacts,
-} from "#plugins/selective-bundle/helpers";
+} from "#plugins/smart-bundle/helpers";
 import {
   findWorkspaceRoot,
   readBundledPackages,
   readPackageInfo,
-} from "#plugins/selective-bundle/packages";
+} from "#plugins/smart-bundle/packages";
 
 import type { OutputBundle, Plugin } from "rolldown";
-import type { Catalogs } from "#plugins/selective-bundle/dependencies";
-import type { ManifestEntry } from "#plugins/selective-bundle/helpers";
-import type { PackageInfo } from "#plugins/selective-bundle/packages";
+import type { Catalogs } from "#plugins/smart-bundle/dependencies";
+import type { ManifestEntry } from "#plugins/smart-bundle/helpers";
+import type { PackageInfo } from "#plugins/smart-bundle/packages";
 
-export type SelectiveBundleOptions = {
+export type SmartBundleOptions = {
   /**
    * Package names or globs, such as `@scope/*`. The plugin bundles a package that matches one and that the package
    * being built declares as a dependency, dev dependency or peer.
@@ -107,9 +107,9 @@ function buildManifest(
  * Bundles the code of the packages that match `bundle`, and keeps their third-party dependencies external. Writes
  * `.build/package.json` with the dependencies that survive tree-shaking, and fails the build when their ranges conflict.
  */
-export function selectiveBundlePlugin({
+export function smartBundlePlugin({
   bundle: patterns = [],
-}: SelectiveBundleOptions = {}): Plugin {
+}: SmartBundleOptions = {}): Plugin {
   let contextPromise: Promise<BuildContext> | undefined;
   let context: BuildContext;
 
@@ -131,7 +131,7 @@ export function selectiveBundlePlugin({
         pkg,
       );
     },
-    name: "rolldown-plugin-selective-bundle-externals",
+    name: "rolldown-plugin-smart-bundle-externals",
 
     resolveId: {
       handler(source, importer) {

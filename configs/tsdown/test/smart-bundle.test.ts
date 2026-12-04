@@ -17,9 +17,9 @@ import { withTempFiles } from "@aio-commerce-sdk/test-utils/filesystem";
 import { build } from "tsdown";
 import { describe, expect, test } from "vitest";
 
-import { selectiveBundlePlugin } from "#plugins/selective-bundle/plugin";
+import { smartBundlePlugin } from "#plugins/smart-bundle/plugin";
 
-import type { SelectiveBundleOptions } from "#plugins/selective-bundle/plugin";
+import type { SmartBundleOptions } from "#plugins/smart-bundle/plugin";
 
 const WORKSPACE = [
   "packages:",
@@ -57,7 +57,7 @@ type Fixture = {
 
   /** Maps each `node_modules` path to the package folder it links to. */
   links: Record<string, string>;
-  options?: SelectiveBundleOptions;
+  options?: SmartBundleOptions;
 };
 
 /** Builds `packages/target` with tsdown and returns the `.build/package.json` the plugin writes. */
@@ -84,7 +84,7 @@ async function buildTarget({
         entry: ["index.js"],
         format: "esm",
         logLevel: "silent",
-        plugins: [selectiveBundlePlugin(options)],
+        plugins: [smartBundlePlugin(options)],
         publint: false,
       });
 
@@ -129,7 +129,7 @@ function targetPackage(
   };
 }
 
-describe("selectiveBundlePlugin", () => {
+describe("smartBundlePlugin", () => {
   test("bundles a declared package that matches a pattern", async () => {
     const { files, links } = targetPackage(
       { dependencies: { zeta: "^1.0.0" } },

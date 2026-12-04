@@ -12,7 +12,7 @@
 
 import { join } from "node:path";
 
-import { selectiveBundlePlugin } from "#plugins/selective-bundle/plugin";
+import { smartBundlePlugin } from "#plugins/smart-bundle/plugin";
 
 import type { UserConfig } from "tsdown";
 
@@ -67,7 +67,7 @@ export const baseConfig: UserConfig = {
     minifyInternalExports: true,
   },
 
-  plugins: [selectiveBundlePlugin({ bundle: ["@aio-commerce-sdk/*"] })],
+  plugins: [smartBundlePlugin({ bundle: ["@aio-commerce-sdk/*"] })],
 
   publint: true,
   treeshake: true,

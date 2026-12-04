@@ -78,22 +78,22 @@ dist/
 - **Legal Comments**: Preserved inline in the output
 - **Source Maps**: Not included by default
 
-## Selective bundling
+## Smart bundling
 
 The base configuration bundles the code of the workspace's private packages into the package being built and keeps their third-party dependencies external. After tree-shaking, it writes `.build/package.json`, a copy of the package's `package.json` that also declares the dependencies the bundled code still imports. `sdk-prepack` puts that file in place of `package.json` when pnpm packs the package. Each build deletes `.build` first, so a pack never picks up a file from an older build.
 
 The base configuration bundles a package when its name matches `@aio-commerce-sdk/*` and the package being built declares it. Declare it as a dev dependency, because tsdown keeps the packages in `dependencies` and `peerDependencies` external. A matching package that the package being built doesn't declare stays external too. Each name resolves from the package being built.
 
-To bundle other packages, pass your own list of names or globs to `selectiveBundlePlugin`:
+To bundle other packages, pass your own list of names or globs to `smartBundlePlugin`:
 
 ```typescript
 import { baseConfig } from "@aio-commerce-sdk/config-tsdown/tsdown.config.base";
-import { selectiveBundlePlugin } from "@aio-commerce-sdk/config-tsdown/selective-bundle";
+import { smartBundlePlugin } from "@aio-commerce-sdk/config-tsdown/smart-bundle";
 import { mergeConfig } from "tsdown";
 
 export default {
   ...mergeConfig(baseConfig, { entry: ["source/index.ts"] }),
-  plugins: [selectiveBundlePlugin({ bundle: ["@scope/*", "@other/shared"] })],
+  plugins: [smartBundlePlugin({ bundle: ["@scope/*", "@other/shared"] })],
 };
 ```
 
