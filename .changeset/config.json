@@ -11,6 +11,7 @@
   "commit": false,
   "ignore": [
     "@aio-commerce-sdk/runtime-utils",
+    "@aio-commerce-sdk/cams-client",
     "@aio-commerce-sdk/config-tsdown",
     "@aio-commerce-sdk/config-typedoc",
     "@aio-commerce-sdk/config-typescript",

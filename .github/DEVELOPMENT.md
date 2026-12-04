@@ -504,13 +504,11 @@ Once your feature PR is merged to `main`:
 
 #### Private packages
 
-The private packages under `packages-private/`, `configs/`, `scripts/` and `turbo/` are never versioned. Published packages bundle them or use them to build and test. They are in the `ignore` list of [`.changeset/config.json`](../.changeset/config.json), they have no `CHANGELOG.md`, and no changeset may name them. When you change one, put the changeset on the published packages the change affects, or add none if it affects no published package.
+The private packages under `packages-private/`, `packages-internal/`, `configs/`, `scripts/` and `turbo/` are never versioned. Published packages bundle them or use them to build and test. They are in the `ignore` list of [`.changeset/config.json`](../.changeset/config.json), they have no `CHANGELOG.md`, and no changeset may name them. When you change one, put the changeset on the published packages the change affects, or add none if it affects no published package.
 
 Their `version` is always `0.0.0`, which marks them as unversioned. pnpm still needs the field to pack a published package that lists them as `workspace:*` devDependencies. When you add a package of this kind, set its version to `0.0.0` and add it to `ignore`.
 
 A PR check fails when a changeset names an ignored package, when a package under `packages-private/` is missing from `ignore`, or when an ignored package's version isn't `0.0.0`. It expands `ignore` globs the way Changesets does.
-
-Published packages bundle the packages under `packages-internal/` too, but those are versioned. Changesets name them, and they keep a `CHANGELOG.md`. They stay `private` until publishing them to an internal registry is set up.
 
 The Commerce plugins are private too, but they are released to the skills channel, so they are versioned and changesets name them. See [Commerce plugins](#commerce-plugins).
 
