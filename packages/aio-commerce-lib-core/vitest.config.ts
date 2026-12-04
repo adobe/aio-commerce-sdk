@@ -20,6 +20,14 @@ const BARREL_FILES = [
   "./source/responses/index.ts",
   "./source/headers/index.ts",
   "./source/headers/types.ts",
+  "./source/internal/actions/index.ts",
+  "./source/internal/actions/http/middleware/index.ts",
+  "./source/internal/aio/index.ts",
+  "./source/internal/filesystem/index.ts",
+  "./source/internal/process/index.ts",
+  "./source/internal/storage/index.ts",
+  "./source/internal/validation/index.ts",
+  "./source/internal/yaml/index.ts",
 ];
 
 export default mergeConfig(

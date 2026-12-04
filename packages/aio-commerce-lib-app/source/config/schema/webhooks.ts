@@ -16,7 +16,7 @@ import {
   nonEmptyStringValueSchema,
   positiveNumberValueSchema,
   stringValueSchema,
-} from "@aio-commerce-sdk/common-utils/valibot";
+} from "@adobe/aio-commerce-lib-core/internal/validation";
 import * as v from "valibot";
 
 import { runtimeActionReferenceSchema } from "./runtime-action";

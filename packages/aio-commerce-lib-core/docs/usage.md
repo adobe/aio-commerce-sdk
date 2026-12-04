@@ -14,6 +14,10 @@ This package provides core utilities for the Adobe Commerce SDK libraries:
 
 For a complete list of all available types, functions, and classes, see the [API Reference](./api-reference/README.md).
 
+## Internal Entrypoints
+
+The package also exposes entrypoints under `@adobe/aio-commerce-lib-core/internal/*`. They are shared by the other Adobe Commerce SDK libraries and are not part of the public API: they can change in any release, so don't import them from your application. Maintainers can find them documented in the [Internal Entrypoints guide](./internal/README.md).
+
 ## Quick Start
 
 ### Error Handling

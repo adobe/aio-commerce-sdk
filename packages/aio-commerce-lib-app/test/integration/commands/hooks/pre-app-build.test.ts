@@ -65,12 +65,15 @@ vi.mock("node:child_process", () => ({ spawnSync: mockSpawnSync }));
 
 // syncImsCredentials is the external boundary (reads AIO CLI credentials); keep
 // it mocked. setNodeEnv stays real so the tests assert the actual .env it writes.
-vi.mock("@aio-commerce-sdk/scripting-utils/env", async (importOriginal) => ({
-  ...(await importOriginal<
-    typeof import("@aio-commerce-sdk/scripting-utils/env")
-  >()),
-  syncImsCredentials: vi.fn(),
-}));
+vi.mock(
+  "@adobe/aio-commerce-lib-core/internal/env",
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import("@adobe/aio-commerce-lib-core/internal/env")
+    >()),
+    syncImsCredentials: vi.fn(),
+  }),
+);
 
 const ORDER_REWRITTEN_RE =
   /were reordered \(commerce\/backend-ui\/2, commerce\/configuration\/1, commerce\/extensibility\/1\).*one-off/su;

@@ -16,7 +16,7 @@ import {
   detectPackageManager,
   findNearestPackageJson,
   getExecCommand,
-} from "@aio-commerce-sdk/scripting-utils/project";
+} from "@adobe/aio-commerce-lib-core/internal/project";
 import consola from "consola";
 
 import { validateEncryptionKey } from "#utils/encryption";

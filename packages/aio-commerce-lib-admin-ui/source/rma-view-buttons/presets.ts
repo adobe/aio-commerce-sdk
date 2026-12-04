@@ -10,8 +10,8 @@
  * governing permissions and limitations under the License.
  */
 
+import { parseOrThrow } from "@adobe/aio-commerce-lib-core/internal/validation";
 import { buildErrorResponse, ok } from "@adobe/aio-commerce-lib-core/responses";
-import { parseOrThrow } from "@aio-commerce-sdk/common-utils/valibot";
 
 import { normalizeViewButtonWorkerParams } from "../lib/view-button-request";
 import { RmaViewButtonRequestSchema } from "./schema";

@@ -32,7 +32,7 @@ const aio = vi.hoisted(() => ({
   getUserToken: vi.fn(),
 }));
 
-vi.mock("@aio-commerce-sdk/scripting-utils/aio", () => aio);
+vi.mock("@adobe/aio-commerce-lib-core/internal/aio", () => aio);
 vi.mock("#commands/common/cams/api-client", async (importOriginal) => {
   const original =
     await importOriginal<typeof import("#commands/common/cams/api-client")>();

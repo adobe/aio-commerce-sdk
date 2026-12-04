@@ -38,8 +38,8 @@ export default async function main(
 /**
  * Prepares the snapshot release by fetching the release branch (needed for
  * changeset status comparison), generating the changeset status file, and
- * applying snapshot versions. This must run before the build step so that
- * .build/package.json files get the snapshot versions.
+ * applying snapshot versions. This must run before the build step so the built
+ * packages carry the snapshot versions.
  */
 async function prepareSnapshot(
   core: AsyncFunctionArguments["core"],

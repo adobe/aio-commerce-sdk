@@ -13,7 +13,6 @@
   },
   "bin": {
     "sdk-postpack": "./source/postpack.ts",
-    "sdk-prepack": "./source/prepack.ts",
     "sdk-sync-plugin-version": "./source/sync-plugin-version.ts"
   },
   "scripts": {

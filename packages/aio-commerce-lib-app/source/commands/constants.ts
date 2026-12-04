@@ -10,7 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
-import type { PackageDependency } from "@aio-commerce-sdk/scripting-utils/project";
+import type { PackageDependency } from "@adobe/aio-commerce-lib-core/internal/project";
 
 /** The name of the package containing all the generated runtime actions */
 export const PACKAGE_NAME = "app-management";

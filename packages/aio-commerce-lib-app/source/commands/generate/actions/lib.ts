@@ -19,9 +19,11 @@ import {
   getPackageExecutionCommand,
   loadPackageJson,
   makeOutputDirFor,
-} from "@aio-commerce-sdk/scripting-utils/project";
-import { createOrUpdateExtConfig } from "@aio-commerce-sdk/scripting-utils/yaml";
-import { readYamlFile } from "@aio-commerce-sdk/scripting-utils/yaml/index";
+} from "@adobe/aio-commerce-lib-core/internal/project";
+import {
+  createOrUpdateExtConfig,
+  readYamlFile,
+} from "@adobe/aio-commerce-lib-core/internal/yaml";
 import { consola } from "consola";
 import { formatTree } from "consola/utils";
 
@@ -57,7 +59,7 @@ import {
   CUSTOM_SCRIPTS_MAP_PLACEHOLDER,
 } from "./constants";
 
-import type { ExtConfig } from "@aio-commerce-sdk/scripting-utils/yaml";
+import type { ExtConfig } from "@adobe/aio-commerce-lib-core/internal/yaml";
 import type { Document } from "yaml";
 import type { CommerceAppConfigOutputModel } from "#config/schema/app";
 import type { CustomInstallationStep } from "#config/schema/installation";

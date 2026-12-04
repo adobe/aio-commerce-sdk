@@ -33,6 +33,16 @@
     "./commerce": "./source/commerce/index.ts",
     "./error": "./source/error/index.ts",
     "./headers": "./source/headers/index.ts",
+    "./internal/actions": "./source/internal/actions/index.ts",
+    "./internal/aio": "./source/internal/aio/index.ts",
+    "./internal/env": "./source/internal/env/index.ts",
+    "./internal/filesystem": "./source/internal/filesystem/index.ts",
+    "./internal/logging": "./source/internal/logging/index.ts",
+    "./internal/process": "./source/internal/process/index.ts",
+    "./internal/project": "./source/internal/project/index.ts",
+    "./internal/storage": "./source/internal/storage/index.ts",
+    "./internal/validation": "./source/internal/validation/index.ts",
+    "./internal/yaml": "./source/internal/yaml/index.ts",
     "./params": "./source/params/index.ts",
     "./responses": "./source/responses/index.ts",
     "./package.json": "./package.json"
@@ -63,10 +73,25 @@
     "typecheck": "tsc --noEmit && echo '✅ No type errors found.'"
   },
   "dependencies": {
+    "@adobe/aio-cli-lib-app-config": "^4.2.0",
+    "@adobe/aio-lib-core-config": "^5.0.1",
+    "@adobe/aio-lib-core-logging": "catalog:",
+    "@adobe/aio-lib-files": "catalog:",
+    "@adobe/aio-lib-ims": "catalog:",
+    "@adobe/aio-lib-state": "catalog:",
+    "@npmcli/package-json": "^8.0.0",
+    "@standard-schema/spec": "^1.1.0",
+    "@types/semver": "^7.7.1",
     "ansis": "catalog:",
     "camelcase": "catalog:",
+    "dotenv": "^18.0.0",
+    "local-pkg": "^2.0.0",
+    "package-manager-detector": "^1.6.0",
+    "regexparam": "^3.0.0",
+    "semver": "^7.8.5",
     "type-fest": "catalog:",
-    "valibot": "catalog:"
+    "valibot": "catalog:",
+    "yaml": "catalog:"
   },
   "devDependencies": {
     "@aio-commerce-sdk/config-tsdown": "workspace:*",
@@ -74,6 +99,8 @@
     "@aio-commerce-sdk/config-typescript": "workspace:*",
     "@aio-commerce-sdk/config-vitest": "workspace:*",
     "@aio-commerce-sdk/scripts": "workspace:*",
+    "@aio-commerce-sdk/test-utils": "workspace:*",
+    "@types/npmcli__package-json": "^4.0.4",
     "typescript": "catalog:"
   },
   "engines": {

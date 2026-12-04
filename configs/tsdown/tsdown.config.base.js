@@ -12,8 +12,6 @@
 
 import { join } from "node:path";
 
-import { selectiveBundlePlugin } from "#plugins/selective-bundle/plugin.js";
-
 const OUT_DIR = "./dist";
 const ADOBE_LICENSE_BANNER = `
 /**
@@ -62,8 +60,6 @@ export const baseConfig = {
     dir: OUT_DIR,
     minifyInternalExports: true,
   },
-
-  plugins: [selectiveBundlePlugin()],
 
   publint: true,
   treeshake: true,

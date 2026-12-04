@@ -11,14 +11,14 @@
  */
 
 import {
+  HttpActionRouter,
+  logger as withLogger,
+} from "@adobe/aio-commerce-lib-core/internal/actions";
+import {
   noContent,
   notFound,
   ok,
 } from "@adobe/aio-commerce-lib-core/responses";
-import {
-  HttpActionRouter,
-  logger as withLogger,
-} from "@aio-commerce-sdk/common-utils/actions";
 
 import { SDK_LIB_VERSIONS_HEADERS } from "#actions/version";
 import { LifecycleRequestContextSchema } from "#management/common/schema";

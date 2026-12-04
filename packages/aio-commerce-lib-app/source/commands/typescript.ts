@@ -20,7 +20,7 @@ import {
   getPackageDependencyInstallPlan,
   getRunScriptCommand,
   loadPackageJson,
-} from "@aio-commerce-sdk/scripting-utils/project";
+} from "@adobe/aio-commerce-lib-core/internal/project";
 import { consola } from "consola";
 
 import {
@@ -36,7 +36,7 @@ import { runInstall } from "#commands/utils";
 import type {
   PackageDependency,
   PackageManager,
-} from "@aio-commerce-sdk/scripting-utils/project";
+} from "@adobe/aio-commerce-lib-core/internal/project";
 
 const WEBPACK_CONFIG_PATTERN = /^webpack-config\.(?:cjs|js)$/u;
 const WEBPACK_CONFIG_FILE = "webpack-config.cjs";

@@ -15,7 +15,7 @@ import { COMMERCE_MENUS } from "@adobe/aio-commerce-lib-admin-ui/menu";
 import {
   nonEmptyStringValueSchema,
   positiveNumberValueSchema,
-} from "@aio-commerce-sdk/common-utils/valibot";
+} from "@adobe/aio-commerce-lib-core/internal/validation";
 import * as v from "valibot";
 
 import type { AnyCommerceAppConfig, CommerceAppConfigOutputModel } from "./app";

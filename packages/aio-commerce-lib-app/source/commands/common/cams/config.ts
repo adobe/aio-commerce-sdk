@@ -10,7 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
-import type { AioCliEnv } from "@aio-commerce-sdk/scripting-utils/aio";
+import type { AioCliEnv } from "@adobe/aio-commerce-lib-core/internal/aio";
 
 /** Environment variable that overrides the CAMS base URL. */
 export const CAMS_URL_ENV_VAR = "AIO_COMMERCE_APP_MANAGEMENT_SERVICE_URL";

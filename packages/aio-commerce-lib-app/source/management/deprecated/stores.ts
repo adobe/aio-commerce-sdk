@@ -10,13 +10,13 @@
  * governing permissions and limitations under the License.
  */
 
+import { createCombinedStore } from "@adobe/aio-commerce-lib-core/internal/storage";
 import { noContent, ok } from "@adobe/aio-commerce-lib-core/responses";
-import { createCombinedStore } from "@aio-commerce-sdk/common-utils/storage";
 
 import { isCompletedState } from "#management/index";
 
+import type { KeyValueStore } from "@adobe/aio-commerce-lib-core/internal/storage";
 import type { ActionResponse } from "@adobe/aio-commerce-lib-core/responses";
-import type { KeyValueStore } from "@aio-commerce-sdk/common-utils/storage";
 import type { WorkflowRunState } from "#management/common/workflow/types";
 
 /** Creates a workflow state store with the given prefix. */

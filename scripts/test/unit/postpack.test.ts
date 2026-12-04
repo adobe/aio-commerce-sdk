@@ -10,7 +10,6 @@
  * governing permissions and limitations under the License.
  */
 
-import { existsSync } from "node:fs";
 import { join } from "node:path";
 
 import {
@@ -20,58 +19,9 @@ import {
 import { describe, expect, test } from "vitest";
 
 import postpack from "#postpack";
-import {
-  EXISTING_BACKUP_PACKAGE_JSON,
-  ORIGINAL_PACKAGE_JSON,
-  readTextFile,
-} from "#test/fixtures/pack";
+import { readTextFile } from "#test/fixtures/pack";
 
 describe("postpack.ts", () => {
-  test("restores package.json from the backup file", async () => {
-    await withTempFiles(
-      {
-        ".build/package.json.orig": EXISTING_BACKUP_PACKAGE_JSON,
-        "package.json": ORIGINAL_PACKAGE_JSON,
-      },
-      (tempDir) => {
-        withChdir(tempDir, () => {
-          postpack();
-
-          const packageJson = readTextFile(join(tempDir, "package.json"));
-          const backupPackageJsonPath = join(
-            tempDir,
-            ".build/package.json.orig",
-          );
-
-          expect(packageJson).toBe(EXISTING_BACKUP_PACKAGE_JSON);
-          expect(existsSync(backupPackageJsonPath)).toBe(false);
-        });
-      },
-    );
-  });
-
-  test("does nothing when the backup file is missing", async () => {
-    await withTempFiles(
-      {
-        "package.json": ORIGINAL_PACKAGE_JSON,
-      },
-      (tempDir) => {
-        withChdir(tempDir, () => {
-          postpack();
-
-          const packageJson = readTextFile(join(tempDir, "package.json"));
-          const backupPackageJsonPath = join(
-            tempDir,
-            ".build/package.json.orig",
-          );
-
-          expect(packageJson).toBe(ORIGINAL_PACKAGE_JSON);
-          expect(existsSync(backupPackageJsonPath)).toBe(false);
-        });
-      },
-    );
-  });
-
   test("copies the generated tarball to the destination folder", async () => {
     await withTempFiles(
       {

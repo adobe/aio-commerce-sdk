@@ -13,13 +13,13 @@
 import { writeFile } from "node:fs/promises";
 import { join, relative } from "node:path";
 
-import { inspect } from "@aio-commerce-sdk/common-utils/logging";
-import { isESM } from "@aio-commerce-sdk/scripting-utils/project";
+import { inspect } from "@adobe/aio-commerce-lib-core/internal/logging";
+import { isESM } from "@adobe/aio-commerce-lib-core/internal/project";
 import {
   getOrCreateMap,
   getOrCreateSeq,
   readYamlFile,
-} from "@aio-commerce-sdk/scripting-utils/yaml/helpers";
+} from "@adobe/aio-commerce-lib-core/internal/yaml";
 import consola from "consola";
 import { colorize } from "consola/utils";
 import { isMap } from "yaml";

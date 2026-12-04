@@ -16,7 +16,7 @@ import { stringifyError } from "@adobe/aio-commerce-lib-core/error";
 import {
   findNearestPackageJson,
   findUp,
-} from "@aio-commerce-sdk/scripting-utils/project";
+} from "@adobe/aio-commerce-lib-core/internal/project";
 
 import { validateCommerceAppConfig } from "./validate";
 

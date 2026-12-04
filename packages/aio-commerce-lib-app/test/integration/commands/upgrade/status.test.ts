@@ -27,7 +27,7 @@ const { getAioCliEnvMock, getAioProjectContextMock, getUserTokenMock } =
     getUserTokenMock: vi.fn(),
   }));
 
-vi.mock("@aio-commerce-sdk/scripting-utils/aio", () => ({
+vi.mock("@adobe/aio-commerce-lib-core/internal/aio", () => ({
   getAioCliEnv: getAioCliEnvMock,
   getAioProjectContext: getAioProjectContextMock,
   getUserToken: getUserTokenMock,

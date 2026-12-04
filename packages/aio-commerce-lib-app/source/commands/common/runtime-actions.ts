@@ -13,9 +13,9 @@
 import { existsSync } from "node:fs";
 import { relative } from "node:path";
 
-import { listExtensionRuntimeActions } from "@aio-commerce-sdk/scripting-utils/aio";
+import { listExtensionRuntimeActions } from "@adobe/aio-commerce-lib-core/internal/aio";
 
-import type { DeclaredRuntimeAction } from "@aio-commerce-sdk/scripting-utils/aio";
+import type { DeclaredRuntimeAction } from "@adobe/aio-commerce-lib-core/internal/aio";
 import type { CommerceAppConfigOutputModel } from "#config/schema/app";
 
 /** Config sections that may reference runtime actions. */

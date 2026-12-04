@@ -18,16 +18,16 @@ import {
   unsyncCommerceScopes,
 } from "@adobe/aio-commerce-lib-config";
 import {
+  HttpActionRouter,
+  logger as withLogger,
+} from "@adobe/aio-commerce-lib-core/internal/actions";
+import { inspect } from "@adobe/aio-commerce-lib-core/internal/logging";
+import {
   badRequest,
   internalServerError,
   nonAuthoritativeInformation,
   ok,
 } from "@adobe/aio-commerce-lib-core/responses";
-import {
-  HttpActionRouter,
-  logger as withLogger,
-} from "@aio-commerce-sdk/common-utils/actions";
-import { inspect } from "@aio-commerce-sdk/common-utils/logging";
 
 import { SDK_LIB_VERSIONS_HEADERS } from "#actions/version";
 import { LIFECYCLE_HTTP_CLIENT_TIMEOUT_MS } from "#management/common/constants";
