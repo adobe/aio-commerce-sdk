@@ -12,7 +12,7 @@
 
 import { join } from "node:path";
 
-import { withTempFiles } from "@aio-commerce-sdk/scripting-utils/filesystem";
+import { withTempFiles } from "@aio-commerce-sdk/test-utils/filesystem";
 import { describe, expect, test } from "vitest";
 
 import { validateRuntimeActionReferences } from "#commands/common/runtime-actions";

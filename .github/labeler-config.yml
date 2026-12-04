@@ -44,6 +44,10 @@
   - changed-files:
       - any-glob-to-any-file: "packages-private/runtime-utils/**"
 
+"private-pkg: test-utils":
+  - changed-files:
+      - any-glob-to-any-file: "packages-private/test-utils/**"
+
 "plugin: aio-commerce-plugin-app-management":
   - changed-files:
       - any-glob-to-any-file: "plugins/commerce/app-management/**"

@@ -13,10 +13,10 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
+import { withTempFiles } from "@aio-commerce-sdk/test-utils/filesystem";
 import { describe, expect, test } from "vitest";
 import { Document, parseDocument } from "yaml";
 
-import { withTempFiles } from "#filesystem/temp";
 import { createOrUpdateExtConfig } from "#yaml/codegen";
 
 describe("createOrUpdateExtConfig", () => {

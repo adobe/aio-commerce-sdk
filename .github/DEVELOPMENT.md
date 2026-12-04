@@ -447,7 +447,7 @@ This interactive command will:
 >
 > Most of the time **you should create a different changeset per-package you want to bump**, and specify only the changes of that package. Otherwise, you'll end up with the same `CHANGELOG` message in multiple packages, explaining changes that are not related to the package you're bumping.
 >
-> Not all PRs may require a version bump (a changeset file), for example, you may only want to change an internal package or fix some typos. These kind of changes should not require a version bump. Stick to the [semantic versioning rules](#semantic-versioning).
+> Not every PR needs a version bump (a changeset file). A typo fix, for example, needs none. Stick to the [semantic versioning rules](#semantic-versioning). A change to a private package ships with the published packages that bundle it. See [Private packages](#private-packages).
 
 After that, a new file is generated in the `.changeset` folder at the repository root. You will notice the file has a random name. You can change it if you want, but it will not make a difference. Changeset files are identified by the content of the file.
 
@@ -501,6 +501,16 @@ Once your feature PR is merged to `main`:
 2. Packages are published to the public npm registry with ephemeral snapshot versions (e.g., `1.2.5-beta-20260313T120000`).
 3. Nothing is committed. Changeset files stay in `.changeset/` until promotion to `release`.
 4. A GitHub pre-release is created with release notes assembled from the pending changesets.
+
+#### Private packages
+
+The private packages under `packages-private/`, `configs/`, `scripts/` and `turbo/` are never versioned. Published packages bundle them or use them to build and test. They are in the `ignore` list of [`.changeset/config.json`](../.changeset/config.json), they have no `CHANGELOG.md`, and no changeset may name them. When you change one, put the changeset on the published packages the change affects, or add none if it affects no published package.
+
+Their `version` is always `0.0.0`, which marks them as unversioned. pnpm still needs the field to pack a published package that lists them as `workspace:*` devDependencies. When you add a package of this kind, set its version to `0.0.0` and add it to `ignore`.
+
+A PR check fails when a changeset names an ignored package, when a package under `packages-private/` is missing from `ignore`, or when an ignored package's version isn't `0.0.0`. It expands `ignore` globs the way Changesets does.
+
+The Commerce plugins are private too, but they are released to the skills channel, so they are versioned and changesets name them. See [Commerce plugins](#commerce-plugins).
 
 #### Commerce plugins
 

@@ -16,10 +16,10 @@ import { join } from "node:path";
 // @ts-expect-error - The library doesn't export types.
 import config from "@adobe/aio-lib-core-config";
 import aioIms from "@adobe/aio-lib-ims";
+import { withTempFiles } from "@aio-commerce-sdk/test-utils/filesystem";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
 import { setNodeEnv, syncImsCredentials } from "#env";
-import { withTempFiles } from "#filesystem/temp";
 
 // Mock the external dependencies
 vi.mock("@adobe/aio-lib-core-config", () => ({
