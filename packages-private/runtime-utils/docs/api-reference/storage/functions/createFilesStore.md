@@ -4,7 +4,7 @@
 function createFilesStore<T>(options?: FilesStoreOptions): Promise<KeyValueStore<T>>;
 ```
 
-Defined in: [storage/files-store.ts:45](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages-private/common-utils/source/storage/files-store.ts#L45)
+Defined in: [storage/files-store.ts:45](https://github.com/adobe/aio-commerce-sdk/blob/3fe7d93ee65796c0e97b3e6bc1d3d00b336d400a/packages-private/runtime-utils/source/storage/files-store.ts#L45)
 
 Creates a generic key-value store backed by @adobe/aio-lib-files.
 Provides persistent storage that survives beyond TTL.

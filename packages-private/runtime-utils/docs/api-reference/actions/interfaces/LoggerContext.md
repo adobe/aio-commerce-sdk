@@ -1,6 +1,6 @@
 # `LoggerContext`
 
-Defined in: [actions/http/middleware/logger.ts:24](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages-private/common-utils/source/actions/http/middleware/logger.ts#L24)
+Defined in: [actions/http/middleware/logger.ts:24](https://github.com/adobe/aio-commerce-sdk/blob/3fe7d93ee65796c0e97b3e6bc1d3d00b336d400a/packages-private/runtime-utils/source/actions/http/middleware/logger.ts#L24)
 
 ## Extends
 
@@ -20,4 +20,4 @@ Defined in: [actions/http/middleware/logger.ts:24](https://github.com/adobe/aio-
 logger: AioLogger;
 ```
 
-Defined in: [actions/http/middleware/logger.ts:25](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages-private/common-utils/source/actions/http/middleware/logger.ts#L25)
+Defined in: [actions/http/middleware/logger.ts:25](https://github.com/adobe/aio-commerce-sdk/blob/3fe7d93ee65796c0e97b3e6bc1d3d00b336d400a/packages-private/runtime-utils/source/actions/http/middleware/logger.ts#L25)

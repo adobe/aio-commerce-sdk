@@ -1,6 +1,6 @@
 # `LoggerOptions`
 
-Defined in: [actions/http/middleware/logger.ts:20](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages-private/common-utils/source/actions/http/middleware/logger.ts#L20)
+Defined in: [actions/http/middleware/logger.ts:20](https://github.com/adobe/aio-commerce-sdk/blob/3fe7d93ee65796c0e97b3e6bc1d3d00b336d400a/packages-private/runtime-utils/source/actions/http/middleware/logger.ts#L20)
 
 ## Extends
 
@@ -14,7 +14,7 @@ Defined in: [actions/http/middleware/logger.ts:20](https://github.com/adobe/aio-
 name?: (ctx: BaseContext) => string;
 ```
 
-Defined in: [actions/http/middleware/logger.ts:21](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages-private/common-utils/source/actions/http/middleware/logger.ts#L21)
+Defined in: [actions/http/middleware/logger.ts:21](https://github.com/adobe/aio-commerce-sdk/blob/3fe7d93ee65796c0e97b3e6bc1d3d00b336d400a/packages-private/runtime-utils/source/actions/http/middleware/logger.ts#L21)
 
 #### Parameters
 

@@ -6,7 +6,7 @@ type BaseContext = {
 };
 ```
 
-Defined in: [actions/http/types.ts:43](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages-private/common-utils/source/actions/http/types.ts#L43)
+Defined in: [actions/http/types.ts:43](https://github.com/adobe/aio-commerce-sdk/blob/3fe7d93ee65796c0e97b3e6bc1d3d00b336d400a/packages-private/runtime-utils/source/actions/http/types.ts#L43)
 
 Internal context with raw action params, always available.
 
@@ -18,6 +18,6 @@ Internal context with raw action params, always available.
 rawParams: RuntimeActionParams;
 ```
 
-Defined in: [actions/http/types.ts:45](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages-private/common-utils/source/actions/http/types.ts#L45)
+Defined in: [actions/http/types.ts:45](https://github.com/adobe/aio-commerce-sdk/blob/3fe7d93ee65796c0e97b3e6bc1d3d00b336d400a/packages-private/runtime-utils/source/actions/http/types.ts#L45)
 
 Raw OpenWhisk/Runtime action parameters

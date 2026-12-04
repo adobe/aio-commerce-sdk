@@ -4,7 +4,7 @@
 type KeyExtractor<T> = (data: T) => string;
 ```
 
-Defined in: [storage/types.ts:54](https://github.com/adobe/aio-commerce-sdk/blob/5164ca1d8ea34f9487b679fadd8983198b153f8b/packages-private/common-utils/source/storage/types.ts#L54)
+Defined in: [storage/types.ts:54](https://github.com/adobe/aio-commerce-sdk/blob/3fe7d93ee65796c0e97b3e6bc1d3d00b336d400a/packages-private/runtime-utils/source/storage/types.ts#L54)
 
 Function to extract a key from data.
 Used when saving data without explicitly providing a key.
