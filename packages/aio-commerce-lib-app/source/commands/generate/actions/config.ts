@@ -23,7 +23,7 @@ import { hasBusinessConfigSchema } from "#config/schema/business-configuration";
 import type {
   ActionDefinition,
   ExtConfig,
-} from "@aio-commerce-sdk/scripting-utils/yaml";
+} from "@adobe/aio-commerce-lib-core/internal/yaml";
 import type { AdminUi } from "#config/schema/admin-ui";
 import type { CommerceAppConfigOutputModel } from "#config/schema/app";
 

@@ -15,7 +15,7 @@ import { CURRENT_STATE_KEY } from "#management/lifecycle/state";
 
 import { getStorageKey } from "./stores";
 
-import type { KeyValueStore } from "@aio-commerce-sdk/common-utils/storage";
+import type { KeyValueStore } from "@adobe/aio-commerce-lib-core/internal/storage";
 import type {
   AppStateSnapshot,
   OrchestrationState,

@@ -10,7 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
-import { createCombinedStore } from "@aio-commerce-sdk/common-utils/storage";
+import { createCombinedStore } from "@adobe/aio-commerce-lib-core/internal/storage";
 
 import type {
   AppStateSnapshot,

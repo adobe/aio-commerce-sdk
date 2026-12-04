@@ -17,7 +17,7 @@ import { hasDynamicSchema } from "@adobe/aio-commerce-lib-config";
 import {
   getInstallCommand,
   getProjectInstallCommand,
-} from "@aio-commerce-sdk/scripting-utils/project";
+} from "@adobe/aio-commerce-lib-core/internal/project";
 import consola from "consola";
 import * as prettier from "prettier";
 
@@ -38,7 +38,7 @@ import {
 import type {
   PackageInstallOptions,
   PackageManager,
-} from "@aio-commerce-sdk/scripting-utils/project";
+} from "@adobe/aio-commerce-lib-core/internal/project";
 import type { CommerceAppConfigOutputModel } from "#config/schema/app";
 
 /** Format file content using prettier, inferring the parser from the file path. */

@@ -14,7 +14,7 @@ import { existsSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import { readYamlFile } from "@aio-commerce-sdk/scripting-utils/yaml/helpers";
+import { readYamlFile } from "@adobe/aio-commerce-lib-core/internal/yaml";
 import { isMap, isNode, isScalar } from "yaml";
 
 import {

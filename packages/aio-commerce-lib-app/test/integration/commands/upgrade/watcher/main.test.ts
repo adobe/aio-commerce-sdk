@@ -29,8 +29,8 @@ const { aio, owner } = vi.hoisted(() => ({
   owner: { waitForOwnerExit: vi.fn() },
 }));
 
-vi.mock("@aio-commerce-sdk/scripting-utils/aio", () => aio);
-vi.mock("@aio-commerce-sdk/scripting-utils/process", () => owner);
+vi.mock("@adobe/aio-commerce-lib-core/internal/aio", () => aio);
+vi.mock("@adobe/aio-commerce-lib-core/internal/process", () => owner);
 
 const SERVICE = "https://service.example.com";
 const TOKEN_TIMEOUT_MS = 30_000;

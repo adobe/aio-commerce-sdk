@@ -138,6 +138,8 @@ The generator will ask you if you want to make the package private. If you do, t
 >
 > - [`@aio-commerce-sdk/config-typescript`](../configs/typescript)
 > - [`@aio-commerce-sdk/config-tsdown`](../configs/tsdown)
+>
+> Private packages are only for build, test and tooling code. Published packages can't import them at runtime; shared runtime code goes in the [internal entrypoints of `@adobe/aio-commerce-lib-core`](../packages/aio-commerce-lib-core/docs/internal/README.md).
 
 #### Create a label for the package
 
@@ -447,7 +449,7 @@ This interactive command will:
 >
 > Most of the time **you should create a different changeset per-package you want to bump**, and specify only the changes of that package. Otherwise, you'll end up with the same `CHANGELOG` message in multiple packages, explaining changes that are not related to the package you're bumping.
 >
-> Not every PR needs a version bump (a changeset file). A typo fix, for example, needs none. Stick to the [semantic versioning rules](#semantic-versioning). A change to a private package ships with the published packages that bundle it. See [Private packages](#private-packages).
+> Not every PR needs a version bump (a changeset file). A typo fix, for example, needs none. Stick to the [semantic versioning rules](#semantic-versioning). A change to a private package needs a changeset only on the published packages whose output it changes. See [Private packages](#private-packages).
 
 After that, a new file is generated in the `.changeset` folder at the repository root. You will notice the file has a random name. You can change it if you want, but it will not make a difference. Changeset files are identified by the content of the file.
 
@@ -504,7 +506,7 @@ Once your feature PR is merged to `main`:
 
 #### Private packages
 
-The private packages under `packages-private/`, `configs/`, `scripts/` and `turbo/` are never versioned. Published packages bundle them or use them to build and test. They are in the `ignore` list of [`.changeset/config.json`](../.changeset/config.json), they have no `CHANGELOG.md`, and no changeset may name them. When you change one, put the changeset on the published packages the change affects, or add none if it affects no published package.
+The private packages under `packages-private/`, `configs/`, `scripts/` and `turbo/` are never versioned. Published packages use them to build and test, but never import them from published code: nothing bundles them into the build output. Code shared by several published packages at runtime belongs in the [internal entrypoints of `@adobe/aio-commerce-lib-core`](../packages/aio-commerce-lib-core/docs/internal/README.md) instead. They are in the `ignore` list of [`.changeset/config.json`](../.changeset/config.json), they have no `CHANGELOG.md`, and no changeset may name them. When you change one, put the changeset on the published packages the change affects, or add none if it affects no published package.
 
 Their `version` is always `0.0.0`, which marks them as unversioned. pnpm still needs the field to pack a published package that lists them as `workspace:*` devDependencies. When you add a package of this kind, set its version to `0.0.0` and add it to `ignore`.
 

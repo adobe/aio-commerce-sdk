@@ -11,7 +11,7 @@
  */
 
 import { CommerceSdkValidationError } from "@adobe/aio-commerce-lib-core/error";
-import { parseOrThrow } from "@aio-commerce-sdk/common-utils/valibot";
+import { parseOrThrow } from "@adobe/aio-commerce-lib-core/internal/validation";
 
 import {
   EventProviderCreateParamsSchema,

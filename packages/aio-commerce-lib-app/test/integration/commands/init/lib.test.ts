@@ -14,7 +14,7 @@ import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
-import { getExecCommand } from "@aio-commerce-sdk/scripting-utils/project";
+import { getExecCommand } from "@adobe/aio-commerce-lib-core/internal/project";
 import { withTempFiles } from "@aio-commerce-sdk/test-utils/filesystem";
 import { describe, expect, test, vi } from "vitest";
 import { parse } from "yaml";

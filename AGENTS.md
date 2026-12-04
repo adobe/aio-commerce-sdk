@@ -7,7 +7,8 @@
 - pnpm monorepo managed with Turborepo; workspace packages in `packages/`, `packages-private/`, `configs/`, `turbo/`
 - `packages/aio-commerce-sdk` — meta-package that re-exports all public libraries
 - `packages/aio-commerce-lib-*` — individual public libraries (api, app, auth, config, core, events, webhooks)
-- `packages-private/` holds the internal utilities that aren't published to npm: common-utils, scripting-utils and test-utils
+- `packages-private/` holds the internal utilities that aren't published to npm (test-utils). Published code must never import them: nothing bundles them into the build output
+- Runtime code shared by several SDK libraries but not meant for SDK users goes in `@adobe/aio-commerce-lib-core` under `internal/*`; see `packages/aio-commerce-lib-core/docs/internal/README.md`
 - `scripts/` (`@aio-commerce-sdk/scripts`) — workspace-wide scripting utilities (e.g. prepack/postpack hooks); private, not published
 - Each package is self-contained: its own `package.json`, `tsconfig.json`, tests, and build output in `dist/`
 
@@ -121,6 +122,15 @@ Agentic tooling lives under `plugins/`. Each subdirectory is a self-contained pl
 
 When making changes to the SDK that affect a plugin's domain (e.g. changes to config schemas, CLI flags, installation APIs), update the relevant plugin content in the same PR. Plugin content must stay in sync with the SDK it describes — stale plugin content is treated the same as stale documentation.
 
+### Internal entrypoints
+
+The `@adobe/aio-commerce-lib-core/internal/*` entrypoints are published but are not part of the public API. A change to them must:
+
+- Update every consumer in the same PR, since they carry no semver guarantee
+- Keep one subpath per module, free of top-level side effects, with its module documentation marked `@internal`
+- Stay out of `usage.md`, the README and the API reference of every package except the dedicated internal docs of lib-core
+- Not get `BREAKING.md` entries or major bumps for changes that only affect internal entrypoints
+
 ### Breaking changes
 
 Each package that has deprecated symbols or planned breaking changes maintains a `BREAKING.md` in its root. Keep it in sync:
@@ -133,7 +143,7 @@ Each package that has deprecated symbols or planned breaking changes maintains a
 
 - Every code change that requires a release must include a changeset (test-only changes do not need one). A fix to work that hasn't been released yet, or an internal change a developer can't observe, needs no changeset either
 - Keep one changeset per change. Its message lands in the CHANGELOG of every package it lists, so it must read true for each of them. When one change affects several packages in different ways, write a separate changeset for each package, or for each group of packages the same message describes
-- Changesets ignores the private packages that published packages bundle or use to build. Never name one in a changeset. Put the changeset on the published packages the change affects. Add a new package of this kind to `ignore` with version `0.0.0`. The Commerce plugins are private but released, so changesets do name them
+- Changesets ignores the private packages that published packages use to build or test. Never name one in a changeset. Put the changeset on the published packages the change affects. Add a new package of this kind to `ignore` with version `0.0.0`. The Commerce plugins are private but released, so changesets do name them
 - Create one with `pnpm changeset add --empty`, then edit the generated `.changeset/<name>.md` file
 - Changeset messages must be user-facing and concise — describe what the developer can now do or what changed for them, not what the implementation does internally; start with a capital letter and end with a period
 - Don't repeat the package's own name in its changeset message — it's redundant with the CHANGELOG file/header the message lands in (e.g. write "Release the first stable version." not "`@adobe/aio-commerce-lib-admin-ui` is now stable and released as 1.0.0."). Naming a _different_ package is fine when explaining why a dependent bumped (e.g. a meta-package changeset that references the library it re-exports)

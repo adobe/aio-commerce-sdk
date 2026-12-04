@@ -11,7 +11,7 @@
  */
 
 import { CommerceSdkValidationError } from "@adobe/aio-commerce-lib-core/error";
-import { getProjectRootDirectory } from "@aio-commerce-sdk/scripting-utils/project";
+import { getProjectRootDirectory } from "@adobe/aio-commerce-lib-core/internal/project";
 import consola from "consola";
 
 import { ensureExtensionPointsOrder } from "#commands/common/extension-points";

@@ -14,8 +14,8 @@ import { CommerceSdkValidationError } from "@adobe/aio-commerce-lib-core/error";
 import {
   setNodeEnv,
   syncImsCredentials,
-} from "@aio-commerce-sdk/scripting-utils/env";
-import { getProjectRootDirectory } from "@aio-commerce-sdk/scripting-utils/project";
+} from "@adobe/aio-commerce-lib-core/internal/env";
+import { getProjectRootDirectory } from "@adobe/aio-commerce-lib-core/internal/project";
 import consola from "consola";
 
 import {
@@ -46,7 +46,7 @@ import {
 import { getExtConfigPath, loadAppManifest } from "#commands/utils";
 import { hasBackendUiV2Components } from "#config/index";
 
-import type { ExtConfig } from "@aio-commerce-sdk/scripting-utils/yaml/types";
+import type { ExtConfig } from "@adobe/aio-commerce-lib-core/internal/yaml";
 
 type Extension = "extensibility/1" | "configuration/1" | "backend-ui/2";
 

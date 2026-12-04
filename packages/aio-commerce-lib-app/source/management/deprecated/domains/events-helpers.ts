@@ -12,7 +12,7 @@
 
 import { unwrapHttpError } from "@adobe/aio-commerce-lib-api/utils";
 import { resolveImsAuthParams } from "@adobe/aio-commerce-lib-auth";
-import { inspect } from "@aio-commerce-sdk/common-utils/logging";
+import { inspect } from "@adobe/aio-commerce-lib-core/internal/logging";
 
 import { throwHttpError } from "#management/common/utils/http-error";
 import { restoreEventMetadataText } from "#management/domains/events/api";

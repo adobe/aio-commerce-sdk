@@ -11,7 +11,7 @@
  */
 
 import { CommerceSdkValidationError } from "@adobe/aio-commerce-lib-core/error";
-import { loadPackageJson } from "@aio-commerce-sdk/scripting-utils/project";
+import { loadPackageJson } from "@adobe/aio-commerce-lib-core/internal/project";
 import { consola } from "consola";
 
 import {

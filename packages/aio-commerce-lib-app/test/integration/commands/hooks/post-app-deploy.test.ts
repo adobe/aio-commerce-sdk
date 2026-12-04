@@ -42,27 +42,27 @@ const { aio, delayMock, detectPackageManagerMock, spawnDetachedMock } =
   }));
 
 vi.mock(
-  "@aio-commerce-sdk/scripting-utils/process",
+  "@adobe/aio-commerce-lib-core/internal/process",
   async (importOriginal) => ({
     ...(await importOriginal<
-      typeof import("@aio-commerce-sdk/scripting-utils/process")
+      typeof import("@adobe/aio-commerce-lib-core/internal/process")
     >()),
     spawnDetached: spawnDetachedMock,
   }),
 );
 
 vi.mock(
-  "@aio-commerce-sdk/scripting-utils/project",
+  "@adobe/aio-commerce-lib-core/internal/project",
   async (importOriginal) => ({
     ...(await importOriginal<
-      typeof import("@aio-commerce-sdk/scripting-utils/project")
+      typeof import("@adobe/aio-commerce-lib-core/internal/project")
     >()),
     detectPackageManager: detectPackageManagerMock,
   }),
 );
 
 vi.mock("node:timers/promises", () => ({ setTimeout: delayMock }));
-vi.mock("@aio-commerce-sdk/scripting-utils/aio", () => aio);
+vi.mock("@adobe/aio-commerce-lib-core/internal/aio", () => aio);
 vi.mock("consola", () => ({
   consola: {
     box: vi.fn(),

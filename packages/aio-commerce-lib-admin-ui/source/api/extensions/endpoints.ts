@@ -10,7 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
-import { parseOrThrow } from "@aio-commerce-sdk/common-utils/valibot";
+import { parseOrThrow } from "@adobe/aio-commerce-lib-core/internal/validation";
 
 import {
   ExtensionRegistrationParamsSchema,

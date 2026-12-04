@@ -12,13 +12,7 @@
  * governing permissions and limitations under the License.
  */
 
-import {
-  copyFileSync,
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  renameSync,
-} from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -39,10 +33,6 @@ function copyTarball(destination: string) {
 }
 
 export default function main(destination = LOCAL_TESTING_DIR) {
-  if (existsSync(".build/package.json.orig")) {
-    renameSync(".build/package.json.orig", "package.json");
-  }
-
   copyTarball(destination);
 }
 

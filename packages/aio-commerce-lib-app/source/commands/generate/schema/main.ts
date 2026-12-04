@@ -15,13 +15,13 @@ import { access, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { CommerceSdkValidationError } from "@adobe/aio-commerce-lib-core/error";
-import { touch } from "@aio-commerce-sdk/scripting-utils/filesystem";
+import { touch } from "@adobe/aio-commerce-lib-core/internal/filesystem";
 import {
   detectPackageManager,
   getExecCommand,
   getProjectRootDirectory,
   makeOutputDirFor,
-} from "@aio-commerce-sdk/scripting-utils/project";
+} from "@adobe/aio-commerce-lib-core/internal/project";
 import { consola } from "consola";
 import { stringify } from "safe-stable-stringify";
 

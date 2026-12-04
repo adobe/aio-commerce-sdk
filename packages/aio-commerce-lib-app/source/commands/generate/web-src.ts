@@ -25,7 +25,7 @@ import {
   getPackageDependencyInstallPlan,
   loadPackageJson,
   mergePackageJsonDependencies,
-} from "@aio-commerce-sdk/scripting-utils/project";
+} from "@adobe/aio-commerce-lib-core/internal/project";
 import { consola } from "consola";
 import { formatTree } from "consola/utils";
 
@@ -39,7 +39,7 @@ import { syncWebSourceTypecheckScript } from "#commands/typescript";
 import { runProjectInstall } from "#commands/utils";
 import { isTypeScriptConfig, resolveCommerceAppConfig } from "#config/index";
 
-import type { ExtConfig } from "@aio-commerce-sdk/scripting-utils/yaml";
+import type { ExtConfig } from "@adobe/aio-commerce-lib-core/internal/yaml";
 
 type WebSourceExtension = "jsx" | "tsx";
 

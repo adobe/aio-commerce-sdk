@@ -10,8 +10,8 @@
  * governing permissions and limitations under the License.
  */
 
-import { getUserToken } from "@aio-commerce-sdk/scripting-utils/aio";
-import { waitForOwnerExit } from "@aio-commerce-sdk/scripting-utils/process";
+import { getUserToken } from "@adobe/aio-commerce-lib-core/internal/aio";
+import { waitForOwnerExit } from "@adobe/aio-commerce-lib-core/internal/process";
 
 import {
   createCamsContext,

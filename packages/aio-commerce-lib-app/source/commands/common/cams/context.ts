@@ -14,7 +14,7 @@ import {
   getAioCliEnv,
   getAioProjectContext,
   getUserToken,
-} from "@aio-commerce-sdk/scripting-utils/aio";
+} from "@adobe/aio-commerce-lib-core/internal/aio";
 
 import {
   createCamsInstanceClient,

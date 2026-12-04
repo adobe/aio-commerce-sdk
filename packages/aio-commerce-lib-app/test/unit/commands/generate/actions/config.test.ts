@@ -12,7 +12,7 @@
 
 import { join } from "node:path";
 
-import { createOrUpdateExtConfig } from "@aio-commerce-sdk/scripting-utils/yaml";
+import { createOrUpdateExtConfig } from "@adobe/aio-commerce-lib-core/internal/yaml";
 import { withTempFiles } from "@aio-commerce-sdk/test-utils/filesystem";
 import { describe, expect, test } from "vitest";
 

@@ -11,8 +11,8 @@
  */
 
 import { stringifyError } from "@adobe/aio-commerce-lib-core/error";
-import { syncImsCredentials } from "@aio-commerce-sdk/scripting-utils/env";
-import { getProjectRootDirectory } from "@aio-commerce-sdk/scripting-utils/project";
+import { syncImsCredentials } from "@adobe/aio-commerce-lib-core/internal/env";
+import { getProjectRootDirectory } from "@adobe/aio-commerce-lib-core/internal/project";
 import consola from "consola";
 
 /**

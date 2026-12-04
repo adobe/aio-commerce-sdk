@@ -11,11 +11,11 @@
  */
 
 import { resolveImsAuthParams } from "@adobe/aio-commerce-lib-auth";
-import { noContent, ok } from "@adobe/aio-commerce-lib-core/responses";
 import {
   HttpActionRouter,
   logger as withLogger,
-} from "@aio-commerce-sdk/common-utils/actions";
+} from "@adobe/aio-commerce-lib-core/internal/actions";
+import { noContent, ok } from "@adobe/aio-commerce-lib-core/responses";
 
 import { SDK_LIB_VERSIONS_HEADERS } from "#actions/version";
 import {
@@ -25,7 +25,7 @@ import {
 
 import { AssociationRequestBodySchema } from "./schema";
 
-import type { BaseContext } from "@aio-commerce-sdk/common-utils/actions";
+import type { BaseContext } from "@adobe/aio-commerce-lib-core/internal/actions";
 
 /** The context for the association action. */
 type AssociationActionContext = BaseContext;

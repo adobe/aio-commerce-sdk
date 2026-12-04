@@ -10,7 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
-import { stringValueSchema } from "@aio-commerce-sdk/common-utils/valibot";
+import { stringValueSchema } from "@adobe/aio-commerce-lib-core/internal/validation";
 import * as v from "valibot";
 
 const BASE64_ENCODED_STRING_REGEX = /^[A-Za-z0-9+/]*={0,2}$/u;

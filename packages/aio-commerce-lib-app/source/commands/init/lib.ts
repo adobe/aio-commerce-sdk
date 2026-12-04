@@ -20,7 +20,7 @@ import {
   getProjectRootDirectory,
   loadPackageJson,
   readPackageJson,
-} from "@aio-commerce-sdk/scripting-utils/project";
+} from "@adobe/aio-commerce-lib-core/internal/project";
 import { consola } from "consola";
 
 import { ensureExtensionPointsOrder } from "#commands/common/extension-points";
@@ -53,7 +53,7 @@ import {
   promptForCommerceAppConfig,
 } from "./utils";
 
-import type { PackageManager } from "@aio-commerce-sdk/scripting-utils/project";
+import type { PackageManager } from "@adobe/aio-commerce-lib-core/internal/project";
 import type { PackageJson } from "type-fest";
 import type { CommerceAppConfigDomain } from "#config/index";
 import type { CommerceAppConfigOutputModel } from "#config/schema/app";

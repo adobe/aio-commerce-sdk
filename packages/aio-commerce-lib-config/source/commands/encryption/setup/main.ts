@@ -12,9 +12,9 @@
 
 import { dirname, join } from "node:path";
 
-import { replaceEnvVar } from "@aio-commerce-sdk/scripting-utils/env";
-import { touch } from "@aio-commerce-sdk/scripting-utils/filesystem/helpers";
-import { findNearestPackageJson } from "@aio-commerce-sdk/scripting-utils/project";
+import { replaceEnvVar } from "@adobe/aio-commerce-lib-core/internal/env";
+import { touch } from "@adobe/aio-commerce-lib-core/internal/filesystem";
+import { findNearestPackageJson } from "@adobe/aio-commerce-lib-core/internal/project";
 import consola from "consola";
 
 import { generateEncryptionKey } from "#utils/encryption";

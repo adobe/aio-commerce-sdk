@@ -29,7 +29,7 @@ import {
   configWithWorkerMassActions,
 } from "#test/fixtures/config";
 
-import type { ExtConfig } from "@aio-commerce-sdk/scripting-utils/yaml";
+import type { ExtConfig } from "@adobe/aio-commerce-lib-core/internal/yaml";
 import type { CommerceAppConfigReferencingRuntimeActions } from "#commands/common/runtime-actions";
 
 type Scope =

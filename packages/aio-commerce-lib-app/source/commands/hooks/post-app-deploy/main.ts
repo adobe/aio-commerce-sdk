@@ -13,11 +13,11 @@
 import {
   getTempLogPath,
   spawnDetached,
-} from "@aio-commerce-sdk/scripting-utils/process";
+} from "@adobe/aio-commerce-lib-core/internal/process";
 import {
   detectPackageManager,
   getExecCommand,
-} from "@aio-commerce-sdk/scripting-utils/project";
+} from "@adobe/aio-commerce-lib-core/internal/project";
 import { consola } from "consola";
 import { colors } from "consola/utils";
 

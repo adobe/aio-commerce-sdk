@@ -18,7 +18,7 @@ import {
   StaleLifecycleAttemptError,
 } from "./errors";
 
-import type { KeyValueStore } from "@aio-commerce-sdk/common-utils/storage";
+import type { KeyValueStore } from "@adobe/aio-commerce-lib-core/internal/storage";
 import type {
   AppStateSnapshot,
   LifecycleAttempt,

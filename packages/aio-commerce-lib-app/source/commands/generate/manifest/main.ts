@@ -17,7 +17,7 @@ import { CommerceSdkValidationError } from "@adobe/aio-commerce-lib-core/error";
 import {
   getProjectRootDirectory,
   makeOutputDirFor,
-} from "@aio-commerce-sdk/scripting-utils/project";
+} from "@adobe/aio-commerce-lib-core/internal/project";
 import { consola } from "consola";
 import { stringify } from "safe-stable-stringify";
 

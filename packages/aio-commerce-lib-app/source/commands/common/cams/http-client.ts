@@ -19,7 +19,7 @@ import {
 } from "#commands/common/cams/config";
 import { CamsClientError } from "#commands/common/cams/errors";
 
-import type { AioProjectConfig } from "@aio-commerce-sdk/scripting-utils/aio";
+import type { AioProjectConfig } from "@adobe/aio-commerce-lib-core/internal/aio";
 import type { KyInstance, KyRequest, Options } from "ky";
 import type { AssociatedCommerceData } from "#management/association/types";
 

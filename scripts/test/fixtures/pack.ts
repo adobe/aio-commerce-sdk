@@ -12,33 +12,6 @@
 
 import { readFileSync } from "node:fs";
 
-export const ORIGINAL_PACKAGE_JSON = JSON.stringify(
-  {
-    description: "original",
-    name: "@adobe/test-package",
-  },
-  null,
-  2,
-);
-
-export const BUILD_PACKAGE_JSON = JSON.stringify(
-  {
-    description: "build",
-    name: "@adobe/test-package",
-  },
-  null,
-  2,
-);
-
-export const EXISTING_BACKUP_PACKAGE_JSON = JSON.stringify(
-  {
-    description: "existing-backup",
-    name: "@adobe/test-package",
-  },
-  null,
-  2,
-);
-
 export function readTextFile(path: string) {
   return readFileSync(path, "utf8");
 }

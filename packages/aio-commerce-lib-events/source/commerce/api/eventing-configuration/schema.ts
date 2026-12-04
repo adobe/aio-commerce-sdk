@@ -14,7 +14,7 @@ import {
   alphaNumericOrUnderscoreOrHyphenSchema,
   alphaNumericOrUnderscoreSchema,
   booleanValueSchema,
-} from "@aio-commerce-sdk/common-utils/valibot";
+} from "@adobe/aio-commerce-lib-core/internal/validation";
 import * as v from "valibot";
 
 import { workspaceConfigurationSchema } from "#commerce/lib/schema";

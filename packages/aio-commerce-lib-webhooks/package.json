@@ -48,7 +48,6 @@
     "format:check": "biome format --no-errors-on-unmatched",
     "lint": "biome lint --no-errors-on-unmatched",
     "lint:fix": "biome lint --write --no-errors-on-unmatched",
-    "prepack": "sdk-prepack",
     "pack": "pnpm pack",
     "postpack": "sdk-postpack",
     "publint": "publint",

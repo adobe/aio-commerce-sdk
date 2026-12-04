@@ -39,22 +39,25 @@ import {
 
 import type { CommerceAppConfigOutputModel } from "#config/schema/app";
 
-vi.mock("@aio-commerce-sdk/scripting-utils/project", async (importOriginal) => {
-  const actual =
-    await importOriginal<
-      typeof import("@aio-commerce-sdk/scripting-utils/project")
-    >();
-  return {
-    ...actual,
-    makeOutputDirFor: vi.fn(() => Promise.resolve("/fake/output/dir")),
-  };
-});
+vi.mock(
+  "@adobe/aio-commerce-lib-core/internal/project",
+  async (importOriginal) => {
+    const actual =
+      await importOriginal<
+        typeof import("@adobe/aio-commerce-lib-core/internal/project")
+      >();
+    return {
+      ...actual,
+      makeOutputDirFor: vi.fn(() => Promise.resolve("/fake/output/dir")),
+    };
+  },
+);
 
 vi.mock(
-  "@aio-commerce-sdk/scripting-utils/yaml/index",
+  "@adobe/aio-commerce-lib-core/internal/yaml",
   async (importOriginal) => ({
     ...(await importOriginal<
-      typeof import("@aio-commerce-sdk/scripting-utils/yaml/index")
+      typeof import("@adobe/aio-commerce-lib-core/internal/yaml")
     >()),
     readYamlFile: vi.fn(),
   }),
@@ -67,7 +70,7 @@ afterEach(() => {
 describe("readExtConfig", () => {
   test("throws a helpful error when ext.config.yaml is missing", async () => {
     const { readYamlFile } = await import(
-      "@aio-commerce-sdk/scripting-utils/yaml/index"
+      "@adobe/aio-commerce-lib-core/internal/yaml"
     );
 
     vi.mocked(readYamlFile).mockRejectedValue(new Error("ENOENT"));
@@ -130,7 +133,7 @@ runtimeManifest:
 describe("removeLegacyLogLevelInputs", () => {
   test("migrates legacy inputs when updating the generated extension manifest", async () => {
     const { readYamlFile } = await import(
-      "@aio-commerce-sdk/scripting-utils/yaml/index"
+      "@adobe/aio-commerce-lib-core/internal/yaml"
     );
     const doc = parseDocument(`
 runtimeManifest:
