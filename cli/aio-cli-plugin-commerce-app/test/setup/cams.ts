@@ -102,21 +102,21 @@ export function stubAioConfigEnv(
 }
 
 /**
- * Writes the global default instance into aio's config file, as `aio commerce instance use` saves
- * it.
+ * Writes aio's global config file, where `aio console org select` and `aio commerce instance use`
+ * save their selections.
  *
- * @param instance - The value of `commerce.instance`.
+ * @param config - The whole content of the file.
  */
-export async function saveDefaultInstance(instance: Record<string, string>) {
+export async function writeGlobalConfig(config: Record<string, unknown>) {
   const configFile = process.env.AIO_CONFIG_FILE;
 
   if (!configFile) {
     throw new Error(
-      "Call saveDefaultInstance in a test that runs setupCamsTest.",
+      "Call writeGlobalConfig in a test that runs setupCamsTest.",
     );
   }
 
-  await writeFile(configFile, JSON.stringify({ commerce: { instance } }));
+  await writeFile(configFile, JSON.stringify(config));
   aioConfig.reload();
 }
 

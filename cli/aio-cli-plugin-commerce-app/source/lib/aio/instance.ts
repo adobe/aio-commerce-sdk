@@ -10,7 +10,6 @@
  * governing permissions and limitations under the License.
  */
 
-import { CommerceSdkValidationError } from "@adobe/aio-commerce-lib-core/error";
 import aioConfig from "@adobe/aio-lib-core-config";
 import { CommandError, EXIT_CODES } from "@aio-cli-plugin-commerce/core/errors";
 import { Flags } from "@oclif/core";
@@ -41,6 +40,9 @@ export type SelectedInstance =
 
 /** The key of the global default instance in aio's config. */
 const DEFAULT_INSTANCE_KEY = "commerce.instance";
+
+/** The key of the IMS org selected in aio, which is the org aio is logged in to. */
+const SELECTED_ORG_KEY = "console.org.code";
 
 const SAAS_DOMAIN = "api.commerce.adobe.com";
 
@@ -118,14 +120,36 @@ function readInstanceUrl(url: URL): SelectedInstance {
 }
 
 /**
+ * Reads the IMS org selected in aio's global config.
+ *
+ * @throws A {@link CommandError} If no org is selected.
+ */
+function readSelectedOrg() {
+  const org = v.safeParse(
+    OrgIdSchema,
+    aioConfig.get(SELECTED_ORG_KEY, "global"),
+  );
+
+  if (!org.success) {
+    throw new CommandError({
+      code: "org-required",
+      exitCode: EXIT_CODES.USAGE,
+      hint: "Run `aio console org select` first.",
+      message: "No IMS org is selected in aio.",
+    });
+  }
+
+  return org.output;
+}
+
+/**
  * Reads the global default instance from aio's config.
  *
- * @param orgId - The IMS org of the workspace, which the default must have been selected for.
- *
  * @returns The instance, or `undefined` when no default is set.
- * @throws A {@link CommandError} If the default is invalid or was selected for another org.
+ * @throws A {@link CommandError} If the default is invalid, no org is selected, or the default was
+ * selected for another org.
  */
-function readDefaultInstance(orgId: string): SelectedInstance | undefined {
+function readDefaultInstance(): SelectedInstance | undefined {
   const stored = aioConfig.get(DEFAULT_INSTANCE_KEY, "global");
 
   if (stored === undefined || stored === null) {
@@ -136,22 +160,20 @@ function readDefaultInstance(orgId: string): SelectedInstance | undefined {
 
   if (!parsed.success) {
     throw new CommandError({
-      code: "invalid-instance-default",
-      hint: "Run `aio commerce instance use` to select the instance again.",
-      message: new CommerceSdkValidationError(
-        `The default instance in aio's config (${DEFAULT_INSTANCE_KEY}) is invalid.`,
-        { issues: parsed.issues },
-      ).display(),
+      code: "invalid-context",
+      hint: "Select it again with `aio commerce instance use --instance <base-url>`.",
+      message: "The default instance in aio's config is invalid.",
     });
   }
 
   const saved = parsed.output;
+  const orgId = readSelectedOrg();
 
   if (saved.orgId !== orgId) {
     throw new CommandError({
       code: "org-mismatch",
-      hint: "Pass --instance, or select an instance for the workspace's org with `aio commerce instance use`.",
-      message: `The default instance was selected for the org ${saved.orgId}, not for the workspace's org ${orgId}.`,
+      hint: "Pass --instance, or select an instance for the current org with `aio commerce instance use`.",
+      message: `The default instance was selected for the org ${saved.orgId}, not for the selected org ${orgId}.`,
     });
   }
 
@@ -165,19 +187,15 @@ function readDefaultInstance(orgId: string): SelectedInstance | undefined {
  * Selects the instance for a new association: `--instance`, else the global default.
  *
  * @param flags - `--instance`, when given.
- * @param orgId - The IMS org of the workspace.
  *
  * @throws A {@link CommandError} If there is neither, or the one there is can't be used.
  */
-export function selectInstance(
-  flags: { instance?: URL },
-  orgId: string,
-): SelectedInstance {
+export function selectInstance(flags: { instance?: URL }): SelectedInstance {
   if (flags.instance) {
     return readInstanceUrl(flags.instance);
   }
 
-  const defaultInstance = readDefaultInstance(orgId);
+  const defaultInstance = readDefaultInstance();
 
   if (!defaultInstance) {
     throw new CommandError({

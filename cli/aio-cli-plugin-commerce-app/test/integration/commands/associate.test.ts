@@ -23,8 +23,8 @@ import { runJson } from "#test/fixtures/run-command";
 import {
   camsRequests,
   camsServer,
-  saveDefaultInstance,
   setupCamsTest,
+  writeGlobalConfig,
 } from "#test/setup/cams";
 
 setupCamsTest();
@@ -40,6 +40,14 @@ const SAAS_DEFAULT = {
   tenantId: "tenant-1",
   type: "saas",
 };
+
+/** Saves the global default instance for `ORG_ID`, the org selected in aio. */
+function saveDefaultInstance(instance: Record<string, string>) {
+  return writeGlobalConfig({
+    commerce: { instance },
+    console: { org: { code: ORG_ID } },
+  });
+}
 
 describe("aio commerce app associate", () => {
   test.each([
@@ -152,22 +160,36 @@ describe("aio commerce app associate", () => {
 
   test.each([
     {
-      code: "invalid-instance-default",
-      name: "was saved without a deployment type",
-      saved: { baseUrl: INSTANCE_URL, orgId: ORG_ID },
+      code: "invalid-context",
+      config: {
+        commerce: { instance: { baseUrl: INSTANCE_URL, orgId: ORG_ID } },
+        console: { org: { code: ORG_ID } },
+      },
+      exitCode: 1,
+      name: "the global default has no deployment type",
     },
     {
       code: "org-mismatch",
-      name: "was selected for another org",
-      saved: { ...PAAS_DEFAULT, orgId: "org-2@AdobeOrg" },
+      config: {
+        commerce: { instance: PAAS_DEFAULT },
+        console: { org: { code: "org-2@AdobeOrg" } },
+      },
+      exitCode: 1,
+      name: "aio has selected another org than the global default's",
     },
-  ])("exits with 1 when the global default $name", async ({ code, saved }) => {
-    await saveDefaultInstance(saved);
+    {
+      code: "org-required",
+      config: { commerce: { instance: PAAS_DEFAULT } },
+      exitCode: 2,
+      name: "aio has selected no org",
+    },
+  ])("exits with $exitCode when $name", async ({ code, config, exitCode }) => {
+    await writeGlobalConfig(config);
 
-    const { exitCode, json } = await runJson(Associate);
+    const result = await runJson(Associate);
 
-    expect(exitCode).toBe(1);
-    expect(json.error.code).toBe(code);
+    expect(result.exitCode).toBe(exitCode);
+    expect(result.json.error.code).toBe(code);
     expect(camsRequests).toEqual([]);
   });
 

@@ -38,7 +38,7 @@ export default class Associate extends BaseCommand<typeof Associate> {
 
   public async run() {
     const workspace = readWorkspace();
-    const instance = selectInstance(this.flags, workspace.orgId);
+    const instance = selectInstance(this.flags);
     const client = createInstanceClient(
       workspace,
       instance,
