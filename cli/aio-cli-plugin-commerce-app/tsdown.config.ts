@@ -25,7 +25,7 @@ export default {
   // mergeConfig appends plugin lists, so this one replaces the base config's bundle plugin.
   plugins: [
     smartBundlePlugin({
-      bundle: ["@aio-commerce-sdk/*", "@aio-cli-plugin-commerce/common"],
+      bundle: ["@aio-commerce-sdk/*", "@aio-cli-plugin-commerce/core"],
     }),
   ],
 };

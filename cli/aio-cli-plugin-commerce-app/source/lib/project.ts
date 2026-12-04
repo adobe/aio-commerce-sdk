@@ -18,7 +18,7 @@ import {
   stringifyError,
 } from "@adobe/aio-commerce-lib-core/error";
 import aioConfig from "@adobe/aio-lib-core-config";
-import { CommandError } from "@aio-cli-plugin-commerce/common/errors";
+import { CommandError } from "@aio-cli-plugin-commerce/core/errors";
 import { findNearestPackageJson } from "@aio-commerce-sdk/scripting-utils/project";
 import { getPackageInfoSync } from "local-pkg";
 import { satisfies } from "semver";

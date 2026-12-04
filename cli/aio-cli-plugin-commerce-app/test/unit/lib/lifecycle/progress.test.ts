@@ -13,7 +13,7 @@
 import { PassThrough } from "node:stream";
 import { stripVTControlCharacters } from "node:util";
 
-import { createLog } from "@aio-cli-plugin-commerce/common/output/log";
+import { createLog } from "@aio-cli-plugin-commerce/core/output/log";
 import { CamsClientError } from "@aio-commerce-sdk/cams-client";
 import { describe, expect, test, vi } from "vitest";
 

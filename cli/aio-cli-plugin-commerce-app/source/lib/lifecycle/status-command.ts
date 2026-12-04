@@ -15,7 +15,7 @@ import { Args } from "@oclif/core";
 import { LifecycleCommand, runFlags } from "#lib/lifecycle/command";
 import { readRun } from "#lib/lifecycle/run";
 
-import type { CommandError } from "@aio-cli-plugin-commerce/common/errors";
+import type { CommandError } from "@aio-cli-plugin-commerce/core/errors";
 import type { LifecycleOperation } from "@aio-commerce-sdk/cams-client";
 import type { Association } from "#lib/cams";
 

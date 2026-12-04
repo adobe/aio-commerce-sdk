@@ -12,7 +12,7 @@
 
 import { join } from "node:path";
 
-import { value } from "@aio-cli-plugin-commerce/common/output/style";
+import { value } from "@aio-cli-plugin-commerce/core/output/style";
 
 import { BaseCommand } from "#lib/command";
 import {

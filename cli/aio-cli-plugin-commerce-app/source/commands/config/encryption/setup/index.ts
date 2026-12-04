@@ -12,9 +12,9 @@
 
 import { join } from "node:path";
 
-import { dryRunFlag } from "@aio-cli-plugin-commerce/common/flags";
-import { value } from "@aio-cli-plugin-commerce/common/output/style";
-import { renderPreview } from "@aio-cli-plugin-commerce/common/preview";
+import { dryRunFlag } from "@aio-cli-plugin-commerce/core/flags";
+import { value } from "@aio-cli-plugin-commerce/core/output/style";
+import { renderPreview } from "@aio-cli-plugin-commerce/core/preview";
 
 import { BaseCommand } from "#lib/command";
 import {

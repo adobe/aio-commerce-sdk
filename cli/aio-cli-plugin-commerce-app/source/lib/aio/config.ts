@@ -11,7 +11,7 @@
  */
 
 import aioConfig from "@adobe/aio-lib-core-config";
-import { CommandError } from "@aio-cli-plugin-commerce/common/errors";
+import { CommandError } from "@aio-cli-plugin-commerce/core/errors";
 import { PROD_CAMS_URL, STAGE_CAMS_URL } from "@aio-commerce-sdk/cams-client";
 import { nonEmptyStringValueSchema } from "@aio-commerce-sdk/runtime-utils/valibot";
 import { getAioCliEnv } from "@aio-commerce-sdk/scripting-utils/aio/context";

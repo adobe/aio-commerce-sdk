@@ -16,10 +16,7 @@ import {
 } from "@adobe/aio-commerce-lib-core/commerce";
 import { CommerceSdkValidationError } from "@adobe/aio-commerce-lib-core/error";
 import aioConfig from "@adobe/aio-lib-core-config";
-import {
-  CommandError,
-  EXIT_CODES,
-} from "@aio-cli-plugin-commerce/common/errors";
+import { CommandError, EXIT_CODES } from "@aio-cli-plugin-commerce/core/errors";
 import { Flags } from "@oclif/core";
 import * as v from "valibot";
 

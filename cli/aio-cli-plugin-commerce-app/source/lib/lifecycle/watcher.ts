@@ -19,7 +19,7 @@ import { omit } from "es-toolkit";
 
 import { buildChildEnv } from "#lib/process";
 
-import type { Diagnostics } from "@aio-cli-plugin-commerce/common/diagnostics";
+import type { Diagnostics } from "@aio-cli-plugin-commerce/core/diagnostics";
 import type {
   LifecycleOperation,
   RunStatus,

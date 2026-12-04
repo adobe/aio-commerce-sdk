@@ -18,11 +18,8 @@ import { gunzipSync } from "node:zlib";
 
 import { stringifyError } from "@adobe/aio-commerce-lib-core/error";
 import { HTTP_NOT_FOUND } from "@adobe/aio-commerce-lib-core/responses";
-import {
-  CommandError,
-  EXIT_CODES,
-} from "@aio-cli-plugin-commerce/common/errors";
-import { formatTree } from "@aio-cli-plugin-commerce/common/output/style";
+import { CommandError, EXIT_CODES } from "@aio-cli-plugin-commerce/core/errors";
+import { formatTree } from "@aio-cli-plugin-commerce/core/output/style";
 import {
   nonEmptyStringValueSchema,
   parseOrThrow,
@@ -38,7 +35,7 @@ import { PackageJsonSchema } from "#lib/files";
 import { isLibAppTooOld, LIB_APP, MINIMUM_LIB_APP_VERSION } from "#lib/project";
 import shippedCatalog from "#templates.json" with { type: "json" };
 
-import type { Diagnostics } from "@aio-cli-plugin-commerce/common/diagnostics";
+import type { Diagnostics } from "@aio-cli-plugin-commerce/core/diagnostics";
 import type { PackageManager } from "@aio-commerce-sdk/scripting-utils/project";
 import type { ParsedTarEntryWithData } from "modern-tar";
 

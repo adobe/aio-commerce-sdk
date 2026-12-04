@@ -13,8 +13,8 @@
 import { join } from "node:path";
 
 import { stringifyError } from "@adobe/aio-commerce-lib-core/error";
-import { CommandError } from "@aio-cli-plugin-commerce/common/errors";
-import { value } from "@aio-cli-plugin-commerce/common/output/style";
+import { CommandError } from "@aio-cli-plugin-commerce/core/errors";
+import { value } from "@aio-cli-plugin-commerce/core/output/style";
 import {
   readEnvFile,
   writeEnvValues,
@@ -22,7 +22,7 @@ import {
 
 import { loadLibConfig } from "#lib/project";
 
-import type { Log } from "@aio-cli-plugin-commerce/common/output/log";
+import type { Log } from "@aio-cli-plugin-commerce/core/output/log";
 
 /** The variable that holds the key lib-config encrypts password config fields with. */
 export const ENCRYPTION_KEY_ENV_VAR = "AIO_COMMERCE_CONFIG_ENCRYPTION_KEY";

@@ -1,6 +1,6 @@
 # How `@adobe/aio-cli-plugin-commerce-app` applies the conventions
 
-The `aio commerce` plugins share one set of conventions for flags, exit codes, errors, `--json`, prompts and output: <https://github.com/adobe-commerce/aio-cli-plugin-commerce/blob/aio-commerce-cli/packages/common/CONVENTIONS.md>. This plugin applies them as follows.
+The `aio commerce` plugins share one set of conventions for flags, exit codes, errors, `--json`, prompts and output: <https://github.com/adobe-commerce/aio-cli-plugin-commerce/blob/aio-commerce-cli/core/CONVENTIONS.md>. This plugin applies them as follows.
 
 - `--json` is on every command of the [Usage Guide](./usage.md) except `app init`, `app sync`, `app config encryption setup` and `app config encryption doctor`, whose exit code is the result. The hidden commands don't get it either.
 - `app init` prompts only for an answer whose flag is missing. Without a terminal, a missing answer exits with 2 and `missing-input`; with `--template`, only `--name` is needed.
@@ -9,7 +9,7 @@ The `aio commerce` plugins share one set of conventions for flags, exit codes, e
 - Exit code 0 covers a state that already holds: `already-current`, `already-installed`, `already-unassociated`, a workspace associated with the same instance, an encryption key already set. Exit code 1 covers a state that differs from what the command needs: `not-associated`, `not-installed`, a workspace associated with another instance, `plan-blocked`, `stale-plan`.
 - `app unassociate` asks for a confirmation. Without a terminal, it needs `-y`.
 - `install`, `upgrade` and `unassociate` have no `--dry-run`: their `preview` shows what they would do. Every preview stores a pending plan in the app, and an upgrade preview also records on the service that an upgrade is available. `associate --dry-run` asks the service to validate the association, which changes nothing.
-- Instances are selected as [section 6 of the conventions](https://github.com/adobe-commerce/aio-cli-plugin-commerce/blob/aio-commerce-cli/packages/common/CONVENTIONS.md#6-instance-selection) says. The project's binding is its association with an instance: `install`, `upgrade`, `unassociate` and `doctor` act on the associated instance, and `--instance` takes a base URL. `associate` uses `--instance`, else the global default, whose URL and deployment type the service needs. In CI, set the global default with `AIO_COMMERCE_INSTANCE_URL` and `AIO_COMMERCE_INSTANCE_ENV`.
+- Instances are selected as [section 6 of the conventions](https://github.com/adobe-commerce/aio-cli-plugin-commerce/blob/aio-commerce-cli/core/CONVENTIONS.md#6-instance-selection) says. The project's binding is its association with an instance: `install`, `upgrade`, `unassociate` and `doctor` act on the associated instance, and `--instance` takes a base URL. `associate` uses `--instance`, else the global default, whose URL and deployment type the service needs. In CI, set the global default with `AIO_COMMERCE_INSTANCE_URL` and `AIO_COMMERCE_INSTANCE_ENV`.
 - The workspace and its IMS org come from the project's `.aio` file, or the `AIO_PROJECT_*` variables in CI. The token comes from aio's login, as section 6 says.
 - `install` and `upgrade` return once the run has begun, and `unassociate` follows it by default. A start that finds a run of the same operation in progress takes that run over and exits with 0.
 - Every start, with or without `--follow`, leaves a background process that follows the run after the command ends, and logs to a file in the temp folder. After an uninstallation it removes the association. It doesn't start in CI, where nothing outlives the job: use `--follow` there. The background process allows about an hour of failed polls.
@@ -19,9 +19,9 @@ The `aio commerce` plugins share one set of conventions for flags, exit codes, e
 
 ## Exit codes and errors
 
-The exit codes are those of the conventions. Exit code 3 means the extension or run does not exist. Following a run, its `--timeout` and Ctrl-C work as [section 4 of the conventions](https://github.com/adobe-commerce/aio-cli-plugin-commerce/blob/aio-commerce-cli/packages/common/CONVENTIONS.md#4-long-running-operations) says. `unassociate` follows by default.
+The exit codes are those of the conventions. Exit code 3 means the extension or run does not exist. Following a run, its `--timeout` and Ctrl-C work as [section 4 of the conventions](https://github.com/adobe-commerce/aio-cli-plugin-commerce/blob/aio-commerce-cli/core/CONVENTIONS.md#4-long-running-operations) says. `unassociate` follows by default.
 
-Errors print as [section 2 of the conventions](https://github.com/adobe-commerce/aio-cli-plugin-commerce/blob/aio-commerce-cli/packages/common/CONVENTIONS.md#2-exit-codes-and-errors) says, and its codes keep their meaning here. These are the plugin's own codes, and the shared ones whose use is specific to this plugin:
+Errors print as [section 2 of the conventions](https://github.com/adobe-commerce/aio-cli-plugin-commerce/blob/aio-commerce-cli/core/CONVENTIONS.md#2-exit-codes-and-errors) says, and its codes keep their meaning here. These are the plugin's own codes, and the shared ones whose use is specific to this plugin:
 
 | Code | Exit code | Meaning |
 | --- | --- | --- |

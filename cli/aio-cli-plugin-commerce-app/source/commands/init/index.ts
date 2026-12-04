@@ -13,15 +13,12 @@
 import { dirname } from "node:path";
 import { styleText } from "node:util";
 
-import {
-  CommandError,
-  EXIT_CODES,
-} from "@aio-cli-plugin-commerce/common/errors";
+import { CommandError, EXIT_CODES } from "@aio-cli-plugin-commerce/core/errors";
 import {
   answerOrExit,
   canPrompt,
   requireInput,
-} from "@aio-cli-plugin-commerce/common/prompts";
+} from "@aio-cli-plugin-commerce/core/prompts";
 import {
   detectPackageManager,
   findNearestPackageJson,

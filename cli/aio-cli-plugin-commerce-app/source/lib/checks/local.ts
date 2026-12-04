@@ -10,7 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
-import { CommandError } from "@aio-cli-plugin-commerce/common/errors";
+import { CommandError } from "@aio-cli-plugin-commerce/core/errors";
 
 import { createFailedCheck, createSkippedChecks } from "#lib/checks/common";
 import { checkDrift } from "#lib/checks/drift";

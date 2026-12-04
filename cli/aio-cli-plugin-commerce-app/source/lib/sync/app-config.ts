@@ -12,7 +12,7 @@
 
 import { posix } from "node:path";
 
-import { CommandError } from "@aio-cli-plugin-commerce/common/errors";
+import { CommandError } from "@aio-cli-plugin-commerce/core/errors";
 import {
   getOrCreateMap,
   getOrCreateSeq,

@@ -10,8 +10,8 @@
  * governing permissions and limitations under the License.
  */
 
-import { CommandError } from "@aio-cli-plugin-commerce/common/errors";
-import { formatTree } from "@aio-cli-plugin-commerce/common/output/style";
+import { CommandError } from "@aio-cli-plugin-commerce/core/errors";
+import { formatTree } from "@aio-cli-plugin-commerce/core/output/style";
 import {
   detectPackageManager,
   getInstallCommand,
@@ -26,7 +26,7 @@ import {
   SDK,
 } from "#lib/project";
 
-import type { Log } from "@aio-cli-plugin-commerce/common/output/log";
+import type { Log } from "@aio-cli-plugin-commerce/core/output/log";
 import type { PackageManager } from "@aio-commerce-sdk/scripting-utils/project";
 
 /** The message of a successful install. */

@@ -11,8 +11,8 @@
  */
 
 import { HTTP_NOT_FOUND } from "@adobe/aio-commerce-lib-core/responses";
-import { CommandError } from "@aio-cli-plugin-commerce/common/errors";
-import { formatTree } from "@aio-cli-plugin-commerce/common/output/style";
+import { CommandError } from "@aio-cli-plugin-commerce/core/errors";
+import { formatTree } from "@aio-cli-plugin-commerce/core/output/style";
 import { CamsClientError, isRunFinished } from "@aio-commerce-sdk/cams-client";
 
 import { ASSOCIATE_HINT, NOT_ASSOCIATED_MESSAGE } from "#lib/cams";

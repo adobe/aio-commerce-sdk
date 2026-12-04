@@ -10,13 +10,13 @@
  * governing permissions and limitations under the License.
  */
 
-import { CommandError } from "@aio-cli-plugin-commerce/common/errors";
-import { followFlags, yesFlag } from "@aio-cli-plugin-commerce/common/flags";
-import { value } from "@aio-cli-plugin-commerce/common/output/style";
+import { CommandError } from "@aio-cli-plugin-commerce/core/errors";
+import { followFlags, yesFlag } from "@aio-cli-plugin-commerce/core/flags";
+import { value } from "@aio-cli-plugin-commerce/core/output/style";
 import {
   answerOrExit,
   requireConfirmation,
-} from "@aio-cli-plugin-commerce/common/prompts";
+} from "@aio-cli-plugin-commerce/core/prompts";
 import { isRunFinished } from "@aio-commerce-sdk/cams-client";
 import { confirm } from "@clack/prompts";
 import { Args, Flags } from "@oclif/core";

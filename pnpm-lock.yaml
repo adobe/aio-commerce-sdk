@@ -411,9 +411,9 @@ importers:
       '@adobe/aio-commerce-lib-app':
         specifier: workspace:*
         version: link:../../packages/aio-commerce-lib-app
-      '@aio-cli-plugin-commerce/common':
-        specifier: github:adobe-commerce/aio-cli-plugin-commerce#a05134a3afbc45de9d6f1531780e9e7aade39187&path:/packages/common
-        version: https://codeload.github.com/adobe-commerce/aio-cli-plugin-commerce/tar.gz/a05134a3afbc45de9d6f1531780e9e7aade39187#path:/packages/common(@adobe/aio-lib-core-config@5.0.1(supports-color@8.1.1))(@adobe/aio-lib-ims@8.1.2(supports-color@8.1.1))(@clack/prompts@1.9.0)(@oclif/core@4.14.0)(fast-wrap-ansi@0.2.2)(tslog@5.5.0)(valibot@1.5.0(typescript@6.0.3))
+      '@aio-cli-plugin-commerce/core':
+        specifier: github:adobe-commerce/aio-cli-plugin-commerce#cdce228ecd04e2b3ab98c16b1538306cbe0be9fe&path:/core
+        version: https://codeload.github.com/adobe-commerce/aio-cli-plugin-commerce/tar.gz/cdce228ecd04e2b3ab98c16b1538306cbe0be9fe#path:/core(@adobe/aio-lib-core-config@5.0.1(supports-color@8.1.1))(@adobe/aio-lib-ims@8.1.2(supports-color@8.1.1))(@clack/prompts@1.9.0)(@oclif/core@4.14.0)(fast-wrap-ansi@0.2.2)(tslog@5.5.0)(valibot@1.5.0(typescript@6.0.3))
       '@aio-commerce-sdk/cams-client':
         specifier: workspace:*
         version: link:../../packages-internal/cams-client
@@ -1303,8 +1303,8 @@ packages:
   '@adobe/uix-guest@1.1.12':
     resolution: {integrity: sha512-TYapet/bbkRLUaBfiO4uYAcfxnZMpw0nH7F+bG1giuRBei6nLJk3D3euf6XurpLdARTYoG3Y/2vO9k27bRMGVg==}
 
-  '@aio-cli-plugin-commerce/common@https://codeload.github.com/adobe-commerce/aio-cli-plugin-commerce/tar.gz/a05134a3afbc45de9d6f1531780e9e7aade39187#path:/packages/common':
-    resolution: {gitHosted: true, integrity: sha512-kVICp1CuOcr151zIDH42kccPgCL8/YEgeNvwBcPJz0RzTzdNZ+8cspGCOnS5waY6liRGRZibkpWjdj3aUlfLxQ==, path: /packages/common, tarball: https://codeload.github.com/adobe-commerce/aio-cli-plugin-commerce/tar.gz/a05134a3afbc45de9d6f1531780e9e7aade39187}
+  '@aio-cli-plugin-commerce/core@https://codeload.github.com/adobe-commerce/aio-cli-plugin-commerce/tar.gz/cdce228ecd04e2b3ab98c16b1538306cbe0be9fe#path:/core':
+    resolution: {gitHosted: true, integrity: sha512-Z1YUUE8hTbgQ+cvbHrAyxOlzfRTXb7FRxuUnpWAj0vsYlwOEju6HofA3mSufrKJQm471NXS8WP4Y82p0JZeG+A==, path: /core, tarball: https://codeload.github.com/adobe-commerce/aio-cli-plugin-commerce/tar.gz/cdce228ecd04e2b3ab98c16b1538306cbe0be9fe}
     version: 0.0.0
     peerDependencies:
       '@adobe/aio-lib-core-config': ^5.0.1
@@ -5737,7 +5737,7 @@ snapshots:
       ajv: 8.20.0
       js-yaml: 4.3.2
 
-  '@aio-cli-plugin-commerce/common@https://codeload.github.com/adobe-commerce/aio-cli-plugin-commerce/tar.gz/a05134a3afbc45de9d6f1531780e9e7aade39187#path:/packages/common(@adobe/aio-lib-core-config@5.0.1(supports-color@8.1.1))(@adobe/aio-lib-ims@8.1.2(supports-color@8.1.1))(@clack/prompts@1.9.0)(@oclif/core@4.14.0)(fast-wrap-ansi@0.2.2)(tslog@5.5.0)(valibot@1.5.0(typescript@6.0.3))':
+  '@aio-cli-plugin-commerce/core@https://codeload.github.com/adobe-commerce/aio-cli-plugin-commerce/tar.gz/cdce228ecd04e2b3ab98c16b1538306cbe0be9fe#path:/core(@adobe/aio-lib-core-config@5.0.1(supports-color@8.1.1))(@adobe/aio-lib-ims@8.1.2(supports-color@8.1.1))(@clack/prompts@1.9.0)(@oclif/core@4.14.0)(fast-wrap-ansi@0.2.2)(tslog@5.5.0)(valibot@1.5.0(typescript@6.0.3))':
     dependencies:
       '@adobe/aio-lib-core-config': 5.0.1(supports-color@8.1.1)
       '@adobe/aio-lib-ims': 8.1.2(supports-color@8.1.1)

@@ -10,8 +10,8 @@
  * governing permissions and limitations under the License.
  */
 
-import { createTokenReader } from "@aio-cli-plugin-commerce/common/auth";
-import { EXIT_CODES } from "@aio-cli-plugin-commerce/common/errors";
+import { createTokenReader } from "@aio-cli-plugin-commerce/core/auth";
+import { EXIT_CODES } from "@aio-cli-plugin-commerce/core/errors";
 import { Flags } from "@oclif/core";
 
 import { associatedInstanceFlag } from "#lib/aio/instance";

@@ -4,14 +4,14 @@ The oclif plugin with the `aio commerce app` commands. It ships with `@adobe/aio
 
 ## Conventions
 
-The `aio commerce` plugins follow one written contract for flags, exit codes, errors, `--json`, prompts and output: <https://github.com/adobe-commerce/aio-cli-plugin-commerce/blob/aio-commerce-cli/packages/common/CONVENTIONS.md>. The facade's common package implements the rules that are the same for every plugin, and this plugin builds on it. Fetch the conventions instead of keeping a copy here, read it before you add or change a command, and raise a gap in it instead of inventing a rule. Keep the plugin's usage guide and its conventions doc current when a command changes.
+The `aio commerce` plugins follow one written contract for flags, exit codes, errors, `--json`, prompts and output: <https://github.com/adobe-commerce/aio-cli-plugin-commerce/blob/aio-commerce-cli/core/CONVENTIONS.md>. The facade's core package implements the rules that are the same for every plugin, and this plugin builds on it. Fetch the conventions instead of keeping a copy here, read it before you add or change a command, and raise a gap in it instead of inventing a rule. Keep the plugin's usage guide and its conventions doc current when a command changes.
 
 ## Commands
 
-- Every command extends the plugin's base command, which builds on the common package's, and reports a failure by throwing the common package's command error with a kebab-case code. Any other error is an unexpected error. A new code goes into the table of the plugin's conventions doc; a code CAMS sent passes through as it is.
+- Every command extends the plugin's base command, which builds on the core package's, and reports a failure by throwing the core package's command error with a kebab-case code. Any other error is an unexpected error. A new code goes into the table of the plugin's conventions doc; a code CAMS sent passes through as it is.
 - A command gets `--json` only when a script uses its result.
 - A command writes only through the output the base command gives it, never to the process's streams or the console. Each log call site picks the spacing variant that reads best; it never picks it from a condition. Every list or nesting is a tree, never bullets.
-- What every `aio commerce` plugin shares (the base command, errors, flags, prompts, output, diagnostics, the token read) comes from the common package; don't copy it here. A gap in it is raised in the facade.
+- What every `aio commerce` plugin shares (the base command, errors, flags, prompts, output, diagnostics, the token read) comes from the core package; don't copy it here. A gap in it is raised in the facade.
 - Command logic lives in this plugin. The SDK libraries expose programmatic functions only; when a command needs something a library doesn't export, the library gains a public function for it.
 
 ## Layout
@@ -48,6 +48,6 @@ Biome, tsdown and Vitest, as in the rest of the SDK. Run `pnpm build`, `pnpm typ
 
 - Run the commands from source through the development bin script, which needs no build. The built plugin doesn't run inside the repository, where lib-core resolves to its TypeScript source; unreleased SDK changes reach a real install through an alpha snapshot.
 - lib-core is a runtime dependency. lib-app is a devDependency: the plugin uses only its types and loads the project's own lib-app.
-- The SDK's private and internal packages and the facade's common package (a git dependency) are devDependencies, which the build bundles.
+- The SDK's private and internal packages and the facade's core package (a git dependency) are devDependencies, which the build bundles. Every peer of the core package is also in `dependencies`, so the build leaves it external.
 - `dependencies` list what the plugin's own source imports and the peers of the packages it bundles. The plugin hosts those peers, so it never passes them on as peers.
 - The build adds the dependencies of the bundled SDK packages to the packed `dependencies`. They are devDependencies only so the built plugin can load them in the repository when packing writes the oclif manifest.

@@ -10,7 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
-import { CommandError } from "@aio-cli-plugin-commerce/common/errors";
+import { CommandError } from "@aio-cli-plugin-commerce/core/errors";
 import {
   appendCommand,
   COMMAND_SEPARATOR,
