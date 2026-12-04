@@ -10,13 +10,13 @@
  * governing permissions and limitations under the License.
  */
 
-import { existsSync } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { existsSync, realpathSync } from "node:fs";
+import { readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 
 import { describe, expect, test } from "vitest";
 
-import { withTempFiles } from "#filesystem/temp";
+import { withChdir, withTempFiles } from "#filesystem";
 
 describe("withTempFiles", () => {
   test("should create temporary directory with files", async () => {
@@ -123,5 +123,42 @@ describe("withTempFiles", () => {
 
     // Each call should create a unique directory
     expect(dirs[0]).not.toBe(dirs[1]);
+  });
+});
+
+describe("withChdir", () => {
+  const root = process.cwd();
+
+  test("should run the callback in the directory and restore the working directory", async () => {
+    await withTempFiles({}, async (tempDir) => {
+      const cwd = await withChdir(tempDir, () => process.cwd());
+
+      expect(cwd).toBe(realpathSync(tempDir));
+      expect(process.cwd()).toBe(root);
+    });
+  });
+
+  test("should restore the working directory when the callback throws", async () => {
+    await withTempFiles({}, async (tempDir) => {
+      await expect(
+        withChdir(tempDir, () => {
+          throw new Error("Test error");
+        }),
+      ).rejects.toThrow("Test error");
+
+      expect(process.cwd()).toBe(root);
+    });
+  });
+
+  test("should fall back to the initial directory when the previous one was removed", async () => {
+    await withTempFiles({}, async (outerDir) => {
+      await withTempFiles({}, async (innerDir) => {
+        await withChdir(outerDir, async () => {
+          await withChdir(innerDir, () => rm(outerDir, { recursive: true }));
+
+          expect(process.cwd()).toBe(root);
+        });
+      });
+    });
   });
 });
