@@ -11,7 +11,7 @@
  */
 
 import { randomUUID } from "node:crypto";
-import { mkdir, rm } from "node:fs/promises";
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -61,8 +61,6 @@ export function setupCamsTest() {
     stubAioConfigEnv({
       AIO_CLI_ENV: undefined,
       AIO_COMMERCE_APP_MANAGEMENT_SERVICE_URL: undefined,
-      AIO_COMMERCE_INSTANCE_ENV: undefined,
-      AIO_COMMERCE_INSTANCE_URL: undefined,
       AIO_CONFIG_FILE: configFile,
       AIO_IMS_CONTEXTS_CLI_ACCESS__TOKEN_EXPIRY: String(Date.now() + 3_600_000),
       AIO_IMS_CONTEXTS_CLI_ACCESS__TOKEN_TOKEN: TOKEN,
@@ -100,6 +98,25 @@ export function stubAioConfigEnv(
     vi.stubEnv(name, value);
   }
 
+  aioConfig.reload();
+}
+
+/**
+ * Writes the global default instance into aio's config file, as `aio commerce instance use` saves
+ * it.
+ *
+ * @param instance - The value of `commerce.instance`.
+ */
+export async function saveDefaultInstance(instance: Record<string, string>) {
+  const configFile = process.env.AIO_CONFIG_FILE;
+
+  if (!configFile) {
+    throw new Error(
+      "Call saveDefaultInstance in a test that runs setupCamsTest.",
+    );
+  }
+
+  await writeFile(configFile, JSON.stringify({ commerce: { instance } }));
   aioConfig.reload();
 }
 

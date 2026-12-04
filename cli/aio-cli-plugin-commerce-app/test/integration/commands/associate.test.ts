@@ -23,16 +23,22 @@ import { runJson } from "#test/fixtures/run-command";
 import {
   camsRequests,
   camsServer,
+  saveDefaultInstance,
   setupCamsTest,
-  stubAioConfigEnv,
 } from "#test/setup/cams";
 
 setupCamsTest();
 
 const ASSOCIATION = extension("ASSOCIATED");
-const DEFAULT_INSTANCE = {
-  AIO_COMMERCE_INSTANCE_ENV: "paas",
-  AIO_COMMERCE_INSTANCE_URL: INSTANCE_URL,
+const PAAS_DEFAULT = { baseUrl: INSTANCE_URL, orgId: ORG_ID, type: "paas" };
+const SAAS_URL = "https://na1-sandbox.api.commerce.adobe.com/tenant-1";
+const SAAS_DEFAULT = {
+  baseUrl: SAAS_URL,
+  environment: "sandbox",
+  orgId: ORG_ID,
+  region: "na1",
+  tenantId: "tenant-1",
+  type: "saas",
 };
 
 describe("aio commerce app associate", () => {
@@ -40,45 +46,59 @@ describe("aio commerce app associate", () => {
     {
       argv: [],
       env: "paas",
-      name: "the global default",
+      name: "a PaaS global default",
+      saved: PAAS_DEFAULT,
       url: INSTANCE_URL,
     },
     {
-      argv: [
-        "--instance",
-        "https://saas.example.com/tenant-1/",
-        "--instance-env",
-        "saas",
-      ],
+      argv: [],
       env: "saas",
-      name: "--instance over the global default",
-      url: "https://saas.example.com/tenant-1",
+      name: "a SaaS global default",
+      saved: SAAS_DEFAULT,
+      url: SAAS_URL,
     },
-  ])("associates the workspace with $name", async ({ argv, env, url }) => {
-    stubAioConfigEnv(DEFAULT_INSTANCE);
-    let request: Request | undefined;
-    camsServer.use(
-      createCamsHandler(
-        "post",
-        "/v1/extensions/association",
-        ({ request: received }) => {
-          request = received.clone();
-          return HttpResponse.json(ASSOCIATION, { status: 201 });
-        },
-      ),
-    );
+    {
+      argv: ["--instance", "https://na1.api.commerce.adobe.com/tenant-2/"],
+      env: "saas",
+      name: "a SaaS --instance over the global default",
+      saved: PAAS_DEFAULT,
+      url: "https://na1.api.commerce.adobe.com/tenant-2",
+    },
+    {
+      argv: ["--instance", "https://commerce.example.org/"],
+      env: "paas",
+      name: "a PaaS --instance over the global default",
+      saved: SAAS_DEFAULT,
+      url: "https://commerce.example.org",
+    },
+  ])(
+    "associates the workspace with $name",
+    async ({ argv, env, saved, url }) => {
+      await saveDefaultInstance(saved);
+      let request: Request | undefined;
+      camsServer.use(
+        createCamsHandler(
+          "post",
+          "/v1/extensions/association",
+          ({ request: received }) => {
+            request = received.clone();
+            return HttpResponse.json(ASSOCIATION, { status: 201 });
+          },
+        ),
+      );
 
-    const { exitCode, json } = await runJson(Associate, argv);
+      const { exitCode, json } = await runJson(Associate, argv);
 
-    expect(exitCode).toBe(0);
-    expect(json).toEqual({ association: ASSOCIATION, kind: "associated" });
-    expect(request?.headers.get("x-ac-url")).toBe(url);
-    expect(request?.headers.get("x-ac-env")).toBe(env);
-    await expect(request?.json()).resolves.toEqual({
-      projectId: "project-1",
-      workspaceId: "ws-1",
-    });
-  });
+      expect(exitCode).toBe(0);
+      expect(json).toEqual({ association: ASSOCIATION, kind: "associated" });
+      expect(request?.headers.get("x-ac-url")).toBe(url);
+      expect(request?.headers.get("x-ac-env")).toBe(env);
+      await expect(request?.json()).resolves.toEqual({
+        projectId: "project-1",
+        workspaceId: "ws-1",
+      });
+    },
+  );
 
   test.each([
     {
@@ -110,7 +130,7 @@ describe("aio commerce app associate", () => {
   ])(
     "exits with $exitCode when the workspace is already associated $name",
     async ({ answer, exitCode, json }) => {
-      stubAioConfigEnv(DEFAULT_INSTANCE);
+      await saveDefaultInstance(PAAS_DEFAULT);
       camsServer.use(
         createCamsHandler("post", "/v1/extensions/association", answer),
       );
@@ -130,8 +150,48 @@ describe("aio commerce app associate", () => {
     expect(camsRequests).toEqual([]);
   });
 
+  test.each([
+    {
+      code: "invalid-instance-default",
+      name: "was saved without a deployment type",
+      saved: { baseUrl: INSTANCE_URL, orgId: ORG_ID },
+    },
+    {
+      code: "org-mismatch",
+      name: "was selected for another org",
+      saved: { ...PAAS_DEFAULT, orgId: "org-2@AdobeOrg" },
+    },
+  ])("exits with 1 when the global default $name", async ({ code, saved }) => {
+    await saveDefaultInstance(saved);
+
+    const { exitCode, json } = await runJson(Associate);
+
+    expect(exitCode).toBe(1);
+    expect(json.error.code).toBe(code);
+    expect(camsRequests).toEqual([]);
+  });
+
+  test.each([
+    { code: "invalid-saas-host", url: "https://api.commerce.adobe.com/t-1" },
+    {
+      code: "invalid-saas-host",
+      url: "https://na1-dev.api.commerce.adobe.com/t-1",
+    },
+    { code: "invalid-saas-tenant", url: "https://na1.api.commerce.adobe.com" },
+    {
+      code: "invalid-saas-tenant",
+      url: "https://na1.api.commerce.adobe.com/t-1/graphql",
+    },
+  ])("exits with 2 and $code for --instance $url", async ({ code, url }) => {
+    const { exitCode, json } = await runJson(Associate, ["--instance", url]);
+
+    expect(exitCode).toBe(2);
+    expect(json.error.code).toBe(code);
+    expect(camsRequests).toEqual([]);
+  });
+
   test("--dry-run checks the association with the service and creates nothing", async () => {
-    stubAioConfigEnv(DEFAULT_INSTANCE);
+    await saveDefaultInstance(SAAS_DEFAULT);
     camsServer.use(
       createCamsHandler("post", "/v1/extensions/association/preview", () =>
         HttpResponse.json({
@@ -156,13 +216,16 @@ describe("aio commerce app associate", () => {
     expect(json).toEqual({
       changes: [{ action: "create", resource: "association" }],
       dryRun: true,
-      target: { instance: { env: "paas", url: INSTANCE_URL }, org: ORG_ID },
+      target: {
+        instance: { env: "saas", tenantId: "tenant-1", url: SAAS_URL },
+        org: ORG_ID,
+      },
     });
     expect(camsRequests).toEqual(["POST /v1/extensions/association/preview"]);
   });
 
   test("--dry-run exits with 1 when the service says the app can't be associated", async () => {
-    stubAioConfigEnv(DEFAULT_INSTANCE);
+    await saveDefaultInstance(PAAS_DEFAULT);
     camsServer.use(
       createCamsHandler("post", "/v1/extensions/association/preview", () =>
         HttpResponse.json({

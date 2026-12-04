@@ -21,14 +21,14 @@ import { BaseCommand } from "#lib/command";
 
 import { createAssociationRefusedError } from "./errors";
 
-import type { CommerceInstance } from "@aio-commerce-sdk/cams-client";
+import type { SelectedInstance } from "#lib/aio/instance";
 
 export default class Associate extends BaseCommand<typeof Associate> {
   public static override summary =
     "Associate the workspace's app with a Commerce instance.";
 
   public static override description =
-    "Links the App Builder workspace of this folder to a Commerce instance through the Commerce App Management Service. The instance is --instance with --instance-env, else the global default that `aio commerce instance use` selects. Exits with 0 when the workspace is already associated with that instance.";
+    "Links the App Builder workspace of this folder to a Commerce instance through the Commerce App Management Service. The instance is --instance, else the global default that `aio commerce instance use` selects. Exits with 0 when the workspace is already associated with that instance.";
 
   public static override enableJsonFlag = true;
   public static override flags = {
@@ -38,7 +38,7 @@ export default class Associate extends BaseCommand<typeof Associate> {
 
   public async run() {
     const workspace = readWorkspace();
-    const instance = selectInstance(this.flags);
+    const instance = selectInstance(this.flags, workspace.orgId);
     const client = createInstanceClient(
       workspace,
       instance,
@@ -83,18 +83,18 @@ export default class Associate extends BaseCommand<typeof Associate> {
   }
 
   /** Prints what the association would change and returns the `--json` document of a dry-run. */
-  private reportDryRun(orgId: string, instance: CommerceInstance) {
+  private reportDryRun(orgId: string, instance: SelectedInstance) {
+    const { baseUrl: url, ...facts } = instance;
+    const tenant =
+      instance.env === "saas" ? `, tenant ${value(instance.tenantId)}` : "";
     this.output.log.info(
-      `Org ${value(orgId)}\nInstance ${instance.baseUrl} (${instance.env})\nWould associate the workspace with this instance.`,
+      `Org ${value(orgId)}\nInstance ${url} (${instance.env}${tenant})\nWould associate the workspace with this instance.`,
     );
 
     return {
       changes: [{ action: "create", resource: "association" }],
       dryRun: true,
-      target: {
-        instance: { env: instance.env, url: instance.baseUrl },
-        org: orgId,
-      },
+      target: { instance: { url, ...facts }, org: orgId },
     };
   }
 

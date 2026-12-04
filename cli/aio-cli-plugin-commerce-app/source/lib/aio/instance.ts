@@ -10,17 +10,12 @@
  * governing permissions and limitations under the License.
  */
 
-import {
-  COMMERCE_ENVS,
-  CommerceEnvSchema,
-} from "@adobe/aio-commerce-lib-core/commerce";
 import { CommerceSdkValidationError } from "@adobe/aio-commerce-lib-core/error";
 import aioConfig from "@adobe/aio-lib-core-config";
 import { CommandError, EXIT_CODES } from "@aio-cli-plugin-commerce/core/errors";
 import { Flags } from "@oclif/core";
 import * as v from "valibot";
 
-import type { CommerceEnv } from "@adobe/aio-commerce-lib-core/commerce";
 import type { CommerceInstance } from "@aio-commerce-sdk/cams-client";
 
 /** `--instance` of a command that acts on the associated instance, which the flag only checks. */
@@ -30,27 +25,53 @@ export const associatedInstanceFlag = Flags.url({
   helpValue: "<base-url>",
 });
 
-/** `--instance` and `--instance-env` of a command that picks the instance to associate. */
+/** `--instance` of a command that picks the instance to associate. */
 export const instanceFlags = {
   instance: Flags.url({
-    dependsOn: ["instance-env"],
-    description: "Base URL of the Commerce instance.",
+    description:
+      "Base URL of the Commerce instance. A SaaS URL ends with the tenant id.",
     helpValue: "<base-url>",
   }),
-  "instance-env": Flags.option({
-    dependsOn: ["instance"],
-    description: "Deployment type of the instance that --instance names.",
-    options: COMMERCE_ENVS,
-  })(),
 };
 
-/** The global default instance in aio's config. */
-const DefaultInstanceSchema = v.object({
-  env: CommerceEnvSchema,
-  url: v.pipe(v.string(), v.url()),
-});
+/** The instance to associate with: its base URL, its deployment type and, for SaaS, its tenant. */
+export type SelectedInstance =
+  | { baseUrl: string; env: "paas" }
+  | { baseUrl: string; env: "saas"; tenantId: string };
 
+/** The key of the global default instance in aio's config. */
+const DEFAULT_INSTANCE_KEY = "commerce.instance";
+
+const SAAS_DOMAIN = "api.commerce.adobe.com";
+
+// A region is two letters and a number, such as `na1`, so the domain's other hosts don't match.
+// Production has no suffix.
+const SAAS_HOST =
+  /^[a-z]{2}\d+(?:-(?:qa|stage|sandbox))?\.api\.commerce\.adobe\.com$/u;
+
+const TENANT_PATH = /^\/(?<tenantId>[\dA-Za-z-]+)$/u;
+const SAAS_URL_EXAMPLE = "https://<region>.api.commerce.adobe.com/<tenant-id>";
 const TRAILING_SLASHES = /\/+$/u;
+
+const OrgIdSchema = v.pipe(v.string(), v.trim(), v.nonEmpty());
+const BaseUrlSchema = v.pipe(v.string(), v.url());
+
+/** The global default instance, as `aio commerce instance use` saves it. */
+const DefaultInstanceSchema = v.variant("type", [
+  v.object({
+    baseUrl: BaseUrlSchema,
+    environment: v.picklist(["prod", "qa", "stage", "sandbox"]),
+    orgId: OrgIdSchema,
+    region: v.string(),
+    tenantId: v.string(),
+    type: v.literal("saas"),
+  }),
+  v.object({
+    baseUrl: BaseUrlSchema,
+    orgId: OrgIdSchema,
+    type: v.literal("paas"),
+  }),
+]);
 
 /** A base URL as the URL standard writes it, without a trailing slash. */
 function normalizeBaseUrl(url: string) {
@@ -58,67 +79,111 @@ function normalizeBaseUrl(url: string) {
 }
 
 /**
+ * Reads the instance a base URL names. A host under `api.commerce.adobe.com` is SaaS, and the
+ * path of its base URL is the tenant id; any other host is PaaS.
+ *
+ * @param url - The base URL.
+ *
+ * @throws A {@link CommandError} If a SaaS host names no region, or the path is not a tenant id.
+ */
+function readInstanceUrl(url: URL): SelectedInstance {
+  const baseUrl = normalizeBaseUrl(url.href);
+  const { hostname, pathname } = new URL(baseUrl);
+
+  if (hostname !== SAAS_DOMAIN && !hostname.endsWith(`.${SAAS_DOMAIN}`)) {
+    return { baseUrl, env: "paas" };
+  }
+
+  if (!SAAS_HOST.test(hostname)) {
+    throw new CommandError({
+      code: "invalid-saas-host",
+      exitCode: EXIT_CODES.USAGE,
+      hint: `Use ${SAAS_URL_EXAMPLE}, or <region>-qa, <region>-stage or <region>-sandbox in place of <region> outside production.`,
+      message: `${hostname} is not a Commerce SaaS API host.`,
+    });
+  }
+
+  const tenantId = TENANT_PATH.exec(pathname)?.groups?.tenantId;
+
+  if (tenantId === undefined) {
+    throw new CommandError({
+      code: "invalid-saas-tenant",
+      exitCode: EXIT_CODES.USAGE,
+      hint: `Use ${SAAS_URL_EXAMPLE}.`,
+      message: "A SaaS base URL ends with the tenant id and nothing after it.",
+    });
+  }
+
+  return { baseUrl, env: "saas", tenantId };
+}
+
+/**
  * Reads the global default instance from aio's config.
  *
+ * @param orgId - The IMS org of the workspace, which the default must have been selected for.
+ *
  * @returns The instance, or `undefined` when no default is set.
- * @throws A {@link CommandError} If the default has no valid URL or deployment type.
+ * @throws A {@link CommandError} If the default is invalid or was selected for another org.
  */
-function readDefaultInstance(): CommerceInstance | undefined {
-  const keys = { env: "commerce.instance.env", url: "commerce.instance.url" };
-  const url = aioConfig.get(keys.url);
+function readDefaultInstance(orgId: string): SelectedInstance | undefined {
+  const stored = aioConfig.get(DEFAULT_INSTANCE_KEY, "global");
 
-  // An unset CI variable reaches aio's config as an empty AIO_COMMERCE_INSTANCE_URL.
-  if (url === undefined || url === "") {
+  if (stored === undefined || stored === null) {
     return;
   }
 
-  const instance = v.safeParse(DefaultInstanceSchema, {
-    env: aioConfig.get(keys.env),
-    url,
-  });
+  const parsed = v.safeParse(DefaultInstanceSchema, stored);
 
-  if (!instance.success) {
+  if (!parsed.success) {
     throw new CommandError({
       code: "invalid-instance-default",
       hint: "Run `aio commerce instance use` to select the instance again.",
       message: new CommerceSdkValidationError(
-        `The default instance in aio's config (${keys.url} and ${keys.env}) is invalid.`,
-        { issues: instance.issues },
+        `The default instance in aio's config (${DEFAULT_INSTANCE_KEY}) is invalid.`,
+        { issues: parsed.issues },
       ).display(),
     });
   }
 
-  return {
-    baseUrl: normalizeBaseUrl(instance.output.url),
-    env: instance.output.env,
-  };
+  const saved = parsed.output;
+
+  if (saved.orgId !== orgId) {
+    throw new CommandError({
+      code: "org-mismatch",
+      hint: "Pass --instance, or select an instance for the workspace's org with `aio commerce instance use`.",
+      message: `The default instance was selected for the org ${saved.orgId}, not for the workspace's org ${orgId}.`,
+    });
+  }
+
+  const baseUrl = normalizeBaseUrl(saved.baseUrl);
+  return saved.type === "saas"
+    ? { baseUrl, env: "saas", tenantId: saved.tenantId }
+    : { baseUrl, env: "paas" };
 }
 
 /**
- * Selects the instance for a new association: `--instance` with `--instance-env`, else the global
- * default.
+ * Selects the instance for a new association: `--instance`, else the global default.
  *
- * @param flags - `--instance` and `--instance-env`, when given.
+ * @param flags - `--instance`, when given.
+ * @param orgId - The IMS org of the workspace.
  *
- * @throws A {@link CommandError} If there is neither.
+ * @throws A {@link CommandError} If there is neither, or the one there is can't be used.
  */
-export function selectInstance(flags: {
-  instance?: URL;
-  "instance-env"?: CommerceEnv;
-}): CommerceInstance {
-  const { instance, "instance-env": env } = flags;
-
-  if (instance && env) {
-    return { baseUrl: normalizeBaseUrl(instance.href), env };
+export function selectInstance(
+  flags: { instance?: URL },
+  orgId: string,
+): SelectedInstance {
+  if (flags.instance) {
+    return readInstanceUrl(flags.instance);
   }
 
-  const defaultInstance = readDefaultInstance();
+  const defaultInstance = readDefaultInstance(orgId);
 
   if (!defaultInstance) {
     throw new CommandError({
       code: "missing-input",
       exitCode: EXIT_CODES.USAGE,
-      hint: "Pass --instance and --instance-env, or select a default with `aio commerce instance use`.",
+      hint: "Pass --instance, or select a default with `aio commerce instance use`.",
       message: "No Commerce instance to associate with.",
     });
   }
