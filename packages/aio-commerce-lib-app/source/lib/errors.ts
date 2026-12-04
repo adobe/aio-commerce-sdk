@@ -39,6 +39,9 @@ import type { CommerceSdkErrorBaseOptions } from "@adobe/aio-commerce-lib-core/e
  * ```
  */
 export class AssociationRecordNotFoundError extends CommerceSdkErrorBase {
+  public static override readonly [CommerceSdkErrorBase.brandKey]: symbol =
+    Symbol.for("@adobe/aio-commerce-sdk/AssociationRecordNotFoundError");
+
   public constructor(
     message = "No association record was found for this app. Re-associate the app to resolve this error.",
     options?: CommerceSdkErrorBaseOptions,
@@ -51,7 +54,10 @@ export class AssociationRecordNotFoundError extends CommerceSdkErrorBase {
  * Base error thrown by {@link publishEvent} when event resolution or publishing fails.
  * Catch this to handle all publish-event failures in a single clause.
  */
-export class PublishEventError extends CommerceSdkErrorBase {}
+export class PublishEventError extends CommerceSdkErrorBase {
+  public static override readonly [CommerceSdkErrorBase.brandKey]: symbol =
+    Symbol.for("@adobe/aio-commerce-sdk/PublishEventError");
+}
 
 /**
  * Thrown when {@link publishEvent} cannot find the eventing installation data in system storage.
@@ -71,6 +77,9 @@ export class PublishEventError extends CommerceSdkErrorBase {}
  * ```
  */
 export class EventsDataNotInitializedError extends PublishEventError {
+  public static override readonly [CommerceSdkErrorBase.brandKey]: symbol =
+    Symbol.for("@adobe/aio-commerce-sdk/EventsDataNotInitializedError");
+
   public constructor(options?: CommerceSdkErrorBaseOptions) {
     super(
       "No eventing installation data found. Re-run the app installation to initialize event provider metadata.",
@@ -95,6 +104,9 @@ export class EventsDataNotInitializedError extends PublishEventError {
  * ```
  */
 export class ProviderNotFoundError extends PublishEventError {
+  public static override readonly [CommerceSdkErrorBase.brandKey]: symbol =
+    Symbol.for("@adobe/aio-commerce-sdk/ProviderNotFoundError");
+
   public constructor(
     providerKey: string,
     options?: CommerceSdkErrorBaseOptions,
@@ -122,6 +134,9 @@ export class ProviderNotFoundError extends PublishEventError {
  * ```
  */
 export class EventNotFoundError extends PublishEventError {
+  public static override readonly [CommerceSdkErrorBase.brandKey]: symbol =
+    Symbol.for("@adobe/aio-commerce-sdk/EventNotFoundError");
+
   public constructor(
     eventName: string,
     providerKey: string,

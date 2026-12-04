@@ -429,9 +429,24 @@ importers:
       '@aio-commerce-sdk/config-vitest':
         specifier: workspace:*
         version: link:../../configs/vitest
+      '@aio-commerce-sdk/test-utils':
+        specifier: workspace:*
+        version: link:../test-utils
       '@types/npmcli__package-json':
         specifier: ^4.0.4
         version: 4.0.4
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+
+  packages-private/test-utils:
+    devDependencies:
+      '@aio-commerce-sdk/config-typescript':
+        specifier: workspace:*
+        version: link:../../configs/typescript
+      '@aio-commerce-sdk/config-vitest':
+        specifier: workspace:*
+        version: link:../../configs/vitest
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
@@ -630,6 +645,9 @@ importers:
       '@aio-commerce-sdk/scripts':
         specifier: workspace:*
         version: link:../../scripts
+      '@aio-commerce-sdk/test-utils':
+        specifier: workspace:*
+        version: link:../../packages-private/test-utils
       '@pnpm/lockfile.fs':
         specifier: ^1100.1.7
         version: 1100.2.20(@pnpm/logger@1100.0.0)
@@ -758,6 +776,9 @@ importers:
       '@aio-commerce-sdk/scripts':
         specifier: workspace:*
         version: link:../../scripts
+      '@aio-commerce-sdk/test-utils':
+        specifier: workspace:*
+        version: link:../../packages-private/test-utils
       msw:
         specifier: 'catalog:'
         version: 3.0.8(@types/node@24.19.4)(graphql@16.15.0)(supports-color@8.1.1)(typescript@6.0.3)(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))
@@ -954,9 +975,18 @@ importers:
       '@aio-commerce-sdk/config-vitest':
         specifier: workspace:*
         version: link:../configs/vitest
-      '@aio-commerce-sdk/scripting-utils':
+      '@aio-commerce-sdk/test-utils':
         specifier: workspace:*
-        version: link:../packages-private/scripting-utils
+        version: link:../packages-private/test-utils
+      '@changesets/config':
+        specifier: ^4.1.0
+        version: 4.1.0
+      '@changesets/read':
+        specifier: ^1.1.0
+        version: 1.1.0
+      '@manypkg/get-packages':
+        specifier: ^3.1.0
+        version: 3.1.0
       jsonc-parser:
         specifier: ^3.3.1
         version: 3.3.1

@@ -9,7 +9,17 @@
   ],
 
   "commit": false,
-  "ignore": [],
+  "ignore": [
+    "@aio-commerce-sdk/common-utils",
+    "@aio-commerce-sdk/config-tsdown",
+    "@aio-commerce-sdk/config-typedoc",
+    "@aio-commerce-sdk/config-typescript",
+    "@aio-commerce-sdk/config-vitest",
+    "@aio-commerce-sdk/generators",
+    "@aio-commerce-sdk/scripting-utils",
+    "@aio-commerce-sdk/scripts",
+    "@aio-commerce-sdk/test-utils"
+  ],
   "linked": [],
   "privatePackages": {
     "version": true,

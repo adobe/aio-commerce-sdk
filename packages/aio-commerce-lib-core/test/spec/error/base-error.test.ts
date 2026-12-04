@@ -10,9 +10,11 @@
  * governing permissions and limitations under the License.
  */
 
-import { describe, expect, it } from "vitest";
+import { createContext, runInContext } from "node:vm";
 
-import { CommerceSdkErrorBase } from "#error/index";
+import { describe, expect, it, vi } from "vitest";
+
+import { CommerceSdkErrorBase, CommerceSdkValidationError } from "#error/index";
 
 import type { CommerceSdkErrorBaseOptions } from "#error/base-error";
 
@@ -289,6 +291,99 @@ describe("CommerceSdkErrorBase", () => {
       expect(error).toBeInstanceOf(CommerceSdkErrorBase);
       expect(error).toBeInstanceOf(Level1Error);
       expect(error).toBeInstanceOf(Level2Error);
+    });
+  });
+
+  describe("instanceof across copies", () => {
+    async function importOtherCopy() {
+      vi.resetModules();
+      return await import("#error/index");
+    }
+
+    it("should recognize errors built by another copy of the classes", async () => {
+      const other = await importOtherCopy();
+      const validationError = new other.CommerceSdkValidationError("Invalid", {
+        issues: [],
+      });
+
+      class OtherCopyError extends other.CommerceSdkErrorBase {}
+      const baseError = new OtherCopyError("Test error", {});
+
+      expect(other.CommerceSdkErrorBase).not.toBe(CommerceSdkErrorBase);
+      expect(validationError).toBeInstanceOf(CommerceSdkValidationError);
+      expect(validationError).toBeInstanceOf(CommerceSdkErrorBase);
+      expect(baseError).toBeInstanceOf(CommerceSdkErrorBase);
+      expect(baseError).not.toBeInstanceOf(CommerceSdkValidationError);
+    });
+
+    it("should keep the prototype check for a subclass without its own brand", async () => {
+      const other = await importOtherCopy();
+
+      class UserError extends CommerceSdkErrorBase {}
+      class OtherCopyUserError extends other.CommerceSdkErrorBase {}
+
+      expect(new OtherCopyUserError("Test error", {})).not.toBeInstanceOf(
+        UserError,
+      );
+    });
+
+    it("should keep the prototype check for a subclass with its own static brand property", async () => {
+      const other = await importOtherCopy();
+
+      class UserError extends CommerceSdkErrorBase {
+        public static readonly brand = "user";
+      }
+      class OtherCopyUserError extends other.CommerceSdkErrorBase {
+        public static readonly brand = "user";
+      }
+
+      expect(new OtherCopyUserError("Test error", {})).not.toBeInstanceOf(
+        UserError,
+      );
+    });
+
+    it("should recognize an error from another realm by its brands", () => {
+      const context = createContext();
+      const error = runInContext(
+        [
+          'const error = new Error("Invalid");',
+          'Object.defineProperty(error, Symbol.for("@adobe/aio-commerce-sdk/error-brands"), {',
+          '  value: new Set([Symbol.for("@adobe/aio-commerce-sdk/CommerceSdkValidationError")]),',
+          "});",
+          "error;",
+        ].join("\n"),
+        context,
+      );
+
+      expect(error).toBeInstanceOf(CommerceSdkValidationError);
+      expect(error).not.toBeInstanceOf(CommerceSdkErrorBase);
+    });
+
+    it("should not recognize an object that is not an error", () => {
+      const value = {
+        [Symbol.for("@adobe/aio-commerce-sdk/error-brands")]: new Set([
+          Symbol.for("@adobe/aio-commerce-sdk/CommerceSdkValidationError"),
+        ]),
+      };
+
+      expect(value).not.toBeInstanceOf(CommerceSdkValidationError);
+    });
+
+    it("should construct when new.target is not a subclass", () => {
+      function Unrelated() {
+        // Only used as new.target
+      }
+
+      expect(() =>
+        Reflect.construct(CommerceSdkErrorBase, ["Test error", {}], Unrelated),
+      ).not.toThrow();
+    });
+
+    it("should recognize an instance made without running the constructor", () => {
+      const error = Object.create(TestError.prototype);
+
+      expect(error).toBeInstanceOf(TestError);
+      expect(error).toBeInstanceOf(CommerceSdkErrorBase);
     });
   });
 

@@ -15,7 +15,7 @@ import { join } from "node:path";
 import {
   withChdir,
   withTempFiles,
-} from "@aio-commerce-sdk/scripting-utils/filesystem";
+} from "@aio-commerce-sdk/test-utils/filesystem";
 import { describe, expect, test } from "vitest";
 
 import { readJson } from "#ci/release/utils";
