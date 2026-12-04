@@ -4,7 +4,7 @@
 type ContextBuilder<TExisting extends BaseContext = BaseContext, TNew extends Record<string, unknown> = Record<string, unknown>> = (ctx: TExisting) => Promisable<TNew | undefined>;
 ```
 
-Defined in: [actions/http/types.ts:55](https://github.com/adobe/aio-commerce-sdk/blob/3fe7d93ee65796c0e97b3e6bc1d3d00b336d400a/packages-private/runtime-utils/source/actions/http/types.ts#L55)
+Defined in: [actions/http/types.ts:55](https://github.com/adobe/aio-commerce-sdk/blob/9a06c927b53b1a507c1a5ac81b290a6f07ee0a36/packages-private/runtime-utils/source/actions/http/types.ts#L55)
 
 Context builder function type.
 Receives current context and returns additional context properties (sync or async).

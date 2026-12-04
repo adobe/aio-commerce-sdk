@@ -4,7 +4,7 @@
 function defineRoute<TContext extends BaseContext, TParamsSchema extends StandardSchemaV1<unknown, unknown> | undefined = undefined, TBodySchema extends StandardSchemaV1<unknown, unknown> | undefined = undefined, TQuerySchema extends StandardSchemaV1<unknown, unknown> | undefined = undefined>(_router: HttpActionRouter<TContext>, config: RouteConfig<string, TParamsSchema, TBodySchema, TQuerySchema, TContext>): RouteConfig<string, TParamsSchema, TBodySchema, TQuerySchema, TContext>;
 ```
 
-Defined in: [actions/http/router.ts:525](https://github.com/adobe/aio-commerce-sdk/blob/3fe7d93ee65796c0e97b3e6bc1d3d00b336d400a/packages-private/runtime-utils/source/actions/http/router.ts#L525)
+Defined in: [actions/http/router.ts:525](https://github.com/adobe/aio-commerce-sdk/blob/9a06c927b53b1a507c1a5ac81b290a6f07ee0a36/packages-private/runtime-utils/source/actions/http/router.ts#L525)
 
 Define a route handler separately from registration.
 Pass a router to infer context type from middleware.

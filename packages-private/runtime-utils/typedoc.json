@@ -5,9 +5,15 @@
   "entryPoints": [
     "./source/actions/index.ts",
     "./source/storage/index.ts",
-    "./source/valibot.ts"
+    "./source/valibot/index.ts"
   ],
   "out": "docs/api-reference",
+
+  "externalSymbolLinkMappings": {
+    "@adobe/aio-commerce-lib-core": {
+      "CommerceSdkValidationError": "https://github.com/adobe/aio-commerce-sdk/blob/main/packages/aio-commerce-lib-core/docs/api-reference/classes/CommerceSdkValidationError.md"
+    }
+  },
 
   "validation": {
     "notExported": false

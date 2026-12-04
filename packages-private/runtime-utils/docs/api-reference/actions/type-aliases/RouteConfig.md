@@ -9,7 +9,7 @@ type RouteConfig<TPattern extends string = string, TParamsSchema extends Standar
 };
 ```
 
-Defined in: [actions/http/types.ts:185](https://github.com/adobe/aio-commerce-sdk/blob/3fe7d93ee65796c0e97b3e6bc1d3d00b336d400a/packages-private/runtime-utils/source/actions/http/types.ts#L185)
+Defined in: [actions/http/types.ts:185](https://github.com/adobe/aio-commerce-sdk/blob/9a06c927b53b1a507c1a5ac81b290a6f07ee0a36/packages-private/runtime-utils/source/actions/http/types.ts#L185)
 
 Route configuration with type inference from schemas and context.
 If schemas are provided, they're used for both validation AND type inference.
@@ -33,7 +33,7 @@ Otherwise, types are inferred from the path pattern.
 body?: TBodySchema;
 ```
 
-Defined in: [actions/http/types.ts:201](https://github.com/adobe/aio-commerce-sdk/blob/3fe7d93ee65796c0e97b3e6bc1d3d00b336d400a/packages-private/runtime-utils/source/actions/http/types.ts#L201)
+Defined in: [actions/http/types.ts:201](https://github.com/adobe/aio-commerce-sdk/blob/9a06c927b53b1a507c1a5ac81b290a6f07ee0a36/packages-private/runtime-utils/source/actions/http/types.ts#L201)
 
 Optional schema for validating and typing request body
 
@@ -45,7 +45,7 @@ Optional schema for validating and typing request body
 handler: (req: RouteRequest<TParamsSchema extends StandardSchemaV1 ? StandardSchemaV1.InferOutput<TParamsSchema> : Simplify<ExtractParams<TPattern>>, TBodySchema extends StandardSchemaV1 ? StandardSchemaV1.InferOutput<TBodySchema> : unknown, TQuerySchema extends StandardSchemaV1 ? StandardSchemaV1.InferOutput<TQuerySchema> : Record<string, string>>, ctx: TContext) => Promisable<ActionResponse>;
 ```
 
-Defined in: [actions/http/types.ts:207](https://github.com/adobe/aio-commerce-sdk/blob/3fe7d93ee65796c0e97b3e6bc1d3d00b336d400a/packages-private/runtime-utils/source/actions/http/types.ts#L207)
+Defined in: [actions/http/types.ts:207](https://github.com/adobe/aio-commerce-sdk/blob/9a06c927b53b1a507c1a5ac81b290a6f07ee0a36/packages-private/runtime-utils/source/actions/http/types.ts#L207)
 
 Route handler with properly typed request and context
 
@@ -68,7 +68,7 @@ Route handler with properly typed request and context
 params?: TParamsSchema extends StandardSchemaV1 ? ValidParamsSchema<TPattern, TParamsSchema> : undefined;
 ```
 
-Defined in: [actions/http/types.ts:196](https://github.com/adobe/aio-commerce-sdk/blob/3fe7d93ee65796c0e97b3e6bc1d3d00b336d400a/packages-private/runtime-utils/source/actions/http/types.ts#L196)
+Defined in: [actions/http/types.ts:196](https://github.com/adobe/aio-commerce-sdk/blob/9a06c927b53b1a507c1a5ac81b290a6f07ee0a36/packages-private/runtime-utils/source/actions/http/types.ts#L196)
 
 Optional schema for validating and typing route parameters.
 If provided, must include all parameters from the path pattern.
@@ -81,6 +81,6 @@ If provided, must include all parameters from the path pattern.
 query?: TQuerySchema;
 ```
 
-Defined in: [actions/http/types.ts:204](https://github.com/adobe/aio-commerce-sdk/blob/3fe7d93ee65796c0e97b3e6bc1d3d00b336d400a/packages-private/runtime-utils/source/actions/http/types.ts#L204)
+Defined in: [actions/http/types.ts:204](https://github.com/adobe/aio-commerce-sdk/blob/9a06c927b53b1a507c1a5ac81b290a6f07ee0a36/packages-private/runtime-utils/source/actions/http/types.ts#L204)
 
 Optional schema for validating and typing query parameters
