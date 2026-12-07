@@ -37,7 +37,6 @@ import {
   CONFIG_NAME,
   createAppConfig,
   isValidAppName,
-  listAppConfigDomains,
   renameApp,
 } from "./config";
 import { ensurePackageJson, finishInit } from "./setup";
@@ -169,7 +168,9 @@ export default class Init extends BaseCommand<typeof Init> {
 
     if (configFile === null) {
       const { config: libAppConfig } = await loadLibApp(root);
-      const options = listAppConfigDomains(libAppConfig);
+      const options = Object.entries(
+        libAppConfig.COMMERCE_APP_CONFIG_DOMAIN_DEFAULTS,
+      ).map(([value, { label }]) => ({ label, value }));
       const allowed = options.map(({ value }) => value);
 
       this.input.require(

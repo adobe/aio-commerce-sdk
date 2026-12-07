@@ -107,19 +107,6 @@ export function isValidAppName(name: string) {
 }
 
 /**
- * Lists the features that the project's lib-app offers to start an app config with.
- *
- * @param libAppConfig - The project's lib-app `./config`.
- */
-export function listAppConfigDomains(libAppConfig: typeof LibAppConfig) {
-  const defaults = libAppConfig.COMMERCE_APP_CONFIG_DOMAIN_DEFAULTS;
-  return Object.entries(defaults).map(([value, { label }]) => ({
-    label,
-    value,
-  }));
-}
-
-/**
  * Writes a new app config file to the project at `root`, with the app's name and the chosen
  * domains' defaults.
  *
