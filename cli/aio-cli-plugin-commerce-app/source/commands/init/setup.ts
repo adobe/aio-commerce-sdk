@@ -17,9 +17,8 @@ import {
   writeDotEnv,
 } from "@adobe/aio-cli-lib-commerce/project";
 
+import { runLocalChecks } from "#lib/checks/local";
 import { syncProject } from "#lib/sync/reconcile";
-
-import { CONFIG_NAME } from "./config";
 
 import type { Output } from "@adobe/aio-cli-lib-commerce/output";
 
@@ -39,11 +38,15 @@ const NEW_PACKAGE_JSON = {
   version: "1.0.0",
 };
 
-/** Writes the {@link HOOK_VARIABLES} that the project's dot-env file doesn't set yet. */
+/**
+ * Writes the {@link HOOK_VARIABLES} that the project's dot-env file doesn't set yet.
+ *
+ * @returns The names it added.
+ */
 async function setHookVariables(root: string) {
   const current = await readDotEnv(root);
 
-  await writeDotEnv(
+  return await writeDotEnv(
     root,
     Object.fromEntries(
       Object.entries(HOOK_VARIABLES).filter(
@@ -55,7 +58,7 @@ async function setHookVariables(root: string) {
 
 /**
  * Sets the package's name, description and version from the app's metadata, sets the hook variables
- * and runs sync.
+ * and runs sync, then runs the local checks of `doctor` and warns about the ones that don't pass.
  *
  * @param root - The project root.
  * @param metadata - The app's metadata, from its config.
@@ -63,7 +66,12 @@ async function setHookVariables(root: string) {
  */
 export async function finishInit(
   root: string,
-  metadata: { description: string; id: string; version: string },
+  metadata: {
+    description: string;
+    displayName: string;
+    id: string;
+    version: string;
+  },
   log: Output["log"],
 ) {
   const files = new ProjectDraft(root);
@@ -75,12 +83,34 @@ export async function finishInit(
   });
 
   await files.commit();
-  await setHookVariables(root);
+  const added = await setHookVariables(root);
+
+  if (added.length > 0) {
+    log.success(`Added ${added.join(" and ")} to .env.`);
+  }
 
   await syncProject(root, { log });
-  log.success("Set up the app.");
+  const checks = await runLocalChecks(root);
+  const failing = checks.filter(
+    ({ status }) => status === "failed" || status === "warning",
+  );
+
+  log.success(`Set up ${metadata.displayName} (${metadata.id}) in ${root}.`);
+
+  if (failing.length > 0) {
+    log.warn(
+      `These checks of the project don't pass yet:\n${formatList(failing.map(({ name }) => name))}\nSee what they need with \`aio commerce app doctor --local\` before you build.`,
+    );
+  }
+
   log.info(
-    `Next steps:\n${formatList([`Review and customize ${CONFIG_NAME}.*`, "Build and deploy your app"])}`,
+    [
+      "Next steps",
+      "Select the App Builder workspace to deploy to with `aio app use`.",
+      "Deploy the app with `aio app deploy`.",
+      "Associate the workspace with a Commerce instance with `aio commerce app associate`.",
+      "Install the app there with `aio commerce app install`.",
+    ].join("\n"),
   );
 }
 

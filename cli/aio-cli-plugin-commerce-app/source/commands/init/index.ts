@@ -55,7 +55,7 @@ export default class Init extends BaseCommand<typeof Init> {
     "Set up an App Management app in the current folder.";
 
   public static override description =
-    `Creates package.json when there is none, installs ${SDK} and ${LIB_APP}, and, when there is no app.commerce.config file, asks for the app's name, the file's format and the features to start with, then writes it. With --template, it starts instead from an App Management starter kit, sample or reference app: it downloads it into the current folder, which must not be in an app project or have any of its files, installs its dependencies and sets the app's name in its config. Then it sets the package's name, description and version from the config's metadata, makes aio reload the config after the pre-app-build hook and fail the build when the hook fails, and runs sync. Without a terminal, pass every answer as a flag.`;
+    `Creates package.json when there is none, installs ${SDK} and ${LIB_APP}, and, when there is no app.commerce.config file, asks for the app's name, the file's format and the features to start with, then writes it. With --template, it starts instead from an App Management starter kit, sample or reference app: it downloads it into the current folder, which must not be in an app project or have any of its files, installs its dependencies and sets the app's name in its config. Then it sets the package's name, description and version from the config's metadata, makes aio reload the config after the pre-app-build hook and fail the build when the hook fails, and runs sync. It ends with the checks of \`aio commerce app doctor --local\` that don't pass yet and the next steps. Without a terminal, pass every answer as a flag.`;
 
   public static override examples = [
     "<%= config.bin %> <%= command.id %>",
@@ -260,8 +260,8 @@ export default class Init extends BaseCommand<typeof Init> {
           message: "What format do you want to use for the config file?",
           options: [
             { hint: "Recommended", label: "TypeScript", value: "ts" },
-            { hint: "ES module", label: "JavaScript", value: "esm" },
-            { hint: "CommonJS", label: "JavaScript", value: "cjs" },
+            { label: "JavaScript as an ES module", value: "esm" },
+            { label: "JavaScript as a CommonJS module", value: "cjs" },
           ],
         }),
       ));

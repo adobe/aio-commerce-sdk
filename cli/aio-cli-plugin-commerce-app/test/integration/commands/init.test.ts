@@ -75,6 +75,33 @@ describe("aio commerce app init", () => {
     );
   });
 
+  test("names the checks that don't pass after it writes a config with webhooks", async () => {
+    await withTempFiles(NPM_LOCK, async (projectDir) => {
+      const { exitCode, stderr } = await withChdir(projectDir, () =>
+        runCommand(Init, [
+          "--name",
+          "My App",
+          "--format",
+          "ts",
+          "--domain",
+          "webhooks",
+        ]),
+      );
+
+      expect(exitCode).toBe(0);
+      expect(stderr).toContain("action-references");
+    });
+  });
+
+  test("names the variables it adds to the dot-env file", async () => {
+    await withProject(EXISTING_CONFIG, async () => {
+      const { stderr } = await runCommand(Init);
+
+      expect(stderr).toContain("AIO_FAIL_ON_HOOK_ERROR");
+      expect(stderr).toContain("AIO_RELOAD_CONFIG_ON_PRE_HOOKS");
+    });
+  });
+
   test("keeps an existing app config and installs nothing when lib-app and the SDK are there", async () => {
     const files = {
       ...EXISTING_CONFIG,
