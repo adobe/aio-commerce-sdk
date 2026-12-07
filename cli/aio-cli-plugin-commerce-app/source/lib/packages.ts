@@ -27,9 +27,6 @@ import type { CommandError } from "@adobe/aio-cli-lib-commerce";
 import type { Output } from "@adobe/aio-cli-lib-commerce/output";
 import type { PackageManager } from "@adobe/aio-cli-lib-commerce/project";
 
-/** The message of a successful install. */
-export const DEPENDENCIES_INSTALLED = "Dependencies installed successfully";
-
 /**
  * Installs packages with the project's package manager, and prints them before and the success
  * after.
@@ -48,12 +45,13 @@ export async function installPackages(
   log: Output["log"],
 ) {
   const packageManager = await detectPackageManager(root);
+  const count = `${packages.length} ${packages.length === 1 ? "package" : "packages"}`;
   log.step(
-    `Installing the following dependencies with ${packageManager.name}:\n${formatList(packages)}\n\nThis may take a few seconds...`,
+    `Installing ${count} with ${packageManager.name}\n${formatList(packages)}`,
   );
 
   await install(packageManager);
-  log.success(DEPENDENCIES_INSTALLED);
+  log.success(`Installed ${count}.`);
 }
 
 /**

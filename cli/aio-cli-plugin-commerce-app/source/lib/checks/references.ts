@@ -93,7 +93,10 @@ export async function checkActionReferences(
   if (problems.length === 0) {
     return {
       fixable: false,
-      message: `The ${references.length} runtime action(s) app.commerce.config references exist.`,
+      message:
+        references.length === 1
+          ? "The runtime action app.commerce.config references exists."
+          : `The ${references.length} runtime actions app.commerce.config references exist.`,
       name: "action-references",
       scope: "local",
       status: "passed",

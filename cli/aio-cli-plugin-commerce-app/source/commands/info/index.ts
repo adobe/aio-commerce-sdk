@@ -17,10 +17,15 @@ import { printReport } from "./report";
 
 export default class Info extends BaseCommand<typeof Info> {
   public static override summary =
-    "Show facts about the app, its project and the CLI, for someone who helps with a problem.";
+    "Show facts about the app for a support request.";
 
   public static override description =
     "Shows the versions of the aio commerce plugins, aio and its plugins, Node and the project's @adobe/aio-commerce-* libraries, the package manager and the OS; the app's id, name and version, the project's root and app config, with its domains and how many items each list has, but no values; the App Builder org, project and workspace ids, and the extension points, packages and action names of the App Builder config, without their settings or inputs; the association with a Commerce instance, the app's status and its latest runs; and a summary of `aio commerce app doctor`. It reports what it can't read instead of failing, also when the project's dependencies are not installed, and never opens a browser to log in.";
+
+  public static override examples = [
+    "<%= config.bin %> <%= command.id %>",
+    "<%= config.bin %> <%= command.id %> --json",
+  ];
 
   public static override enableJsonFlag = true;
 

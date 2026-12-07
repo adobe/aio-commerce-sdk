@@ -17,6 +17,11 @@ export default class UpgradePreview extends PreviewCommand {
   public static override description =
     "Asks the app for an upgrade plan to the deployed version without starting it, and prints the command that starts that plan. The app keeps it as its pending plan in place of any earlier one, so an earlier plan id no longer starts, and the Commerce App Management Service records that an upgrade is available. `aio commerce app upgrade` without --plan makes a new plan instead.";
 
+  public static override examples = [
+    "<%= config.bin %> <%= command.id %>",
+    "<%= config.bin %> <%= command.id %> --json",
+  ];
+
   public async run() {
     const association = await this.requireAssociation(this.flags.instance);
     const { client, extensionId } = association;

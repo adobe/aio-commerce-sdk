@@ -21,6 +21,8 @@ export default class Sync extends BaseCommand<typeof Sync> {
   public static override description =
     "Reads app.commerce.config with the project's @adobe/aio-commerce-lib-app and updates the generated files, the ext.config.yaml files, app.config.yaml, install.yaml and package.json, keeping what you added to them. Then it installs the packages it declared, bundles a TypeScript app config, and creates the encryption key when a config field is a password and the key is missing. It is safe to run at any time, and the pre-app-build hook runs it on every build.";
 
+  public static override examples = ["<%= config.bin %> <%= command.id %>"];
+
   public static override hiddenAliases = ["commerce:app:generate"];
   public static override flags = { extension: extensionFlag };
 

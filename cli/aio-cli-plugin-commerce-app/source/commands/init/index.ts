@@ -21,7 +21,7 @@ import { multiselect, select, text } from "@clack/prompts";
 import { Flags } from "@oclif/core";
 
 import { BaseCommand } from "#lib/command";
-import { DEPENDENCIES_INSTALLED, installLibraries } from "#lib/packages";
+import { installLibraries } from "#lib/packages";
 import {
   findAppConfigFile,
   LIB_APP,
@@ -30,6 +30,7 @@ import {
   requireAppConfigFile,
   SDK,
 } from "#lib/project";
+import shippedCatalog from "#templates.json" with { type: "json" };
 
 import {
   APP_CONFIG_FORMATS,
@@ -56,6 +57,12 @@ export default class Init extends BaseCommand<typeof Init> {
   public static override description =
     `Creates package.json when there is none, installs ${SDK} and ${LIB_APP}, and, when there is no app.commerce.config file, asks for the app's name, the file's format and the features to start with, then writes it. With --template, it starts instead from an App Management starter kit, sample or reference app: it downloads it into the current folder, which must not be in an app project or have any of its files, installs its dependencies and sets the app's name in its config. Then it sets the package's name, description and version from the config's metadata, makes aio reload the config after the pre-app-build hook and fail the build when the hook fails, and runs sync. Without a terminal, pass every answer as a flag.`;
 
+  public static override examples = [
+    "<%= config.bin %> <%= command.id %>",
+    "<%= config.bin %> <%= command.id %> --name <NAME> --format ts --domain webhooks",
+    "<%= config.bin %> <%= command.id %> --template payment-method --name <NAME>",
+  ];
+
   public static override flags = {
     domain: Flags.string({
       description:
@@ -71,8 +78,7 @@ export default class Init extends BaseCommand<typeof Init> {
       description: "The app's display name. Its id is the name in kebab case.",
     }),
     template: Flags.string({
-      description:
-        "The starter kit, sample or reference app to start from: a name of the list, such as payment-method, or github:<owner>/<repo>/<path> for a folder of any GitHub repository. Add #<ref> to either for a branch, tag or commit instead of the default branch. Without it, a terminal offers the list.",
+      description: `The starter kit, sample or reference app to start from, by name (${shippedCatalog.templates.map(({ name }) => name).join(", ")}), or github:<owner>/<repo>/<path> for a folder of any GitHub repository. Add #<ref> to either for a branch, tag or commit instead of the default branch. It can't be combined with --domain or --format. Without it, a terminal offers the list.`,
       exclusive: ["domain", "format"],
     }),
   };
@@ -112,7 +118,7 @@ export default class Init extends BaseCommand<typeof Init> {
     const config = await readAppConfig(root);
 
     if (configFile !== null) {
-      log.success.tight(`${CONFIG_NAME} found and is valid. Continuing...`);
+      log.info.tight(`Using the app's ${CONFIG_NAME} file.`);
     }
 
     await finishInit(root, config.metadata, this.output.log);
@@ -203,14 +209,16 @@ export default class Init extends BaseCommand<typeof Init> {
 
     log.step(`Initializing app from the ${template.name} template...`);
     const { count, url } = await copyTemplate(template, root);
-    log.success.tight(`Copied ${count} file(s) from ${url}`);
+    log.success.tight(
+      `Copied ${count} ${count === 1 ? "file" : "files"} from ${url}.`,
+    );
 
     const packageManager = await detectPackageManager(root);
     log.step.tight(
       `Installing the template's dependencies with ${packageManager.name}...`,
     );
     await packageManager.install();
-    log.success.tight(DEPENDENCIES_INSTALLED);
+    log.success.tight("Installed the template's dependencies.");
     const configFile = await requireAppConfigFile(root);
 
     if (!(await renameApp(configFile, name))) {

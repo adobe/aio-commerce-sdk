@@ -17,6 +17,11 @@ export default class UpgradeStatus extends RunStatusCommand {
   public static override description =
     "Syncs RUN-ID, else the newest upgrade run, once and prints it without waiting. A sync records the run's progress in the Commerce App Management Service. With --follow, it syncs the run until it ends and exits with 1 when the run failed.";
 
+  public static override examples = [
+    "<%= config.bin %> <%= command.id %>",
+    "<%= config.bin %> <%= command.id %> <RUN_ID> --follow",
+  ];
+
   public async run() {
     const association = await this.requireAssociation(this.flags.instance);
     return await this.showRun(association, "upgrade");

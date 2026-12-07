@@ -20,6 +20,11 @@ export default class UnassociateStatus extends RunStatusCommand {
   public static override description =
     "Syncs RUN-ID, else the newest uninstallation run, once and prints it without waiting. A sync records the run's progress in the Commerce App Management Service. With --follow, it syncs the run until it ends and exits with 1 when the run failed. Once the association is removed there is no run to read, and the command reports the workspace as unassociated with exit code 0.";
 
+  public static override examples = [
+    "<%= config.bin %> <%= command.id %>",
+    "<%= config.bin %> <%= command.id %> <RUN_ID> --follow",
+  ];
+
   public async run() {
     const association = await this.findAssociation({
       instance: this.flags.instance,

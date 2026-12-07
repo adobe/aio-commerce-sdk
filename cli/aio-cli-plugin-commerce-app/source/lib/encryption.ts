@@ -38,18 +38,19 @@ const SETUP_COMMAND = [
  *
  * @param root - The project root.
  *
- * @returns The key, or `undefined` when neither sets it.
+ * @returns The key and where it was set, or `undefined` when neither sets it.
  * @throws A {@link CommandError} If the dot-env file can't be read.
  */
 export async function readEncryptionKey(root: string) {
   const fromEnv = process.env[ENCRYPTION_KEY_ENV_VAR];
 
   if (fromEnv) {
-    return fromEnv;
+    return { from: "environment", key: fromEnv } as const;
   }
 
   const variables = await readDotEnv(root);
-  return variables[ENCRYPTION_KEY_ENV_VAR] || undefined;
+  const fromFile = variables[ENCRYPTION_KEY_ENV_VAR];
+  return fromFile ? ({ from: "file", key: fromFile } as const) : undefined;
 }
 
 /**
@@ -66,14 +67,20 @@ export async function writeNewEncryptionKey(root: string, log: Output["log"]) {
   });
 
   log.success(`Added a new ${ENCRYPTION_KEY_ENV_VAR} to .env.`);
+  log.info.tight(
+    "Keep this key. Without it, the app can't read the password fields saved with it. Give CI and every other place that deploys the app the same value.",
+  );
 }
 
 /**
  * Checks an encryption key with the project's lib-config.
  *
+ * @param key - The key.
+ * @param root - The project root.
+ *
  * @throws A {@link CommandError} If the key is invalid.
  */
-async function validateEncryptionKey(key: string, root: string) {
+export async function validateEncryptionKey(key: string, root: string) {
   const libConfig = await loadLibConfig(root);
 
   try {
@@ -84,7 +91,12 @@ async function validateEncryptionKey(key: string, root: string) {
         code: "encryption-key-invalid",
         hint: "Fix the value, or remove it.",
         message: `${ENCRYPTION_KEY_ENV_VAR} is invalid. ${stringifyError(error)}`,
-        next: [{ command: SETUP_COMMAND, label: "Generate a new one" }],
+        next: [
+          {
+            command: SETUP_COMMAND,
+            label: "After you remove it, generate a new one",
+          },
+        ],
       },
       { cause: error },
     );
@@ -100,9 +112,9 @@ async function validateEncryptionKey(key: string, root: string) {
  * read.
  */
 export async function requireValidEncryptionKey(root: string) {
-  const key = await readEncryptionKey(root);
+  const existing = await readEncryptionKey(root);
 
-  if (!key) {
+  if (!existing) {
     throw new CommandError({
       code: "encryption-key-not-set",
       next: [{ command: SETUP_COMMAND, label: "Generate one" }],
@@ -110,7 +122,7 @@ export async function requireValidEncryptionKey(root: string) {
     });
   }
 
-  await validateEncryptionKey(key, root);
+  await validateEncryptionKey(existing.key, root);
 }
 
 /**
@@ -122,10 +134,10 @@ export async function requireValidEncryptionKey(root: string) {
  * @throws A {@link CommandError} If the existing key is invalid.
  */
 export async function ensureEncryptionKey(root: string, log: Output["log"]) {
-  const key = await readEncryptionKey(root);
+  const existing = await readEncryptionKey(root);
 
-  if (key) {
-    await validateEncryptionKey(key, root);
+  if (existing) {
+    await validateEncryptionKey(existing.key, root);
     return;
   }
 

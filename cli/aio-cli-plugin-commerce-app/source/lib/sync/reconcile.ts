@@ -196,10 +196,10 @@ async function bundleAppConfig(
 
 /** How sync reports each kind of change, in the order it prints them: a verb and a noun. */
 const CHANGE_REPORTS = [
-  ["generated", "Generated", "file(s)"],
-  ["created", "Created", "file(s)"],
-  ["updated", "Updated", "file(s)"],
-  ["deleted", "Removed", "stale file(s)"],
+  ["generated", "Generated", "file"],
+  ["created", "Created", "file"],
+  ["updated", "Updated", "file"],
+  ["deleted", "Removed", "stale file"],
 ] as const;
 
 /**
@@ -226,7 +226,7 @@ function reportChanges(
 
     if (files) {
       log.success(
-        `${verb} ${files.length} ${noun}\n${formatList(files.map(({ path }) => path))}`,
+        `${verb} ${files.length} ${noun}${files.length === 1 ? "" : "s"}\n${formatList(files.map(({ path }) => path))}`,
       );
     }
   }

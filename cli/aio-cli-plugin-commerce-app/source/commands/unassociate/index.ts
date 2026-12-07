@@ -38,6 +38,12 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
   public static override description =
     "Asks the app for a new uninstallation plan, prints it and asks before it starts that plan, or starts without a plan when the app needs none. It follows the run and removes the association once the run succeeds. Without a terminal it needs --yes, or --plan with a plan that `aio commerce app unassociate preview` printed, which it starts without asking. With --no-follow, a background process follows the run and removes the association. Running the command again finishes an unassociation that stopped halfway. Exits with 0 when the workspace is not associated.";
 
+  public static override examples = [
+    "<%= config.bin %> <%= command.id %>",
+    "<%= config.bin %> <%= command.id %> --plan <PLAN_ID>",
+    "<%= config.bin %> <%= command.id %> --yes --timeout 20m",
+  ];
+
   public static override flags = {
     ...commerceFlags.followByDefault,
     follow: {

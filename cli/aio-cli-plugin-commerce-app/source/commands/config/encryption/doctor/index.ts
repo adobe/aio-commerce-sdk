@@ -27,6 +27,8 @@ export default class EncryptionDoctor extends BaseCommand<
   public static override description =
     `Reads ${ENCRYPTION_KEY_ENV_VAR} from the environment, else from the .env file at the project root, and checks it with the project's @adobe/aio-commerce-lib-config. Exits with 1 when the key is missing or invalid.`;
 
+  public static override examples = ["<%= config.bin %> <%= command.id %>"];
+
   public async run() {
     this.diagnostics.debug(
       `Using the env file ${join(this.projectRoot, ".env")}`,

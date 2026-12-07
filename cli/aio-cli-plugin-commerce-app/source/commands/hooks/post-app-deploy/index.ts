@@ -72,15 +72,15 @@ export default class PostAppDeploy extends LifecycleCommand<
     }
 
     if (config.metadata.upgradeMode === "manual") {
-      log.success(
-        "Upgrade detected. A plan has been created but will not be executed since metadata.upgradeMode is set to manual.",
+      log.info(
+        `The app needs an upgrade to the deployed version. metadata.upgradeMode is manual, so the hook leaves plan ${plan.id} for you to start with \`aio commerce app upgrade --plan ${plan.id}\`.`,
       );
 
       return;
     }
 
-    log.success(
-      "Upgrade detected. A plan has been created and execution will begin shortly since metadata.upgradeMode is set to auto.",
+    log.info(
+      `The app needs an upgrade to the deployed version. metadata.upgradeMode is auto, so the hook starts plan ${plan.id} now.`,
     );
 
     if (plan.issues.some((issue) => !issue.blocking)) {

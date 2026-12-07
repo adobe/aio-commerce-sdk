@@ -30,6 +30,12 @@ export default class Install extends LifecycleCommand<typeof Install> {
   public static override description =
     "Asks the app for a new installation plan, prints it and asks before it starts that plan, since a plan can also clean up what drifted from the app's config. An app without plans installs without one. Without a terminal it needs --yes, or --plan with a plan that `aio commerce app install preview` printed, which it starts without asking. A start that finds an installation in progress follows that run instead. A background process follows the run after the command ends. Exits with 0 when the app is already installed.";
 
+  public static override examples = [
+    "<%= config.bin %> <%= command.id %>",
+    "<%= config.bin %> <%= command.id %> --plan <PLAN_ID>",
+    "<%= config.bin %> <%= command.id %> --yes --follow --timeout 20m",
+  ];
+
   public static override flags = {
     ...runFlags,
     ...commerceFlags.yes,

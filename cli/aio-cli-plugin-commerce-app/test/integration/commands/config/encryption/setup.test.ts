@@ -97,6 +97,20 @@ describe("aio commerce app config encryption setup", () => {
     });
   });
 
+  test("exits with 1 and changes nothing when the key that is set is invalid", async () => {
+    const files = {
+      ...APP_PROJECT,
+      ".env": "AIO_COMMERCE_CONFIG_ENCRYPTION_KEY=not-a-key\n",
+    };
+
+    await withProject(files, async (projectDir) => {
+      const result = await runCommand(EncryptionSetup);
+
+      expect(result.exitCode).toBe(1);
+      await expect(readFileTree(projectDir)).resolves.toEqual(files);
+    });
+  });
+
   test("--dry-run says what it would write and writes nothing", async () => {
     await withProject(APP_PROJECT, async (projectDir) => {
       const result = await runCommand(EncryptionSetup, ["--dry-run"]);

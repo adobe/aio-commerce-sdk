@@ -78,7 +78,7 @@ export async function finishInit(
   await setHookVariables(root);
 
   await syncProject(root, { log });
-  log.success("Initialization complete!");
+  log.success("Set up the app.");
   log.info(
     `Next steps:\n${formatList([`Review and customize ${CONFIG_NAME}.*`, "Build and deploy your app"])}`,
   );
@@ -97,10 +97,9 @@ export async function ensurePackageJson(root: string, log: Output["log"]) {
     return;
   }
 
-  log.warn.tight("package.json not found. Creating one...");
   await files.editPackageJson((pkg) => {
     Object.assign(pkg, NEW_PACKAGE_JSON);
   });
   await files.commit();
-  log.success.tight("Wrote package.json");
+  log.success.tight("Created package.json.");
 }

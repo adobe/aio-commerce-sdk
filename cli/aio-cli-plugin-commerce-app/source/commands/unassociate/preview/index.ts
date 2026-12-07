@@ -20,6 +20,11 @@ export default class UnassociatePreview extends PreviewCommand {
   public static override description =
     "Asks the app for an uninstallation plan without starting it, and prints the command that starts that plan and then removes the association. The app keeps it as its pending plan in place of any earlier one, so an earlier plan id no longer starts. `aio commerce app unassociate` without --plan makes a new plan instead. Exits with 0 when the workspace is not associated.";
 
+  public static override examples = [
+    "<%= config.bin %> <%= command.id %>",
+    "<%= config.bin %> <%= command.id %> --json",
+  ];
+
   public async run() {
     const association = await this.findAssociation({
       instance: this.flags.instance,

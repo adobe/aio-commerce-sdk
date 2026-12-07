@@ -19,6 +19,7 @@ import {
   withChdir,
   withTempFiles,
 } from "@aio-commerce-sdk/test-utils/filesystem";
+import { Flags, Parser } from "@oclif/core";
 import { describe, expect, test } from "vitest";
 
 import Info from "#commands/info";
@@ -27,6 +28,11 @@ import { runJson } from "#test/fixtures/run-command";
 import type { Command } from "@oclif/core";
 
 const requireFromHere = createRequire(import.meta.url);
+
+/** What every example starts with, before the flags and arguments. */
+const EXAMPLE_PREFIX = "<%= config.bin %> <%= command.id %>";
+/** A placeholder of an example, such as `<RUN_ID>`. */
+const PLACEHOLDER = /^<[A-Z_]+>$/u;
 
 // oclif's manifest and help read each command through this function, which its exports map hides.
 const { cacheCommand } = requireFromHere(
@@ -75,4 +81,34 @@ describe("BaseCommand", () => {
       expect(Object.keys(cached.flags)).toContain("verbose");
     },
   );
+
+  test.each(
+    commands.flatMap(([path, command]) =>
+      (command.examples ?? []).map((example) => ({ command, example, path })),
+    ),
+  )("parses the example of $path: $example", async ({ command, example }) => {
+    // A placeholder stands for any value, such as a base URL or a run id.
+    const argv = String(example)
+      .slice(EXAMPLE_PREFIX.length)
+      .split(" ")
+      .filter(Boolean)
+      .map((word) =>
+        PLACEHOLDER.test(word)
+          ? "https://na1.api.commerce.adobe.com/tenant-1"
+          : word,
+      );
+
+    await expect(
+      Parser.parse(argv, {
+        args: command.args,
+        // oclif adds --json while it parses a command that enables it.
+        flags: {
+          ...command.baseFlags,
+          ...command.flags,
+          ...(command.enableJsonFlag && { json: Flags.boolean() }),
+        },
+        strict: true,
+      }),
+    ).resolves.toHaveProperty("raw");
+  });
 });
