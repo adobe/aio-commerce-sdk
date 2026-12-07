@@ -38,6 +38,7 @@ Errors print as [section 2 of the conventions](https://github.com/adobe-commerce
 | `template-incompatible` | 1 | The template's lock file pins an `@adobe/aio-commerce-lib-app` older than this plugin reads. The template must be updated. |
 | `template-download-failed` | 1 | The template could not be downloaded from GitHub. |
 | `install-failed` | 1 | The package manager failed. The hint has the command to run. |
+| `unsupported-package-manager` | 1 | The project's lock file or `packageManager` field names a package manager other than npm, pnpm, yarn or bun. In a fact of `app info`, `app info` still exits with 0. |
 | `bundle-failed` | 1 | esbuild can't bundle the TypeScript app config. |
 | `encryption-key-not-set` | 1 | `AIO_COMMERCE_CONFIG_ENCRYPTION_KEY` is in neither the environment nor the `.env` file. |
 | `encryption-key-invalid` | 1 | `AIO_COMMERCE_CONFIG_ENCRYPTION_KEY` is not 64 hex characters. |

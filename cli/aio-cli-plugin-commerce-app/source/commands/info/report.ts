@@ -40,7 +40,7 @@ function versionLines({ versions }: Facts) {
   return [
     ...Object.entries(plugins).map(([name, version]) => `${name} ${version}`),
     `Node ${node}`,
-    `Package manager: ${packageManager}`,
+    `Package manager: ${packageManager instanceof Unreadable ? unknownLine(packageManager) : packageManager}`,
     `aio ${aio.version ?? "(version unknown)"} on ${aio.os}`,
     ...labeledTree(
       "aio plugins",

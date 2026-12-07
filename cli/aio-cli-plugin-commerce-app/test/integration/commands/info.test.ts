@@ -198,6 +198,7 @@ describe("aio commerce app info", () => {
         "  commerce/extensibility/1: 1",
         "",
       ].join("\n"),
+      "deno.lock": "{}\n",
     });
 
     const { exitCode, stdout } = await runCommand(Info, ["--json"]);
@@ -206,6 +207,12 @@ describe("aio commerce app info", () => {
     const info = JSON.parse(stdout);
     expect(info.appBuilder.extensionPoints).toEqual({
       error: { code: "invalid-project-file", message: expect.any(String) },
+    });
+    expect(info.versions.packageManager).toEqual({
+      error: {
+        code: "unsupported-package-manager",
+        message: expect.any(String),
+      },
     });
   });
 

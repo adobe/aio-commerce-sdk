@@ -304,7 +304,9 @@ export async function readFacts(
     return { orgId, projectId, workspaceId };
   });
   const local = runLocalChecks(root);
-  const packageManager = detectPackageManager(root).then(({ name }) => name);
+  const packageManager = readFact(
+    async () => (await detectPackageManager(root)).name,
+  );
 
   const plugins: Record<string, string> = {};
 
