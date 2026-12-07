@@ -34,8 +34,8 @@ import {
 import { findHistoryRunId } from "#lib/lifecycle/run";
 import { parseAppConfig, requireAppConfigFile } from "#lib/project";
 
+import type { CommandError } from "@adobe/aio-cli-lib-commerce/errors";
 import type { CommerceAppConfig } from "@adobe/aio-commerce-lib-app/config";
-import type { CommandError } from "@aio-cli-plugin-commerce/core/errors";
 import type { Config } from "@oclif/core";
 import type { AsyncReturnType } from "type-fest";
 import type { Check } from "#lib/checks/common";

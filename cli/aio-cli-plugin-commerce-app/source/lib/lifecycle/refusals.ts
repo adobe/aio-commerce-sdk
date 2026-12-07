@@ -10,9 +10,9 @@
  * governing permissions and limitations under the License.
  */
 
+import { CommandError } from "@adobe/aio-cli-lib-commerce/errors";
+import { formatTree } from "@adobe/aio-cli-lib-commerce/output/style";
 import { HTTP_NOT_FOUND } from "@adobe/aio-commerce-lib-core/responses";
-import { CommandError } from "@aio-cli-plugin-commerce/core/errors";
-import { formatTree } from "@aio-cli-plugin-commerce/core/output/style";
 import { CamsClientError, isRunFinished } from "@aio-commerce-sdk/cams-client";
 
 import { ASSOCIATE_HINT, NOT_ASSOCIATED_MESSAGE } from "#lib/cams";

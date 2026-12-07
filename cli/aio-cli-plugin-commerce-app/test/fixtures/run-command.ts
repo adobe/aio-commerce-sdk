@@ -17,7 +17,7 @@ import { format, stripVTControlCharacters } from "node:util";
 import { Config, Errors, settings } from "@oclif/core";
 import { expect, vi } from "vitest";
 
-import type { CommandStreams } from "@aio-cli-plugin-commerce/core/output/streams";
+import type { CommandStreams } from "@adobe/aio-cli-lib-commerce/output/streams";
 import type { Command } from "@oclif/core";
 
 const PLUGIN_ROOT = fileURLToPath(new URL("../..", import.meta.url));

@@ -10,13 +10,13 @@
  * governing permissions and limitations under the License.
  */
 
-import { createTokenReader } from "@aio-cli-plugin-commerce/core/auth";
-import { CommandError, EXIT_CODES } from "@aio-cli-plugin-commerce/core/errors";
+import { createTokenReader } from "@adobe/aio-cli-lib-commerce/auth";
+import { CommandError, EXIT_CODES } from "@adobe/aio-cli-lib-commerce/errors";
 import {
   DEFAULT_FOLLOW_TIMEOUT_MS,
   followFlags,
-} from "@aio-cli-plugin-commerce/core/flags";
-import { value } from "@aio-cli-plugin-commerce/core/output/style";
+} from "@adobe/aio-cli-lib-commerce/flags";
+import { value } from "@adobe/aio-cli-lib-commerce/output/style";
 import { isRunFinished } from "@aio-commerce-sdk/cams-client";
 
 import { associatedInstanceFlag } from "#lib/aio/instance";

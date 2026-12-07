@@ -10,7 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
-import { value } from "@aio-cli-plugin-commerce/core/output/style";
+import { value } from "@adobe/aio-cli-lib-commerce/output/style";
 import { getAioCliEnv } from "@aio-commerce-sdk/scripting-utils/aio/context";
 
 import { NOT_ASSOCIATED_MESSAGE } from "#lib/cams";
@@ -27,7 +27,7 @@ import { describeRunEnd, followRun, OPERATIONS } from "#lib/lifecycle/run";
 import { startWatcher } from "#lib/lifecycle/watcher";
 import { readAppConfig } from "#lib/project";
 
-import type { CommandError } from "@aio-cli-plugin-commerce/core/errors";
+import type { CommandError } from "@adobe/aio-cli-lib-commerce/errors";
 import type { Plan } from "@aio-commerce-sdk/cams-client";
 import type { Association } from "#lib/cams";
 

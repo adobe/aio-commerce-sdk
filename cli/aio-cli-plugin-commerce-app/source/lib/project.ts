@@ -13,12 +13,12 @@
 import { createRequire } from "node:module";
 import { dirname, relative } from "node:path";
 
+import { CommandError } from "@adobe/aio-cli-lib-commerce/errors";
 import {
   CommerceSdkValidationError,
   stringifyError,
 } from "@adobe/aio-commerce-lib-core/error";
 import aioConfig from "@adobe/aio-lib-core-config";
-import { CommandError } from "@aio-cli-plugin-commerce/core/errors";
 import { findNearestPackageJson } from "@aio-commerce-sdk/scripting-utils/project";
 import { getPackageInfoSync } from "local-pkg";
 import { satisfies } from "semver";

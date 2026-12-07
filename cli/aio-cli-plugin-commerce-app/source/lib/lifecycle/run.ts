@@ -12,8 +12,8 @@
 
 import { styleText } from "node:util";
 
-import { CommandError, EXIT_CODES } from "@aio-cli-plugin-commerce/core/errors";
-import { value } from "@aio-cli-plugin-commerce/core/output/style";
+import { CommandError, EXIT_CODES } from "@adobe/aio-cli-lib-commerce/errors";
+import { value } from "@adobe/aio-cli-lib-commerce/output/style";
 import {
   CamsClientError,
   DEFAULT_MAX_CONSECUTIVE_FAILURES,

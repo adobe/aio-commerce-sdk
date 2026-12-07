@@ -13,8 +13,8 @@
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
+import { CommandError } from "@adobe/aio-cli-lib-commerce/errors";
 import { stringifyError } from "@adobe/aio-commerce-lib-core/error";
-import { CommandError } from "@aio-cli-plugin-commerce/core/errors";
 import { parseOrThrow } from "@aio-commerce-sdk/runtime-utils/valibot";
 import { readOptionalFile } from "@aio-commerce-sdk/scripting-utils/filesystem/helpers";
 import { isPlainObject } from "es-toolkit";

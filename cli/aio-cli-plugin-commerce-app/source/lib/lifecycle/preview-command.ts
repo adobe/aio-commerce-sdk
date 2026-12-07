@@ -15,7 +15,7 @@ import { LifecycleCommand } from "#lib/lifecycle/command";
 import { describeRunInProgress, toRefusalError } from "#lib/lifecycle/refusals";
 import { OPERATIONS } from "#lib/lifecycle/run";
 
-import type { CommandError } from "@aio-cli-plugin-commerce/core/errors";
+import type { CommandError } from "@adobe/aio-cli-lib-commerce/errors";
 import type {
   InstallationPreviewOutcome,
   LifecycleOperation,

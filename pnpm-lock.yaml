@@ -350,15 +350,15 @@ importers:
 
   cli/aio-cli-plugin-commerce-app:
     dependencies:
+      '@adobe/aio-cli-lib-commerce':
+        specifier: ^1.0.0-alpha-20261207122450
+        version: 1.0.0-alpha-20261207122450(supports-color@8.1.1)(typescript@6.0.3)
       '@adobe/aio-commerce-lib-core':
         specifier: workspace:*
         version: link:../../packages/aio-commerce-lib-core
       '@adobe/aio-lib-core-config':
         specifier: 'catalog:'
         version: 5.0.1(supports-color@8.1.1)
-      '@adobe/aio-lib-ims':
-        specifier: 'catalog:'
-        version: 8.1.2(supports-color@8.1.1)
       '@clack/prompts':
         specifier: 'catalog:'
         version: 1.9.0
@@ -368,9 +368,6 @@ importers:
       esbuild:
         specifier: ^0.28.2
         version: 0.28.2
-      fast-wrap-ansi:
-        specifier: ^0.2.2
-        version: 0.2.2
       ky:
         specifier: 'catalog:'
         version: 1.14.3
@@ -395,9 +392,6 @@ importers:
       semver:
         specifier: 'catalog:'
         version: 7.8.6
-      tslog:
-        specifier: ^5.5.0
-        version: 5.5.0
       valibot:
         specifier: 'catalog:'
         version: 1.5.0(typescript@6.0.3)
@@ -411,9 +405,9 @@ importers:
       '@adobe/aio-commerce-lib-app':
         specifier: workspace:*
         version: link:../../packages/aio-commerce-lib-app
-      '@aio-cli-plugin-commerce/core':
-        specifier: github:adobe-commerce/aio-cli-plugin-commerce#cdce228ecd04e2b3ab98c16b1538306cbe0be9fe&path:/core
-        version: https://codeload.github.com/adobe-commerce/aio-cli-plugin-commerce/tar.gz/cdce228ecd04e2b3ab98c16b1538306cbe0be9fe#path:/core(@adobe/aio-lib-core-config@5.0.1(supports-color@8.1.1))(@adobe/aio-lib-ims@8.1.2(supports-color@8.1.1))(@clack/prompts@1.9.0)(@oclif/core@4.14.0)(fast-wrap-ansi@0.2.2)(tslog@5.5.0)(valibot@1.5.0(typescript@6.0.3))
+      '@adobe/aio-lib-ims':
+        specifier: 'catalog:'
+        version: 8.1.2(supports-color@8.1.1)
       '@aio-commerce-sdk/cams-client':
         specifier: workspace:*
         version: link:../../packages-internal/cams-client
@@ -1240,6 +1234,10 @@ packages:
     resolution: {integrity: sha512-IMKuOIBM7X6ZK7cXOI3d44fhf2nq7ac7rmkzp/M5w4yarntBgSBsba30zrQsJL/rZxhBQTlwK3ia4qfbheRnjg==}
     engines: {node: '>=18'}
 
+  '@adobe/aio-cli-lib-commerce@1.0.0-alpha-20261207122450':
+    resolution: {integrity: sha512-NT1jOL9koAUJWIsQCKshgG9Qlaix1AooIZhSEKuiPXrBztvVy1+yWP8Tbeok42/4nW6ZvVDE2Q9mkNIfwcYqAg==, tarball: https://artifactory.corp.adobe.com/artifactory/api/npm/npm-adobe-release/@adobe/aio-cli-lib-commerce/-/@adobe/aio-cli-lib-commerce-1.0.0-alpha-20261207122450.tgz}
+    engines: {node: ^22.23.4 || ^24.22.1 || ^26.12.1}
+
   '@adobe/aio-lib-core-auth@1.2.0':
     resolution: {integrity: sha512-cMSl3jQn3sZDL8JDlCfGzBJKieblAY3u9YAK/3xquDWIz624LWJtHCm3Mn8iXh0WJkZbljm+mIlZIdQMXYO0Rw==}
     engines: {node: '>=20'}
@@ -1302,18 +1300,6 @@ packages:
 
   '@adobe/uix-guest@1.1.12':
     resolution: {integrity: sha512-TYapet/bbkRLUaBfiO4uYAcfxnZMpw0nH7F+bG1giuRBei6nLJk3D3euf6XurpLdARTYoG3Y/2vO9k27bRMGVg==}
-
-  '@aio-cli-plugin-commerce/core@https://codeload.github.com/adobe-commerce/aio-cli-plugin-commerce/tar.gz/cdce228ecd04e2b3ab98c16b1538306cbe0be9fe#path:/core':
-    resolution: {gitHosted: true, integrity: sha512-Z1YUUE8hTbgQ+cvbHrAyxOlzfRTXb7FRxuUnpWAj0vsYlwOEju6HofA3mSufrKJQm471NXS8WP4Y82p0JZeG+A==, path: /core, tarball: https://codeload.github.com/adobe-commerce/aio-cli-plugin-commerce/tar.gz/cdce228ecd04e2b3ab98c16b1538306cbe0be9fe}
-    version: 0.0.0
-    peerDependencies:
-      '@adobe/aio-lib-core-config': ^5.0.1
-      '@adobe/aio-lib-ims': ^8.1.2
-      '@clack/prompts': ^1.9.0
-      '@oclif/core': ^4.14.0
-      fast-wrap-ansi: ^0.2.2
-      tslog: ^5.5.0
-      valibot: ^1.5.0
 
   '@apollo/client@3.14.1':
     resolution: {integrity: sha512-SgGX6E23JsZhUdG2anxiyHvEvvN6CUaI4ZfMsndZFeuHPXL3H0IsaiNAhLITSISbeyeYd+CBd9oERXQDdjXWZw==}
@@ -5595,6 +5581,19 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
+  '@adobe/aio-cli-lib-commerce@1.0.0-alpha-20261207122450(supports-color@8.1.1)(typescript@6.0.3)':
+    dependencies:
+      '@adobe/aio-lib-ims': 8.1.2(supports-color@8.1.1)
+      '@clack/prompts': 1.9.0
+      '@oclif/core': 4.14.0
+      fast-wrap-ansi: 0.2.2
+      tslog: 5.5.0
+      valibot: 1.5.0(typescript@6.0.3)
+    transitivePeerDependencies:
+      - encoding
+      - supports-color
+      - typescript
+
   '@adobe/aio-lib-core-auth@1.2.0':
     dependencies:
       '@adobe/aio-lib-core-errors': 4.0.1
@@ -5736,16 +5735,6 @@ snapshots:
       '@adobe/uix-core': 1.1.12
       ajv: 8.20.0
       js-yaml: 4.3.2
-
-  '@aio-cli-plugin-commerce/core@https://codeload.github.com/adobe-commerce/aio-cli-plugin-commerce/tar.gz/cdce228ecd04e2b3ab98c16b1538306cbe0be9fe#path:/core(@adobe/aio-lib-core-config@5.0.1(supports-color@8.1.1))(@adobe/aio-lib-ims@8.1.2(supports-color@8.1.1))(@clack/prompts@1.9.0)(@oclif/core@4.14.0)(fast-wrap-ansi@0.2.2)(tslog@5.5.0)(valibot@1.5.0(typescript@6.0.3))':
-    dependencies:
-      '@adobe/aio-lib-core-config': 5.0.1(supports-color@8.1.1)
-      '@adobe/aio-lib-ims': 8.1.2(supports-color@8.1.1)
-      '@clack/prompts': 1.9.0
-      '@oclif/core': 4.14.0
-      fast-wrap-ansi: 0.2.2
-      tslog: 5.5.0
-      valibot: 1.5.0(typescript@6.0.3)
 
   '@apollo/client@3.14.1(@types/react@19.3.3)(graphql@16.15.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:

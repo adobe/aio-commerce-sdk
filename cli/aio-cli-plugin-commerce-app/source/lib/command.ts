@@ -10,22 +10,22 @@
  * governing permissions and limitations under the License.
  */
 
-import { stringifyError } from "@adobe/aio-commerce-lib-core/error";
-import { HTTP_NOT_FOUND } from "@adobe/aio-commerce-lib-core/responses";
-import { LOGIN_HINT } from "@aio-cli-plugin-commerce/core/auth";
-import { CommerceCommand } from "@aio-cli-plugin-commerce/core/command";
+import { LOGIN_HINT } from "@adobe/aio-cli-lib-commerce/auth";
+import { CommerceCommand } from "@adobe/aio-cli-lib-commerce/command";
 import {
   CommandError,
   EXIT_CODES,
   toCommandError as toCommonCommandError,
-} from "@aio-cli-plugin-commerce/core/errors";
+} from "@adobe/aio-cli-lib-commerce/errors";
+import { stringifyError } from "@adobe/aio-commerce-lib-core/error";
+import { HTTP_NOT_FOUND } from "@adobe/aio-commerce-lib-core/responses";
 import { CamsClientError } from "@aio-commerce-sdk/cams-client";
 
 import { ENCRYPTION_KEY_ENV_VAR } from "#lib/encryption";
 import { enterProject } from "#lib/project";
 
+import type { ErrorMapper } from "@adobe/aio-cli-lib-commerce/errors";
 import type { CommerceEnv } from "@adobe/aio-commerce-lib-core/commerce";
-import type { ErrorMapper } from "@aio-cli-plugin-commerce/core/errors";
 import type { CommerceInstance } from "@aio-commerce-sdk/cams-client";
 import type { Command } from "@oclif/core";
 

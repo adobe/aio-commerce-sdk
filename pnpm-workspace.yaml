@@ -54,4 +54,5 @@ allowBuilds:
   # An optional peer of webpack's minimizer, which lib-app's ts-loader brings in. No build or test here uses it.
   "@swc/core": false
 minimumReleaseAgeExclude:
+  - "@adobe/aio-cli-lib-commerce@1.0.0-alpha-20261207122450"
   - "@adobe/aio-lib-core-auth@1.2.0"

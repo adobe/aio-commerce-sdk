@@ -10,8 +10,8 @@
  * governing permissions and limitations under the License.
  */
 
+import { CommandError, EXIT_CODES } from "@adobe/aio-cli-lib-commerce/errors";
 import aioConfig from "@adobe/aio-lib-core-config";
-import { CommandError, EXIT_CODES } from "@aio-cli-plugin-commerce/core/errors";
 import { Flags } from "@oclif/core";
 import * as v from "valibot";
 

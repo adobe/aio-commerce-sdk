@@ -10,9 +10,9 @@
  * governing permissions and limitations under the License.
  */
 
+import { CommandError } from "@adobe/aio-cli-lib-commerce/errors";
+import { formatTree } from "@adobe/aio-cli-lib-commerce/output/style";
 import { stringifyError } from "@adobe/aio-commerce-lib-core/error";
-import { CommandError } from "@aio-cli-plugin-commerce/core/errors";
-import { formatTree } from "@aio-cli-plugin-commerce/core/output/style";
 import {
   detectPackageManager,
   getPackageDependencyInstallPlan,
@@ -45,13 +45,13 @@ import {
   TYPESCRIPT_LOADER_PACKAGE,
 } from "#lib/sync/webpack";
 
+import type { Log } from "@adobe/aio-cli-lib-commerce/output/log";
 import type {
   AfterSync,
   PackageNeeds,
   ProjectDescription,
   Scaffold,
 } from "@adobe/aio-commerce-lib-app/project";
-import type { Log } from "@aio-cli-plugin-commerce/core/output/log";
 import type { AsyncReturnType } from "type-fest";
 import type { FileChange } from "#lib/files";
 

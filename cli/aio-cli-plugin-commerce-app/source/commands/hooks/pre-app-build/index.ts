@@ -10,7 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
-import { EXIT_CODES } from "@aio-cli-plugin-commerce/core/errors";
+import { EXIT_CODES } from "@adobe/aio-cli-lib-commerce/errors";
 import {
   setNodeEnv,
   syncImsCredentials,

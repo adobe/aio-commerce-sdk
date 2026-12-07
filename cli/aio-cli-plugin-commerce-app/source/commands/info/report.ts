@@ -17,13 +17,13 @@ import {
   formatTree,
   value,
   wrapText,
-} from "@aio-cli-plugin-commerce/core/output/style";
+} from "@adobe/aio-cli-lib-commerce/output/style";
 
 import { NOT_ASSOCIATED_MESSAGE } from "#lib/cams";
 
 import { readFacts, Unreadable } from "./facts";
 
-import type { CommandError } from "@aio-cli-plugin-commerce/core/errors";
+import type { CommandError } from "@adobe/aio-cli-lib-commerce/errors";
 import type { Config } from "@oclif/core";
 import type { Facts } from "./facts";
 

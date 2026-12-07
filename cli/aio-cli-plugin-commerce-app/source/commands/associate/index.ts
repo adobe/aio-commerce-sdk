@@ -10,9 +10,9 @@
  * governing permissions and limitations under the License.
  */
 
-import { createTokenReader } from "@aio-cli-plugin-commerce/core/auth";
-import { dryRunFlag } from "@aio-cli-plugin-commerce/core/flags";
-import { value } from "@aio-cli-plugin-commerce/core/output/style";
+import { createTokenReader } from "@adobe/aio-cli-lib-commerce/auth";
+import { dryRunFlag } from "@adobe/aio-cli-lib-commerce/flags";
+import { value } from "@adobe/aio-cli-lib-commerce/output/style";
 
 import { readWorkspace } from "#lib/aio/config";
 import { instanceFlags, selectInstance } from "#lib/aio/instance";

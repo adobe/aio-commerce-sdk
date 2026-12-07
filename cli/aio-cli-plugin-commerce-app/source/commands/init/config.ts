@@ -20,10 +20,10 @@ import { getDefaultExportOptions } from "magicast/helpers";
 import { formatNewFile, readProjectPackageJson } from "#lib/files";
 import { LIB_APP, toAppConfigError } from "#lib/project";
 
+import type { CommandError } from "@adobe/aio-cli-lib-commerce/errors";
+import type { Log } from "@adobe/aio-cli-lib-commerce/output/log";
 import type * as LibAppConfig from "@adobe/aio-commerce-lib-app/config";
 import type { CommerceSdkValidationError } from "@adobe/aio-commerce-lib-core/error";
-import type { CommandError } from "@aio-cli-plugin-commerce/core/errors";
-import type { Log } from "@aio-cli-plugin-commerce/core/output/log";
 import type { ProxifiedModule } from "magicast";
 import type { PackageJson } from "#lib/files";
 

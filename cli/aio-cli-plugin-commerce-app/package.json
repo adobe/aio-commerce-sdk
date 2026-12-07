@@ -80,13 +80,12 @@
     }
   },
   "dependencies": {
+    "@adobe/aio-cli-lib-commerce": "^1.0.0-alpha-20261207122450",
     "@adobe/aio-commerce-lib-core": "workspace:*",
     "@adobe/aio-lib-core-config": "catalog:",
-    "@adobe/aio-lib-ims": "catalog:",
     "@clack/prompts": "catalog:",
     "@oclif/core": "^4.14.0",
     "esbuild": "^0.28.2",
-    "fast-wrap-ansi": "^0.2.2",
     "ky": "catalog:",
     "local-pkg": "catalog:",
     "lockparse": "catalog:",
@@ -95,14 +94,13 @@
     "package-manager-detector": "catalog:",
     "prettier": "catalog:",
     "semver": "catalog:",
-    "tslog": "^5.5.0",
     "valibot": "catalog:",
     "yaml": "catalog:"
   },
   "devDependencies": {
     "@adobe/aio-cli-lib-app-config": "catalog:",
     "@adobe/aio-commerce-lib-app": "workspace:*",
-    "@aio-cli-plugin-commerce/core": "github:adobe-commerce/aio-cli-plugin-commerce#cdce228ecd04e2b3ab98c16b1538306cbe0be9fe&path:/core",
+    "@adobe/aio-lib-ims": "catalog:",
     "@aio-commerce-sdk/cams-client": "workspace:*",
     "@aio-commerce-sdk/config-tsdown": "workspace:*",
     "@aio-commerce-sdk/config-typescript": "workspace:*",

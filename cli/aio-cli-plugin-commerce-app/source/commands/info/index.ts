@@ -10,8 +10,8 @@
  * governing permissions and limitations under the License.
  */
 
-import { createTokenReader } from "@aio-cli-plugin-commerce/core/auth";
-import { isLiveTerminal } from "@aio-cli-plugin-commerce/core/output/streams";
+import { createTokenReader } from "@adobe/aio-cli-lib-commerce/auth";
+import { isLiveTerminal } from "@adobe/aio-cli-lib-commerce/output/streams";
 import { box } from "@clack/prompts";
 
 import { BaseCommand } from "#lib/command";

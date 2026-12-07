@@ -13,14 +13,14 @@
 import { clearScreenDown, moveCursor } from "node:readline";
 import { stripVTControlCharacters } from "node:util";
 
-import { isLiveTerminal } from "@aio-cli-plugin-commerce/core/output/streams";
+import { isLiveTerminal } from "@adobe/aio-cli-lib-commerce/output/streams";
 
 import { describeRun, runStatus, runStatusSymbol } from "#lib/lifecycle/run";
 
 import type {
   Output,
   OutputStream,
-} from "@aio-cli-plugin-commerce/core/output/streams";
+} from "@adobe/aio-cli-lib-commerce/output/streams";
 import type {
   CamsClientError,
   LifecycleOperation,

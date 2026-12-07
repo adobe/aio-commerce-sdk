@@ -16,10 +16,10 @@ import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, normalize } from "node:path";
 import { gunzipSync } from "node:zlib";
 
+import { CommandError, EXIT_CODES } from "@adobe/aio-cli-lib-commerce/errors";
+import { formatTree } from "@adobe/aio-cli-lib-commerce/output/style";
 import { stringifyError } from "@adobe/aio-commerce-lib-core/error";
 import { HTTP_NOT_FOUND } from "@adobe/aio-commerce-lib-core/responses";
-import { CommandError, EXIT_CODES } from "@aio-cli-plugin-commerce/core/errors";
-import { formatTree } from "@aio-cli-plugin-commerce/core/output/style";
 import {
   nonEmptyStringValueSchema,
   parseOrThrow,
@@ -35,7 +35,7 @@ import { PackageJsonSchema } from "#lib/files";
 import { isLibAppTooOld, LIB_APP, MINIMUM_LIB_APP_VERSION } from "#lib/project";
 import shippedCatalog from "#templates.json" with { type: "json" };
 
-import type { Diagnostics } from "@aio-cli-plugin-commerce/core/diagnostics";
+import type { Diagnostics } from "@adobe/aio-cli-lib-commerce/diagnostics";
 import type { PackageManager } from "@aio-commerce-sdk/scripting-utils/project";
 import type { ParsedTarEntryWithData } from "modern-tar";
 
