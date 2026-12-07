@@ -15,8 +15,8 @@ import { join } from "node:path";
 import { CommandError } from "@adobe/aio-cli-lib-commerce";
 import { formatList } from "@adobe/aio-cli-lib-commerce/output";
 import {
-  detectPackageManager,
   findMissingPackages,
+  getPackageManager,
   ProjectDraft,
 } from "@adobe/aio-cli-lib-commerce/project";
 import { stringifyError } from "@adobe/aio-commerce-lib-core/error";
@@ -101,7 +101,7 @@ export async function reconcileProject(
   options: { scope?: string } = {},
 ) {
   const files = new ProjectDraft(root);
-  const packageManager = await detectPackageManager(root);
+  const packageManager = await getPackageManager(root);
 
   for (const [path, content] of Object.entries(description.files.generated)) {
     await files.write(path, content);

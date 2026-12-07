@@ -12,8 +12,8 @@
 
 import { formatList } from "@adobe/aio-cli-lib-commerce/output";
 import {
-  detectPackageManager,
   findInstalledPackage,
+  getPackageManager,
 } from "@adobe/aio-cli-lib-commerce/project";
 
 import {
@@ -44,7 +44,7 @@ export async function installPackages(
   install: (packageManager: PackageManager) => Promise<void>,
   log: Output["log"],
 ) {
-  const packageManager = await detectPackageManager(root);
+  const packageManager = await getPackageManager(root);
   const count = `${packages.length} ${packages.length === 1 ? "package" : "packages"}`;
   log.step(
     `Installing ${count} with ${packageManager.name}\n${formatList(packages)}`,

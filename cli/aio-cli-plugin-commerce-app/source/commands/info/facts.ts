@@ -15,8 +15,8 @@ import { release as osRelease, type as osType } from "node:os";
 import { extname, join, relative } from "node:path";
 
 import {
-  detectPackageManager,
   findInstalledPackage,
+  getPackageManager,
   ProjectDraft,
 } from "@adobe/aio-cli-lib-commerce/project";
 import { isPlainObject } from "es-toolkit";
@@ -306,7 +306,7 @@ export async function readFacts(
   });
   const local = runLocalChecks(root);
   const packageManager = readFact(
-    async () => (await detectPackageManager(root)).name,
+    async () => (await getPackageManager(root)).name,
   );
 
   const plugins: Record<string, string> = {};

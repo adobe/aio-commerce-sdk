@@ -15,8 +15,8 @@ import { dirname, relative } from "node:path";
 
 import { CommandError } from "@adobe/aio-cli-lib-commerce";
 import {
-  detectPackageManager,
   findInstalledPackage,
+  getPackageManager,
   ProjectDraft,
 } from "@adobe/aio-cli-lib-commerce/project";
 import {
@@ -116,11 +116,13 @@ async function createLibAppNotInstalledError(dir: string) {
     });
   }
 
-  const { name } = await detectPackageManager(root);
+  const packageManager = await getPackageManager(root);
   return new CommandError({
     code: "lib-app-not-installed",
     message: `The project declares ${LIB_APP}, but its dependencies are not installed.`,
-    next: [{ command: [name, "install"], label: "Install them" }],
+    next: [
+      { command: packageManager.command("install", []), label: "Install them" },
+    ],
   });
 }
 

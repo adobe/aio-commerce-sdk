@@ -10,6 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
+import { formatCommand } from "@adobe/aio-cli-lib-commerce/output";
 import { set } from "es-toolkit/compat";
 
 import { appendCommand } from "#lib/sync/command-chain";
@@ -50,7 +51,7 @@ function addScripts(
     if (script.partOf) {
       pkg.scripts[script.partOf] = appendCommand(
         pkg.scripts[script.partOf],
-        packageManager.runScriptCommand(script.name),
+        formatCommand(packageManager.command("run", [script.name])),
       );
     }
   }

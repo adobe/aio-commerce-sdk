@@ -18,7 +18,7 @@ import { gunzipSync } from "node:zlib";
 
 import { CommandError } from "@adobe/aio-cli-lib-commerce";
 import { formatList } from "@adobe/aio-cli-lib-commerce/output";
-import { detectPackageManager } from "@adobe/aio-cli-lib-commerce/project";
+import { getPackageManager } from "@adobe/aio-cli-lib-commerce/project";
 import { stringifyError } from "@adobe/aio-commerce-lib-core/error";
 import { HTTP_NOT_FOUND } from "@adobe/aio-commerce-lib-core/responses";
 import {
@@ -291,7 +291,7 @@ const READABLE_LOCKS = [
 ];
 
 /**
- * Detects the package manager of files that aren't on disk yet, as `detectPackageManager` would
+ * Detects the package manager of files that aren't on disk yet, as `getPackageManager` would
  * once they are written.
  *
  * @param files - The content of each of {@link DETECTION_FILES} the project has, by path.
@@ -305,7 +305,7 @@ async function detectPackageManagerOfFiles(files: Map<string, string>) {
       }),
     );
 
-    const packageManager = await detectPackageManager(dir, { stopAt: dir });
+    const packageManager = await getPackageManager(dir);
     return packageManager.name;
   } finally {
     await rm(dir, { force: true, recursive: true });

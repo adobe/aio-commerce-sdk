@@ -287,7 +287,7 @@ describe("aio commerce app doctor --local", () => {
         expect(json.checks).toMatchObject([
           {
             name: "lib-app",
-            next: [{ command: ["pnpm", "install"] }],
+            next: [{ command: ["pnpm", "i"] }],
             status: "failed",
           },
           { name: "drift", status: "skipped" },

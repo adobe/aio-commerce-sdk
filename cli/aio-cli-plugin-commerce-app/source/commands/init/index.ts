@@ -15,7 +15,7 @@ import { mkdir, readdir } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 
 import { CommandError, commerceFlags } from "@adobe/aio-cli-lib-commerce";
-import { detectPackageManager } from "@adobe/aio-cli-lib-commerce/project";
+import { getPackageManager } from "@adobe/aio-cli-lib-commerce/project";
 import { multiselect, select, text } from "@clack/prompts";
 import { Args, Flags } from "@oclif/core";
 
@@ -292,7 +292,7 @@ export default class Init extends BaseCommand<typeof Init> {
       `Copied ${count} ${count === 1 ? "file" : "files"} from ${url}.`,
     );
 
-    const packageManager = await detectPackageManager(root);
+    const packageManager = await getPackageManager(root);
     log.step.tight(
       `Installing the template's dependencies with ${packageManager.name}...`,
     );
