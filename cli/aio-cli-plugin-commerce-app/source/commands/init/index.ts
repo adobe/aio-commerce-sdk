@@ -123,6 +123,11 @@ export default class Init extends BaseCommand<typeof Init> {
 
     process.chdir(root);
 
+    // Without lib-app, whether the folder needs an app config shows only after the install.
+    let answers = (await needsAppConfig(root))
+      ? await this.askNameAndFormat()
+      : undefined;
+
     const { log } = this.output;
     log.step("Initializing app...");
 
@@ -132,8 +137,8 @@ export default class Init extends BaseCommand<typeof Init> {
 
     if (configFile === null) {
       const { config: libAppConfig } = await loadLibApp(root);
-      const domains = listAppConfigDomains(libAppConfig);
-      const allowed = domains.map(({ value }) => value);
+      const options = listAppConfigDomains(libAppConfig);
+      const allowed = options.map(({ value }) => value);
 
       this.input.require(
         { domain: this.flags.domain, format: this.flags.format, name },
@@ -141,7 +146,14 @@ export default class Init extends BaseCommand<typeof Init> {
           .filter((domain) => !allowed.includes(domain))
           .map((value) => ({ allowed, input: "domain", value })),
       );
-      await createAppConfig(root, libAppConfig, await this.ask(domains), log);
+
+      answers ??= await this.askNameAndFormat();
+      await createAppConfig(
+        root,
+        libAppConfig,
+        { ...answers, domains: await this.askDomains(options) },
+        log,
+      );
     }
 
     const config = await readAppConfig(root);
@@ -274,12 +286,8 @@ export default class Init extends BaseCommand<typeof Init> {
     await finishInit(root, config.metadata, this.output.log);
   }
 
-  /**
-   * Takes each answer from its flag, else asks for it.
-   *
-   * @param domainOptions - The features the project's lib-app offers.
-   */
-  private async ask(domainOptions: { label: string; value: string }[]) {
+  /** The app's name and the format of its config file, from their flags, else from prompts. */
+  private async askNameAndFormat() {
     const format =
       this.flags.format ??
       (await this.input.ask("format", (io) =>
@@ -294,20 +302,27 @@ export default class Init extends BaseCommand<typeof Init> {
         }),
       ));
 
-    const name = await this.askName();
-    const domains =
+    return { format, name: await this.askName() };
+  }
+
+  /**
+   * The features to start the app config with, from `--domain`, else from a prompt.
+   *
+   * @param options - The features the project's lib-app offers.
+   */
+  private async askDomains(options: { label: string; value: string }[]) {
+    return (
       this.flags.domain ??
       (await this.input.ask("domain", (io) =>
         multiselect({
           ...io,
           message:
             "What features do you want to add to your app? Press Space to select or deselect one, and Enter to submit.",
-          options: domainOptions,
+          options,
           required: true,
         }),
-      ));
-
-    return { domains, format, name };
+      ))
+    );
   }
 
   /** The app's name from `--name`, else from a prompt. */
