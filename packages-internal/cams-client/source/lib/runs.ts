@@ -13,7 +13,6 @@
 import { HTTP_CONFLICT } from "@adobe/aio-commerce-lib-core/responses";
 import { parseOrThrow } from "@aio-commerce-sdk/runtime-utils/valibot";
 
-import { CamsClientError } from "#lib/errors";
 import { parseBody, readBody, send } from "#lib/response";
 import { RunParamsSchema, RunStatusSchema } from "#lib/schema";
 
@@ -21,57 +20,6 @@ import type { Options } from "ky";
 import type { ErrorAnswer } from "#lib/answer";
 import type { CamsHttpClient } from "#lib/http-client";
 import type { RunParams, RunStatus } from "#lib/schema";
-
-/** How many retryable failures in a row following a run allows before it stops. */
-export const DEFAULT_MAX_CONSECUTIVE_FAILURES = 10;
-
-/** The default milliseconds between two syncs of a followed run. */
-const POLL_INTERVAL_MS = 2000;
-
-/**
- * The options of a function that follows a run: the request options of each sync, which carry the
- * signal that stops following, and how to poll.
- */
-export type FollowRunOptions = Options & {
-  /**
-   * The milliseconds to wait between two syncs of the run.
-   *
-   * @default 2000
-   */
-  pollInterval?: number;
-
-  /**
-   * How many retryable failures in a row following allows before it stops with the last one.
-   *
-   * @default {@link DEFAULT_MAX_CONSECUTIVE_FAILURES}
-   */
-  maxConsecutiveFailures?: number;
-
-  /**
-   * Called with each failure that following syncs again after, and how many syncs in a row have
-   * failed so far, counting this one.
-   */
-  onRetry?: (error: CamsClientError, failures: number) => void;
-};
-
-/** Waits for the given milliseconds, or rejects with the reason of the signal once it aborts. */
-async function wait(ms: number, signal: AbortSignal | null | undefined) {
-  await new Promise<void>((resolve, reject) => {
-    signal?.throwIfAborted();
-
-    const onAbort = () => {
-      clearTimeout(timer);
-      reject(signal?.reason);
-    };
-
-    const timer = setTimeout(() => {
-      signal?.removeEventListener("abort", onAbort);
-      resolve();
-    }, ms);
-
-    signal?.addEventListener("abort", onAbort, { once: true });
-  });
-}
 
 /** Whether the run will not change anymore: it succeeded or failed. */
 export function isRunFinished(run: RunStatus) {
@@ -98,7 +46,7 @@ function readRunNotOpen(answer: ErrorAnswer) {
 }
 
 /**
- * Builds the functions that sync, follow and read the runs of a lifecycle operation, with the
+ * Builds the functions that sync and read the runs of a lifecycle operation, with the
  * endpoint signature `(httpClient, params, options)`.
  *
  * @param operation - The path segment of the operation under an extension, such as `upgrades`.
@@ -123,49 +71,6 @@ export function createRunEndpoints(
     );
   }
 
-  async function* followRun(
-    httpClient: CamsHttpClient,
-    params: RunParams,
-    options: FollowRunOptions = {},
-  ): AsyncGenerator<RunStatus, void> {
-    const {
-      pollInterval = POLL_INTERVAL_MS,
-      maxConsecutiveFailures = DEFAULT_MAX_CONSECUTIVE_FAILURES,
-      onRetry,
-      ...fetchOptions
-    } = options;
-    const { signal } = fetchOptions;
-    let failures = 0;
-
-    // biome-ignore lint/suspicious/noUnnecessaryConditions: The loop ends with a return or a throw.
-    while (true) {
-      try {
-        // biome-ignore lint/performance/noAwaitInLoops: Each sync waits for the previous one.
-        const run = await syncRun(httpClient, params, fetchOptions);
-        failures = 0;
-        yield run;
-
-        if (isRunFinished(run)) {
-          return;
-        }
-      } catch (error) {
-        signal?.throwIfAborted();
-        failures += 1;
-
-        if (
-          !(error instanceof CamsClientError && error.retryable) ||
-          failures >= maxConsecutiveFailures
-        ) {
-          throw error;
-        }
-
-        onRetry?.(error, failures);
-      }
-
-      await wait(pollInterval, signal);
-    }
-  }
-
   async function getRun(
     httpClient: CamsHttpClient,
     params: RunParams,
@@ -177,5 +82,5 @@ export function createRunEndpoints(
     );
   }
 
-  return { followRun, getRun, syncRun };
+  return { getRun, syncRun };
 }

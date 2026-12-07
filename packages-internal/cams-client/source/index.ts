@@ -31,7 +31,7 @@ export {
 export { PROD_CAMS_URL, STAGE_CAMS_URL } from "./lib/config";
 export { CamsClientError } from "./lib/errors";
 export { CamsHttpClient } from "./lib/http-client";
-export { DEFAULT_MAX_CONSECUTIVE_FAILURES, isRunFinished } from "./lib/runs";
+export { isRunFinished } from "./lib/runs";
 export { LIFECYCLE_OPERATIONS } from "./lib/schema";
 
 export type {
@@ -83,7 +83,6 @@ export type {
   CommerceInstance,
 } from "./lib/http-client";
 export type { InProgressRefusal, LifecycleRefusal } from "./lib/refusals";
-export type { FollowRunOptions } from "./lib/runs";
 export type {
   ExtensionParams,
   LifecycleOperation,

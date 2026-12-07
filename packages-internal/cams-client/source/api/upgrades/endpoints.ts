@@ -120,16 +120,6 @@ const upgradeRuns = createRunEndpoints("upgrades");
  */
 export const syncUpgradeRun = upgradeRuns.syncRun;
 /**
- * Syncs an upgrade run until it succeeds or fails, and yields its status after each sync. A
- * retryable failure, such as a timeout or a 503, is synced again after the poll interval, until too
- * many syncs in a row failed. An aborted signal ends it with the signal's reason.
- *
- * @throws A {@link CommerceSdkValidationError} If the parameters are in the wrong format.
- * @throws A {@link CamsClientError} If a sync fails with a failure that is not retryable, or too
- * many syncs in a row failed.
- */
-export const followUpgradeRun = upgradeRuns.followRun;
-/**
  * Reads an upgrade run without changing anything.
  *
  * @throws A {@link CommerceSdkValidationError} If the parameters are in the wrong format.

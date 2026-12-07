@@ -12,7 +12,7 @@ A client of the Commerce App Management Service (CAMS) API, and nothing more. It
 
 ## Tests
 
-- Test at the mocking boundary: msw for HTTP, fake timers for polling and timeouts. ky, valibot and this package's code run for real.
+- Test at the mocking boundary: msw for HTTP, fake timers for timeouts. ky, valibot and this package's code run for real.
 - Unit tests only for code that needs no mocks. A test that needs `vi.mock` or `vi.fn` over this package's code is an integration test written wrong.
 - Test each behavior once. Shared paths (error mapping, headers, retries) are tested once; what is specific to one endpoint, such as which refusal codes it accepts, is tested for that endpoint.
 - No tautological tests: no constant asserted against itself, no `toBeDefined()` on something just built, no mock that returns what the test told it to, nothing the types already guarantee.

@@ -22,21 +22,18 @@ import {
   updateExtension,
 } from "#api/extensions/endpoints";
 import {
-  followInstallationRun,
   getInstallationRun,
   previewInstallation,
   startInstallation,
   syncInstallationRun,
 } from "#api/installation/endpoints";
 import {
-  followUninstallationRun,
   getUninstallationRun,
   previewUninstallation,
   startUninstallation,
   syncUninstallationRun,
 } from "#api/uninstallation/endpoints";
 import {
-  followUpgradeRun,
   getLatestUpgradeRun,
   getUpgradeRun,
   previewUpgrade,
@@ -101,12 +98,6 @@ export function createCamsInstanceApiClient(
   return {
     createAssociation: createAssociation.bind(undefined, httpClient),
     deleteExtension: deleteExtension.bind(undefined, httpClient),
-    followInstallationRun: followInstallationRun.bind(undefined, httpClient),
-    followUninstallationRun: followUninstallationRun.bind(
-      undefined,
-      httpClient,
-    ),
-    followUpgradeRun: followUpgradeRun.bind(undefined, httpClient),
     getAllExtensions: getAllExtensions.bind(undefined, httpClient),
     getExtensionById: getExtensionById.bind(undefined, httpClient),
     getInstallationRun: getInstallationRun.bind(undefined, httpClient),
