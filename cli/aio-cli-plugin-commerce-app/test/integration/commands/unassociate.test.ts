@@ -178,7 +178,8 @@ describe("aio commerce app unassociate", () => {
     const { exitCode, json } = await runJson(Unassociate, ["-y"]);
 
     expect(exitCode).toBe(1);
-    expect(json.error.code).toBe("cleanup-failed");
+    expect(json.error.code).toBe("run-failed");
+    expect(json.error.details.error.key).toBe("cleanup-failed");
     expect(camsRequests).not.toContain(DELETE);
   });
 

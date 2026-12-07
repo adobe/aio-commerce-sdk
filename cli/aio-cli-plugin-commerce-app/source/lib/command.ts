@@ -13,6 +13,7 @@
 import { CommandError, CommerceCommand } from "@adobe/aio-cli-lib-commerce";
 import { HTTP_NOT_FOUND } from "@adobe/aio-commerce-lib-core/responses";
 import { CamsClientError } from "@aio-commerce-sdk/cams-client";
+import { isHTTPError } from "ky";
 
 import { ENCRYPTION_KEY_ENV_VAR } from "#lib/encryption";
 import { enterProject } from "#lib/project";
@@ -22,7 +23,7 @@ import type { CommerceInstance } from "@aio-commerce-sdk/cams-client";
 import type { Command } from "@oclif/core";
 
 /** The name of CAMS in the `details.service` of the errors it caused. */
-const CAMS_NAME = "Commerce App Management Service";
+export const CAMS_NAME = "Commerce App Management Service";
 
 /** How to give the credential access to a Commerce instance of each deployment type. */
 const COMMERCE_ACCESS_HINTS: Record<CommerceEnv, string> = {
@@ -72,6 +73,19 @@ function camsHint(
  * @returns The command error, or `undefined` when the error is not a failed call to CAMS.
  */
 function toCamsCommandError(error: Error, commerceEnv?: CommerceEnv) {
+  // ky's retry hook gets ky's own error, before the client reads CAMS's answer from it.
+  if (isHTTPError(error)) {
+    const { status, statusText } = error.response;
+    return new CommandError(
+      {
+        code: "cams-request-failed",
+        details: { service: { code: String(status), name: CAMS_NAME } },
+        message: `The ${CAMS_NAME} answered with HTTP ${[status, statusText].filter(Boolean).join(" ")}`,
+      },
+      { cause: error },
+    );
+  }
+
   if (!(error instanceof CamsClientError)) {
     return;
   }

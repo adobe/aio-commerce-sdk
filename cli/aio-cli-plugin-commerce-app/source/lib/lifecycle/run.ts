@@ -13,6 +13,7 @@
 import { CommandError } from "@adobe/aio-cli-lib-commerce";
 import { isRunFinished } from "@aio-commerce-sdk/cams-client";
 
+import type { Row } from "@adobe/aio-cli-lib-commerce/output";
 import type {
   Extension,
   LifecycleOperation,
@@ -43,6 +44,16 @@ export const OPERATIONS = {
     runningStatus: "UPGRADING",
   },
 } as const;
+
+/**
+ * The command that shows a run of the operation, as its words.
+ *
+ * @param operation - The operation of the run.
+ * @param runId - The run.
+ */
+export function statusCommand(operation: LifecycleOperation, runId: string) {
+  return [...OPERATIONS[operation].command.split(" "), "status", runId];
+}
 
 /**
  * Picks the calls of the association's CAMS client that read and sync the runs of an operation.
@@ -110,9 +121,61 @@ export function describeRunEnd(operation: LifecycleOperation, run: RunStatus) {
     : `${describeRun(operation, run)} The app is now at version ${version}.`;
 }
 
+/** The deepest step of a run's tree that failed. */
+function findFailedStep(
+  step: RunStatus["step"],
+): RunStatus["step"] | undefined {
+  for (const child of step.children) {
+    const failed = findFailedStep(child);
+
+    if (failed) {
+      return failed;
+    }
+  }
+
+  return step.status === "failed" ? step : undefined;
+}
+
 /**
- * Creates the error of a failed run. Its code is the run's error key, its hint the error message,
- * and its message names the execution activation.
+ * What people need about a failed run: the step that failed, the app's message and its error key
+ * as rows, and the command that reads the logs of the activation that ran it.
+ *
+ * @param run - The failed run.
+ */
+export function describeFailure(run: RunStatus) {
+  const { error } = run;
+  const step = findFailedStep(run.step);
+  const execution = run.activations?.execution;
+  const rows: Row[] = [];
+
+  if (step) {
+    rows.push(["Step", step.meta.label || step.name]);
+  }
+
+  if (error?.message) {
+    rows.push(["App's message", error.message]);
+  }
+
+  if (error) {
+    rows.push(["Error", error.key]);
+  }
+
+  const next =
+    execution === undefined
+      ? []
+      : [
+          {
+            command: ["aio", "rt", "activation", "logs", execution],
+            label: "Read the app's logs",
+          },
+        ];
+
+  return { next, rows, step };
+}
+
+/**
+ * Creates the `run-failed` error of a run that failed, with the run, its failed step and the app's
+ * error in `details`.
  *
  * @param operation - The operation of the run.
  * @param run - The failed run, with its error and activations when CAMS sent them.
@@ -121,24 +184,24 @@ export function createRunFailedError(
   operation: LifecycleOperation,
   run: RunStatus,
 ) {
-  const { error } = run;
-  let hint: string | undefined;
-  let reason = "";
-
-  if (error?.message !== undefined && error.message !== null) {
-    hint = error.message;
-  } else if (error) {
-    reason = ` Its error is ${error.key}.`;
-  }
-
-  const execution = run.activations?.execution;
-  const activation =
-    execution === undefined ? "" : ` Its execution activation is ${execution}.`;
+  const { activations, error } = run;
+  const { next, rows, step } = describeFailure(run);
+  const again = `Fix the cause, then run \`${OPERATIONS[operation].command}\` again.`;
 
   return new CommandError({
-    code: error ? error.key : "run-failed",
-    hint,
-    message: `${describeRun(operation, run)}${reason}${activation}`,
+    code: "run-failed",
+    details: {
+      activations,
+      error: error && { key: error.key, message: error.message },
+      operation,
+      runId: run.id,
+      step: step?.path,
+    },
+    hint:
+      operation === "uninstall" ? `The app stays associated. ${again}` : again,
+    message: describeRun(operation, run),
+    next,
+    rows,
   });
 }
 
@@ -221,4 +284,32 @@ export async function readRun(
   }
 
   return run;
+}
+
+/**
+ * Syncs a run once, which records its progress in CAMS: the given one, or the newest one of the
+ * operation when it hasn't ended.
+ *
+ * @param association - The association whose app runs the operation.
+ * @param operation - The operation of the run.
+ * @param runId - The run to sync, or `undefined` for the newest one.
+ *
+ * @throws A {@link CommandError} If no run id is given and the operation never ran.
+ */
+export async function syncRunOnce(
+  association: Association,
+  operation: LifecycleOperation,
+  runId: string | undefined,
+) {
+  const { extensionId } = association;
+  const { syncRun } = getRunCalls(association, operation);
+
+  if (runId) {
+    return await syncRun({ extensionId, runId });
+  }
+
+  const run = await readRun(association, operation, undefined);
+  return isRunFinished(run)
+    ? run
+    : await syncRun({ extensionId, runId: run.id });
 }

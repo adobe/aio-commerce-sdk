@@ -243,7 +243,7 @@ describe("aio commerce app install", () => {
 
     expect(exitCode).toBe(0);
     expect(json).toEqual({
-      kind: "in-progress",
+      kind: "adopted",
       run: run("run-2", "in-progress"),
     });
   });
@@ -300,7 +300,7 @@ describe("aio commerce app install", () => {
     },
   );
 
-  test("exits with 1 and names the run when another operation is in progress", async () => {
+  test("exits with 1 and gives the command that follows the run when another operation is in progress", async () => {
     serveAssociation();
     camsServer.use(
       createCamsHandler(
@@ -313,11 +313,24 @@ describe("aio commerce app install", () => {
       ),
     );
 
-    const { exitCode, stderr } = await runCommand(Install);
+    const { exitCode, json } = await runJson(Install);
 
     expect(exitCode).toBe(1);
-    expect(stderr).toContain("run-7");
-    expect(stderr).toContain("pending");
+    expect(json.error.code).toBe("in-progress");
+    expect(json.error.next).toEqual([
+      {
+        argv: [
+          "aio",
+          "commerce",
+          "app",
+          "upgrade",
+          "status",
+          "run-7",
+          "--follow",
+        ],
+        command: "aio commerce app upgrade status run-7 --follow",
+      },
+    ]);
   });
 
   test("exits with 1 when the run in progress is gone from an older app", async () => {
@@ -359,6 +372,13 @@ describe("aio commerce app install", () => {
     expect(exitCode).toBe(1);
     expect(json.error).toEqual({
       code: "stale-plan",
+      details: {
+        service: {
+          code: "stale-plan",
+          message: expect.any(String),
+          name: "Commerce App Management Service",
+        },
+      },
       hint: expect.stringContaining("aio commerce app install preview"),
       message: expect.any(String),
       next: [],
@@ -380,5 +400,24 @@ describe("aio commerce app install status", () => {
 
     expect(exitCode).toBe(3);
     expect(json.error.code).toBe("run-not-found");
+  });
+
+  test("syncs a failed run once and exits with 0 with the run", async () => {
+    serveAssociation();
+    camsServer.use(
+      createCamsHandler(
+        "post",
+        "/v1/extensions/ext-1/installation/run-1/sync",
+        () => HttpResponse.json(run("run-1", "failed")),
+      ),
+    );
+
+    const { exitCode, json } = await runJson(InstallStatus, ["run-1"]);
+
+    expect(exitCode).toBe(0);
+    expect(json).toEqual({ kind: "failed", run: run("run-1", "failed") });
+    expect(camsRequests).toContain(
+      "POST /v1/extensions/ext-1/installation/run-1/sync",
+    );
   });
 });

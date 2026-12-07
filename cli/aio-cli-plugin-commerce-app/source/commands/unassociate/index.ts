@@ -20,10 +20,9 @@ import {
   createPlanFlag,
   LifecycleCommand,
   removeAssociation,
-  statusCommand,
 } from "#lib/lifecycle/command";
 import { adoptRunInProgress, toRefusalError } from "#lib/lifecycle/refusals";
-import { describeRun } from "#lib/lifecycle/run";
+import { describeRun, statusCommand } from "#lib/lifecycle/run";
 
 import type { RunStatus } from "@aio-commerce-sdk/cams-client";
 import type { Association } from "#lib/cams";

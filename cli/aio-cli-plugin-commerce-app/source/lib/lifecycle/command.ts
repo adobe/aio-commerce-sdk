@@ -29,10 +29,12 @@ import {
 } from "#lib/lifecycle/refusals";
 import {
   createRunFailedError,
+  describeFailure,
   describeRun,
   describeRunEnd,
   getRunCalls,
   OPERATIONS,
+  statusCommand,
 } from "#lib/lifecycle/run";
 
 import type { FollowOperation, FollowStep } from "@adobe/aio-cli-lib-commerce";
@@ -107,16 +109,6 @@ function describeSteps(step: RunStatus["step"], depth = 0) {
   }
 
   return steps;
-}
-
-/**
- * The command that shows a run of the operation, as its words.
- *
- * @param operation - The operation of the run.
- * @param runId - The run.
- */
-export function statusCommand(operation: LifecycleOperation, runId: string) {
-  return [...OPERATIONS[operation].command.split(" "), "status", runId];
 }
 
 /**
@@ -296,7 +288,7 @@ export abstract class LifecycleCommand<
    *
    * @returns The run, as it ended when the command followed it, and with `--follow` whether the
    * timeout passed first.
-   * @throws A {@link CommandError} If the run failed.
+   * @throws A {@link CommandError} If the run failed while the command followed it.
    */
   protected async settleRun(
     association: Association,
@@ -323,10 +315,14 @@ export abstract class LifecycleCommand<
     }
 
     if (run.status === "failed") {
-      throw createRunFailedError(operation, run);
-    }
+      const { next, rows } = describeFailure(run);
+      output.print(describeRun(operation, run));
+      output.rows(rows);
 
-    if (run.status === "succeeded") {
+      for (const { command, label } of next) {
+        output.log.info(`${label} with \`${command.join(" ")}\`.`);
+      }
+    } else if (run.status === "succeeded") {
       output.print(describeRunEnd(operation, run));
     } else {
       output.print(describeRun(operation, run));
@@ -359,19 +355,34 @@ export abstract class LifecycleCommand<
       | UpgradeConflictRefusal,
     follow: boolean,
   ) {
-    const started =
-      outcome.kind === "started"
-        ? outcome.run
-        : await adoptRunInProgress(association, operation, outcome);
+    const { log } = this.output;
+    const adopted = outcome.kind !== "started";
+    const started = adopted
+      ? await adoptRunInProgress(association, operation, outcome)
+      : outcome.run;
+
+    if (started.status === "failed") {
+      throw createRunFailedError(operation, started);
+    }
+
+    if (adopted) {
+      log.info(
+        `An ${OPERATIONS[operation].noun} was already running, so the command takes it over instead of starting another.`,
+      );
+    }
 
     const watcherLog = this.startWatcher(operation, started);
 
     if (!(follow || isRunFinished(started))) {
-      this.output.log.info.tight(
-        watcherLog
-          ? `A background process follows the run. Its log is ${watcherLog}.`
-          : "Nothing follows the run in the background. Add --follow to wait for it.",
-      );
+      if (watcherLog) {
+        log.info.tight(
+          `A background process follows the run. Its log is ${watcherLog}.`,
+        );
+      } else {
+        log.warn.tight(
+          "Nothing follows the run in the background, so the Commerce App Management Service records how it ends only once a status command syncs it.",
+        );
+      }
     }
 
     const settled = await this.settleRun(association, operation, started, {
@@ -385,7 +396,7 @@ export abstract class LifecycleCommand<
 
     return {
       ...settled,
-      kind: outcome.kind === "started" ? "started" : "in-progress",
+      kind: adopted ? "adopted" : "started",
       watcherLog,
     };
   }

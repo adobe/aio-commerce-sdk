@@ -40,7 +40,7 @@ describe("the commands that call CAMS", () => {
     serveAssociation();
     let request: Request | undefined;
     camsServer.use(
-      createCamsHandler("get", RUN, ({ request: received }) => {
+      createCamsHandler("post", SYNC, ({ request: received }) => {
         request = received;
         return HttpResponse.json(run("run-1", "in-progress"));
       }),
@@ -80,7 +80,7 @@ describe("the commands that call CAMS", () => {
     serveAssociation();
     let orgId: string | null = null;
     camsServer.use(
-      createCamsHandler("get", RUN, ({ request }) => {
+      createCamsHandler("post", SYNC, ({ request }) => {
         orgId = request.headers.get("x-org-id");
         return HttpResponse.json(run("run-1", "succeeded"));
       }),
@@ -148,7 +148,7 @@ describe("the commands that call CAMS", () => {
   test("accept --instance for the associated instance", async () => {
     serveAssociation();
     camsServer.use(
-      createCamsHandler("get", RUN, () =>
+      createCamsHandler("post", SYNC, () =>
         HttpResponse.json(run("run-1", "succeeded")),
       ),
     );
@@ -232,7 +232,7 @@ describe("the commands that call CAMS", () => {
     "pass the code of a CAMS failure through and exit with $exitCode",
     async ({ answer, error, exitCode }) => {
       serveAssociation();
-      camsServer.use(createCamsHandler("get", RUN, answer));
+      camsServer.use(createCamsHandler("post", SYNC, answer));
 
       const result = await runJson(InstallStatus, ["run-1"]);
 
@@ -299,52 +299,63 @@ describe("--follow", () => {
     expect(stdout).toContain("2.0.0");
   });
 
-  test.each([
-    {
-      expected: {
-        hint: "A provider is missing.",
-        message: expect.stringContaining("run-1"),
+  test("exits with 1 and run-failed with the failed step when the run fails", async () => {
+    const failed = run("run-1", "failed", {
+      activations: { execution: "activation-2", start: "activation-1" },
+      error: {
+        key: "events-failed",
+        message: "A provider is missing.",
+        path: ["installation", "events"],
       },
-      message: "A provider is missing.",
-    },
-    {
-      expected: { message: expect.stringContaining("events-failed") },
-      message: null,
-    },
-  ])(
-    "exits with 1 and the run's error when the run fails (message $message)",
-    async ({ expected, message }) => {
-      camsServer.use(
-        createCamsHandler("post", SYNC, () =>
-          HttpResponse.json(
-            run("run-1", "failed", {
-              error: {
-                key: "events-failed",
-                message,
-                path: ["installation", "events"],
-              },
-            }),
-          ),
-        ),
-      );
+      step: {
+        children: [
+          {
+            children: [],
+            id: "events",
+            meta: { description: null, label: "Events" },
+            name: "events",
+            path: ["installation", "events"],
+            status: "failed",
+          },
+        ],
+        id: "root",
+        meta: { label: "Installation" },
+        name: "installation",
+        path: ["installation"],
+        status: "failed",
+      },
+    });
+    camsServer.use(
+      createCamsHandler("post", SYNC, () => HttpResponse.json(failed)),
+    );
 
-      const { exitCode, json } = await settle(
-        runJson(InstallStatus, ["run-1", "--follow"]),
-      );
+    const { exitCode, json } = await settle(
+      runJson(InstallStatus, ["run-1", "--follow"]),
+    );
 
-      expect(exitCode).toBe(1);
-      expect(json).toEqual({
-        error: {
-          code: "events-failed",
-          next: [],
-          retryable: false,
-          ...expected,
+    expect(exitCode).toBe(1);
+    expect(json.error).toEqual({
+      code: "run-failed",
+      details: {
+        activations: { execution: "activation-2", start: "activation-1" },
+        error: { key: "events-failed", message: "A provider is missing." },
+        operation: "install",
+        runId: "run-1",
+        step: ["installation", "events"],
+      },
+      hint: expect.any(String),
+      message: expect.any(String),
+      next: [
+        {
+          argv: ["aio", "rt", "activation", "logs", "activation-2"],
+          command: "aio rt activation logs activation-2",
         },
-      });
-    },
-  );
+      ],
+      retryable: false,
+    });
+  });
 
-  test("retries a failed sync and follows the run to its end", async () => {
+  test("retries a failed sync, naming its status but not its URL, and follows the run to its end", async () => {
     let syncs = 0;
     camsServer.use(
       createCamsHandler("post", SYNC, () => {
@@ -355,13 +366,14 @@ describe("--follow", () => {
       }),
     );
 
-    const { exitCode, json } = await settle(
-      runJson(InstallStatus, ["run-1", "--follow"]),
+    const { exitCode, stderr } = await settle(
+      runCommand(InstallStatus, ["run-1", "--follow"]),
     );
 
     expect(exitCode).toBe(0);
-    expect(json.kind).toBe("succeeded");
     expect(syncs).toBe(2);
+    expect(stderr).toContain("503");
+    expect(stderr).not.toContain(SYNC);
   });
 
   test("stops following at once when CAMS marks a failure as not retryable", async () => {

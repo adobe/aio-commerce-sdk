@@ -57,7 +57,7 @@ export default class Install extends LifecycleCommand<typeof Install> {
 
       case "already-current": {
         this.output.log.info(OPERATIONS.install.alreadyCurrent);
-        return outcome;
+        return { kind: outcome.kind };
       }
 
       case "not-installable": {

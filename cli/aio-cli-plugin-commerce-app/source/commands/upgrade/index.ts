@@ -51,7 +51,7 @@ export default class Upgrade extends LifecycleCommand<typeof Upgrade> {
 
       case "already-current": {
         this.output.log.info(OPERATIONS.upgrade.alreadyCurrent);
-        return outcome;
+        return { kind: outcome.kind };
       }
 
       default: {

@@ -16,7 +16,13 @@ import { HTTP_NOT_FOUND } from "@adobe/aio-commerce-lib-core/responses";
 import { CamsClientError, isRunFinished } from "@aio-commerce-sdk/cams-client";
 
 import { ASSOCIATE_HINT, NOT_ASSOCIATED_MESSAGE } from "#lib/cams";
-import { describeRun, findLatestRun, OPERATIONS } from "#lib/lifecycle/run";
+import { CAMS_NAME } from "#lib/command";
+import {
+  describeRun,
+  findLatestRun,
+  OPERATIONS,
+  statusCommand,
+} from "#lib/lifecycle/run";
 
 import type {
   InProgressRefusal,
@@ -75,8 +81,8 @@ export function createPlanBlockedError(
 }
 
 /**
- * Turns a CAMS refusal into the command's error: its code passes through, with CAMS's message, else
- * one of ours, and a hint about what to do next.
+ * Turns a CAMS refusal into the command's error: its code passes through, with one of our messages
+ * and a hint about what to do next. CAMS's own message goes in `details.service`.
  *
  * @param operation - The operation that CAMS refused.
  * @param refusal - What CAMS answered instead of doing the operation.
@@ -86,11 +92,23 @@ export function toRefusalError(
   refusal: LifecycleRefusal,
 ) {
   const { command, noun } = OPERATIONS[operation];
-  const refused = (message: string, hint?: string) =>
+  const refused = (
+    message: string,
+    hint?: string,
+    next: { command: string[]; label: string }[] = [],
+  ) =>
     new CommandError({
       code: refusal.kind,
+      details: {
+        service: {
+          code: refusal.kind,
+          message: refusal.message,
+          name: CAMS_NAME,
+        },
+      },
       hint,
-      message: refusal.message || message,
+      message,
+      next,
     });
 
   const fallback = `The ${noun} was refused with ${refusal.kind}.`;
@@ -101,19 +119,33 @@ export function toRefusalError(
     }
 
     case "in-progress": {
-      return new CommandError({
-        code: refusal.kind,
-        hint: `Wait for it to end, then run \`${command}\` again.`,
-        message: refusal.run ? describeRunInProgress(refusal) : refusal.message,
-      });
+      const { run } = refusal;
+      const follow =
+        run?.operation === undefined || isRunFinished(run)
+          ? []
+          : [
+              {
+                command: [...statusCommand(run.operation, run.id), "--follow"],
+                label: "Follow it",
+              },
+            ];
+
+      return refused(
+        describeRunInProgress(refusal),
+        `Wait for it to end, then run \`${command}\` again.`,
+        follow,
+      );
     }
 
     case "missing-required-configuration": {
-      return refused(
-        fallback,
+      const fields =
         refusal.fields.length > 0
-          ? `Set these configuration fields first: ${refusal.fields.join(", ")}.`
-          : undefined,
+          ? refusal.fields.join(", ")
+          : "the required fields";
+
+      return refused(
+        `The app needs configuration before the ${noun} can start.`,
+        `Set ${fields} in the app's global configuration, then run \`${command}\` again.`,
       );
     }
 

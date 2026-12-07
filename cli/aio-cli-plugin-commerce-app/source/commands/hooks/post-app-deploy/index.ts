@@ -13,14 +13,14 @@
 import { isStageCli } from "#lib/aio/config";
 import { NOT_ASSOCIATED_MESSAGE } from "#lib/cams";
 import { hookExtensionFlag } from "#lib/flags";
-import { LifecycleCommand, statusCommand } from "#lib/lifecycle/command";
+import { LifecycleCommand } from "#lib/lifecycle/command";
 import {
   describeRunInProgress,
   NOT_INSTALLED,
   toRefusalError,
   UPGRADE_CONFLICT,
 } from "#lib/lifecycle/refusals";
-import { describeRunEnd, OPERATIONS } from "#lib/lifecycle/run";
+import { describeRunEnd, OPERATIONS, statusCommand } from "#lib/lifecycle/run";
 import { readAppConfig } from "#lib/project";
 
 import type { CommandError } from "@adobe/aio-cli-lib-commerce";

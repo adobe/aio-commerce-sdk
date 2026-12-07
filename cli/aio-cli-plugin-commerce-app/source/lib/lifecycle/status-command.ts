@@ -13,7 +13,7 @@
 import { Args } from "@oclif/core";
 
 import { LifecycleCommand, runFlags } from "#lib/lifecycle/command";
-import { readRun } from "#lib/lifecycle/run";
+import { readRun, syncRunOnce } from "#lib/lifecycle/run";
 
 import type { CommandError } from "@adobe/aio-cli-lib-commerce";
 import type { LifecycleOperation } from "@aio-commerce-sdk/cams-client";
@@ -30,25 +30,27 @@ export abstract class RunStatusCommand extends LifecycleCommand<
   public static override flags = runFlags;
 
   /**
-   * Prints RUN-ID, else the newest run of the operation, and with `--follow` first follows it until
-   * it ends.
+   * Prints RUN-ID, else the newest run of the operation, after one sync that records its progress
+   * in CAMS, and with `--follow` follows it until it ends instead.
    *
    * @param association - The association whose app runs the operation.
    * @param operation - The operation of the run.
    *
    * @returns The run's status as `kind`, the run, and with `--follow` whether the timeout passed
    * first.
-   * @throws A {@link CommandError} If there is no such run, or it failed.
+   * @throws A {@link CommandError} If there is no such run, or it failed while the command followed
+   * it.
    */
   protected async showRun(
     association: Association,
     operation: LifecycleOperation,
   ) {
-    return await this.settleRun(
-      association,
-      operation,
-      await readRun(association, operation, this.args["run-id"]),
-      { follow: this.flags.follow },
-    );
+    const { follow } = this.flags;
+    const runId = this.args["run-id"];
+    const state = follow
+      ? await readRun(association, operation, runId)
+      : await syncRunOnce(association, operation, runId);
+
+    return await this.settleRun(association, operation, state, { follow });
   }
 }

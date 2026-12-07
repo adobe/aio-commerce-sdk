@@ -15,7 +15,7 @@ import { RunStatusCommand } from "#lib/lifecycle/status-command";
 export default class UpgradeStatus extends RunStatusCommand {
   public static override summary = "Show an upgrade run of the app.";
   public static override description =
-    "Reads RUN-ID, else the newest upgrade run, without changing anything. With --follow, it syncs the run until it ends, which records its outcome in the Commerce App Management Service. Exits with 1 when the run failed.";
+    "Syncs RUN-ID, else the newest upgrade run, once and prints it without waiting. A sync records the run's progress in the Commerce App Management Service. With --follow, it syncs the run until it ends and exits with 1 when the run failed.";
 
   public async run() {
     const association = await this.requireAssociation(this.flags.instance);

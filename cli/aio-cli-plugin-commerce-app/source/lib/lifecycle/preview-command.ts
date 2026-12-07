@@ -79,7 +79,7 @@ export abstract class PreviewCommand extends LifecycleCommand<
 
       case "already-current": {
         log.info(OPERATIONS[operation].alreadyCurrent ?? outcome.message);
-        return outcome;
+        return { kind: outcome.kind };
       }
 
       case "not-installable": {
@@ -88,7 +88,7 @@ export abstract class PreviewCommand extends LifecycleCommand<
 
       case "in-progress": {
         log.info(describeRunInProgress(outcome));
-        return outcome;
+        return { kind: outcome.kind, run: outcome.run };
       }
 
       default: {

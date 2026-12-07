@@ -62,9 +62,6 @@ describe("aio commerce app upgrade", () => {
     const { exitCode, json } = await runJson(Upgrade);
 
     expect(exitCode).toBe(0);
-    expect(json).toEqual({
-      kind: "already-current",
-      message: expect.any(String),
-    });
+    expect(json).toEqual({ kind: "already-current" });
   });
 });

@@ -19,12 +19,8 @@ import { maxBy } from "es-toolkit";
 import * as v from "valibot";
 
 import { NOT_ASSOCIATED_MESSAGE } from "#lib/cams";
-import {
-  LifecycleCommand,
-  removeAssociation,
-  statusCommand,
-} from "#lib/lifecycle/command";
-import { describeRunEnd, readRun } from "#lib/lifecycle/run";
+import { LifecycleCommand, removeAssociation } from "#lib/lifecycle/command";
+import { describeRunEnd, readRun, statusCommand } from "#lib/lifecycle/run";
 
 /** How long the watcher waits for a token. */
 const TOKEN_TIMEOUT_MS = 30_000;
