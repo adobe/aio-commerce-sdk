@@ -15,7 +15,7 @@ import { PreviewCommand } from "#lib/lifecycle/preview-command";
 export default class InstallPreview extends PreviewCommand {
   public static override summary = "Preview the installation of the app.";
   public static override description =
-    "Asks the app for an installation plan without starting it. The app keeps the plan as its pending plan, which `aio commerce app install` starts.";
+    "Asks the app for an installation plan without starting it, and prints the command that starts that plan. The app keeps it as its pending plan in place of any earlier one, so an earlier plan id no longer starts. `aio commerce app install` without --plan makes a new plan instead.";
 
   public async run() {
     const association = await this.requireAssociation(this.flags.instance);

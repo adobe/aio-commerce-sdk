@@ -10,9 +10,13 @@
  * governing permissions and limitations under the License.
  */
 
-import { Args } from "@oclif/core";
+import { commerceFlags } from "@adobe/aio-cli-lib-commerce";
 
-import { LifecycleCommand, runFlags } from "#lib/lifecycle/command";
+import {
+  createPlanFlag,
+  LifecycleCommand,
+  runFlags,
+} from "#lib/lifecycle/command";
 import { toRefusalError } from "#lib/lifecycle/refusals";
 import { OPERATIONS } from "#lib/lifecycle/run";
 
@@ -21,16 +25,13 @@ import type { Association } from "#lib/cams";
 export default class Upgrade extends LifecycleCommand<typeof Upgrade> {
   public static override summary = "Upgrade the app to the deployed version.";
   public static override description =
-    "Starts the upgrade with PLAN-ID, else with the plan that a new preview returns. A start that finds an upgrade in progress, such as one the deploy hook started, follows that run instead. A background process follows the run after the command ends. Exits with 0 when the app is already up to date.";
+    "Asks the app for a new upgrade plan, prints it and, on a terminal, asks before it starts that plan. Without a terminal it starts the plan it printed. With --plan, it starts a plan that `aio commerce app upgrade preview` printed, without asking. A start that finds an upgrade in progress, such as one the deploy hook started, follows that run instead. A background process follows the run after the command ends. Exits with 0 when the app is already up to date.";
 
-  public static override args = {
-    "plan-id": Args.string({
-      description:
-        "The plan to start, as `aio commerce app upgrade preview` returned it.",
-    }),
+  public static override flags = {
+    ...runFlags,
+    ...commerceFlags.yes,
+    plan: createPlanFlag("upgrade"),
   };
-
-  public static override flags = runFlags;
 
   public async run() {
     const association = await this.requireAssociation(this.flags.instance);
@@ -60,24 +61,36 @@ export default class Upgrade extends LifecycleCommand<typeof Upgrade> {
   }
 
   /**
-   * Starts the upgrade with PLAN-ID, else with the plan of a new preview, which it prints.
+   * Starts the upgrade with `--plan`, else with the plan of a new preview, which it prints and
+   * confirms on a terminal.
    *
    * @param association - The association whose app to upgrade.
    *
    * @returns The start's outcome, or the preview's refusal.
    */
-  private async start({ client, extensionId }: Association) {
-    let planId = this.args["plan-id"];
+  private async start(association: Association) {
+    const { client, extensionId, instance } = association;
 
-    if (planId === undefined) {
-      const preview = await client.previewUpgrade({ extensionId });
+    if (this.flags.plan !== undefined) {
+      return await client.startUpgrade({
+        extensionId,
+        planId: this.flags.plan,
+      });
+    }
 
-      if (preview.kind !== "planned") {
-        return preview;
-      }
+    const preview = await client.previewUpgrade({ extensionId });
 
-      this.reportPlan(preview.preview);
-      planId = preview.preview.plan.id;
+    if (preview.kind !== "planned") {
+      return preview;
+    }
+
+    const planId = this.reportPlan("upgrade", preview.preview);
+
+    if (this.input.interactive) {
+      await this.confirm({
+        action: "upgrade",
+        target: `the app on ${instance.baseUrl}`,
+      });
     }
 
     return await client.startUpgrade({ extensionId, planId });

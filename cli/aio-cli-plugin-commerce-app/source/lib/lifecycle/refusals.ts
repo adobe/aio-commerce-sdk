@@ -22,6 +22,7 @@ import type {
   InProgressRefusal,
   LifecycleOperation,
   LifecycleRefusal,
+  PlanningIssue,
   RunStatus,
   UpgradeConflictRefusal,
 } from "@aio-commerce-sdk/cams-client";
@@ -49,6 +50,28 @@ export function describeRunInProgress(refusal: InProgressRefusal) {
   return run && !isRunFinished(run)
     ? describeRun(run.operation, run)
     : "Another run is in progress.";
+}
+
+/**
+ * Creates the `plan-blocked` error of a plan whose issues keep it from starting. The hint lists the
+ * blocking issues.
+ *
+ * @param operation - The operation of the plan.
+ * @param issues - The plan's issues, blocking or not.
+ */
+export function createPlanBlockedError(
+  operation: LifecycleOperation,
+  issues: PlanningIssue[],
+) {
+  const blocking = issues
+    .filter((issue) => issue.blocking)
+    .map((issue) => issue.message);
+
+  return new CommandError({
+    code: "plan-blocked",
+    hint: blocking.length > 0 ? formatList(blocking) : undefined,
+    message: `The ${OPERATIONS[operation].noun} plan has issues that keep it from starting.`,
+  });
 }
 
 /**
@@ -103,14 +126,7 @@ export function toRefusalError(
     }
 
     case "plan-blocked": {
-      const blocking = refusal.issues
-        .filter((issue) => issue.blocking)
-        .map((issue) => issue.message);
-
-      return refused(
-        fallback,
-        blocking.length > 0 ? formatList(blocking) : undefined,
-      );
+      return createPlanBlockedError(operation, refusal.issues);
     }
 
     case "stale-plan": {

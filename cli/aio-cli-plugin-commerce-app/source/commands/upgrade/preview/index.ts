@@ -15,7 +15,7 @@ import { PreviewCommand } from "#lib/lifecycle/preview-command";
 export default class UpgradePreview extends PreviewCommand {
   public static override summary = "Preview the upgrade of the app.";
   public static override description =
-    "Asks the app for an upgrade plan to the deployed version without starting it. The app keeps the plan as its pending plan, which `aio commerce app upgrade` starts, and the Commerce App Management Service records that an upgrade is available.";
+    "Asks the app for an upgrade plan to the deployed version without starting it, and prints the command that starts that plan. The app keeps it as its pending plan in place of any earlier one, so an earlier plan id no longer starts, and the Commerce App Management Service records that an upgrade is available. `aio commerce app upgrade` without --plan makes a new plan instead.";
 
   public async run() {
     const association = await this.requireAssociation(this.flags.instance);

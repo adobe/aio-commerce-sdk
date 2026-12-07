@@ -13,6 +13,7 @@
 import { CommandError, commerceFlags } from "@adobe/aio-cli-lib-commerce";
 import { spawnDetached } from "@adobe/aio-cli-lib-commerce/process";
 import { isRunFinished } from "@aio-commerce-sdk/cams-client";
+import { Flags } from "@oclif/core";
 
 import { associatedInstanceFlag } from "#lib/aio/instance";
 import {
@@ -21,7 +22,11 @@ import {
   readAssociation,
 } from "#lib/cams";
 import { BaseCommand } from "#lib/command";
-import { adoptRunInProgress, toRefusalError } from "#lib/lifecycle/refusals";
+import {
+  adoptRunInProgress,
+  createPlanBlockedError,
+  toRefusalError,
+} from "#lib/lifecycle/refusals";
 import {
   createRunFailedError,
   describeRun,
@@ -48,6 +53,18 @@ export const runFlags = {
   ...commerceFlags.follow,
   instance: associatedInstanceFlag,
 };
+
+/**
+ * `--plan` of a command that starts a plan its `preview` printed.
+ *
+ * @param operation - The operation of the plan.
+ */
+export function createPlanFlag(operation: LifecycleOperation) {
+  return Flags.string({
+    description: `The plan to start, as \`${OPERATIONS[operation].command} preview\` printed it. The command starts it without a new preview and without asking.`,
+    helpValue: "<id>",
+  });
+}
 
 /** The punctuation that ends a sentence. */
 const SENTENCE_END = /[.!?]$/u;
@@ -374,27 +391,32 @@ export abstract class LifecycleCommand<
   }
 
   /**
-   * Prints a plan for review.
+   * Prints a plan for review, with the issues that don't block it.
    *
+   * @param operation - The operation of the plan.
    * @param preview - The preview with the plan.
+   *
+   * @returns The plan's id, which starts it.
+   * @throws A {@link CommandError} `plan-blocked` If an issue blocks the plan.
    */
-  protected reportPlan(preview: PlanPreview) {
-    const { plan } = preview;
-    const versions = [plan.sourceVersion, plan.targetVersion].filter(
-      (version) => version !== null,
-    );
+  protected reportPlan(operation: LifecycleOperation, { plan }: PlanPreview) {
+    if (plan.issues.some((issue) => issue.blocking)) {
+      throw createPlanBlockedError(operation, plan.issues);
+    }
+
+    const versions = [plan.sourceVersion, plan.targetVersion]
+      .filter((version) => version !== null)
+      .join(" to ");
 
     this.output.log.info(
-      `Plan ${plan.id}: ${[plan.operation, ...versions].join(", ")}.`,
+      `Plan ${plan.id} ${operation}s the app${versions ? `, version ${versions}` : ""}.`,
     );
 
     for (const issue of plan.issues) {
-      if (issue.blocking) {
-        this.output.log.error.tight(`Blocking: ${issue.message}`);
-      } else {
-        this.output.log.warn.tight(issue.message);
-      }
+      this.output.log.warn.tight(issue.message);
     }
+
+    return plan.id;
   }
 
   /**

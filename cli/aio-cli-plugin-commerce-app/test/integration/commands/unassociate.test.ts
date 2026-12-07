@@ -182,6 +182,52 @@ describe("aio commerce app unassociate", () => {
     expect(camsRequests).not.toContain(DELETE);
   });
 
+  test("starts --plan without a preview and without -y when there is no terminal", async () => {
+    serveAssociation();
+    let body: unknown;
+    camsServer.use(
+      createCamsHandler("post", START_PATH, async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json(run("run-1", "succeeded"), { status: 202 });
+      }),
+    );
+    serveDeletion();
+
+    const { exitCode, json } = await runJson(Unassociate, ["--plan", "plan-3"]);
+
+    expect(exitCode).toBe(0);
+    expect(json.kind).toBe("unassociated");
+    expect(body).toEqual({ planId: "plan-3" });
+    expect(camsRequests).toEqual([WORKSPACE, START, DELETE]);
+  });
+
+  test("exits with 1 and association-not-removed when the uninstallation succeeds and the removal fails", async () => {
+    serveAssociation();
+    servePlannedStart();
+    camsServer.use(
+      createCamsHandler("post", SYNC_PATH, () =>
+        HttpResponse.json(run("run-1", "succeeded")),
+      ),
+      createCamsHandler("delete", EXTENSION_PATH, () =>
+        createCamsProblem("upstream-unavailable", { retryable: false }, 503),
+      ),
+    );
+
+    const { exitCode, json } = await runJson(Unassociate, ["-y"]);
+
+    expect(exitCode).toBe(1);
+    expect(json.error).toMatchObject({
+      code: "association-not-removed",
+      details: { extensionId: "ext-1", runId: "run-1" },
+      next: [
+        {
+          argv: ["aio", "commerce", "app", "unassociate", "--yes"],
+          command: "aio commerce app unassociate --yes",
+        },
+      ],
+    });
+  });
+
   test("exits with 0 without asking when the workspace has no association", async () => {
     serveNoAssociation();
 

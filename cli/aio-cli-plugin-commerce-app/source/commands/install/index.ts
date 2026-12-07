@@ -10,9 +10,13 @@
  * governing permissions and limitations under the License.
  */
 
-import { Args } from "@oclif/core";
+import { commerceFlags } from "@adobe/aio-cli-lib-commerce";
 
-import { LifecycleCommand, runFlags } from "#lib/lifecycle/command";
+import {
+  createPlanFlag,
+  LifecycleCommand,
+  runFlags,
+} from "#lib/lifecycle/command";
 import { toRefusalError } from "#lib/lifecycle/refusals";
 import { OPERATIONS } from "#lib/lifecycle/run";
 
@@ -23,16 +27,13 @@ export default class Install extends LifecycleCommand<typeof Install> {
     "Install the app on the Commerce instance it is associated with.";
 
   public static override description =
-    "Starts the installation with PLAN-ID, else with the plan that a new preview returns, or without a plan when the app has none. A start that finds an installation in progress follows that run instead. A background process follows the run after the command ends. Exits with 0 when the app is already installed.";
+    "Asks the app for a new installation plan, prints it and, on a terminal, asks before it starts that plan. Without a terminal it starts the plan it printed. An app without plans installs without one. With --plan, it starts a plan that `aio commerce app install preview` printed, without asking. A start that finds an installation in progress follows that run instead. A background process follows the run after the command ends. Exits with 0 when the app is already installed.";
 
-  public static override args = {
-    "plan-id": Args.string({
-      description:
-        "The plan to start, as `aio commerce app install preview` returned it.",
-    }),
+  public static override flags = {
+    ...runFlags,
+    ...commerceFlags.yes,
+    plan: createPlanFlag("install"),
   };
-
-  public static override flags = runFlags;
 
   public async run() {
     const association = await this.requireAssociation(this.flags.instance);
@@ -70,25 +71,39 @@ export default class Install extends LifecycleCommand<typeof Install> {
   }
 
   /**
-   * Starts the installation with PLAN-ID, else with the plan of a new preview, which it prints,
-   * else without a plan when the app has none.
+   * Starts the installation with `--plan`, else with the plan of a new preview, which it prints
+   * and confirms on a terminal, else without a plan when the app has none.
    *
    * @param association - The association whose app to install.
    *
    * @returns The start's outcome, or the preview's refusal.
    */
-  private async start({ client, extensionId }: Association) {
-    let planId = this.args["plan-id"];
+  private async start(association: Association) {
+    const { client, extensionId, instance } = association;
 
-    if (planId === undefined) {
-      const preview = await client.previewInstallation({ extensionId });
+    if (this.flags.plan !== undefined) {
+      return await client.startInstallation({
+        extensionId,
+        planId: this.flags.plan,
+      });
+    }
 
-      if (preview.kind === "planned") {
-        this.reportPlan(preview.preview);
-        planId = preview.preview.plan.id;
-      } else if (preview.kind !== "validated" && preview.kind !== "no-plan") {
-        return preview;
-      }
+    const preview = await client.previewInstallation({ extensionId });
+    let planId: string | undefined;
+
+    if (preview.kind === "planned") {
+      planId = this.reportPlan("install", preview.preview);
+    } else if (preview.kind === "validated" || preview.kind === "no-plan") {
+      this.output.log.info("The app has no installation plan.");
+    } else {
+      return preview;
+    }
+
+    if (this.input.interactive) {
+      await this.confirm({
+        action: "install",
+        target: `the app on ${instance.baseUrl}`,
+      });
     }
 
     return await client.startInstallation({ extensionId, planId });

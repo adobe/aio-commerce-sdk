@@ -38,7 +38,16 @@ describe("aio commerce app install preview", () => {
     {
       answer: () => HttpResponse.json(SAMPLE_PLAN_PREVIEW),
       exitCode: 0,
-      json: { kind: "planned", preview: SAMPLE_PLAN_PREVIEW },
+      json: {
+        kind: "planned",
+        next: [
+          {
+            argv: ["aio", "commerce", "app", "install", "--plan", "plan-1"],
+            command: "aio commerce app install --plan plan-1",
+          },
+        ],
+        preview: SAMPLE_PLAN_PREVIEW,
+      },
       name: "a plan",
     },
     {
@@ -123,7 +132,33 @@ describe("aio commerce app install", () => {
     expect(stderr).toContain("aio commerce app install status run-1 --follow");
   });
 
-  test("starts PLAN-ID without a new preview", async () => {
+  test("stops before the start when an issue blocks the plan", async () => {
+    serveAssociation();
+    camsServer.use(
+      createCamsHandler(
+        "post",
+        "/v1/extensions/ext-1/installation/preview",
+        () =>
+          HttpResponse.json({
+            ...SAMPLE_PLAN_PREVIEW,
+            plan: {
+              ...SAMPLE_PLAN_PREVIEW.plan,
+              issues: [SAMPLE_BLOCKING_ISSUE],
+            },
+          }),
+      ),
+    );
+
+    const { exitCode, json } = await runJson(Install);
+
+    expect(exitCode).toBe(1);
+    expect(json.error.code).toBe("plan-blocked");
+    expect(camsRequests).not.toContain(
+      "POST /v1/extensions/ext-1/installation",
+    );
+  });
+
+  test("starts --plan without a new preview", async () => {
     serveAssociation();
     camsServer.use(
       createCamsHandler("post", "/v1/extensions/ext-1/installation", () =>
@@ -131,7 +166,7 @@ describe("aio commerce app install", () => {
       ),
     );
 
-    const { exitCode } = await runJson(Install, ["plan-7"]);
+    const { exitCode } = await runJson(Install, ["--plan", "plan-7"]);
 
     expect(exitCode).toBe(0);
     expect(camsRequests).not.toContain(
@@ -258,7 +293,7 @@ describe("aio commerce app install", () => {
         ),
       );
 
-      const result = await runJson(Install, ["plan-1"]);
+      const result = await runJson(Install, ["--plan", "plan-1"]);
 
       expect(result.exitCode).toBe(exitCode);
       expect(result.json).toEqual(json);
@@ -319,7 +354,7 @@ describe("aio commerce app install", () => {
       ),
     );
 
-    const { exitCode, json } = await runJson(Install, ["plan-1"]);
+    const { exitCode, json } = await runJson(Install, ["--plan", "plan-1"]);
 
     expect(exitCode).toBe(1);
     expect(json.error).toEqual({

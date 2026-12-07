@@ -56,8 +56,16 @@ export abstract class PreviewCommand extends LifecycleCommand<
 
     switch (outcome.kind) {
       case "planned": {
-        this.reportPlan(outcome.preview);
-        return outcome;
+        const planId = this.reportPlan(operation, outcome.preview);
+        const start = [...command.split(" "), "--plan", planId];
+        log.info(
+          `The app keeps this plan as its pending ${noun} plan, in place of any earlier one. Start it with \`${start.join(" ")}\`.`,
+        );
+
+        return {
+          ...outcome,
+          next: [{ argv: start, command: start.join(" ") }],
+        };
       }
 
       case "validated":

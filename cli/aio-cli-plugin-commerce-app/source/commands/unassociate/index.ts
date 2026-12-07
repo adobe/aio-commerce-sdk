@@ -10,37 +10,33 @@
  * governing permissions and limitations under the License.
  */
 
-import { commerceFlags } from "@adobe/aio-cli-lib-commerce";
+import { CommandError, commerceFlags } from "@adobe/aio-cli-lib-commerce";
 import { isRunFinished } from "@aio-commerce-sdk/cams-client";
-import { Args } from "@oclif/core";
 
 import { associatedInstanceFlag } from "#lib/aio/instance";
 import { NOT_ASSOCIATED_MESSAGE } from "#lib/cams";
-import { LifecycleCommand, removeAssociation } from "#lib/lifecycle/command";
+import { toCommandError } from "#lib/command";
+import {
+  createPlanFlag,
+  LifecycleCommand,
+  removeAssociation,
+  statusCommand,
+} from "#lib/lifecycle/command";
 import { adoptRunInProgress, toRefusalError } from "#lib/lifecycle/refusals";
 import { describeRun } from "#lib/lifecycle/run";
 
-import type { CommandError } from "@adobe/aio-cli-lib-commerce";
 import type { RunStatus } from "@aio-commerce-sdk/cams-client";
 import type { Association } from "#lib/cams";
 
-/** The hint of an unassociation that stopped before it removed the association. */
-const AGAIN_HINT =
-  "Run `aio commerce app unassociate` again to keep following the run and remove the association.";
+/** The command that finishes an unassociation that stopped halfway, as its words. */
+const AGAIN = ["aio", "commerce", "app", "unassociate", "--yes"];
 
 export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
   public static override summary =
     "Uninstall the app from its associated instance and remove the association.";
 
   public static override description =
-    "Starts the uninstallation with PLAN-ID, else with the plan that a new preview returns, or without a plan when the app needs none. It follows the run and removes the association once the run succeeds. With --no-follow, a background process does both after the command ends. Running the command again finishes an unassociation that stopped halfway. Exits with 0 when the workspace is not associated.";
-
-  public static override args = {
-    "plan-id": Args.string({
-      description:
-        "The plan to start, as `aio commerce app unassociate preview` returned it.",
-    }),
-  };
+    "Asks the app for a new uninstallation plan, prints it and asks before it starts that plan, or starts without a plan when the app needs none. It follows the run and removes the association once the run succeeds. Without a terminal it needs --yes, or --plan with a plan that `aio commerce app unassociate preview` printed, which it starts without asking. With --no-follow, a background process follows the run and removes the association. Running the command again finishes an unassociation that stopped halfway. Exits with 0 when the workspace is not associated.";
 
   public static override flags = {
     ...commerceFlags.followByDefault,
@@ -50,6 +46,7 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
         "Follow the run and remove the association when it succeeds. With --no-follow, a background process does it.",
     },
     instance: associatedInstanceFlag,
+    plan: createPlanFlag("uninstall"),
     ...commerceFlags.yes,
   };
 
@@ -64,22 +61,7 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
       return { kind: "already-unassociated" as const };
     }
 
-    const { extensionId, instance, orgId } = association;
-    await this.confirm({
-      action: "unassociate",
-      details: { extensionId, instance: instance.baseUrl, orgId },
-      effects: [
-        `It uninstalls the app from the instance and removes the association ${extensionId}.`,
-      ],
-      next: [
-        {
-          command: ["aio", "commerce", "app", "unassociate", "preview"],
-          label: "Check the uninstallation",
-        },
-      ],
-      target: `the app from ${instance.baseUrl}`,
-    });
-
+    const { extensionId, instance } = association;
     const started = await this.uninstall(association);
     let run: RunStatus | undefined;
 
@@ -90,7 +72,7 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
         const state = describeRun("uninstall", started.run);
         log.info(
           watcherLog === undefined
-            ? `${state}\nNothing removes the association in the background. ${AGAIN_HINT}`
+            ? `${state}\nNothing removes the association in the background. Run \`${AGAIN.join(" ")}\` again to keep following the run and remove the association.`
             : `${state}\nA background process removes the association once it succeeds. Its log is ${watcherLog}.`,
         );
 
@@ -102,7 +84,11 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
         "uninstall",
         started.run,
         {
-          resume: ["aio", "commerce", "app", "unassociate", "--yes"],
+          // The watcher removes the association, so only a command without one runs again.
+          resume:
+            watcherLog === undefined
+              ? AGAIN
+              : [...statusCommand("uninstall", started.run.id), "--follow"],
           watcherLog,
         },
       );
@@ -114,10 +100,29 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
       run = state;
     }
 
-    const removed = await removeAssociation(association);
+    const removed = await removeAssociation(association).catch((error) => {
+      const cause = toCommandError(error, instance.env);
+      throw new CommandError(
+        {
+          code: "association-not-removed",
+          details: {
+            cause: { code: cause.code, message: cause.message },
+            extensionId,
+            runId: run?.id,
+          },
+          message: `The app is uninstalled from ${instance.baseUrl}, but the association ${extensionId} is still there.`,
+          next: [
+            { command: AGAIN, label: "Remove it, which is safe to run again" },
+          ],
+          rows: [["Reason", cause.message]],
+        },
+        { cause: error },
+      );
+    });
+
     log.success(
       removed.kind === "unassociated"
-        ? `Removed the association with ${instance.baseUrl}.`
+        ? `Uninstalled the app from ${instance.baseUrl} and removed the association ${extensionId}.`
         : NOT_ASSOCIATED_MESSAGE,
     );
 
@@ -160,25 +165,47 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
   }
 
   /**
-   * Starts the uninstallation with PLAN-ID, else with the plan of a new preview, which it prints,
-   * else without a plan.
+   * Starts the uninstallation with `--plan`, else with the plan of a new preview, which it prints
+   * and confirms, else without a plan.
    *
    * @param association - The association whose app to uninstall.
    *
    * @returns The start's outcome, or the preview's refusal.
+   * @throws A {@link CommandError} If there is no terminal to confirm in and neither `--yes` nor
+   * `--plan` is given, before the preview stores a plan, or the user declines.
    */
-  private async start({ client, extensionId }: Association) {
-    let planId = this.args["plan-id"];
+  private async start({ client, extensionId, instance }: Association) {
+    let planId = this.flags.plan;
 
     if (planId === undefined) {
+      const step = {
+        action: "uninstall",
+        effects: [`It then removes the association ${extensionId}.`],
+        next: [
+          {
+            command: ["aio", "commerce", "app", "unassociate", "preview"],
+            label: "Review the uninstallation, then start its plan with --plan",
+          },
+        ],
+        target: `the app from ${instance.baseUrl}`,
+      };
+
+      // A preview stores a plan, so a command that can't ask refuses before it.
+      if (!this.input.interactive) {
+        await this.confirm(step);
+      }
+
       const preview = await client.previewUninstallation({ extensionId });
 
       if (preview.kind === "planned") {
-        this.reportPlan(preview.preview);
-        planId = preview.preview.plan.id;
-      } else if (preview.kind !== "no-plan") {
+        planId = this.reportPlan("uninstall", preview.preview);
+      } else if (preview.kind === "no-plan") {
+        this.output.log.info("The app has no uninstallation plan.");
+      } else {
         return preview;
       }
+
+      await this.confirm(step);
     }
 
     const outcome = await client.startUninstallation({ extensionId, planId });
