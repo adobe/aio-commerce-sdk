@@ -10,6 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
+import { BACKGROUND_RETRY } from "@adobe/aio-cli-lib-commerce";
 import { waitForOwnerExit } from "@adobe/aio-cli-lib-commerce/process";
 import { LIFECYCLE_OPERATIONS } from "@aio-commerce-sdk/cams-client";
 import { parseOrThrow } from "@aio-commerce-sdk/runtime-utils/valibot";
@@ -69,7 +70,10 @@ export default class Watch extends LifecycleCommand<typeof Watch> {
       association,
       operation,
       await readRun(association, operation, runId),
-      { resume: [...statusCommand(operation, runId), "--follow"] },
+      {
+        resume: [...statusCommand(operation, runId), "--follow"],
+        retry: BACKGROUND_RETRY,
+      },
     );
 
     log(describeRunEnd(operation, run));

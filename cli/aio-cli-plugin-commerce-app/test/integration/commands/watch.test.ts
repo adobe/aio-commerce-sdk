@@ -10,13 +10,16 @@
  * governing permissions and limitations under the License.
  */
 
-import { createCamsHandler } from "@aio-commerce-sdk/cams-client/testing";
+import {
+  createCamsHandler,
+  createCamsProblem,
+} from "@aio-commerce-sdk/cams-client/testing";
 import { HttpResponse } from "msw";
-import { describe, expect, test } from "vitest";
+import { describe, expect, onTestFinished, test, vi } from "vitest";
 
 import Watch from "#commands/watch";
 import { extension, run } from "#test/fixtures/cams";
-import { runCommand } from "#test/fixtures/run-command";
+import { runCommand, settle } from "#test/fixtures/run-command";
 import {
   camsRequests,
   camsServer,
@@ -113,6 +116,38 @@ describe("aio commerce app watch", () => {
 
     expect(exitCode).toBe(1);
     expect(camsRequests).not.toContain(DELETE);
+  });
+
+  test("keeps syncing through failures for longer than a follow in the foreground", async () => {
+    vi.useFakeTimers({
+      fakeNodeBuiltins: true,
+      toFake: ["setTimeout", "clearTimeout"],
+    });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    serveAssociation();
+    let syncs = 0;
+    camsServer.use(
+      createCamsHandler("get", "/v1/extensions/ext-1/installation/run-1", () =>
+        HttpResponse.json(run("run-1", "pending")),
+      ),
+      createCamsHandler(
+        "post",
+        "/v1/extensions/ext-1/installation/run-1/sync",
+        () => {
+          syncs += 1;
+          return syncs <= 10
+            ? createCamsProblem("upstream-app", {}, 503)
+            : HttpResponse.json(run("run-1", "succeeded"));
+        },
+      ),
+    );
+
+    const { exitCode } = await settle(runCommand(Watch, ["install", "run-1"]));
+
+    expect(exitCode).toBe(0);
+    expect(syncs).toBe(11);
   });
 
   test("exits with 0 when the association is already gone", async () => {

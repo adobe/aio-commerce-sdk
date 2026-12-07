@@ -30,7 +30,7 @@ import {
   OPERATIONS,
 } from "#lib/lifecycle/run";
 
-import type { FollowStep } from "@adobe/aio-cli-lib-commerce";
+import type { FollowOperation, FollowStep } from "@adobe/aio-cli-lib-commerce";
 import type {
   ExtensionStatus,
   InProgressRefusal,
@@ -219,8 +219,9 @@ export abstract class LifecycleCommand<
    * @param association - The association whose app runs the operation.
    * @param operation - The operation of the run.
    * @param run - The run to follow.
-   * @param stop - `resume`, the command that continues following when the follow stops before the
-   * end, and `watcherLog`, the log of the watcher that keeps following.
+   * @param options - `resume`, the command that continues following when the follow stops before
+   * the end, `watcherLog`, the log of the watcher that keeps following, and `retry`, how ky retries
+   * each sync in place of core's foreground budget.
    *
    * @returns The run as it ended, or its latest state with `timedOut` when the timeout passed first.
    * @throws A {@link CommandError} If the run failed, or syncing it failed.
@@ -229,7 +230,10 @@ export abstract class LifecycleCommand<
     association: Association,
     operation: LifecycleOperation,
     run: RunStatus,
-    stop: { resume: string[]; watcherLog?: string },
+    options: Pick<
+      FollowOperation<RunStatus>,
+      "resume" | "retry" | "watcherLog"
+    >,
   ) {
     const isDone = (state: RunStatus) => {
       if (state.status === "failed") {
@@ -245,6 +249,7 @@ export abstract class LifecycleCommand<
 
     const { syncRun } = getRunCalls(association, operation);
     return await this.follow({
+      ...options,
       activity: `waiting for the ${OPERATIONS[operation].noun} run ${run.id}`,
       describe: (state) => [
         describeRun(operation, state),
@@ -259,8 +264,6 @@ export abstract class LifecycleCommand<
           { extensionId: association.extensionId, runId: run.id },
           readOptions,
         ),
-      resume: stop.resume,
-      watcherLog: stop.watcherLog,
     });
   }
 

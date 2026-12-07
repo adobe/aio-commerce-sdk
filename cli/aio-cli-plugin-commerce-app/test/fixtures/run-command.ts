@@ -110,3 +110,21 @@ export async function runJson(command: CommandClass, argv: string[] = []) {
   const result = await runCommand(command, ["--json", ...argv]);
   return { ...result, json: JSON.parse(result.stdout) };
 }
+
+/**
+ * Advances the fake clock in small steps until `promise` settles, so the command reaches each of
+ * its waits.
+ */
+export async function settle<T>(promise: Promise<T>) {
+  let settled = false;
+  const result = promise.finally(() => {
+    settled = true;
+  });
+
+  while (!settled) {
+    // biome-ignore lint/performance/noAwaitInLoops: Each step lets the command reach its next wait.
+    await vi.advanceTimersByTimeAsync(100);
+  }
+
+  return await result;
+}

@@ -20,7 +20,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import InstallStatus from "#commands/install/status";
 import { INSTANCE_URL, ORG_ID, run, TOKEN } from "#test/fixtures/cams";
 import { writeProjectFiles } from "#test/fixtures/project";
-import { runCommand, runJson } from "#test/fixtures/run-command";
+import { runCommand, runJson, settle } from "#test/fixtures/run-command";
 import {
   camsRequests,
   camsServer,
@@ -34,24 +34,6 @@ const cams = setupCamsTest();
 
 const RUN = "/v1/extensions/ext-1/installation/run-1";
 const SYNC = "/v1/extensions/ext-1/installation/run-1/sync";
-
-/**
- * Advances the fake clock in small steps until `promise` settles, so the command reaches each of
- * its waits.
- */
-async function settle<T>(promise: Promise<T>) {
-  let settled = false;
-  const result = promise.finally(() => {
-    settled = true;
-  });
-
-  while (!settled) {
-    // biome-ignore lint/performance/noAwaitInLoops: Each step lets the command reach its next wait.
-    await vi.advanceTimersByTimeAsync(100);
-  }
-
-  return await result;
-}
 
 describe("the commands that call CAMS", () => {
   test("send the login token, the workspace's org and the associated instance", async () => {
@@ -361,6 +343,47 @@ describe("--follow", () => {
       });
     },
   );
+
+  test("retries a failed sync and follows the run to its end", async () => {
+    let syncs = 0;
+    camsServer.use(
+      createCamsHandler("post", SYNC, () => {
+        syncs += 1;
+        return syncs === 1
+          ? createCamsProblem("upstream-app", {}, 503)
+          : HttpResponse.json(run("run-1", "succeeded"));
+      }),
+    );
+
+    const { exitCode, json } = await settle(
+      runJson(InstallStatus, ["run-1", "--follow"]),
+    );
+
+    expect(exitCode).toBe(0);
+    expect(json.kind).toBe("succeeded");
+    expect(syncs).toBe(2);
+  });
+
+  test("stops following at once when CAMS marks a failure as not retryable", async () => {
+    camsServer.use(
+      createCamsHandler("post", SYNC, () =>
+        createCamsProblem("upstream-app", { retryable: false }, 503),
+      ),
+    );
+
+    const { exitCode, json } = await settle(
+      runJson(InstallStatus, ["run-1", "--follow"]),
+    );
+
+    expect(exitCode).toBe(1);
+    expect(json.error).toMatchObject({
+      code: "upstream-app",
+      retryable: false,
+    });
+    expect(
+      camsRequests.filter((request) => request === `POST ${SYNC}`),
+    ).toHaveLength(1);
+  });
 
   test("passes the code of a CAMS failure while following through", async () => {
     camsServer.use(
