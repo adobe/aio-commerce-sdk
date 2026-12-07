@@ -15,14 +15,14 @@ import { RunStatusCommand } from "#lib/lifecycle/status-command";
 
 export default class UnassociateStatus extends RunStatusCommand {
   public static override summary =
-    "Show the uninstallation run of an unassociation.";
+    "Show the uninstallation run that unassociate started";
 
   public static override description =
-    "Syncs RUN-ID, else the newest uninstallation run, once and prints it without waiting. A sync records the run's progress in the Commerce App Management Service. With --follow, it syncs the run until it ends and exits with 1 when the run failed. Once the association is removed there is no run to read, and the command reports the workspace as unassociated with exit code 0.";
+    "Shows RUN-ID, else the newest uninstallation run, without waiting. Reading a run also saves its progress in the Commerce App Management Service. With --follow, it reads the run until it ends and exits with 1 when the run failed. Once the association is removed there is no run to read, and the command reports the workspace as unassociated with exit code 0.";
 
   public static override examples = [
     "<%= config.bin %> <%= command.id %>",
-    "<%= config.bin %> <%= command.id %> <RUN_ID> --follow",
+    "<%= config.bin %> <%= command.id %> <RUN-ID> --follow",
   ];
 
   public async run() {

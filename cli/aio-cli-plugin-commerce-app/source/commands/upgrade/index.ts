@@ -24,9 +24,11 @@ import { OPERATIONS } from "#lib/lifecycle/run";
 import type { Association } from "#lib/cams";
 
 export default class Upgrade extends LifecycleCommand<typeof Upgrade> {
-  public static override summary = "Upgrade the app to the deployed version.";
+  public static override summary =
+    "Upgrade the app on its associated instance to the deployed version";
+
   public static override description =
-    "Asks the app for a new upgrade plan, prints it and asks before it starts that plan, since a plan can also clean up what drifted from the app's config. Without a terminal it needs --yes, or --plan with a plan that `aio commerce app upgrade preview` printed, which it starts without asking. A start that finds an upgrade in progress, such as one the deploy hook started, follows that run instead. A background process follows the run after the command ends. Exits with 0 when the app is already up to date.";
+    "The Commerce App Management Service makes an upgrade plan, and the command shows it and asks before it starts it, since the plan can also clean up what drifted from the app's config. Without a terminal, pass --yes, or --plan with a plan from aio commerce app upgrade preview. When an upgrade is already running, such as one the deploy hook started, the command follows that run instead. A background process follows the run after the command ends. Exits with 0 when the app is already up to date.";
 
   public static override examples = [
     "<%= config.bin %> <%= command.id %>",
@@ -34,10 +36,16 @@ export default class Upgrade extends LifecycleCommand<typeof Upgrade> {
     "<%= config.bin %> <%= command.id %> --yes --follow --timeout 20m",
   ];
 
+  public static override usage =
+    "<%= command.id %> [--plan <id>] [--follow [--timeout <duration>]] [--json] [-y] [-i <base-url>]";
+
   public static override flags = {
     ...commerceFlags.json,
     ...runFlags,
-    ...commerceFlags.yes,
+    yes: {
+      ...commerceFlags.yes.yes,
+      description: "Start the plan without asking.",
+    },
     plan: createPlanFlag("upgrade"),
   };
 

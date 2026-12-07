@@ -56,25 +56,28 @@
     "commands": "./dist/commands",
     "topicSeparator": " ",
     "topics": {
+      "commerce": {
+        "description": "Manage Commerce instances and the apps that extend them"
+      },
       "commerce:app": {
-        "description": "Create, develop and operate App Management apps from their project folder."
+        "description": "Create, check, associate and install App Management apps from their app project"
       },
       "commerce:app:config": {
-        "description": "Manage the app's configuration."
+        "description": "Manage the app's business configuration"
       },
       "commerce:app:config:encryption": {
-        "description": "Manage the key that encrypts password config fields."
+        "description": "Manage the key for the password fields of the app's business configuration"
       },
       "commerce:app:install": {
-        "description": "Install the app on the Commerce instance it is associated with.",
+        "description": "Install the app on the Commerce instance it is associated with",
         "hidden": true
       },
       "commerce:app:unassociate": {
-        "description": "Uninstall the app and remove its association.",
+        "description": "Uninstall the app and remove its association",
         "hidden": true
       },
       "commerce:app:upgrade": {
-        "description": "Upgrade the app to the deployed version.",
+        "description": "Upgrade the app on its associated instance to the deployed version",
         "hidden": true
       }
     }

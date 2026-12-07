@@ -19,14 +19,16 @@ import type { CommerceInstance } from "@aio-commerce-sdk/cams-client";
 
 /** `--instance` of a command that acts on the associated instance, which the flag only checks. */
 export const associatedInstanceFlag = Flags.url({
+  char: "i",
   description:
-    "Base URL of the Commerce instance. It must be the instance the workspace is associated with.",
+    "Fail unless the app is associated with this instance, given by its base URL.",
   helpValue: "<base-url>",
 });
 
 /** `--instance` of a command that picks the instance to associate. */
 export const instanceFlags = {
   instance: Flags.url({
+    char: "i",
     description:
       "Base URL of the Commerce instance. A SaaS URL ends with the tenant id.",
     helpValue: "<base-url>",
@@ -161,7 +163,7 @@ function readDefaultInstance(): SelectedInstance | undefined {
   if (!parsed.success) {
     throw new CommandError({
       code: "invalid-context",
-      hint: "Select it again with `aio commerce instance use --instance <base-url>`.",
+      hint: "Select it again with `aio commerce instance use <base-url>`.",
       message: "The default instance in aio's config is invalid.",
     });
   }

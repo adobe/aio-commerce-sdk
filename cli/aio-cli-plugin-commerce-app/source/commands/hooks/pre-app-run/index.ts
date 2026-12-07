@@ -14,5 +14,5 @@ import PreAppDev from "#commands/hooks/pre-app-dev";
 
 export default class PreAppRun extends PreAppDev {
   public static override summary =
-    "Prepare the project for `aio app run`. The pre-app-run hook runs it.";
+    "Prepare the app project for aio app run, from the pre-app-run hook";
 }

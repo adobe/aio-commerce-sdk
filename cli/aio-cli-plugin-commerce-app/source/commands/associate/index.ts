@@ -23,10 +23,10 @@ import type { SelectedInstance } from "#lib/aio/instance";
 
 export default class Associate extends BaseCommand<typeof Associate> {
   public static override summary =
-    "Associate the workspace's app with a Commerce instance.";
+    "Associate the app project's App Builder workspace with a Commerce instance";
 
   public static override description =
-    "Links the App Builder workspace of this folder to a Commerce instance through the Commerce App Management Service. The instance is --instance, else the global default that `aio commerce instance use` selects. Exits with 0 when the workspace is already associated with that instance.";
+    "Links the App Builder workspace of this folder to a Commerce instance through the Commerce App Management Service. The instance is --instance, else the global default that aio commerce instance use selects. Exits with 0 when the workspace is already associated with that instance.";
 
   public static override examples = [
     "<%= config.bin %> <%= command.id %> --instance <BASE_URL>",

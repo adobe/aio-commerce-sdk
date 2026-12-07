@@ -23,10 +23,10 @@ import type { Check } from "#lib/checks/common";
 
 export default class Doctor extends BaseCommand<typeof Doctor> {
   public static override summary =
-    "Diagnose the app's project files, workspace, association and installation.";
+    "Diagnose the app project's files, workspace, association and installation";
 
   public static override description =
-    "Checks, without changing anything, the project's files first: that sync would change none of them, that the runtime actions app.commerce.config references exist, that the encryption key is valid when a config field is a password, and that webpack compiles TypeScript actions. Then it checks that a workspace is selected, aio is logged in, the workspace is associated with a Commerce instance and the app is installed there. An explicit --instance is compared with the association, never used instead of it. It never opens a browser to log in, and runs without the project's dependencies installed. Exits with 1 when a check fails.";
+    "First it checks, without changing anything, that sync would change none of the app project's files, that the runtime actions app.commerce.config references exist, that the encryption key is valid when a config field is a password, and that webpack compiles TypeScript actions. Then it checks that a workspace is selected, aio is logged in, the workspace is associated with a Commerce instance and the app is installed there. An explicit --instance is compared with the association, never used instead of it. It never opens a browser to log in, and runs without the app project's dependencies installed. Exits with 1 when a check fails.";
 
   public static override examples = [
     "<%= config.bin %> <%= command.id %>",
@@ -34,13 +34,16 @@ export default class Doctor extends BaseCommand<typeof Doctor> {
     "<%= config.bin %> <%= command.id %> --json",
   ];
 
+  public static override usage =
+    "<%= command.id %> [--local] [-i <base-url>] [--json]";
+
   public static override enableJsonFlag = true;
   public static override flags = {
     ...commerceFlags.json,
     instance: associatedInstanceFlag,
     local: Flags.boolean({
       description:
-        "Check only the project's files, without calling any service.",
+        "Check only the app project's files, without calling any service.",
     }),
   };
 

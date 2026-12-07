@@ -34,10 +34,10 @@ const AGAIN = ["aio", "commerce", "app", "unassociate", "--yes"];
 
 export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
   public static override summary =
-    "Uninstall the app from its associated instance and remove the association.";
+    "Uninstall the app from its associated instance and remove the association";
 
   public static override description =
-    "Asks the app for a new uninstallation plan, prints it and asks before it starts that plan, or starts without a plan when the app needs none. It follows the run and removes the association once the run succeeds. Without a terminal it needs --yes, or --plan with a plan that `aio commerce app unassociate preview` printed, which it starts without asking. With --no-follow, a background process follows the run and removes the association. Running the command again finishes an unassociation that stopped halfway. Exits with 0 when the workspace is not associated.";
+    "The Commerce App Management Service makes an uninstallation plan, and the command shows it and asks before it starts it. When the app needs no plan, it uninstalls without one. It follows the run and removes the association once the run succeeds. Without a terminal, pass --yes, or --plan with a plan from aio commerce app unassociate preview. Running the command again finishes an unassociation that stopped halfway. Exits with 0 when the workspace is not associated.";
 
   public static override examples = [
     "<%= config.bin %> <%= command.id %>",
@@ -45,13 +45,16 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
     "<%= config.bin %> <%= command.id %> --yes --timeout 20m",
   ];
 
+  public static override usage =
+    "<%= command.id %> [--plan <id>] [-y] [-i <base-url>] [--json] [--no-follow] [--timeout <duration>]";
+
   public static override flags = {
     ...commerceFlags.json,
     ...commerceFlags.followByDefault,
     follow: {
       ...commerceFlags.followByDefault.follow,
       description:
-        "Follow the run and remove the association when it succeeds. With --no-follow, a background process does it.",
+        "On by default. Follow the run and remove the association when it succeeds. With --no-follow, a background process does it.",
     },
     instance: associatedInstanceFlag,
     plan: createPlanFlag("uninstall"),

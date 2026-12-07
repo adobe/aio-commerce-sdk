@@ -29,7 +29,7 @@ export default class Watch extends LifecycleCommand<typeof Watch> {
   public static override enableJsonFlag = false;
   public static override hidden = true;
   public static override summary =
-    "Follow a lifecycle run in the background after the command that started it ends.";
+    "Follow a lifecycle run in the background after the command that started it ends";
 
   public static override description =
     "The lifecycle commands start it. It waits until the command that started it ends, then syncs the run until it ends, and for an uninstallation removes the association.";

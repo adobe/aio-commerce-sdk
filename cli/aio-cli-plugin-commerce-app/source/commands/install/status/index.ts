@@ -13,13 +13,13 @@
 import { RunStatusCommand } from "#lib/lifecycle/status-command";
 
 export default class InstallStatus extends RunStatusCommand {
-  public static override summary = "Show an installation run of the app.";
+  public static override summary = "Show an installation run of the app";
   public static override description =
-    "Syncs RUN-ID, else the newest installation run, once and prints it without waiting. A sync records the run's progress in the Commerce App Management Service. With --follow, it syncs the run until it ends and exits with 1 when the run failed.";
+    "Shows RUN-ID, else the newest installation run, without waiting. Reading a run also saves its progress in the Commerce App Management Service. With --follow, it reads the run until it ends and exits with 1 when the run failed.";
 
   public static override examples = [
     "<%= config.bin %> <%= command.id %>",
-    "<%= config.bin %> <%= command.id %> <RUN_ID> --follow",
+    "<%= config.bin %> <%= command.id %> <RUN-ID> --follow",
   ];
 
   public async run() {

@@ -13,7 +13,7 @@
 import { Flags } from "@oclif/core";
 
 const EXTENSION_DESCRIPTION =
-  "The extension point to update, such as commerce/extensibility/1, besides the files every extension point shares. Defaults to every extension point.";
+  "Update only this extension point, such as commerce/extensibility/1, and the shared files. Every extension point by default.";
 
 /** The `--extension` flag of commands run by hand; hooks use {@link hookExtensionFlag}. */
 export const extensionFlag = Flags.string({

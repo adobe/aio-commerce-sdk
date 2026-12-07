@@ -28,6 +28,11 @@ export abstract class RunStatusCommand extends LifecycleCommand<
     "run-id": Args.string({ description: "The run to show." }),
   };
 
+  public static override usage = [
+    "<%= command.id %> [RUN-ID] [-i <base-url>] [--json]",
+    "<%= command.id %> [RUN-ID] --follow [--timeout <duration>]",
+  ];
+
   public static override flags = { ...commerceFlags.json, ...runFlags };
 
   /**

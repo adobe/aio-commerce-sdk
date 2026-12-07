@@ -36,10 +36,10 @@ export default class PostAppDeploy extends LifecycleCommand<
   public static override enableJsonFlag = false;
   public static override hidden = true;
   public static override summary =
-    "Upgrade the app after App Builder deploys it. The post-app-deploy hook runs it.";
+    "Upgrade the app after App Builder deploys it, from the post-app-deploy hook";
 
   public static override description =
-    `Plans an upgrade of the installed app to the deployed version. When metadata.upgradeMode is auto, it starts the upgrade and follows it until it ends; when it is manual, the plan waits for \`aio commerce app upgrade\`. It does nothing when the app is not associated or installed, or already up to date. On stage, ${SKIP_VARIABLE} skips it.`;
+    `Plans an upgrade of the installed app to the deployed version. When metadata.upgradeMode is auto, it starts the upgrade and follows it until it ends; when it is manual, the plan waits for aio commerce app upgrade. It does nothing when the app is not associated or installed, or already up to date. On stage, ${SKIP_VARIABLE} skips it.`;
 
   public static override flags = { extension: hookExtensionFlag };
 

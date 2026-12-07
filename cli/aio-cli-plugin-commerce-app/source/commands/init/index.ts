@@ -66,11 +66,14 @@ async function needsAppConfig(root: string) {
 }
 
 export default class Init extends BaseCommand<typeof Init> {
-  public static override summary =
-    "Set up an App Management app in a folder, the current one by default.";
+  public static override summary = "Set up an App Management app in a folder";
 
-  public static override description =
-    `Sets up the folder that PATH names. Without PATH, a terminal asks which folder, the current one by default, and without a terminal it is the current folder. It shows the folder before it writes anything, creates it when it doesn't exist, and asks before it changes a folder that isn't empty: --yes skips the question, and without a terminal such a folder needs --yes. It creates package.json when there is none, installs ${SDK} and ${LIB_APP}, and, when there is no app.commerce.config file, asks for the app's name, the file's format and the features to start with, then writes it. With --template, it starts instead from an App Management starter kit, sample or reference app: it downloads it into the folder, which must not be in an app project or have any of its files, installs its dependencies and sets the app's name in its config. Then it sets the package's name, description and version from the config's metadata, makes aio reload the config after the pre-app-build hook and fail the build when the hook fails, and runs sync. It ends with the checks of \`aio commerce app doctor --local\` that don't pass yet and the next steps. Without a terminal, pass every answer as a flag.`;
+  public static override description = [
+    `Sets up the app in PATH. Without PATH, a terminal asks which folder, the current one by default, and without a terminal it is the current folder. It shows the folder before it writes anything, creates it when it doesn't exist, and asks before it changes a folder that isn't empty. It creates package.json when there is none, installs ${SDK} and ${LIB_APP}, and writes app.commerce.config from your answers when the folder has none.`,
+    "With --template, it starts from an App Management starter kit, sample or reference app instead. It downloads the template into the folder, which must not be in an app project or hold any of the template's files, installs its dependencies and sets the app's name in its config.",
+    "Then it sets the package's name, description and version from the config, adds the hook variables to .env and runs sync. It ends with the checks of aio commerce app doctor --local that don't pass yet and the next steps. Without a terminal, pass every answer as a flag, and --yes for a folder that isn't empty.",
+    `The templates this plugin ships with\n${shippedCatalog.templates.map(({ name }) => name).join("\n")}`,
+  ].join("\n\n");
 
   public static override examples = [
     "<%= config.bin %> <%= command.id %>",
@@ -81,16 +84,20 @@ export default class Init extends BaseCommand<typeof Init> {
 
   public static override args = {
     path: Args.string({
-      description:
-        "The folder to set up the app in. The current folder by default.",
+      description: "The folder to set up. The current folder by default.",
     }),
   };
+
+  public static override usage = [
+    "<%= command.id %> [PATH] [--name <value>] [--format ts|esm|cjs] [--domain <value>...] [-y]",
+    "<%= command.id %> [PATH] --template <value> [--name <value>] [-y]",
+  ];
 
   public static override flags = {
     ...commerceFlags.yes,
     domain: Flags.string({
       description:
-        "A feature to start the app config with, such as webhooks. Repeat it for more.",
+        "A domain of the app config to start with, such as webhooks. Repeat it for more. Without it, a terminal asks.",
       multiple: true,
     }),
     format: Flags.option({
@@ -103,7 +110,8 @@ export default class Init extends BaseCommand<typeof Init> {
         "The app's display name, of letters, numbers, spaces and hyphens. Its id is the name in kebab case.",
     }),
     template: Flags.string({
-      description: `The starter kit, sample or reference app to start from, by name (${shippedCatalog.templates.map(({ name }) => name).join(", ")}), or github:<owner>/<repo>/<path> for a folder of any GitHub repository. Add #<ref> to either for a branch, tag or commit instead of the default branch. It can't be combined with --domain or --format. Without it, a terminal offers the list.`,
+      description:
+        "The starter kit, sample or reference app to start from, by a name the description lists or as github:<owner>/<repo>/<path>. Add #<ref> for a branch, tag or commit. Without it, a terminal offers the list.",
       exclusive: ["domain", "format"],
     }),
   };

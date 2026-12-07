@@ -65,7 +65,7 @@ export const runFlags = {
  */
 export function createPlanFlag(operation: LifecycleOperation) {
   return Flags.string({
-    description: `The plan to start, as \`${OPERATIONS[operation].command} preview\` printed it. The command starts it without a new preview and without asking.`,
+    description: `Start this plan from ${OPERATIONS[operation].command} preview, without making a new one or asking.`,
     helpValue: "<id>",
   });
 }

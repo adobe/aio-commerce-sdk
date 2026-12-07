@@ -25,10 +25,10 @@ import type { Association } from "#lib/cams";
 
 export default class Install extends LifecycleCommand<typeof Install> {
   public static override summary =
-    "Install the app on the Commerce instance it is associated with.";
+    "Install the app on the Commerce instance it is associated with";
 
   public static override description =
-    "Asks the app for a new installation plan, prints it and asks before it starts that plan, since a plan can also clean up what drifted from the app's config. An app without plans installs without one. Without a terminal it needs --yes, or --plan with a plan that `aio commerce app install preview` printed, which it starts without asking. A start that finds an installation in progress follows that run instead. A background process follows the run after the command ends. Exits with 0 when the app is already installed.";
+    "The Commerce App Management Service makes an installation plan, and the command shows it and asks before it starts it, since the plan can also clean up what drifted from the app's config. When the app needs no plan, it installs without one. Without a terminal, pass --yes, or --plan with a plan from aio commerce app install preview. When an installation is already running, the command follows that run instead. A background process follows the run after the command ends. Exits with 0 when the app is already installed.";
 
   public static override examples = [
     "<%= config.bin %> <%= command.id %>",
@@ -36,10 +36,16 @@ export default class Install extends LifecycleCommand<typeof Install> {
     "<%= config.bin %> <%= command.id %> --yes --follow --timeout 20m",
   ];
 
+  public static override usage =
+    "<%= command.id %> [--plan <id>] [--follow [--timeout <duration>]] [--json] [-y] [-i <base-url>]";
+
   public static override flags = {
     ...commerceFlags.json,
     ...runFlags,
-    ...commerceFlags.yes,
+    yes: {
+      ...commerceFlags.yes.yes,
+      description: "Start the plan without asking.",
+    },
     plan: createPlanFlag("install"),
   };
 

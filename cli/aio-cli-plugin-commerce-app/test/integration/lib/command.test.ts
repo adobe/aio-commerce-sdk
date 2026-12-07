@@ -31,8 +31,8 @@ const requireFromHere = createRequire(import.meta.url);
 
 /** What every example starts with, before the flags and arguments. */
 const EXAMPLE_PREFIX = "<%= config.bin %> <%= command.id %>";
-/** A placeholder of an example, such as `<RUN_ID>`. */
-const PLACEHOLDER = /^<[A-Z_]+>$/u;
+/** A placeholder of an example, such as `<RUN-ID>`. */
+const PLACEHOLDER = /^<[A-Z_-]+>$/u;
 
 // oclif's manifest and help read each command through this function, which its exports map hides.
 const { cacheCommand } = requireFromHere(

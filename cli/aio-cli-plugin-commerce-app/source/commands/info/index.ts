@@ -19,10 +19,10 @@ import { printReport } from "./report";
 
 export default class Info extends BaseCommand<typeof Info> {
   public static override summary =
-    "Show facts about the app for a support request.";
+    "Show facts about the app for a support request";
 
   public static override description =
-    "Shows the versions of the aio commerce plugins, aio and its plugins, Node and the project's @adobe/aio-commerce-* libraries, the package manager and the OS; the app's id, name and version, the project's root and app config, with its domains and how many items each list has, but no values; the App Builder org, project and workspace ids, and the extension points, packages and action names of the App Builder config, without their settings or inputs; the association with a Commerce instance, the app's status and its latest runs; and a summary of `aio commerce app doctor`. It reports what it can't read instead of failing, also when the project's dependencies are not installed, and never opens a browser to log in.";
+    "Shows the versions of aio, its plugins, Node, the package manager, the OS and the app project's @adobe/aio-commerce-* libraries. Then the app's identity, its config without any value, the App Builder organization, project, workspace and extension points, the association, the app's status and latest runs, and a summary of aio commerce app doctor. It reports what it can't read instead of failing and never opens a browser to log in.";
 
   public static override examples = [
     "<%= config.bin %> <%= command.id %>",

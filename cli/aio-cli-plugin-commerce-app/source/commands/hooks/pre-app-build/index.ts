@@ -26,7 +26,7 @@ const EXTENSIBILITY_EXTENSION_POINT_ID = "commerce/extensibility/1";
 export default class PreAppBuild extends BaseCommand<typeof PreAppBuild> {
   public static override hidden = true;
   public static override summary =
-    "Prepare the project for App Builder's build. The pre-app-build hook runs it.";
+    "Prepare the app project for App Builder's build, from the pre-app-build hook";
 
   public static override description =
     "Runs sync for the extension point, then checks what sync can't fix and exits with 1 when a check fails. For commerce/extensibility/1 it also copies the workspace's OAuth Server-to-Server credential to the legacy AIO_COMMERCE_AUTH_IMS_* variables, and when the Admin UI has a view it sets NODE_ENV=production in .env.";

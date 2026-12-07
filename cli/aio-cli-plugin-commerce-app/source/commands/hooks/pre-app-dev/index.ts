@@ -18,7 +18,7 @@ import { hookExtensionFlag } from "#lib/flags";
 export default class PreAppDev extends BaseCommand<typeof PreAppDev> {
   public static override hidden = true;
   public static override summary =
-    "Prepare the project for `aio app dev`. The pre-app-dev hook runs it.";
+    "Prepare the app project for aio app dev, from the pre-app-dev hook";
 
   public static override description =
     "Sets NODE_ENV=development in .env, so the web build bundles React for development after a build set it to production.";
