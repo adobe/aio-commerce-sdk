@@ -18,6 +18,7 @@ import { NOT_ASSOCIATED_MESSAGE } from "#lib/cams";
 import { toCommandError } from "#lib/command";
 import {
   createPlanFlag,
+  createStartStep,
   LifecycleCommand,
   removeAssociation,
 } from "#lib/lifecycle/command";
@@ -178,15 +179,8 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
 
     if (planId === undefined) {
       const step = {
-        action: "uninstall",
+        ...createStartStep("uninstall", instance),
         effects: [`It then removes the association ${extensionId}.`],
-        next: [
-          {
-            command: ["aio", "commerce", "app", "unassociate", "preview"],
-            label: "Review the uninstallation, then start its plan with --plan",
-          },
-        ],
-        target: `the app from ${instance.baseUrl}`,
       };
 
       // A preview stores a plan, so a command that can't ask refuses before it.

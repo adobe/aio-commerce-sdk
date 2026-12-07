@@ -39,6 +39,7 @@ import {
 
 import type { FollowOperation, FollowStep } from "@adobe/aio-cli-lib-commerce";
 import type {
+  CommerceInstance,
   ExtensionStatus,
   InProgressRefusal,
   LifecycleOperation,
@@ -66,6 +67,30 @@ export function createPlanFlag(operation: LifecycleOperation) {
     description: `The plan to start, as \`${OPERATIONS[operation].command} preview\` printed it. The command starts it without a new preview and without asking.`,
     helpValue: "<id>",
   });
+}
+
+/**
+ * The start of a new plan as the step a command confirms. Without a terminal, its refusal points to
+ * the operation's `preview`, whose plan `--plan` starts.
+ *
+ * @param operation - The operation to start.
+ * @param instance - The instance of the app.
+ */
+export function createStartStep(
+  operation: LifecycleOperation,
+  instance: CommerceInstance,
+) {
+  const { command, noun } = OPERATIONS[operation];
+  return {
+    action: operation,
+    next: [
+      {
+        command: [...command.split(" "), "preview"],
+        label: `Review the ${noun}, then start its plan with --plan`,
+      },
+    ],
+    target: `the app on ${instance.baseUrl}`,
+  };
 }
 
 /** The punctuation that ends a sentence. */

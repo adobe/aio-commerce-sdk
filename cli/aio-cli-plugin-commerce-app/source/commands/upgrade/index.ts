@@ -14,6 +14,7 @@ import { commerceFlags } from "@adobe/aio-cli-lib-commerce";
 
 import {
   createPlanFlag,
+  createStartStep,
   LifecycleCommand,
   runFlags,
 } from "#lib/lifecycle/command";
@@ -25,7 +26,7 @@ import type { Association } from "#lib/cams";
 export default class Upgrade extends LifecycleCommand<typeof Upgrade> {
   public static override summary = "Upgrade the app to the deployed version.";
   public static override description =
-    "Asks the app for a new upgrade plan, prints it and, on a terminal, asks before it starts that plan. Without a terminal it starts the plan it printed. With --plan, it starts a plan that `aio commerce app upgrade preview` printed, without asking. A start that finds an upgrade in progress, such as one the deploy hook started, follows that run instead. A background process follows the run after the command ends. Exits with 0 when the app is already up to date.";
+    "Asks the app for a new upgrade plan, prints it and asks before it starts that plan, since a plan can also clean up what drifted from the app's config. Without a terminal it needs --yes, or --plan with a plan that `aio commerce app upgrade preview` printed, which it starts without asking. A start that finds an upgrade in progress, such as one the deploy hook started, follows that run instead. A background process follows the run after the command ends. Exits with 0 when the app is already up to date.";
 
   public static override flags = {
     ...runFlags,
@@ -78,6 +79,13 @@ export default class Upgrade extends LifecycleCommand<typeof Upgrade> {
       });
     }
 
+    const step = createStartStep("upgrade", instance);
+
+    // A preview stores a plan, so a command that can't ask refuses before it.
+    if (!this.input.interactive) {
+      await this.confirm(step);
+    }
+
     const preview = await client.previewUpgrade({ extensionId });
 
     if (preview.kind !== "planned") {
@@ -86,12 +94,7 @@ export default class Upgrade extends LifecycleCommand<typeof Upgrade> {
 
     const planId = this.reportPlan("upgrade", preview.preview);
 
-    if (this.input.interactive) {
-      await this.confirm({
-        action: "upgrade",
-        target: `the app on ${instance.baseUrl}`,
-      });
-    }
+    await this.confirm(step);
 
     return await client.startUpgrade({ extensionId, planId });
   }

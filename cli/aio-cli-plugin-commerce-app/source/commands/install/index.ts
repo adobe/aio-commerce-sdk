@@ -14,6 +14,7 @@ import { commerceFlags } from "@adobe/aio-cli-lib-commerce";
 
 import {
   createPlanFlag,
+  createStartStep,
   LifecycleCommand,
   runFlags,
 } from "#lib/lifecycle/command";
@@ -27,7 +28,7 @@ export default class Install extends LifecycleCommand<typeof Install> {
     "Install the app on the Commerce instance it is associated with.";
 
   public static override description =
-    "Asks the app for a new installation plan, prints it and, on a terminal, asks before it starts that plan. Without a terminal it starts the plan it printed. An app without plans installs without one. With --plan, it starts a plan that `aio commerce app install preview` printed, without asking. A start that finds an installation in progress follows that run instead. A background process follows the run after the command ends. Exits with 0 when the app is already installed.";
+    "Asks the app for a new installation plan, prints it and asks before it starts that plan, since a plan can also clean up what drifted from the app's config. An app without plans installs without one. Without a terminal it needs --yes, or --plan with a plan that `aio commerce app install preview` printed, which it starts without asking. A start that finds an installation in progress follows that run instead. A background process follows the run after the command ends. Exits with 0 when the app is already installed.";
 
   public static override flags = {
     ...runFlags,
@@ -88,6 +89,13 @@ export default class Install extends LifecycleCommand<typeof Install> {
       });
     }
 
+    const step = createStartStep("install", instance);
+
+    // A preview stores a plan, so a command that can't ask refuses before it.
+    if (!this.input.interactive) {
+      await this.confirm(step);
+    }
+
     const preview = await client.previewInstallation({ extensionId });
     let planId: string | undefined;
 
@@ -99,12 +107,7 @@ export default class Install extends LifecycleCommand<typeof Install> {
       return preview;
     }
 
-    if (this.input.interactive) {
-      await this.confirm({
-        action: "install",
-        target: `the app on ${instance.baseUrl}`,
-      });
-    }
+    await this.confirm(step);
 
     return await client.startInstallation({ extensionId, planId });
   }

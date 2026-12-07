@@ -20,7 +20,12 @@ import { describe, expect, test } from "vitest";
 import Upgrade from "#commands/upgrade";
 import { run } from "#test/fixtures/cams";
 import { runJson } from "#test/fixtures/run-command";
-import { camsServer, serveAssociation, setupCamsTest } from "#test/setup/cams";
+import {
+  camsRequests,
+  camsServer,
+  serveAssociation,
+  setupCamsTest,
+} from "#test/setup/cams";
 
 setupCamsTest();
 
@@ -41,7 +46,7 @@ describe("aio commerce app upgrade", () => {
       ),
     );
 
-    const { exitCode, json } = await runJson(Upgrade, ["--follow"]);
+    const { exitCode, json } = await runJson(Upgrade, ["--follow", "--yes"]);
 
     expect(exitCode).toBe(0);
     expect(json).toEqual({
@@ -49,6 +54,22 @@ describe("aio commerce app upgrade", () => {
       run: run("run-9", "succeeded"),
       timedOut: false,
     });
+  });
+
+  test("exits with 2 before a preview without -y when there is no terminal to confirm in", async () => {
+    serveAssociation();
+
+    const { exitCode, json } = await runJson(Upgrade);
+
+    expect(exitCode).toBe(2);
+    expect(json.error.code).toBe("confirmation-required");
+    expect(json.error.next).toContainEqual({
+      argv: ["aio", "commerce", "app", "upgrade", "preview"],
+      command: "aio commerce app upgrade preview",
+    });
+    expect(camsRequests).not.toContain(
+      "POST /v1/extensions/ext-1/upgrades/preview",
+    );
   });
 
   test("exits with 0 when the app is already up to date", async () => {
@@ -59,7 +80,7 @@ describe("aio commerce app upgrade", () => {
       ),
     );
 
-    const { exitCode, json } = await runJson(Upgrade);
+    const { exitCode, json } = await runJson(Upgrade, ["--yes"]);
 
     expect(exitCode).toBe(0);
     expect(json).toEqual({ kind: "already-current" });
