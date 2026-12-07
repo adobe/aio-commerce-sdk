@@ -10,13 +10,10 @@
  * governing permissions and limitations under the License.
  */
 
-import { basename, dirname } from "node:path";
+import { access } from "node:fs/promises";
+import { basename, dirname, join, resolve } from "node:path";
 
 import { stringifyError } from "@adobe/aio-commerce-lib-core/error";
-import {
-  findNearestPackageJson,
-  findUp,
-} from "@aio-commerce-sdk/scripting-utils/project";
 
 import { validateCommerceAppConfig } from "./validate";
 
@@ -52,6 +49,35 @@ export function isTypeScriptConfig(configFilePath: string) {
 }
 
 /**
+ * Finds a file in `dir` or the nearest folder above it, up to `stopAt` or the filesystem root.
+ *
+ * @param name - The file's name.
+ * @param dir - The folder to start in.
+ * @param stopAt - The last folder to look in.
+ *
+ * @returns The file's path, or `undefined` when no folder has it.
+ */
+async function findUp(
+  name: string,
+  dir: string,
+  stopAt?: string,
+): Promise<string | undefined> {
+  const path = join(dir, name);
+  const found = await access(path).then(
+    () => true,
+    () => false,
+  );
+
+  if (found) {
+    return path;
+  }
+
+  return dir === stopAt || dir === dirname(dir)
+    ? undefined
+    : await findUp(name, dirname(dir), stopAt);
+}
+
+/**
  * Try to find (up to the nearest package.json file) the app config file.
  *
  * Searches for config files in the following order of priority:
@@ -66,7 +92,8 @@ export function isTypeScriptConfig(configFilePath: string) {
  * @returns The path to the config file, or null if not found
  */
 export async function resolveCommerceAppConfig(cwd = process.cwd()) {
-  const packageJsonPath = await findNearestPackageJson(cwd);
+  const start = resolve(cwd);
+  const packageJsonPath = await findUp("package.json", start);
 
   if (!packageJsonPath) {
     return null;
@@ -76,10 +103,7 @@ export async function resolveCommerceAppConfig(cwd = process.cwd()) {
 
   for (const configPath of configPaths) {
     // biome-ignore lint/performance/noAwaitInLoops: must check paths in priority order and stop at the first match
-    const configFilePath = await findUp(configPath, {
-      cwd,
-      stopAt: rootDirectory,
-    });
+    const configFilePath = await findUp(configPath, start, rootDirectory);
 
     if (configFilePath) {
       return configFilePath;

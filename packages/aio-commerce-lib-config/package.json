@@ -74,7 +74,6 @@
     "@adobe/aio-lib-core-logging": "catalog:",
     "@adobe/aio-lib-files": "catalog:",
     "@adobe/aio-lib-state": "catalog:",
-    "consola": "catalog:",
     "safe-stable-stringify": "catalog:",
     "type-fest": "catalog:",
     "uuid": "^14.0.0",
@@ -87,9 +86,7 @@
     "@aio-commerce-sdk/config-typescript": "workspace:*",
     "@aio-commerce-sdk/config-vitest": "workspace:*",
     "@aio-commerce-sdk/runtime-utils": "workspace:*",
-    "@aio-commerce-sdk/scripting-utils": "workspace:*",
     "@aio-commerce-sdk/scripts": "workspace:*",
-    "@aio-commerce-sdk/test-utils": "workspace:*",
     "msw": "catalog:",
     "typescript": "catalog:"
   },

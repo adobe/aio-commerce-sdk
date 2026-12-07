@@ -13,7 +13,7 @@ description: >
   itself — even when they don't name the extension point.
 license: Apache-2.0
 compatibility: >
-  Requires Node.js 22+, aio CLI, @adobe/aio-commerce-lib-app, and
+  Requires Node.js 22+, aio CLI with @adobe/aio-cli-plugin-commerce, @adobe/aio-commerce-lib-app, and
   @adobe/aio-commerce-sdk (for Admin UI runtime action handlers).
   View variants use @adobe/aio-commerce-lib-admin-ui/web (installed
   automatically by the web-src scaffold).
@@ -32,7 +32,7 @@ Adds or modifies the `adminUi` block in an existing `app.commerce.config.ts`. Th
   - `app.commerce.config.ts` present in the project root, **and**
   - the project initialized — signalled by the generated `src/commerce-extensibility-1/` directory and installed `node_modules` (the `@adobe/aio-commerce-lib-app` dependency).
 - If `app.commerce.config.ts` is **missing**, stop and invoke `commerce-app-init` first (it writes the config, then runs init).
-- If the config is **present but the project is not initialized** (no `src/commerce-extensibility-1/` or `node_modules`), run `npx @adobe/aio-commerce-lib-app init` before continuing. Init is idempotent — it finds the existing config, skips the interactive prompts, installs dependencies, and generates the project files.
+- If the config is **present but the project is not initialized** (no `src/commerce-extensibility-1/` or `node_modules`), run `aio commerce app init` before continuing. Init is idempotent — it finds the existing config, skips the interactive prompts, installs dependencies, and generates the project files.
 - Actions can be authored in TypeScript only once the project has the TypeScript build setup (`webpack-config.cjs` + root `tsconfig.json`) that `init` scaffolds for a TypeScript Commerce config — see `commerce-app-init`. Otherwise, author actions in JavaScript.
 
 ## Extension points at a glance
@@ -138,7 +138,7 @@ For an app declaring only `customAttributeGridColumns` and/or custom ACL resourc
 Run init so that `commerce/backend-ui/2` is added to `app.config.yaml` and `install.yaml`, and the `src/commerce-backend-ui-2/` extension folder is generated. This is idempotent — safe to run even if the extension is already registered.
 
 ```sh
-npx @adobe/aio-commerce-lib-app init
+aio commerce app init
 ```
 
 The build derives the extension's `ext.config.yaml` from your `adminUi` config: each worker `runtimeAction` becomes a `workerProcess` operation, and when you declare a `menu`, native UI replaced page, or any `view`-type entry, a `view` operation plus an explicit `web: web-src` key are written. Those `hooks`, `operations`, and `web` sections are managed by the library — do not hand-edit them.

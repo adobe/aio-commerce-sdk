@@ -12,29 +12,37 @@
  * governing permissions and limitations under the License.
  */
 
+const NO_CLI = "@adobe/aio-commerce-lib-config 2 has no CLI.";
+
+/** The command that replaces each old `encryption` command. */
 const REPLACEMENTS = {
   setup: "aio commerce app config encryption setup",
   validate: "aio commerce app config encryption doctor",
 };
 
 const [command, target] = process.argv.slice(2);
+const isHelp =
+  command === undefined || ["help", "-h", "--help"].includes(command);
 
-const replacement =
-  command === "encryption" && Object.hasOwn(REPLACEMENTS, target)
-    ? REPLACEMENTS[target]
-    : "the aio commerce app config commands";
-
-console.warn(
-  `Warning: the aio-commerce-lib-config CLI is deprecated and will be removed in the next major version. Use ${replacement} instead, from the aio plugin @adobe/aio-cli-plugin-commerce.`,
-);
-
-try {
-  await import("../dist/es/commands/index.mjs");
-} catch (e) {
-  if (e.code && e.code === "ERR_MODULE_NOT_FOUND") {
-    console.error("CLI was not built!");
-    process.exit(1);
-  }
-
-  throw e;
+if (command === "encryption" && Object.hasOwn(REPLACEMENTS, target)) {
+  console.error(
+    [
+      `aio-commerce-lib-config encryption ${target} did nothing. ${NO_CLI}`,
+      `Run ${REPLACEMENTS[target]} instead.`,
+      "Install it with aio plugins install @adobe/aio-cli-plugin-commerce.",
+    ].join("\n"),
+  );
+  process.exitCode = 1;
+} else {
+  console.error(
+    [
+      `${NO_CLI} Run these commands instead:`,
+      ...Object.entries(REPLACEMENTS).map(
+        ([old, replacement]) =>
+          `  aio-commerce-lib-config encryption ${old.padEnd(10)}${replacement}`,
+      ),
+      "Install them with aio plugins install @adobe/aio-cli-plugin-commerce.",
+    ].join("\n"),
+  );
+  process.exitCode = isHelp ? 0 : 1;
 }

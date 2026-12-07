@@ -42,14 +42,6 @@ export default mergeConfig(baseConfig, {
       from: "./source/project/templates",
       to: "./dist/es/project",
     },
-    {
-      from: "./source/deprecated/commands/templates",
-      to: "./dist/cjs/deprecated/commands",
-    },
-    {
-      from: "./source/deprecated/commands/templates",
-      to: "./dist/es/deprecated/commands",
-    },
   ],
 
   define: {
@@ -61,7 +53,6 @@ export default mergeConfig(baseConfig, {
     "./source/actions/*/index.ts",
     "./source/config/index.browser.ts",
     "./source/config/index.node.ts",
-    "./source/deprecated/commands/index.ts",
     "./source/management/index.ts",
     "./source/project/index.ts",
   ],

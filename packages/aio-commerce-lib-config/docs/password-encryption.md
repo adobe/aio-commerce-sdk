@@ -36,18 +36,20 @@ First, define fields with `type: "password"` in your configuration schema:
 
 ### 2. Generate an Encryption Key
 
-Run the following command at the root of your project to generate an encryption key and write it to your `.env` file automatically:
+Run the following command at the root of your project to generate an encryption key and write it to your `.env` file. It comes with the aio plugin `@adobe/aio-cli-plugin-commerce` (`aio plugins install @adobe/aio-cli-plugin-commerce`):
 
 ```bash
-npx @adobe/aio-commerce-lib-config encryption setup
+aio commerce app config encryption setup
 ```
+
+`aio commerce app sync` also creates the key when a config field is a password and the key is missing.
 
 ### 3. Validate the Encryption Key
 
 To verify that your key is present and correctly formatted, run:
 
 ```bash
-npx @adobe/aio-commerce-lib-config encryption validate
+aio commerce app config encryption doctor
 ```
 
 This is useful if you want to provide a custom encryption key for your project, instead of relying on the automatically generated key.

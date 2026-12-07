@@ -34,21 +34,12 @@
     },
 
     "packages/aio-commerce-lib-app": {
-      // Files copied verbatim into the user's project by the CLI. They are
-      // never imported by this package.
-      "ignore": [
-        "source/deprecated/commands/templates/**",
-        // `init` copies these into the projects it creates.
-        "source/project/templates/**"
-      ],
+      // Files copied verbatim into the user's project. They are never
+      // imported by this package.
+      "ignore": ["source/project/templates/**"],
 
       // @adobe/aio-lib-files is only reached through vi.mock in the tests.
-      // @adobe/aio-cli-lib-app-config is imported by the bundled scripting-utils
-      // and stays external in the build, so consumers need it installed.
-      "ignoreDependencies": [
-        "@adobe/aio-lib-files",
-        "@adobe/aio-cli-lib-app-config"
-      ]
+      "ignoreDependencies": ["@adobe/aio-lib-files"]
     },
 
     "plugins/commerce/app-management": {

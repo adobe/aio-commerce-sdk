@@ -54,7 +54,7 @@ description: >
   One or two sentences that tell the agent when to use this skill.
 license: Apache-2.0
 compatibility: >
-  Requires Node.js 22+, aio CLI, and @adobe/aio-commerce-lib-app.
+  Requires Node.js 22+, aio CLI with @adobe/aio-cli-plugin-commerce, and @adobe/aio-commerce-lib-app.
   Requires a base app initialized with commerce-app-init.
 metadata:
   author: adobe

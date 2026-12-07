@@ -235,7 +235,7 @@ catalogs:
       version: 3.0.8
     package-manager-detector:
       specifier: ^1.9.0
-      version: 1.9.0
+      version: 1.10.0
     prettier:
       specifier: ^3.8.1
       version: 3.10.1
@@ -748,9 +748,6 @@ importers:
 
   packages/aio-commerce-lib-app:
     dependencies:
-      '@adobe/aio-cli-lib-app-config':
-        specifier: 'catalog:'
-        version: 4.2.0(supports-color@8.1.1)
       '@adobe/aio-commerce-lib-admin-ui':
         specifier: workspace:*
         version: link:../aio-commerce-lib-admin-ui
@@ -775,9 +772,6 @@ importers:
       '@adobe/aio-lib-core-logging':
         specifier: 'catalog:'
         version: 3.0.2(supports-color@8.1.1)
-      '@adobe/aio-lib-ims':
-        specifier: 'catalog:'
-        version: 8.1.2(supports-color@8.1.1)
       '@adobe/aio-lib-state':
         specifier: 'catalog:'
         version: 5.4.0(supports-color@8.1.1)
@@ -808,9 +802,6 @@ importers:
       openwhisk:
         specifier: ^3.21.8
         version: 3.21.9
-      prettier:
-        specifier: 'catalog:'
-        version: 3.10.1
       safe-stable-stringify:
         specifier: 'catalog:'
         version: 3.0.1
@@ -830,9 +821,6 @@ importers:
       '@adobe/aio-lib-files':
         specifier: 'catalog:'
         version: 4.1.4(supports-color@8.1.1)
-      '@aio-commerce-sdk/cams-client':
-        specifier: workspace:*
-        version: link:../../packages-internal/cams-client
       '@aio-commerce-sdk/config-tsdown':
         specifier: workspace:*
         version: link:../../configs/tsdown
@@ -848,9 +836,6 @@ importers:
       '@aio-commerce-sdk/runtime-utils':
         specifier: workspace:*
         version: link:../../packages-private/runtime-utils
-      '@aio-commerce-sdk/scripting-utils':
-        specifier: workspace:*
-        version: link:../../packages-private/scripting-utils
       '@aio-commerce-sdk/scripts':
         specifier: workspace:*
         version: link:../../scripts
@@ -881,9 +866,6 @@ importers:
       '@adobe/aio-lib-ims':
         specifier: 'catalog:'
         version: 8.1.2(supports-color@8.1.1)
-      consola:
-        specifier: 'catalog:'
-        version: 3.4.2
       oauth-1.0a:
         specifier: ^2.2.6
         version: 2.2.6
@@ -909,9 +891,6 @@ importers:
       '@aio-commerce-sdk/runtime-utils':
         specifier: workspace:*
         version: link:../../packages-private/runtime-utils
-      '@aio-commerce-sdk/scripting-utils':
-        specifier: workspace:*
-        version: link:../../packages-private/scripting-utils
       '@aio-commerce-sdk/scripts':
         specifier: workspace:*
         version: link:../../scripts
@@ -936,9 +915,6 @@ importers:
       '@adobe/aio-lib-state':
         specifier: 'catalog:'
         version: 5.4.0(supports-color@8.1.1)
-      consola:
-        specifier: 'catalog:'
-        version: 3.4.2
       safe-stable-stringify:
         specifier: 'catalog:'
         version: 3.0.1
@@ -970,15 +946,9 @@ importers:
       '@aio-commerce-sdk/runtime-utils':
         specifier: workspace:*
         version: link:../../packages-private/runtime-utils
-      '@aio-commerce-sdk/scripting-utils':
-        specifier: workspace:*
-        version: link:../../packages-private/scripting-utils
       '@aio-commerce-sdk/scripts':
         specifier: workspace:*
         version: link:../../scripts
-      '@aio-commerce-sdk/test-utils':
-        specifier: workspace:*
-        version: link:../../packages-private/test-utils
       msw:
         specifier: 'catalog:'
         version: 3.0.8(@types/node@24.19.4)(graphql@16.15.0)(supports-color@8.1.1)(typescript@6.0.3)(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))

@@ -11,7 +11,7 @@ description: >
   or commerce-app-storage for that.
 license: Apache-2.0
 compatibility: >
-  Requires Node.js 22+, aio CLI, and @adobe/aio-commerce-lib-app.
+  Requires Node.js 22+, aio CLI with @adobe/aio-cli-plugin-commerce, and @adobe/aio-commerce-lib-app.
   For Developer Console setup (project/workspace creation, API subscriptions, workspace wiring, deploy, or run),
   also requires appbuilder-project-init from adobe/skills:
   npx skills add adobe/skills --skill appbuilder-project-init -y
@@ -46,10 +46,11 @@ See [assets/app.commerce.config.ts](assets/app.commerce.config.ts) for the full 
 
 ## Step 2 — Initialize the project
 
-Always run init — it finds the existing config, validates it, and handles project setup:
+Always run init — it finds the existing config, validates it, and handles project setup. The command comes from the `aio commerce` plugin, so install it first if `aio commerce app` is not available:
 
 ```sh
-npx @adobe/aio-commerce-lib-app init
+aio plugins install @adobe/aio-cli-plugin-commerce
+aio commerce app init
 ```
 
 Since `app.commerce.config.ts` already exists, init skips the interactive prompts. Re-running is safe: when a config is present it installs dependencies and (re)generates the project files — the `app-management` package is regenerated, while user packages under `src/commerce-extensibility-1/actions/` are preserved (see Project structure below).

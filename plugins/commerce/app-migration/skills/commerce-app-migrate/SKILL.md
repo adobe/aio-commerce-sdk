@@ -4,7 +4,7 @@ description: >
   Migrate an Adobe Commerce App Builder project from the Integration Starter Kit or Checkout Starter Kit to the new App Management approach. Run from the root of the App Builder project to be migrated. Pass --auto to skip confirmation prompts (suitable for CI or batch use) — auto mode prints a summary of all Q&A questions answered with their defaults. Pass --doc-scan-only to scan README.md and env.dist for outdated content without modifying any files. Env vars still read by runtime actions after migration are proposed as Business Configurations: accepted ones are added to businessConfig.schema and the action code is rewritten to read them with @adobe/aio-commerce-lib-config. Use when the user wants to migrate an App Builder project from the Integration Starter Kit or Checkout Starter Kit to the App Management approach, or mentions upgrading their Adobe Commerce extension architecture.
 license: Apache-2.0
 compatibility: >
-  Requires Node.js 22+, aio CLI, and @adobe/aio-commerce-lib-app.
+  Requires Node.js 22+, aio CLI with @adobe/aio-cli-plugin-commerce, and @adobe/aio-commerce-lib-app.
   Run from the root of the App Builder project being migrated.
 metadata:
   author: adobe

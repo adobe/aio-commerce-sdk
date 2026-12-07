@@ -15,10 +15,7 @@ import { defineConfig, mergeConfig } from "vitest/config";
 
 import { getVariables } from "./build.variables";
 
-const TEMPLATE_FILES = [
-  "./source/project/templates/**",
-  "./source/deprecated/commands/templates/**",
-];
+const TEMPLATE_FILES = ["./source/project/templates/**"];
 const BARREL_FILES = ["./source/**/index.ts"];
 
 const buildVariables = await getVariables();

@@ -7,7 +7,7 @@ description: >
   initialized with commerce-app-init.
 license: Apache-2.0
 compatibility: >
-  Requires Node.js 22+, aio CLI, and @adobe/aio-commerce-lib-app.
+  Requires Node.js 22+, aio CLI with @adobe/aio-cli-plugin-commerce, and @adobe/aio-commerce-lib-app.
   Requires a base app initialized with commerce-app-init.
 metadata:
   author: adobe
@@ -23,7 +23,7 @@ Adds or modifies webhook interceptors in an existing `app.commerce.config.ts`. W
   - `app.commerce.config.ts` present in the project root, **and**
   - the project initialized — signalled by the generated `src/commerce-extensibility-1/` directory and installed `node_modules` (the `@adobe/aio-commerce-lib-app` dependency).
 - If `app.commerce.config.ts` is **missing**, stop and invoke `commerce-app-init` first (it writes the config, then runs init).
-- If the config is **present but the project is not initialized** (no `src/commerce-extensibility-1/` or `node_modules`), run `npx @adobe/aio-commerce-lib-app init` before continuing. Init is idempotent — it finds the existing config, skips the interactive prompts, installs dependencies, and generates the project files.
+- If the config is **present but the project is not initialized** (no `src/commerce-extensibility-1/` or `node_modules`), run `aio commerce app init` before continuing. Init is idempotent — it finds the existing config, skips the interactive prompts, installs dependencies, and generates the project files.
 - Actions can be authored in TypeScript only once the project has the TypeScript build setup (`webpack-config.cjs` + root `tsconfig.json`) that `init` scaffolds for a TypeScript Commerce config — see `commerce-app-init`. Otherwise, author actions in JavaScript.
 
 ## Step 1 — Understand intent
@@ -200,7 +200,7 @@ Operation types:
 If `webhooks` is the first install-requiring domain in the config (the others are `eventing.commerce`, `eventing.external`, `adminUi`, `installation.customInstallationSteps`), re-run:
 
 ```sh
-npx @adobe/aio-commerce-lib-app init
+aio commerce app init
 ```
 
 This is what adds the `installation` action to `ext.config.yaml`'s `app-management` package — `aio app build`/`aio app deploy` only read the existing file, they never regenerate it. Skip this and Commerce has no endpoint to call, so the webhook builds and deploys fine but never actually gets installed. Safe to re-run even when the action already exists.

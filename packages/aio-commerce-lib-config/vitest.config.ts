@@ -15,7 +15,6 @@ import { defineConfig, mergeConfig } from "vitest/config";
 
 const BARREL_FILES = [
   "./source/index.ts",
-  "./source/commands/index.ts",
   "./source/modules/configuration/index.ts",
   "./source/modules/schema/index.ts",
   "./source/modules/scope-tree/index.ts",

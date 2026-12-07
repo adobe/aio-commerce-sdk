@@ -12,13 +12,28 @@
  * governing permissions and limitations under the License.
  */
 
-try {
-  await import("../dist/es/commands/index.mjs");
-} catch (e) {
-  if (e.code && e.code === "ERR_MODULE_NOT_FOUND") {
-    console.error("CLI was not built!");
-    process.exit(1);
-  }
+const NO_CLI = "@adobe/aio-commerce-lib-auth 2 has no CLI.";
+const ANNOTATION =
+  "Add include-ims-credentials: true to the annotations of each action that needs the OAuth Server-to-Server credentials.";
 
-  throw e;
+const [command] = process.argv.slice(2);
+const isHelp =
+  command === undefined || ["help", "-h", "--help"].includes(command);
+
+if (command === "sync-ims-credentials") {
+  console.error(
+    [
+      `aio-commerce-lib-auth sync-ims-credentials did nothing. ${NO_CLI}`,
+      ANNOTATION,
+    ].join("\n"),
+  );
+  process.exitCode = 1;
+} else {
+  console.error(
+    [
+      `${NO_CLI} aio-commerce-lib-auth sync-ims-credentials has no replacement command.`,
+      ANNOTATION,
+    ].join("\n"),
+  );
+  process.exitCode = isHelp ? 0 : 1;
 }

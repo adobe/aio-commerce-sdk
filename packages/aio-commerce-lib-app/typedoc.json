@@ -5,7 +5,6 @@
   "entryPoints": [
     "./source/actions/**/index.ts",
     "./source/config/index.node.ts",
-    "./source/deprecated/commands/index.ts",
     "./source/management/index.ts",
     "./source/project/index.ts"
   ],

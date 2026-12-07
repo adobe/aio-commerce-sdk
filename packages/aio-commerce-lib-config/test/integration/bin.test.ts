@@ -10,22 +10,27 @@
  * governing permissions and limitations under the License.
  */
 
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+
 import { describe, expect, test } from "vitest";
 
-import { parseWatcherArgs } from "#deprecated/commands/upgrade/watcher/main";
+const BIN = fileURLToPath(new URL("../../bin/cli.mjs", import.meta.url));
 
-describe("parseWatcherArgs", () => {
-  test("reads the extension and the run", () => {
-    expect(parseWatcherArgs(["ext-1", "run-1"])).toEqual({
-      extensionId: "ext-1",
-      runId: "run-1",
+describe("bin/cli.mjs", () => {
+  test.each([
+    [[], 0],
+    [["-h"], 0],
+    [["encryption", "setup"], 1],
+    [["encryption", "validate"], 1],
+    [["encryption", "unknown"], 1],
+  ])("%j exits %d with the message on stderr only", (args, exitCode) => {
+    const result = spawnSync(process.execPath, [BIN, ...args], {
+      encoding: "utf-8",
     });
-  });
 
-  test.each([[[]], [["ext-1"]], [["", "run-1"]], [["ext-1", ""]]])(
-    "rejects the arguments %j",
-    (argv) => {
-      expect(parseWatcherArgs(argv)).toBeUndefined();
-    },
-  );
+    expect(result.status).toBe(exitCode);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).not.toBe("");
+  });
 });

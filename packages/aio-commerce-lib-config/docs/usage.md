@@ -583,33 +583,16 @@ When `env` is omitted, the field applies to all Commerce environment. When `env`
 }
 ```
 
-## CLI Commands
+## CLI
 
-The library provides CLI commands to help manage encryption for password fields. They are deprecated: use `aio commerce app config encryption setup` and `aio commerce app config encryption doctor` from the aio plugin `@adobe/aio-cli-plugin-commerce` instead.
+The `aio-commerce-lib-config` binary runs no command since version 2. Its commands print what to run instead and exit with code 1. Manage the encryption key for password fields with the aio plugin `@adobe/aio-cli-plugin-commerce` (`aio plugins install @adobe/aio-cli-plugin-commerce`):
 
-```bash
-# Generate and write an encryption key to your .env file
-npx @adobe/aio-commerce-lib-config encryption setup
+| Old command | Run instead |
+| --- | --- |
+| `aio-commerce-lib-config encryption setup` | `aio commerce app config encryption setup` |
+| `aio-commerce-lib-config encryption validate` | `aio commerce app config encryption doctor` |
 
-# Validate the configured encryption key
-npx @adobe/aio-commerce-lib-config encryption validate
-```
-
-### `encryption setup`
-
-Generates a new AES-256 encryption key and writes it to your `.env` file as `AIO_COMMERCE_CONFIG_ENCRYPTION_KEY`. If a key already exists, it will be overwritten.
-
-> [!TIP]
->
-> Run this command once during initial setup if your configuration schema includes `password` fields. See the [Password Encryption](./password-encryption.md) documentation for full details.
-
-### `encryption validate`
-
-Validates that `AIO_COMMERCE_CONFIG_ENCRYPTION_KEY` is present in your environment and correctly formatted as a 64-character hex string.
-
-> [!TIP]
->
-> This command is also available for manual verification or use in CI/CD pipelines where the encryption key must be confirmed before a build or deployment.
+See the [Password Encryption](./password-encryption.md) documentation for full details.
 
 ## Best Practices
 

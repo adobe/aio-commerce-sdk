@@ -22,11 +22,16 @@ See the [API Reference](./api-reference/README.md) for more details.
 
 #### Recommended: Quick Setup
 
-The fastest way to get started is using the `init` command, which automates the entire setup process:
+The fastest way to get started is the `aio commerce app init` command of the aio plugin `@adobe/aio-cli-plugin-commerce`, which automates the entire setup process. Install the plugin once, then run `init` at the root of your project:
 
 ```bash
-npx @adobe/aio-commerce-lib-app init
+aio plugins install @adobe/aio-cli-plugin-commerce
+aio commerce app init
 ```
+
+> [!NOTE]
+>
+> Since version 3, the `aio-commerce-lib-app` binary runs no command. It prints the `aio commerce app` command to run instead. See [CLI Commands](#cli-commands).
 
 The `init` command will:
 
@@ -34,7 +39,7 @@ The `init` command will:
 - Install required dependencies (`@adobe/aio-commerce-lib-app`, `@adobe/aio-commerce-sdk`, and `@adobe/aio-commerce-lib-config` when business configuration is enabled)
 - For a TypeScript config, add missing `webpack-config.cjs` and root `tsconfig.json` files and install `typescript`, `ts-loader`, `@tsconfig/bases`, and `@types/node` as development dependencies
 - For a TypeScript config, add or extend the `typecheck` package script to check generated actions and TypeScript Admin UI source
-- Add the `postinstall` hook to your `package.json`
+- Set `AIO_FAIL_ON_HOOK_ERROR` and `AIO_RELOAD_CONFIG_ON_PRE_HOOKS` in `.env`, so `aio app build` reloads the config after the `pre-app-build` hook and fails when the hook fails
 - Generate all required artifacts (`commerce/configuration/1` resources are only generated when `businessConfig` is defined in your config)
 - Update your `app.config.yaml` and `install.yaml` with the appropriate extension references, including `commerce/configuration/1` only when applicable
 
@@ -51,7 +56,7 @@ There's no dedicated conversion command — `init` only scaffolds the TypeScript
 1. Rename `app.commerce.config.js` (or `.mjs`/`.cjs`) to `app.commerce.config.ts` (or `.mts`/`.cts`), and add type annotations as needed. `defineConfig` is generic and infers types from your config shape, so this is optional.
 2. Re-run `init` — it's idempotent, so it detects the existing project, scaffolds the missing `webpack-config.cjs` and root `tsconfig.json`, installs the required development dependencies, and adds the `typecheck` package script, without touching your existing runtime action files.
 3. Optionally, convert individual runtime actions (registered under `src/*/actions/`) and custom installation scripts to `.ts` at your own pace — see [Custom Installation Steps](#custom-installation-steps) for the constraints on the latter.
-4. Run `generate all` again to regenerate artifacts against the TypeScript config.
+4. Run `aio commerce app sync` to regenerate artifacts against the TypeScript config.
 
 After running `init`, you'll need to:
 
@@ -72,15 +77,7 @@ npm install @adobe/aio-commerce-lib-app @adobe/aio-commerce-sdk
 >
 > The generated runtime actions require `@adobe/aio-commerce-sdk` at runtime. Make sure it is installed before deploying your application.
 
-Add a `postinstall` hook to your `package.json` to ensure that everything keeps running as expected after each install. The hook is deprecated: once the `aio commerce app` commands of the aio plugin `@adobe/aio-cli-plugin-commerce` manage the project, which shows in its hooks calling `aio commerce app hooks`, the hook removes itself from `package.json` on the next install.
-
-```json
-{
-  "scripts": {
-    "postinstall": "npx aio-commerce-lib-app hooks postinstall"
-  }
-}
-```
+The App Builder hooks of the generated extensions run `aio commerce app hooks` commands, so every machine that builds or deploys the app, CI included, needs the aio plugin `@adobe/aio-cli-plugin-commerce` (`aio plugins install @adobe/aio-cli-plugin-commerce`).
 
 2. Create your app configuration file at your project root. The library supports multiple file formats:
 
@@ -96,7 +93,7 @@ See [Defining Configuration](#defining-configuration) for all available fields a
 3. Generate all required artifacts:
 
 ```bash
-npx @adobe/aio-commerce-lib-app generate all
+aio commerce app sync
 ```
 
 This produces the following files, organized by extension point:
@@ -150,7 +147,7 @@ extensions:
     $include: "src/commerce-extensibility-1/ext.config.yaml"
 ```
 
-The `init` command writes the entries in this order, and the `postinstall` hook reorders an existing `app.config.yaml` that is out of order (comments are kept, and extension points not listed above go last). The `pre-app-build` hook does the same as a safety net: it rewrites `app.config.yaml` and logs a one-off warning, then continues with the build. When the order is already right, the hooks write nothing and log nothing.
+The `init` command writes the entries in this order, and `aio commerce app sync` reorders an existing `app.config.yaml` that is out of order (comments are kept, and extension points not listed above go last). The `pre-app-build` hook does the same as a safety net: it rewrites `app.config.yaml` and logs a one-off warning, then continues with the build. When the order is already right, the hooks write nothing and log nothing.
 
 5. In your `install.yaml`, add the extension point references. If you have multiple extension points, add each as a new entry:
 
@@ -659,7 +656,7 @@ Two things follow from this:
 
 #### Admin UI Configuration
 
-The `adminUi` field declares Admin UI registrations for the `commerce/backend-ui/2` extension point. Unlike `commerce/backend-ui/1`, which required a dedicated registration action, V2 reads the registration directly from the `app-config` endpoint — no separate registration action is generated. Every field of `adminUi` is optional — configure only the extension points your application needs. When defined, `init` and `generate all` automatically wire up the extension, including the `pre-app-build` hook and the `workerProcess` declarations in `ext.config.yaml`.
+The `adminUi` field declares Admin UI registrations for the `commerce/backend-ui/2` extension point. Unlike `commerce/backend-ui/1`, which required a dedicated registration action, V2 reads the registration directly from the `app-config` endpoint — no separate registration action is generated. Every field of `adminUi` is optional — configure only the extension points your application needs. When defined, `aio commerce app init` and `aio commerce app sync` automatically wire up the extension, including the `pre-app-build` hook and the `workerProcess` declarations in `ext.config.yaml`.
 
 View-based features also get a minimal `web-src/` scaffold when the resolved `view` entrypoint does not exist yet. The scaffold uses `.tsx` files when the Commerce config uses a TypeScript extension and `.jsx` files otherwise, independently of Runtime action TypeScript enablement. A TypeScript `web-src/tsconfig.json` checks only the Admin UI source and remains independent from the root config. Generation also runs a required-file phase that ensures a set of web source support files is present even when the source scaffold already exists, without replacing existing versions. The current set includes `web-src/.babelrc`, which selects React's automatic JSX transform for each environment so development builds retain JSX diagnostics while production builds do not emit `jsxDEV` calls. If `BABEL_ENV` is set, keep it synchronized with `NODE_ENV`, because Babel gives `BABEL_ENV` precedence when selecting the configuration environment. The scaffold imports app metadata from `#app.commerce.config`, so custom Admin UI code should use the same alias instead of importing generated files by path. Currently supported: grid column extensions, mass actions, order, invoice, credit memo, and return view buttons, native UI form replacements, and menu declarations. For details on each extension point, see the [Admin UI SDK Extension Points documentation](https://developer.adobe.com/commerce/extensibility/admin-ui-sdk/extension-points/).
 
@@ -1063,7 +1060,7 @@ Mass actions are declared with an explicit `type` field that determines which va
 
 The `id` field is authored as a bare name (e.g. `"export-orders"`). The SDK serves the bare `id` as-is in the `app-config` response; the Commerce backend extension handles prefixing and collision resolution when rendering the final Admin UI configuration.
 
-For worker mass actions, `generate` automatically adds the corresponding `workerProcess` entries to the `commerce/backend-ui/2` ext.config.yaml based on the `runtimeAction` fields. The `pre-app-build` hook keeps them in sync at build time.
+For worker mass actions, `aio commerce app sync` automatically adds the corresponding `workerProcess` entries to the `commerce/backend-ui/2` ext.config.yaml based on the `runtimeAction` fields. The `pre-app-build` hook keeps them in sync at build time.
 
 ```yaml
 # src/commerce-backend-ui-2/ext.config.yaml (auto-generated by `generate`)
@@ -1220,24 +1217,20 @@ The `config` entry point also exports `COMMERCE_APP_CONFIG_DOMAINS`, every domai
 
 ### CLI Commands
 
-The library provides the following CLI commands:
+Since version 3, the `aio-commerce-lib-app` binary runs no command. Each command prints what to run instead and exits with code 1, except `hooks postinstall`, which exits with code 0 so installs keep working. The commands moved to the aio plugin `@adobe/aio-cli-plugin-commerce` (`aio plugins install @adobe/aio-cli-plugin-commerce`):
 
-```bash
-# Initialize the project (recommended for first-time setup)
-npx @adobe/aio-commerce-lib-app init
+| Old command | Run instead |
+| --- | --- |
+| `aio-commerce-lib-app init` | `aio commerce app init` |
+| `aio-commerce-lib-app generate <target>` | `aio commerce app sync`, which updates every target |
+| `aio-commerce-lib-app hooks <hook>` | `aio commerce app migrate`, once |
+| `aio-commerce-lib-app upgrade status [run-id]` | `aio commerce app upgrade status [run-id]` |
 
-# Generate all artifacts (manifest + schema + runtime actions)
-npx @adobe/aio-commerce-lib-app generate all
-
-# Or generate individually:
-npx @adobe/aio-commerce-lib-app generate manifest
-npx @adobe/aio-commerce-lib-app generate actions
-npx @adobe/aio-commerce-lib-app generate schema
-```
+Run `aio commerce app migrate` once in a project that still calls the binary. It moves the hooks in each `ext.config.yaml` to the `aio commerce app hooks` commands and removes `aio-commerce-lib-app hooks postinstall` from the `postinstall` script in `package.json`.
 
 ##### Custom Installation Scripts:
 
-When you run `generate actions`, the CLI automatically:
+When you run `aio commerce app sync`, it:
 
 1. Reads your `app.commerce.config.*` file
 2. Finds all custom installation scripts defined in `installation.customInstallationSteps`
@@ -1286,7 +1279,7 @@ Without them the hook fails with `403 project-access-denied` or `403 commerce-ac
 
 The hook runs after the deploy and cannot undo it, so its exit code only reports what the upgrade did.
 
-If you press Ctrl-C or close the terminal while an upgrade runs, the upgrade keeps running. Check its result with `upgrade status`. On Ctrl-C the hook says whether a background watcher follows the upgrade and prints the command to check the run. The command uses the package manager of the project, for example `pnpm exec aio-commerce-lib-app upgrade status <run-id>` in a pnpm project. Set `DEBUG=1` to also print the path of the watcher log.
+If you press Ctrl-C or close the terminal while an upgrade runs, the upgrade keeps running. Check its result with `aio commerce app upgrade status`. A background watcher follows the upgrade after the hook ends.
 
 ##### Exit codes
 
@@ -1294,21 +1287,22 @@ The hook exits with `0` when the upgrade succeeded, when it was skipped (see the
 
 ##### Error output
 
-When the Commerce App Management Service refuses or fails a request, the hook and `upgrade status` print the message and one line with the HTTP status, the code, and the method and path of the request. Set `DEBUG=1` to also print the full chain of causes with the stacks. Any other error is unexpected and prints with its stack.
+When the Commerce App Management Service refuses or fails a request, the hook and `aio commerce app upgrade status` print its message and code. Set `DEBUG=1` to also print diagnostics.
 
 #### Checking an upgrade run
 
-Use `upgrade status` to check an upgrade run after the hook is gone, from the project directory:
+Use `aio commerce app upgrade status` to check an upgrade run after the hook is gone, from the project directory:
 
 ```bash
 # Check the latest upgrade run.
-npx aio-commerce-lib-app upgrade status
+aio commerce app upgrade status
 
 # Check a specific run.
-npx aio-commerce-lib-app upgrade status <run-id>
-```
+aio commerce app upgrade status <run-id>
 
-It exits with `0` when the run succeeded or is still running, and with `1` when the run failed or could not be read.
+# Follow the run until it ends, which records its outcome in the Commerce App Management Service.
+aio commerce app upgrade status <run-id> --follow
+```
 
 #### No-op Upgrade States
 
@@ -1485,11 +1479,11 @@ The data is managed automatically by the SDK during the app association lifecycl
 Apps scaffolded before this feature was introduced do not have the `association` action yet. After upgrading `@adobe/aio-commerce-lib-app`, regenerate the runtime actions and redeploy so the `/association` endpoint exists:
 
 ```bash
-npx @adobe/aio-commerce-lib-app generate actions
+aio commerce app sync
 aio app deploy
 ```
 
-A plain `aio app deploy` on its own does not add the action: the `pre-app-build` hook only regenerates actions already declared in `ext.config.yaml`. Only `generate actions` (or `generate all`) rebuilds the manifest to pick up newly added SDK actions. Until the app is redeployed with the endpoint, the App Management client skips the store call and the helpers throw `AssociationRecordNotFoundError`.
+A plain `aio app deploy` on its own does not add the action, because the `pre-app-build` hook only regenerates actions already declared in `ext.config.yaml`. Only `aio commerce app sync` rebuilds the manifest to pick up newly added SDK actions. Until the app is redeployed with the endpoint, the App Management client skips the store call and the helpers throw `AssociationRecordNotFoundError`.
 
 For an app that was already associated under the older SDK, re-associate it after redeploying so the store call runs and backfills the instance data — a redeploy alone does not populate data for an existing association.
 

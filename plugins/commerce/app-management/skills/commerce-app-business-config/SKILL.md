@@ -8,7 +8,7 @@ description: >
   in businessConfig.schema. Requires a base app initialized with commerce-app-init.
 license: Apache-2.0
 compatibility: >
-  Requires Node.js 22+, aio CLI, and @adobe/aio-commerce-lib-app installed.
+  Requires Node.js 22+, aio CLI with @adobe/aio-cli-plugin-commerce, and @adobe/aio-commerce-lib-app installed.
   Requires a base app initialized with commerce-app-init.
 metadata:
   author: adobe
@@ -24,7 +24,7 @@ Adds or modifies the `businessConfig.schema` array in an existing `app.commerce.
   - `app.commerce.config.ts` present in the project root, **and**
   - the project initialized — signalled by the generated `src/commerce-extensibility-1/` directory and installed `node_modules` (the `@adobe/aio-commerce-lib-app` dependency).
 - If `app.commerce.config.ts` is **missing**, stop and invoke `commerce-app-init` first (it writes the config, then runs init).
-- If the config is **present but the project is not initialized** (no `src/commerce-extensibility-1/` or `node_modules`), run `npx @adobe/aio-commerce-lib-app init` before continuing. Init is idempotent — it finds the existing config, skips the interactive prompts, installs dependencies, and generates the project files.
+- If the config is **present but the project is not initialized** (no `src/commerce-extensibility-1/` or `node_modules`), run `aio commerce app init` before continuing. Init is idempotent — it finds the existing config, skips the interactive prompts, installs dependencies, and generates the project files.
 
 ## Step 1 — Understand intent
 
@@ -112,7 +112,7 @@ See [assets/business-config.ts](assets/business-config.ts) for the full referenc
 Run init so that `commerce/configuration/1` is added to `app.config.yaml` and `install.yaml`, and the required `@adobe/aio-commerce-lib-config` dependency is installed. This is idempotent — safe to run even if the extension is already registered.
 
 ```sh
-npx @adobe/aio-commerce-lib-app init
+aio commerce app init
 ```
 
 ## Step 5 — Validate

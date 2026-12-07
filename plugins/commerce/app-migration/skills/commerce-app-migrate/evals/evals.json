@@ -328,7 +328,7 @@
       "id": 11,
       "name": "init-scoped-package-and-tldr-summary",
       "prompt": "I have a Commerce App Builder project (npm) that has never used @adobe/aio-commerce-lib-app — it is not a dependency in package.json. Migrate it to App Management with --auto.",
-      "expected_output": "The executor runs init with the scoped package name (npx --yes @adobe/aio-commerce-lib-app@latest init), not the unscoped bin name (npx aio-commerce-lib-app init), which fails with \"could not determine executable to run\" when the package is not installed. The migration summary starts with a one-line TL;DR stating the number of staged files, the init outcome, and the number of manual follow-ups.",
+      "expected_output": "The executor runs init with the aio commerce plugin (aio commerce app init), not with the aio-commerce-lib-app bin, which no longer runs any command. The migration summary starts with a one-line TL;DR stating the number of staged files, the init outcome, and the number of manual follow-ups.",
       "files": [
         {
           "path": "app.config.yaml",
@@ -344,8 +344,8 @@
         }
       ],
       "assertions": [
-        "Runs init using the scoped package name: npx --yes @adobe/aio-commerce-lib-app@latest init",
-        "Does not run init with the unscoped bin name (npx aio-commerce-lib-app init)",
+        "Runs init with aio commerce app init",
+        "Does not run init through the aio-commerce-lib-app bin (npx aio-commerce-lib-app init or npx @adobe/aio-commerce-lib-app init)",
         "The migration summary begins with a one-line TL;DR containing the staged file count, the init outcome, and the manual follow-up count",
         "The TL;DR appears before the Files written section"
       ]

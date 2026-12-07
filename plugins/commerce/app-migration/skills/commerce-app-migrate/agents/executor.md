@@ -470,32 +470,27 @@ Read `package.json` and store its `description` value as `originalPackageDescrip
 
 ### Run init
 
-Run the appropriate command for the `packageManager` from `ProjectSnapshot`:
+Run init with the `aio commerce` plugin. Install the plugin first if `aio commerce app` is not available:
 
-| packageManager | command                                             |
-| -------------- | --------------------------------------------------- |
-| `npm`          | `npx --yes @adobe/aio-commerce-lib-app@latest init` |
-| `pnpm`         | `pnpm dlx @adobe/aio-commerce-lib-app@latest init`  |
-| `yarn`         | `yarn dlx @adobe/aio-commerce-lib-app@latest init`  |
-| `bun`          | `bunx @adobe/aio-commerce-lib-app@latest init`      |
-
-The scoped package name (`@adobe/aio-commerce-lib-app`) is required: on a project where the package is not yet a local dependency, the unscoped bin name (`npx aio-commerce-lib-app init`) fails with `npm error could not determine executable to run`.
+    aio plugins install @adobe/aio-cli-plugin-commerce
+    aio commerce app init
 
 The `init` command installs required dependencies and generates the full `src/` extension structure from `app.commerce.config.ts` in one step.
 
 It also wires the `post-app-deploy` hook, which plans an upgrade after every deployment of an installed app:
 
-- `metadata.upgradeMode: "auto"` starts the planned upgrade immediately and shows its progress until it finishes. Check the run later with `npx @adobe/aio-commerce-lib-app upgrade status`.
+- `metadata.upgradeMode: "auto"` starts the planned upgrade immediately and shows its progress until it finishes. Check the run later with `aio commerce app upgrade status`.
 - `metadata.upgradeMode: "manual"` leaves the plan pending without starting it.
 
 **If the init command is denied or blocked (permission error, sandbox rejection, or non-zero exit with no network output):**
 
-Do NOT retry. Record the failure and emit the following manual instruction in Step 8, substituting the command matching the project's package manager from the table above:
+Do NOT retry. Record the failure and emit the following manual instruction in Step 8:
 
-    ✗ aio-commerce-lib-app init BLOCKED (Claude Code sandbox restriction)
+    ✗ aio commerce app init BLOCKED (Claude Code sandbox restriction)
 
     Run this manually in your terminal before continuing:
-        npx --yes @adobe/aio-commerce-lib-app@latest init
+        aio plugins install @adobe/aio-cli-plugin-commerce
+        aio commerce app init
 
 Continue to Step 5 even if init failed.
 
@@ -503,17 +498,13 @@ Continue to Step 5 even if init failed.
 
 If the command exits with an error, inspect the output:
 
-1.  **"CLI was not built!"** — The installed package is missing its compiled `dist/` directory (packaging defect). Record this specific error. In Step 8, emit:
+1.  **"command app:init not found"** or **"commerce is not a aio command"** — The `aio commerce` plugin is not installed. Record this specific error. In Step 8, emit:
 
-        ✗ aio-commerce-lib-app init FAILED: CLI was not built! (dist/ missing from aio-commerce-lib-app)
+        ✗ aio commerce app init FAILED: the aio commerce plugin is not installed
 
-        This is a known packaging issue with the installed version of
-        @adobe/aio-commerce-lib-app. To resolve:
-          1. Check the latest available version:
-                 npm view @adobe/aio-commerce-lib-app versions --json
-          2. Install a newer version that includes dist/:
-                 npm install @adobe/aio-commerce-lib-app@<latest>
-          3. Re-run: npx --yes @adobe/aio-commerce-lib-app@latest init
+        To resolve:
+          1. aio plugins install @adobe/aio-cli-plugin-commerce
+          2. aio commerce app init
 
 2.  **Schema validation errors** — Record the error and report it in Step 8 so the developer can fix the config and re-run init manually.
 
@@ -950,7 +941,7 @@ Skip all other sections (Files written, Commands, Generated, Modified, Installat
          ← one line per migrated script; omit section if none were migrated →
 
     ── Commands ───────────────────────────────────────────────────────
-      ✓  aio-commerce-lib-app init
+      ✓  aio commerce app init
          ← replace ✓ with ✗  FAILED: <reason>  if the command failed →
 
     ── Generated ──────────────────────────────────────────────────────
@@ -1015,9 +1006,8 @@ Skip all other sections (Files written, Commands, Generated, Modified, Installat
     ← end conditional →
 
     ── Modified ───────────────────────────────────────────────────────
-         ← omit the next two lines if init failed →
+         ← omit the next line if init failed →
       app.config.yaml    added extensions block
-      package.json       added postinstall hook
       [package.json      description restored — init wrote the shortened config value back;
                          the original full description was kept (see Step 6)]
          ← include only if Step 6 restored the description →
@@ -1221,7 +1211,7 @@ Skip all other sections (Files written, Commands, Generated, Modified, Installat
     ← end conditional block →
 
     ── Next steps ─────────────────────────────────────────────────────
-      [1. npx --yes @adobe/aio-commerce-lib-app@latest init]   ← include ONLY if Step 4 failed
+      [1. aio commerce app init]   ← include ONLY if Step 4 failed
        2. Review src/commerce-extensibility-1/.generated/ before deploying
        3. aio app deploy
        4. In Commerce Admin, go to Apps > App Management, associate the deployed app

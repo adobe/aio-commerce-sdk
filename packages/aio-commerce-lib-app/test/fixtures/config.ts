@@ -693,33 +693,6 @@ export const configWithWorkerMassActions = {
   metadata: { ...mockMetadata, id: "test-app-worker-mass-actions" },
 } satisfies CommerceAppConfigOutputModel;
 
-/** Config fixture with worker mass actions on two different entities with distinct runtimeActions. */
-export const configWithMultipleWorkerMassActions = {
-  adminUi: {
-    customer: {
-      massActions: [
-        {
-          id: "export-customers",
-          label: "Export Customers",
-          runtimeAction: "customers/export-customers",
-          type: "worker" as const,
-        },
-      ],
-    },
-    order: {
-      massActions: [
-        {
-          id: "export-orders",
-          label: "Export Orders",
-          runtimeAction: "orders/export-orders",
-          type: "worker" as const,
-        },
-      ],
-    },
-  },
-  metadata: { ...mockMetadata, id: "test-app-multiple-worker-mass-actions" },
-} satisfies CommerceAppConfigOutputModel;
-
 /** v2 Admin UI config fixture with view mass actions and no worker. */
 export const configWithViewMassActions = {
   adminUi: {
@@ -822,63 +795,6 @@ export const configWithFullAdminUiV2 = {
     },
   },
   metadata: { ...mockMetadata, id: "test-app-full-admin-ui-sdk-v2" },
-} satisfies CommerceAppConfigOutputModel;
-
-/** Config fixture with order view buttons of type "view". */
-export const configWithOrderViewTypeButtons = {
-  adminUi: {
-    order: {
-      viewButtons: [
-        {
-          id: "delete-order",
-          label: "Delete",
-          path: "#/delete-order",
-          type: "view" as const,
-        },
-      ],
-    },
-  },
-  metadata: { ...mockMetadata, id: "test-app-view-buttons-view" },
-} satisfies CommerceAppConfigOutputModel;
-
-/** Config fixture with order view buttons of type "worker". */
-export const configWithOrderWorkerTypeButtons = {
-  adminUi: {
-    order: {
-      viewButtons: [
-        {
-          id: "sync-inventory",
-          label: "Sync inventory",
-          runtimeAction: "orders/sync-inventory",
-          type: "worker" as const,
-        },
-      ],
-    },
-  },
-  metadata: { ...mockMetadata, id: "test-app-view-buttons-worker" },
-} satisfies CommerceAppConfigOutputModel;
-
-/** Config fixture with both view and worker order view buttons. */
-export const configWithOrderViewButtons = {
-  adminUi: {
-    order: {
-      viewButtons: [
-        {
-          id: "delete-order",
-          label: "Delete",
-          path: "#/delete-order",
-          type: "view" as const,
-        },
-        {
-          id: "sync-inventory",
-          label: "Sync inventory",
-          runtimeAction: "orders/sync-inventory",
-          type: "worker" as const,
-        },
-      ],
-    },
-  },
-  metadata: { ...mockMetadata, id: "test-app-view-buttons-mixed" },
 } satisfies CommerceAppConfigOutputModel;
 
 /** Config fixture with dynamic business config list options. */

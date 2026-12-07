@@ -6,10 +6,10 @@
 
 ## [Unreleased]
 
-### Breaking Changes (planned)
+No unreleased breaking changes.
 
-- The `aio-commerce-lib-config` CLI binary will be removed. **Replacement:** `aio commerce app config encryption setup` and `aio commerce app config encryption doctor`, from the aio plugin `@adobe/aio-cli-plugin-commerce`.
+## Released
 
-### Deprecated
+### [2.0.0]
 
-- The `encryption setup` and `encryption validate` commands of the `aio-commerce-lib-config` CLI binary are deprecated and print a warning when run. They move to `aio commerce app config encryption setup` and `aio commerce app config encryption doctor`, from the aio plugin `@adobe/aio-cli-plugin-commerce`, so the SDK has one CLI.
+- The `aio-commerce-lib-config` CLI binary no longer runs any command. `encryption setup` and `encryption validate` print what to run instead and exit with code 1. **Replacement:** `aio commerce app config encryption setup` and `aio commerce app config encryption doctor`, from the aio plugin `@adobe/aio-cli-plugin-commerce` (`aio plugins install @adobe/aio-cli-plugin-commerce`).

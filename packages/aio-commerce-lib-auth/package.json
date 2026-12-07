@@ -71,7 +71,6 @@
     "@adobe/aio-commerce-lib-core": "workspace:*",
     "@adobe/aio-lib-core-auth": "^1.2.0",
     "@adobe/aio-lib-ims": "catalog:",
-    "consola": "catalog:",
     "oauth-1.0a": "^2.2.6",
     "type-fest": "catalog:",
     "valibot": "catalog:"
@@ -82,7 +81,6 @@
     "@aio-commerce-sdk/config-typescript": "workspace:*",
     "@aio-commerce-sdk/config-vitest": "workspace:*",
     "@aio-commerce-sdk/runtime-utils": "workspace:*",
-    "@aio-commerce-sdk/scripting-utils": "workspace:*",
     "@aio-commerce-sdk/scripts": "workspace:*",
     "typescript": "catalog:"
   },

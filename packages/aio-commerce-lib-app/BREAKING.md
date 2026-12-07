@@ -11,16 +11,18 @@
 <!-- Internal tracking: https://jira.corp.adobe.com/browse/CEXT-6525 -->
 
 - The generated `app.commerce.config.js`, `app.commerce.manifest.json`, and `configuration-schema.json` compatibility artifacts will be removed, and `#app.commerce.config` will resolve to the root source config for every config format. After the change, importers will receive the input model and must validate it before using it. **Replacement:** import the root `app.commerce.config.*` file as the single source of truth.
-- The `aio-commerce-lib-app` CLI binary will be removed, with its `hooks` commands and the `postinstall` hook. **Replacement:** the `aio commerce app` commands of the aio plugin `@adobe/aio-cli-plugin-commerce`: `init` becomes `aio commerce app init`, `generate` becomes `aio commerce app sync`, and `upgrade status` becomes `aio commerce app upgrade status`. The App Builder hooks in `ext.config.yaml` call hidden `aio commerce app hooks` commands, so every machine that runs `aio app build` or `aio app deploy`, CI included, needs the plugin installed (`aio plugins install @adobe/aio-cli-plugin-commerce`) and an `aio` CLI with adobe/aio-cli-plugin-app#947, #948 and #949. `aio commerce app sync` rewrites the hooks and removes any `postinstall` entry that is left.
 
 ### Deprecated
 
 <!-- Internal tracking: https://jira.corp.adobe.com/browse/CEXT-6556 -->
 
 - The `@adobe/aio-commerce-lib-app/management` entrypoint is deprecated and will no longer be exported in the next major.
-- The `init`, `generate` and `upgrade status` commands of the `aio-commerce-lib-app` CLI binary are deprecated and print a warning when run. They move to the `aio commerce app` commands of the aio plugin `@adobe/aio-cli-plugin-commerce`, so the SDK has one CLI.
 
 ## Released
+
+### [3.0.0]
+
+- The `aio-commerce-lib-app` CLI binary no longer runs any command. Each command prints what to run instead and exits with code 1, except `hooks postinstall`, which exits with code 0 so installs keep working. **Replacement:** the `aio commerce app` commands of the aio plugin `@adobe/aio-cli-plugin-commerce` (`aio plugins install @adobe/aio-cli-plugin-commerce`). `init` becomes `aio commerce app init`, `generate` becomes `aio commerce app sync`, and `upgrade status` becomes `aio commerce app upgrade status`. Run `aio commerce app migrate` once in each project. It moves the hooks in `ext.config.yaml` to the `aio commerce app hooks` commands and removes `aio-commerce-lib-app hooks postinstall` from the `postinstall` script in `package.json`. Every machine that runs `aio app build` or `aio app deploy`, CI included, needs the plugin installed and an `aio` CLI with adobe/aio-cli-plugin-app#947, #948 and #949.
 
 ### [1.8.0]
 

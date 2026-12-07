@@ -302,43 +302,6 @@ If neither resolves, it throws an error.
 3. **Use forwarding for proxy patterns** - When your action receives authenticated requests and needs to call downstream services, use `forwardImsAuthProvider` or `getForwardedImsAuthProvider` to pass credentials without regenerating tokens
 4. **Handle errors gracefully** - Catch and properly handle validation and authentication errors
 
-## CLI Commands
+## CLI
 
-The library provides CLI commands to help manage authentication credentials. The legacy `sync-ims-credentials` command is deprecated; use `include-ims-credentials: true` on each action that needs OAuth Server-to-Server credentials.
-
-```bash
-# Sync IMS credentials from the current workspace context to the .env file
-npx @adobe/aio-commerce-lib-auth sync-ims-credentials
-```
-
-### `sync-ims-credentials` (deprecated)
-
-This command synchronizes IMS credentials from your current Adobe I/O workspace context (stored in `.aio`) to `.env` using `AIO_COMMERCE_AUTH_IMS_*` variables. It remains available temporarily for compatibility and will be removed in a future major release. Prefer the `include-ims-credentials: true` action annotation instead.
-
-**Legacy environment variable mapping:**
-
-| Source (`.aio` context)   | Target (`.env` file)                            |
-| ------------------------- | ----------------------------------------------- |
-| `client_id`               | `AIO_COMMERCE_AUTH_IMS_CLIENT_ID`               |
-| `client_secrets`          | `AIO_COMMERCE_AUTH_IMS_CLIENT_SECRETS`          |
-| `technical_account_email` | `AIO_COMMERCE_AUTH_IMS_TECHNICAL_ACCOUNT_EMAIL` |
-| `technical_account_id`    | `AIO_COMMERCE_AUTH_IMS_TECHNICAL_ACCOUNT_ID`    |
-| `scopes`                  | `AIO_COMMERCE_AUTH_IMS_SCOPES`                  |
-| `ims_org_id`              | `AIO_COMMERCE_AUTH_IMS_ORG_ID`                  |
-
-**Usage:**
-
-> [!TIP]
->
-> Existing projects may continue to use this command temporarily. For new and updated actions, use the `include-ims-credentials: true` annotation instead.
-
-```bash
-npx @adobe/aio-commerce-lib-auth sync-ims-credentials
-```
-
-**Example output:**
-
-```
-ℹ Syncing IMS credentials...
-✔ IMS credentials successfully synced to AIO_COMMERCE_AUTH_IMS_* variables.
-```
+The `aio-commerce-lib-auth` binary runs no command since version 2. Its `sync-ims-credentials` command prints what to do instead and exits with code 1. Add `include-ims-credentials: true` to the annotations of each action that needs the OAuth Server-to-Server credentials, as [OAuth Server-to-Server via the `include-ims-credentials` annotation](#oauth-server-to-server-via-the-include-ims-credentials-annotation) shows.

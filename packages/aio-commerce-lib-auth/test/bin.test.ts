@@ -10,23 +10,25 @@
  * governing permissions and limitations under the License.
  */
 
-import { dirname, join } from "node:path";
+import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
-const MODULE_DIR = dirname(fileURLToPath(import.meta.url));
+import { describe, expect, test } from "vitest";
 
-/** The generation templates. */
-export const TEMPLATES_DIR = join(
-  MODULE_DIR,
-  "..",
-  "..",
-  "project",
-  "templates",
-);
+const BIN = fileURLToPath(new URL("../bin/cli.mjs", import.meta.url));
 
-/** The TypeScript build templates, which only the deprecated commands use. */
-export const TYPESCRIPT_TEMPLATES_DIR = join(
-  MODULE_DIR,
-  "templates",
-  "typescript",
-);
+describe("bin/cli.mjs", () => {
+  test.each([
+    [["help"], 0],
+    [["sync-ims-credentials"], 1],
+    [["unknown"], 1],
+  ])("%j exits %d with the message on stderr only", (args, exitCode) => {
+    const result = spawnSync(process.execPath, [BIN, ...args], {
+      encoding: "utf-8",
+    });
+
+    expect(result.status).toBe(exitCode);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).not.toBe("");
+  });
+});
