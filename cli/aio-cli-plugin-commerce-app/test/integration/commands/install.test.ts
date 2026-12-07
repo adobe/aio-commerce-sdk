@@ -40,12 +40,6 @@ describe("aio commerce app install preview", () => {
       exitCode: 0,
       json: {
         kind: "planned",
-        next: [
-          {
-            argv: ["aio", "commerce", "app", "install", "--plan", "plan-1"],
-            command: "aio commerce app install --plan plan-1",
-          },
-        ],
         preview: SAMPLE_PLAN_PREVIEW,
       },
       name: "a plan",

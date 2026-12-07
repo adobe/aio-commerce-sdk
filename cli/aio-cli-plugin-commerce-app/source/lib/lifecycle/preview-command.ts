@@ -69,10 +69,7 @@ export abstract class PreviewCommand extends LifecycleCommand<
           `The app keeps this plan as its pending ${noun} plan, in place of any earlier one. Start it with \`${formatCommand(start)}\`.`,
         );
 
-        return {
-          ...outcome,
-          next: [{ argv: start, command: formatCommand(start) }],
-        };
+        return outcome;
       }
 
       case "validated":
