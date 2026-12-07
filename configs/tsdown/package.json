@@ -34,7 +34,7 @@
     "@aio-commerce-sdk/config-vitest": "workspace:*",
     "@aio-commerce-sdk/test-utils": "workspace:*",
     "@types/semver": "^7.7.1",
-    "rolldown": "1.3.4",
+    "rolldown": "1.4.0",
     "tsdown": "^0.23.0",
     "type-fest": "catalog:"
   }

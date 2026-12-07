@@ -36,7 +36,7 @@
     ]
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.9",
+    "@biomejs/biome": "2.6.10",
     "@changesets/changelog-github": "^2.0.0",
     "@changesets/cli": "^3.0.0",
     "@redocly/cli": "^2.31.4",
@@ -48,7 +48,7 @@
     "husky": "^9.1.7",
     "knip": "^6.39.0",
     "lint-staged": "^17.0.0",
-    "playwright": "1.65.1",
+    "playwright": "1.65.2",
     "publint": "^0.3.18",
     "tsdown": "^0.23.0",
     "tsx": "^4.23.13",
@@ -56,11 +56,11 @@
     "typedoc": "^0.28.17",
     "typedoc-plugin-markdown": "^4.10.0",
     "typescript": "catalog:",
-    "ultracite": "8.3.1",
+    "ultracite": "8.3.2",
     "vitest": "^5.0.0",
     "vitest-browser-react": "^2.2.0"
   },
-  "packageManager": "pnpm@12.23.0",
+  "packageManager": "pnpm@12.26.0",
   "engines": {
     "node": "^22.11 || ^24 || ^26",
     "pnpm": ">=10"
