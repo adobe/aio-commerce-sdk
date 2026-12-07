@@ -4,7 +4,8 @@ The `aio commerce` plugins share one set of conventions for flags, exit codes, e
 
 - `--json` is on every command of the [Usage Guide](./usage.md) except `app init`, `app sync`, `app config encryption setup` and `app config encryption doctor`, whose exit code is the result. The hidden commands don't get it either.
 - `app init` prompts only for an answer whose flag is missing. Without a terminal, a missing answer exits with 2 and `missing-input`; with `--template`, only `--name` is needed.
-- `app info` collects its facts at the same time and prints nothing until it prints the report. It exits with 0 inside a project, whatever it can't read. A fact it can't read is `{ "error": { "code", "message" } }` in its place under `--json`.
+- `app info` collects its facts at the same time, under a spinner on a terminal, and prints them as rows. It exits with 0 inside a project, whatever it can't read. A fact it can't read is `{ "error": { "code", "message" } }` in its place under `--json`.
+- `app doctor` and `app info` never start aio's browser login. Logged out, the login check fails with `aio login` as its next command, and the checks of the project's files still run. They also run in a project whose dependencies are not installed: the `lib-app` check fails with the project's install command, and the facts that need lib-app are unreadable.
 - `app sync` changes only local files, so it has no `--dry-run`: `app doctor --local` shows what it would change. The package manager's output goes to stderr.
 - Exit code 0 covers a state that already holds: `already-current`, `already-installed`, `already-unassociated`, a workspace associated with the same instance, an encryption key already set. Exit code 1 covers a state that differs from what the command needs: `not-associated`, `not-installed`, a workspace associated with another instance, `plan-blocked`, `stale-plan`.
 - `install`, `upgrade` and `unassociate` have no `--dry-run`: their `preview` shows what they would do and prints the command that starts that plan with `--plan`. Every preview stores the app's pending plan in place of any earlier one, so a plan id from an earlier preview gets `stale-plan`, and an upgrade preview also records on the service that an upgrade is available. `associate --dry-run` asks the service to validate the association, which changes nothing.
@@ -26,7 +27,7 @@ Errors print as [section 2 of the conventions](https://github.com/adobe-commerce
 | --- | --- | --- |
 | `invalid-usage` | 2 | Besides a wrong or missing flag or argument: a `github:` template of `app init` that names no `<owner>/<repo>`. |
 | `not-in-project` | 1 | No folder from the working directory up has a `package.json`, or the project's `@adobe/aio-commerce-lib-app` finds no `app.commerce.config` file from the working directory up to the nearest one. |
-| `lib-app-not-installed` | 1 | The working directory resolves no `@adobe/aio-commerce-lib-app`. |
+| `lib-app-not-installed` | 1 | The working directory resolves no `@adobe/aio-commerce-lib-app`. When `package.json` declares it, the error's next command is the project's install command. |
 | `lib-app-too-old` | 1 | The project's `@adobe/aio-commerce-lib-app` has no `./project` entry point. Update lib-app; the hint names the minimum version. |
 | `invalid-app-config` | 1 | lib-app can't read or validate `app.commerce.config`. The hint lists the issues. |
 | `invalid-project-file` | 1 | A file that `sync` edits is not valid YAML or JSON, `app.config.yaml` or a file it includes can't be read, or the `.env` file can't be read. In a fact of `app info`, `app.config.yaml` is invalid, and `app info` still exits with 0. |

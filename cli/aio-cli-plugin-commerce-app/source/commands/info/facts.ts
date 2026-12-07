@@ -154,7 +154,10 @@ function countItems(
   }
 }
 
-/** The domains the app config has and how many items each of its lists has, without any value. */
+/**
+ * The app's id, name and version, the domains the app config has and how many items each of its
+ * lists has, without any other value.
+ */
 function summarizeAppConfig(config: CommerceAppConfig) {
   const domains = Object.keys(config)
     .filter((key) => key !== "metadata" && config[key] !== undefined)
@@ -166,7 +169,8 @@ function summarizeAppConfig(config: CommerceAppConfig) {
     countItems(config[domain], domain, counts);
   }
 
-  return { counts, domains };
+  const { displayName, id, version } = config.metadata;
+  return { counts, domains, metadata: { displayName, id, version } };
 }
 
 /**
@@ -279,24 +283,21 @@ function summarizeChecks(checks: Check[]) {
  * @param root - The project root.
  * @param config - The configuration of the running CLI, with its plugins.
  * @param getToken - Reads the user's access token, for the live checks.
- *
- * @throws A {@link CommandError} If the project has no lib-app or no app config file.
  */
 export async function readFacts(
   root: string,
   config: Config,
   getToken: () => Promise<string>,
 ) {
-  const appConfigFile = relative(root, await requireAppConfigFile(root));
   const pkg = new ProjectDraft(root).readPackageJson();
+  const file = requireAppConfigFile(root);
+  const appConfigFile = readFact(async () => relative(root, await file));
+  const format = readFact(async () => appConfigFormat(await file, await pkg));
   const live = runLiveChecks(getToken);
   const extensionPoints = readFact(async () => await readExtensionPoints(root));
   const libraries = readFact(async () => await readLibraries(root, await pkg));
   const appConfig = readFact(async () =>
     summarizeAppConfig(await parseAppConfig(root)),
-  );
-  const format = readFact(async () =>
-    appConfigFormat(appConfigFile, await pkg),
   );
   const cams = live.then(readCams);
   const workspace = readFact(() => {
@@ -327,7 +328,7 @@ export async function readFacts(
     appConfig: await appConfig,
     cams: await cams,
     doctor: summarizeChecks([...(await local), ...checks]),
-    project: { appConfigFile, format: await format, root },
+    project: { appConfigFile: await appConfigFile, format: await format, root },
     versions: {
       aio: readAioInfo(config),
       libraries: await libraries,

@@ -134,6 +134,12 @@ export abstract class BaseCommand<
   /** Whether the command runs in an app project, whose root becomes the working directory. */
   protected readonly requiresProject: boolean = true;
 
+  /**
+   * Whether the command needs the project's lib-app to start. A command that reports a missing
+   * lib-app instead runs at the folder of the project's `package.json` without one.
+   */
+  protected readonly requiresLibApp: boolean = true;
+
   /** The root of the app project the command runs in, which is also the working directory. */
   protected projectRoot!: string;
 
@@ -157,7 +163,9 @@ export abstract class BaseCommand<
     await super.init();
 
     if (this.requiresProject) {
-      this.projectRoot = await enterProject();
+      this.projectRoot = await enterProject({
+        withoutLibApp: !this.requiresLibApp,
+      });
     }
   }
 }

@@ -60,8 +60,9 @@ export async function readEncryptionKey(root: string) {
  * @param log - Where it prints that it added the key.
  */
 export async function writeNewEncryptionKey(root: string, log: Output["log"]) {
+  const libConfig = await loadLibConfig(root);
   await writeDotEnv(root, {
-    [ENCRYPTION_KEY_ENV_VAR]: loadLibConfig(root).generateEncryptionKey(),
+    [ENCRYPTION_KEY_ENV_VAR]: libConfig.generateEncryptionKey(),
   });
 
   log.success(`Added a new ${ENCRYPTION_KEY_ENV_VAR} to .env.`);
@@ -72,9 +73,11 @@ export async function writeNewEncryptionKey(root: string, log: Output["log"]) {
  *
  * @throws A {@link CommandError} If the key is invalid.
  */
-function validateEncryptionKey(key: string, root: string) {
+async function validateEncryptionKey(key: string, root: string) {
+  const libConfig = await loadLibConfig(root);
+
   try {
-    loadLibConfig(root).validateEncryptionKey(key);
+    libConfig.validateEncryptionKey(key);
   } catch (error) {
     throw new CommandError(
       {
@@ -107,7 +110,7 @@ export async function requireValidEncryptionKey(root: string) {
     });
   }
 
-  validateEncryptionKey(key, root);
+  await validateEncryptionKey(key, root);
 }
 
 /**
@@ -122,7 +125,7 @@ export async function ensureEncryptionKey(root: string, log: Output["log"]) {
   const key = await readEncryptionKey(root);
 
   if (key) {
-    validateEncryptionKey(key, root);
+    await validateEncryptionKey(key, root);
     return;
   }
 

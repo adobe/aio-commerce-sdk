@@ -98,7 +98,7 @@ export default class Init extends BaseCommand<typeof Init> {
     const configFile = await findAppConfigFile(root);
 
     if (configFile === null) {
-      const { config: libAppConfig } = loadLibApp(root);
+      const { config: libAppConfig } = await loadLibApp(root);
       const domains = listAppConfigDomains(libAppConfig);
 
       this.input.require({

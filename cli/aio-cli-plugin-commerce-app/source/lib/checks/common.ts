@@ -22,12 +22,14 @@ import type { CommerceEnv } from "@adobe/aio-commerce-lib-core/commerce";
 
 /**
  * One check of a diagnosis. `fixable` says whether `aio commerce app sync` fixes it, as a linter's
- * fixable findings, and `scope` whether it reads the project's files or calls services.
+ * fixable findings, `scope` whether it reads the project's files or calls services, and `files`
+ * the files it found, for scripts.
  */
 export type Check = CoreCheck & {
   fixable: boolean;
   message: string;
   scope: "live" | "local";
+  files?: string[];
 };
 
 const SYNC_COMMAND = "aio commerce app sync";

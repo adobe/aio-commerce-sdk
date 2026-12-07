@@ -26,6 +26,7 @@ import {
   APP_PROJECT,
   NPM_LOCK,
   PASSWORD_FIELD_CONFIG,
+  PNPM_LOCK,
   withProject,
 } from "#test/fixtures/project";
 import { runCommand, runJson } from "#test/fixtures/run-command";
@@ -45,10 +46,10 @@ describe("aio commerce app doctor --local", () => {
       expect(exitCode).toBe(1);
       expect(json.checks).toContainEqual(
         expect.objectContaining({
-          fixable: true,
-          message: expect.stringContaining(
+          files: expect.arrayContaining([
             "src/commerce-extensibility-1/ext.config.yaml",
-          ),
+          ]),
+          fixable: true,
           name: "drift",
           status: "failed",
         }),
@@ -261,5 +262,40 @@ describe("aio commerce app doctor --local", () => {
         { name: "webpack", status: "skipped" },
       ]);
     });
+  });
+
+  test("fails the lib-app check with the project's install command when the project's dependencies are not installed", async () => {
+    await withTempFiles(
+      {
+        ...APP_PROJECT,
+        ...PNPM_LOCK,
+        "package.json": [
+          "{",
+          '  "dependencies": {',
+          '    "@adobe/aio-commerce-lib-app": "^2.4.0"',
+          "  }",
+          "}",
+          "",
+        ].join("\n"),
+      },
+      async (projectDir) => {
+        const { exitCode, json } = await withChdir(projectDir, () =>
+          runJson(Doctor, ["--local"]),
+        );
+
+        expect(exitCode).toBe(1);
+        expect(json.checks).toMatchObject([
+          {
+            name: "lib-app",
+            next: [{ command: ["pnpm", "install"] }],
+            status: "failed",
+          },
+          { name: "drift", status: "skipped" },
+          { name: "action-references", status: "skipped" },
+          { name: "encryption-key", status: "skipped" },
+          { name: "webpack", status: "skipped" },
+        ]);
+      },
+    );
   });
 });

@@ -10,105 +10,152 @@
  * governing permissions and limitations under the License.
  */
 
-import { formatList } from "@adobe/aio-cli-lib-commerce/output";
+import { Unreadable } from "./facts";
 
-import { NOT_ASSOCIATED_MESSAGE } from "#lib/cams";
-
-import { readFacts, Unreadable } from "./facts";
-
-import type { CommandError } from "@adobe/aio-cli-lib-commerce";
-import type { Config } from "@oclif/core";
+import type { Output, Row } from "@adobe/aio-cli-lib-commerce/output";
 import type { Facts } from "./facts";
 
-/** The line of a fact that could not be read. */
-function unknownLine({ error }: Unreadable) {
-  return `Unknown: ${error.message}`;
+/** The value of a fact that could not be read. */
+function unknown({ error }: Unreadable) {
+  return `Unknown. ${error.message}`;
 }
 
-/**
- * A list under its label, or `<label>: none` without items, as the report shows other empty facts.
- */
-function labeledList(label: string, items: string[]) {
-  return items.length > 0
-    ? [`${label}:`, formatList(items)]
-    : [`${label}: none`];
+/** Items as the value of one row, one per line, or `none`. */
+function lines(items: string[]) {
+  return items.join("\n") || "none";
 }
 
-/** The lines of the plugins, Node, the package manager, aio and the project's libraries. */
-function versionLines({ versions }: Facts) {
+/** The rows of the plugins, aio, Node, the package manager and the project's libraries. */
+function versionRows({ versions }: Facts): Row[] {
   const { aio, libraries, node, packageManager, plugins } = versions;
   return [
-    ...Object.entries(plugins).map(([name, version]) => `${name} ${version}`),
-    `Node ${node}`,
-    `Package manager: ${packageManager instanceof Unreadable ? unknownLine(packageManager) : packageManager}`,
-    `aio ${aio.version ?? "(version unknown)"} on ${aio.os}`,
-    ...labeledList(
-      "aio plugins",
-      aio.plugins.map(
-        ({ name, type, version }) => `${name} ${version} (${type})`,
+    [
+      "Plugins",
+      lines(
+        Object.entries(plugins).map(([name, version]) => `${name} ${version}`),
       ),
-    ),
-    ...(libraries instanceof Unreadable
-      ? ["Libraries:", unknownLine(libraries)]
-      : labeledList(
-          "Libraries",
-          Object.entries(libraries).map(
-            ([name, version]) => `${name} ${version}`,
-          ),
-        )),
-  ];
-}
-
-/** The lines of the project's root and its app config. */
-function projectLines({ appConfig, project }: Facts) {
-  const format =
-    project.format instanceof Unreadable ? "" : ` (${project.format})`;
-
-  return [
-    `Root: ${project.root}`,
-    `Config: ${project.appConfigFile}${format}`,
-    ...(appConfig instanceof Unreadable
-      ? [unknownLine(appConfig)]
-      : [
-          `Domains: ${appConfig.domains.join(", ") || "none"}`,
-          ...Object.entries(appConfig.counts).map(
-            ([path, count]) => `${path}: ${count}`,
-          ),
-        ]),
-  ];
-}
-
-/** The lines of the App Builder workspace and its extension points' actions. */
-function appBuilderLines({ appBuilder }: Facts) {
-  const { extensionPoints, workspace } = appBuilder;
-  return [
-    workspace instanceof Unreadable
-      ? unknownLine(workspace)
-      : `Org ${workspace.orgId}, project ${workspace.projectId}, workspace ${workspace.workspaceId}`,
-    ...(extensionPoints instanceof Unreadable
-      ? [unknownLine(extensionPoints)]
-      : extensionPoints.flatMap(({ id, packages }) =>
-          labeledList(
-            id,
-            packages.flatMap(({ actions, name }) =>
-              actions.map(
-                ({ name: action, web }) =>
-                  `${name}/${action}${web ? " (web action)" : ""}`,
-              ),
+    ],
+    ["aio", `${aio.version ?? "unknown"} on ${aio.os}`],
+    [
+      "aio plugins",
+      lines(
+        aio.plugins.map(
+          ({ name, type, version }) => `${name} ${version} (${type})`,
+        ),
+      ),
+    ],
+    ["Node", node],
+    [
+      "Package manager",
+      packageManager instanceof Unreadable
+        ? unknown(packageManager)
+        : packageManager,
+    ],
+    [
+      "Libraries",
+      libraries instanceof Unreadable
+        ? unknown(libraries)
+        : lines(
+            Object.entries(libraries).map(
+              ([name, version]) => `${name} ${version}`,
             ),
           ),
-        )),
+    ],
   ];
 }
 
-/** The lines of the association, the app's status and its latest runs. */
-function camsLines({ cams }: Facts) {
+/** The rows of the app's identity, the project's root and its app config. */
+function appRows({ appConfig, project }: Facts): Row[] {
+  const { appConfigFile, format, root } = project;
+  const config =
+    appConfigFile instanceof Unreadable
+      ? unknown(appConfigFile)
+      : `${appConfigFile}${format instanceof Unreadable ? "" : ` (${format})`}`;
+
+  if (appConfigFile instanceof Unreadable) {
+    return [
+      ["Root", root],
+      ["Config", config],
+    ];
+  }
+
+  if (appConfig instanceof Unreadable) {
+    return [
+      ["Root", root],
+      ["Config", config],
+      ["App", unknown(appConfig)],
+    ];
+  }
+
+  const { counts, domains, metadata } = appConfig;
+  return [
+    ["Name", `${metadata.displayName} (${metadata.id})`],
+    ["Version", metadata.version],
+    ["Root", root],
+    ["Config", config],
+    ["Domains", domains.join(", ") || "none"],
+    [
+      "Lists",
+      lines(Object.entries(counts).map(([path, count]) => `${path} ${count}`)),
+    ],
+  ];
+}
+
+/** The rows of the App Builder workspace and its extension points' actions. */
+function appBuilderRows({ appBuilder }: Facts): Row[] {
+  const { extensionPoints, workspace } = appBuilder;
+  let rows: Row[];
+
+  if (!(workspace instanceof Unreadable)) {
+    rows = [
+      ["Organization", workspace.orgId],
+      ["Project", workspace.projectId],
+      ["Workspace", workspace.workspaceId],
+    ];
+  } else if (workspace.error.code === "workspace-not-selected") {
+    rows = [["Workspace", "not selected"]];
+  } else {
+    rows = [["Workspace", unknown(workspace)]];
+  }
+
+  if (extensionPoints instanceof Unreadable) {
+    return [...rows, ["Extensions", unknown(extensionPoints)]];
+  }
+
+  return [
+    ...rows,
+    ...extensionPoints.flatMap(({ id, packages }): Row[] => [
+      ["Extension point", id],
+      [
+        "Actions",
+        lines(
+          packages.flatMap(({ actions, name }) =>
+            actions.map(
+              ({ name: action, web }) =>
+                `${name}/${action}${web ? " (web action)" : ""}`,
+            ),
+          ),
+        ),
+      ],
+    ]),
+  ];
+}
+
+/** The rows of the association, the app's status and its latest runs. */
+function camsRows({ cams }: Facts): Row[] {
   if (cams instanceof Unreadable) {
-    return [unknownLine(cams)];
+    return [
+      [
+        "Association",
+        cams.error.code === "workspace-not-selected"
+          ? "unknown without a workspace"
+          : unknown(cams),
+      ],
+    ];
   }
 
   if (!cams.associated) {
-    return [NOT_ASSOCIATED_MESSAGE];
+    return [["Association", "not associated"]];
   }
 
   const { extensionId, instance, latestRuns, status, version } = cams;
@@ -123,74 +170,54 @@ function camsLines({ cams }: Facts) {
   }
 
   if (latestRuns.upgrade instanceof Unreadable) {
-    runs.push(`upgrade unknown (${latestRuns.upgrade.error.message})`);
+    runs.push(`upgrade ${unknown(latestRuns.upgrade)}`);
   } else if (latestRuns.upgrade) {
     runs.push(`upgrade ${latestRuns.upgrade}`);
   }
 
   return [
-    `Extension ${extensionId}, associated with ${instance.baseUrl} (${instance.env})`,
-    `Status ${status ?? "unknown"}${version ? `, version ${version}` : ""}`,
-    `Latest runs: ${runs.join(", ") || "none"}`,
+    ["Association", extensionId],
+    ["Instance", `${instance.baseUrl} (${instance.env})`],
+    ["Status", status ?? "unknown"],
+    ["Version", version ?? "unknown"],
+    ["Latest runs", lines(runs)],
   ];
 }
 
-/** The lines of the doctor summary and the checks that didn't pass. */
-function doctorLines({ doctor: { counts, problems } }: Facts) {
+/** The rows of the doctor summary and the checks that didn't pass. */
+function doctorRows({ doctor: { counts, problems } }: Facts): Row[] {
   return [
-    `${counts.passed} passed, ${counts.warning} warned, ${counts.failed} failed, ${counts.skipped} skipped. Run \`aio commerce app doctor\` for details.`,
-    ...(problems.length > 0
-      ? [
-          formatList(
-            problems.map(
-              ({ message, name, status }) =>
-                `${name} (${status}): ${message.split("\n")[0]}`,
-            ),
-          ),
-        ]
-      : []),
+    [
+      "Checks",
+      `${counts.passed} passed, ${counts.warning} warned, ${counts.failed} failed, ${counts.skipped} skipped`,
+    ],
+    ...problems.map(
+      ({ message, name, status }): Row => [
+        name,
+        `${status === "failed" ? "Failed" : "Warning"}. ${message}`,
+      ],
+    ),
   ];
 }
 
 /**
- * Reads what `aio commerce app info` shows about the plugins, the system, the project and its app.
- * A fact that can't be read becomes its error: in the conventions' shape in `json`, and an
- * "Unknown: ..." line in `sections`.
+ * Prints what `aio commerce app info` collected for people: a title per kind of fact, with its
+ * rows under it. A fact that couldn't be read shows as "Unknown" with its error.
  *
- * @param root - The project root.
- * @param config - The configuration of the running CLI, with its plugins.
- * @param getToken - Reads the user's access token, for the live checks.
- *
- * @returns The `--json` document, and the same facts as titled sections of lines for people.
- * @throws A {@link CommandError} If the project has no lib-app or no app config file.
+ * @param facts - The facts.
+ * @param output - The command's output.
  */
-export async function collectInfo(
-  root: string,
-  config: Config,
-  getToken: () => Promise<string>,
-) {
-  const facts = await readFacts(root, config, getToken);
-  return {
-    json: facts,
-    sections: [
-      { lines: versionLines(facts), title: "Versions" },
-      { lines: projectLines(facts), title: "Project" },
-      { lines: appBuilderLines(facts), title: "App Builder" },
-      { lines: camsLines(facts), title: "Commerce App Management" },
-      { lines: doctorLines(facts), title: "Doctor" },
-    ],
-  };
-}
+export function printReport(facts: Facts, output: Output) {
+  const sections: [string, Row[]][] = [
+    ["Versions", versionRows(facts)],
+    ["App", appRows(facts)],
+    ["App Builder", appBuilderRows(facts)],
+    ["Commerce App Management", camsRows(facts)],
+    ["Doctor", doctorRows(facts)],
+  ];
 
-/**
- * Formats the report for people: a title per kind of fact, with its lines indented under it.
- *
- * @param sections - The titled sections of lines.
- */
-export function formatReport(sections: { lines: string[]; title: string }[]) {
-  return sections
-    .map(({ lines, title }) =>
-      [title, ...lines].join("\n").replaceAll("\n", "\n  "),
-    )
-    .join("\n\n");
+  for (const [index, [title, rows]] of sections.entries()) {
+    output.print(index === 0 ? title : `\n${title}`);
+    output.rows(rows);
+  }
 }

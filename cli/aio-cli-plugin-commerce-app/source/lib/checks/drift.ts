@@ -91,8 +91,9 @@ export async function checkDrift(files: ProjectDraft) {
   }
 
   return {
+    files: paths,
     fixable: true,
-    message: `Sync would change ${paths.length} file(s):\n${formatList(paths)}`,
+    message: `Sync would change these files:\n${formatList(paths)}`,
     name: "drift",
     scope: "local",
     status: "failed",

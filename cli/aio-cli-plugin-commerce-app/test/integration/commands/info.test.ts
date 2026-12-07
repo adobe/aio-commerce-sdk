@@ -13,6 +13,10 @@
 import { realpathSync } from "node:fs";
 
 import { createCamsHandler } from "@aio-commerce-sdk/cams-client/testing";
+import {
+  withChdir,
+  withTempFiles,
+} from "@aio-commerce-sdk/test-utils/filesystem";
 import { HttpResponse } from "msw";
 import { beforeEach, describe, expect, inject, test, vi } from "vitest";
 
@@ -20,11 +24,12 @@ import Info from "#commands/info";
 import Sync from "#commands/sync";
 import { extension, INSTANCE_URL, ORG_ID, run } from "#test/fixtures/cams";
 import {
+  APP_PROJECT,
   fixtureFiles,
   NPM_LOCK,
   writeProjectFiles,
 } from "#test/fixtures/project";
-import { runCommand } from "#test/fixtures/run-command";
+import { runCommand, runJson } from "#test/fixtures/run-command";
 import {
   camsRequests,
   camsServer,
@@ -136,6 +141,7 @@ describe("aio commerce app info", () => {
       root: realpathSync(cams.projectDir),
     });
     expect(info.appConfig).toEqual({
+      metadata: { displayName: "My App", id: "my-app", version: "1.0.0" },
       counts: {
         "eventing.commerce": 1,
         "eventing.commerce[].events": 2,
@@ -223,11 +229,25 @@ describe("aio commerce app info", () => {
     for (const fact of [
       "app-management/installation",
       "events/customer-login",
+      "my-app",
       "run-1",
       "run-2",
     ]) {
       expect(stdout).toContain(fact);
     }
     expect(stdout).toContain("app.commerce.config.ts");
+  });
+
+  test("reports the app config as unreadable and exits with 0 when the project's dependencies are not installed", async () => {
+    await withTempFiles({ ...APP_PROJECT, ...NPM_LOCK }, async (projectDir) => {
+      const { exitCode, json } = await withChdir(projectDir, () =>
+        runJson(Info),
+      );
+
+      expect(exitCode).toBe(0);
+      expect(json.project.root).toBe(realpathSync(projectDir));
+      expect(json.appConfig.error.code).toBe("lib-app-not-installed");
+      expect(json.cams.associated).toBe(true);
+    });
   });
 });

@@ -15,6 +15,7 @@ import { dirname, relative } from "node:path";
 
 import { CommandError } from "@adobe/aio-cli-lib-commerce";
 import {
+  detectPackageManager,
   findInstalledPackage,
   ProjectDraft,
 } from "@adobe/aio-cli-lib-commerce/project";
@@ -97,19 +98,42 @@ function findLibApp(dir: string) {
 }
 
 /**
- * Finds the lib-app that the project at `root` resolves.
+ * The error of a project without lib-app. When `package.json` declares lib-app, its next command is
+ * the project's install command.
  *
- * @throws A {@link CommandError} If the project has none.
+ * @param dir - A folder of the project.
  */
-function requireLibApp(root: string) {
-  const libApp = findLibApp(root);
+async function createLibAppNotInstalledError(dir: string) {
+  const root = ProjectDraft.findRoot(dir) ?? dir;
+  const pkg = await new ProjectDraft(root).readPackageJson();
+  const declared = { ...pkg?.dependencies, ...pkg?.devDependencies };
 
-  if (!libApp) {
-    throw new CommandError({
+  if (!(LIB_APP in declared)) {
+    return new CommandError({
       code: "lib-app-not-installed",
       hint: `Run \`aio commerce app init\`, or ${ADD_LIB_APP}.`,
       message: `The project has no ${LIB_APP} installed.`,
     });
+  }
+
+  const { name } = await detectPackageManager(root);
+  return new CommandError({
+    code: "lib-app-not-installed",
+    message: `The project declares ${LIB_APP}, but its dependencies are not installed.`,
+    next: [{ command: [name, "install"], label: "Install them" }],
+  });
+}
+
+/**
+ * Finds the lib-app that the project at `root` resolves.
+ *
+ * @throws A {@link CommandError} If the project has none.
+ */
+async function requireLibApp(root: string) {
+  const libApp = findLibApp(root);
+
+  if (!libApp) {
+    throw await createLibAppNotInstalledError(root);
   }
 
   return libApp;
@@ -122,8 +146,9 @@ function requireLibApp(root: string) {
  *
  * @throws A {@link CommandError} If the project has no lib-app.
  */
-function loadLibAppConfig(root: string) {
-  return requireLibApp(root).requireFromLibApp(`${LIB_APP}/config`);
+async function loadLibAppConfig(root: string) {
+  const libApp = await requireLibApp(root);
+  return libApp.requireFromLibApp(`${LIB_APP}/config`);
 }
 
 /**
@@ -153,8 +178,8 @@ export function hasUsableLibApp(root: string) {
  *
  * @throws A {@link CommandError} If lib-app is missing or older than `./project`.
  */
-export function loadLibApp(root: string) {
-  const libApp = requireLibApp(root);
+export async function loadLibApp(root: string) {
+  const libApp = await requireLibApp(root);
   let project: typeof LibAppProject;
   try {
     project = libApp.requireFromLibApp(`${LIB_APP}/project`);
@@ -186,8 +211,9 @@ export function loadLibApp(root: string) {
  *
  * @throws A {@link CommandError} If the project has no lib-app.
  */
-export function loadLibConfig(root: string) {
-  return requireLibApp(root).requireFromLibApp(LIB_CONFIG);
+export async function loadLibConfig(root: string) {
+  const libApp = await requireLibApp(root);
+  return libApp.requireFromLibApp(LIB_CONFIG);
 }
 
 /** The error of a command run outside an app project. */
@@ -222,7 +248,8 @@ export async function findAppConfigFile(dir: string) {
  * @throws A {@link CommandError} If `dir` resolves no lib-app, or there is no app config file.
  */
 export async function requireAppConfigFile(dir: string) {
-  const file = await loadLibAppConfig(dir).resolveCommerceAppConfig(dir);
+  const config = await loadLibAppConfig(dir);
+  const file = await config.resolveCommerceAppConfig(dir);
 
   if (file === null) {
     throw new CommandError(NOT_IN_PROJECT);
@@ -235,18 +262,25 @@ export async function requireAppConfigFile(dir: string) {
  * Changes the working directory to the project root, the folder of the app config file that the
  * project's lib-app finds from the working directory, and reloads aio's config.
  *
+ * @param options - `withoutLibApp` enters a project without lib-app too, at the folder of its
+ * `package.json`, for a command that reports a missing lib-app instead of failing.
+ *
  * @returns The project root.
  * @throws A {@link CommandError} If no folder from the working directory up has a `package.json`,
- * the project has no lib-app, or its lib-app finds no app config.
+ * the project has no lib-app and `withoutLibApp` is off, or its lib-app finds no app config.
  */
-export async function enterProject() {
+export async function enterProject(options: { withoutLibApp: boolean }) {
   const cwd = process.cwd();
+  const packageRoot = ProjectDraft.findRoot(cwd);
 
-  if (ProjectDraft.findRoot(cwd) === undefined) {
+  if (packageRoot === undefined) {
     throw new CommandError(NOT_IN_PROJECT);
   }
 
-  const root = dirname(await requireAppConfigFile(cwd));
+  const root =
+    options.withoutLibApp && !findLibApp(cwd)
+      ? packageRoot
+      : dirname(await requireAppConfigFile(cwd));
   process.chdir(root);
   // aio's config reads the `.aio` and `.env` files of the working directory.
   aioConfig.reload();
@@ -288,7 +322,7 @@ export function toAppConfigError(error: unknown) {
  * can't read the config.
  */
 export async function readAppConfig(root: string) {
-  const { config } = loadLibApp(root);
+  const { config } = await loadLibApp(root);
 
   try {
     return await config.parseCommerceAppConfig(root);
@@ -306,7 +340,7 @@ export async function readAppConfig(root: string) {
  * @throws A {@link CommandError} If the project has no lib-app, or lib-app can't read the config.
  */
 export async function parseAppConfig(root: string) {
-  const config = loadLibAppConfig(root);
+  const config = await loadLibAppConfig(root);
 
   try {
     return await config.parseCommerceAppConfig(root);
@@ -324,7 +358,7 @@ export async function parseAppConfig(root: string) {
  * or lib-app can't read it.
  */
 export async function describeProject(root: string) {
-  const libApp = loadLibApp(root);
+  const libApp = await loadLibApp(root);
   const path = await libApp.config.resolveCommerceAppConfig(root);
 
   if (path === null) {

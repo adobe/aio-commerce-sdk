@@ -25,7 +25,7 @@ export default class Doctor extends BaseCommand<typeof Doctor> {
     "Diagnose the app's project files, workspace, association and installation.";
 
   public static override description =
-    "Checks, without changing anything, the project's files first: that sync would change none of them, that the runtime actions app.commerce.config references exist, that the encryption key is valid when a config field is a password, and that webpack compiles TypeScript actions. Then it checks that a workspace is selected, aio is logged in, the workspace is associated with a Commerce instance and the app is installed there. An explicit --instance is compared with the association, never used instead of it. Exits with 1 when a check fails.";
+    "Checks, without changing anything, the project's files first: that sync would change none of them, that the runtime actions app.commerce.config references exist, that the encryption key is valid when a config field is a password, and that webpack compiles TypeScript actions. Then it checks that a workspace is selected, aio is logged in, the workspace is associated with a Commerce instance and the app is installed there. An explicit --instance is compared with the association, never used instead of it. It never opens a browser to log in, and runs without the project's dependencies installed. Exits with 1 when a check fails.";
 
   public static override enableJsonFlag = true;
   public static override flags = {
@@ -36,16 +36,32 @@ export default class Doctor extends BaseCommand<typeof Doctor> {
     }),
   };
 
-  public async run() {
-    const checks: Check[] = await runLocalChecks(this.projectRoot);
+  protected override readonly requiresLibApp = false;
 
-    if (!this.flags.local) {
-      const live = await runLiveChecks(
-        async () => await this.readToken(),
-        this.flags.instance,
-      );
-      checks.push(...live.checks);
-    }
+  public async run() {
+    const token = this.flags.local
+      ? undefined
+      : this.readToken({ login: false });
+    // The token read ends before the spinner starts, since nothing else may print while it spins.
+    await Promise.allSettled([token]);
+
+    const checks = await this.output.spinner(
+      "Checking the project's files",
+      async (phase) => {
+        const result: Check[] = await runLocalChecks(this.projectRoot);
+
+        if (token) {
+          phase("Checking the workspace, the login and the association");
+          const live = await runLiveChecks(
+            async () => await token,
+            this.flags.instance,
+          );
+          result.push(...live.checks);
+        }
+
+        return result;
+      },
+    );
 
     reportChecks(checks, this.output);
 
