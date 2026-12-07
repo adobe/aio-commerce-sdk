@@ -101,8 +101,8 @@ export default class Init extends BaseCommand<typeof Init> {
       const { config: libAppConfig } = loadLibApp(root);
       const domains = listAppConfigDomains(libAppConfig);
 
-      this.output.requireInputs({
-        domain: this.flags.domain?.join(","),
+      this.input.require({
+        domain: this.flags.domain,
         format: this.flags.format,
         name: this.flags.name,
       });
@@ -135,12 +135,12 @@ export default class Init extends BaseCommand<typeof Init> {
       domain !== undefined ||
       format ||
       (await findAppConfigFile(process.cwd())) !== null ||
-      !this.output.interactive
+      !this.input.interactive
     ) {
       return;
     }
 
-    const start = await this.output.ask("template", (io) =>
+    const start = await this.input.ask("template", (io) =>
       select({
         ...io,
         message: "How do you want to start?",
@@ -160,7 +160,7 @@ export default class Init extends BaseCommand<typeof Init> {
     }
 
     const catalog = await loadTemplateCatalog(this.diagnostics);
-    return await this.output.ask("template", (io) =>
+    return await this.input.ask("template", (io) =>
       select<Template>({
         ...io,
         message: "Which one do you want to start from?",
@@ -196,7 +196,7 @@ export default class Init extends BaseCommand<typeof Init> {
       });
     }
 
-    this.output.requireInputs({ name: this.flags.name });
+    this.input.require({ name: this.flags.name });
 
     const name = await this.askName();
     const { log } = this.output;
@@ -246,7 +246,7 @@ export default class Init extends BaseCommand<typeof Init> {
 
     const format =
       this.flags.format ??
-      (await this.output.ask("format", (io) =>
+      (await this.input.ask("format", (io) =>
         select<AppConfigFormat>({
           ...io,
           message: "What format do you want to use for the config file?",
@@ -261,7 +261,7 @@ export default class Init extends BaseCommand<typeof Init> {
     const name = await this.askName();
     const domains =
       this.flags.domain ??
-      (await this.output.ask("domain", (io) =>
+      (await this.input.ask("domain", (io) =>
         multiselect({
           ...io,
           message:
@@ -278,7 +278,7 @@ export default class Init extends BaseCommand<typeof Init> {
   private async askName() {
     const name =
       this.flags.name ??
-      (await this.output.ask("name", (io) =>
+      (await this.input.ask("name", (io) =>
         text({
           ...io,
           defaultValue: "My Application",

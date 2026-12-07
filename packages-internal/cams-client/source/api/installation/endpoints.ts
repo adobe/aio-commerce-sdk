@@ -139,7 +139,7 @@ const installationRuns = createRunEndpoints("installation");
 /**
  * Syncs an installation run once: CAMS reads it from the app and records its outcome once it ended.
  * A run that is no longer the open one comes back as the app reports it, and nothing is recorded.
- * The request is not retried.
+ * ky retries it only when the `retry` of its options lists the `post` method.
  *
  * @throws A {@link CommerceSdkValidationError} If the parameters are in the wrong format.
  * @throws A {@link CamsClientError} If the request fails.

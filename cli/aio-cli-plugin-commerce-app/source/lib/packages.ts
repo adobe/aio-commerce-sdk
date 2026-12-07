@@ -25,9 +25,7 @@ import {
 
 import type { CommandError } from "@adobe/aio-cli-lib-commerce";
 import type { Output } from "@adobe/aio-cli-lib-commerce/output";
-
-/** The package manager of a project, as core detects it. */
-export type PackageManager = Awaited<ReturnType<typeof detectPackageManager>>;
+import type { PackageManager } from "@adobe/aio-cli-lib-commerce/project";
 
 /** The message of a successful install. */
 export const DEPENDENCIES_INSTALLED = "Dependencies installed successfully";

@@ -65,7 +65,7 @@ export function createRunEndpoints(
     fetchOptions?: Options,
   ): Promise<RunStatus> {
     return await send(
-      httpClient.post(`${pathOf(params)}/sync`, { ...fetchOptions, retry: 0 }),
+      httpClient.post(`${pathOf(params)}/sync`, fetchOptions),
       (response) => readBody(RunStatusSchema, response),
       readRunNotOpen,
     );

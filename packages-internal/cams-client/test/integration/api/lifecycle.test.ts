@@ -363,16 +363,4 @@ describe("syncing a run", () => {
       status: 409,
     });
   });
-
-  test("is not retried, even when the client retries POST requests", async () => {
-    const received = serve(() => HttpResponse.json({}, { status: 502 }));
-    const retryingClient = createInstanceClient({
-      retry: { delay: () => 0, limit: 2, methods: ["post"] },
-    });
-
-    await expect(retryingClient.syncUpgradeRun(RUN_IDS)).rejects.toMatchObject({
-      status: 502,
-    });
-    expect(received).toHaveLength(1);
-  });
 });

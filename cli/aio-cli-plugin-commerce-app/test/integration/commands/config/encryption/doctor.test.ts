@@ -68,8 +68,8 @@ describe("aio commerce app config encryption doctor", () => {
     {
       case: "the .env file can't be read",
       files: { ".env/.keep": "" },
-      namesEnvFile: true,
-      stderr: ["EISDIR"],
+      namesEnvFile: false,
+      stderr: [".env"],
     },
   ])("exits with 1 when $case", async ({ files, namesEnvFile, stderr }) => {
     await withProject({ ...APP_PROJECT, ...files }, async (projectDir) => {

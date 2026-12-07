@@ -48,17 +48,7 @@ export async function readEncryptionKey(root: string) {
     return fromEnv;
   }
 
-  const variables = await readDotEnv(root).catch((error: unknown) => {
-    throw new CommandError(
-      {
-        code: "invalid-project-file",
-        hint: "Fix the file, then run the command again.",
-        message: `${join(root, ".env")} can't be read: ${stringifyError(error)}`,
-      },
-      { cause: error },
-    );
-  });
-
+  const variables = await readDotEnv(root);
   return variables[ENCRYPTION_KEY_ENV_VAR] || undefined;
 }
 

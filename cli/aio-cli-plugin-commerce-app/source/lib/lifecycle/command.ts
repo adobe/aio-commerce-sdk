@@ -11,7 +11,7 @@
  */
 
 import { CommandError, commerceFlags } from "@adobe/aio-cli-lib-commerce";
-import { spawnDetached } from "@adobe/aio-cli-lib-commerce/project";
+import { spawnDetached } from "@adobe/aio-cli-lib-commerce/process";
 import { isRunFinished } from "@aio-commerce-sdk/cams-client";
 
 import { associatedInstanceFlag } from "#lib/aio/instance";
@@ -30,6 +30,7 @@ import {
   OPERATIONS,
 } from "#lib/lifecycle/run";
 
+import type { FollowStep } from "@adobe/aio-cli-lib-commerce";
 import type {
   ExtensionStatus,
   InProgressRefusal,
@@ -55,12 +56,13 @@ const SENTENCE_END = /[.!?]$/u;
 const SYNC_INTERVAL_MS = 2000;
 
 /** How each status of a run's step shows in the progress of a follow. */
-const STEP_STATUSES = {
-  failed: "failed",
-  "in-progress": "running",
-  pending: "pending",
-  succeeded: "succeeded",
-} as const;
+const STEP_STATUSES: Record<RunStatus["step"]["status"], FollowStep["status"]> =
+  {
+    failed: "failed",
+    "in-progress": "running",
+    pending: "pending",
+    succeeded: "succeeded",
+  };
 
 /** The statuses of an extension whose app is installed. */
 const INSTALLED_STATUSES = new Set<ExtensionStatus>([
@@ -70,19 +72,12 @@ const INSTALLED_STATUSES = new Set<ExtensionStatus>([
   "UPGRADING",
 ]);
 
-/** A step of a run as the progress of a follow draws it. */
-type StepLine = {
-  depth: number;
-  label: string;
-  status: (typeof STEP_STATUSES)[RunStatus["step"]["status"]];
-};
-
 /**
  * The steps of a run as the progress of a follow draws them: every step of its tree, indented by
  * its depth.
  */
 function describeSteps(step: RunStatus["step"], depth = 0) {
-  const steps: StepLine[] = [
+  const steps: FollowStep[] = [
     {
       depth,
       label: step.meta.label || step.name,
@@ -259,10 +254,10 @@ export abstract class LifecycleCommand<
       initial: run,
       intervalMs: SYNC_INTERVAL_MS,
       isDone,
-      read: async (signal) =>
+      read: async (readOptions) =>
         await syncRun(
           { extensionId: association.extensionId, runId: run.id },
-          { signal },
+          readOptions,
         ),
       resume: stop.resume,
       watcherLog: stop.watcherLog,

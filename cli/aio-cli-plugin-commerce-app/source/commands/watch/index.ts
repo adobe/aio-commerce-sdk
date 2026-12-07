@@ -10,7 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
-import { waitForOwnerExit } from "@adobe/aio-cli-lib-commerce/project";
+import { waitForOwnerExit } from "@adobe/aio-cli-lib-commerce/process";
 import { LIFECYCLE_OPERATIONS } from "@aio-commerce-sdk/cams-client";
 import { parseOrThrow } from "@aio-commerce-sdk/runtime-utils/valibot";
 import { Args } from "@oclif/core";

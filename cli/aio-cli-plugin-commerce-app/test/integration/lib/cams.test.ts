@@ -399,7 +399,7 @@ describe("--follow", () => {
     expect(json.error).toMatchObject({ code: "upstream-app", retryable: true });
     expect(
       camsRequests.filter((request) => request === `POST ${SYNC}`),
-    ).toHaveLength(4);
+    ).toHaveLength(9);
   });
 
   test("exits with 4 and the latest state when the timeout passes", async () => {

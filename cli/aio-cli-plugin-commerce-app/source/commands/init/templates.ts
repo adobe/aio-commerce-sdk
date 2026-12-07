@@ -34,10 +34,8 @@ import * as v from "valibot";
 import { isLibAppTooOld, LIB_APP, MINIMUM_LIB_APP_VERSION } from "#lib/project";
 import shippedCatalog from "#templates.json" with { type: "json" };
 
+import type { Diagnostics } from "@adobe/aio-cli-lib-commerce";
 import type { ParsedTarEntryWithData } from "modern-tar";
-
-/** The command's diagnostics, which templates log to. */
-type Diagnostics = { debug: (message: string, ...args: unknown[]) => unknown };
 
 /** The fields of a template's `package.json` that `lockparse` reads. */
 const TemplatePackageJsonSchema = v.looseObject({

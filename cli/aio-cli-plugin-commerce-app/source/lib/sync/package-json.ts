@@ -14,9 +14,9 @@ import { set } from "es-toolkit/compat";
 
 import { appendCommand } from "#lib/sync/command-chain";
 
+import type { PackageManager } from "@adobe/aio-cli-lib-commerce/project";
 import type { PackageNeeds } from "@adobe/aio-commerce-lib-app/project";
 import type { PackageJson } from "type-fest";
-import type { PackageManager } from "#lib/packages";
 
 /**
  * Lists the names of the packages `needs` declares.

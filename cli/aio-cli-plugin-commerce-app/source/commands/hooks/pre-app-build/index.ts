@@ -67,7 +67,7 @@ export default class PreAppBuild extends BaseCommand<typeof PreAppBuild> {
 
     if (references.status !== "passed") {
       reportChecks([references], this.output);
-      this.failWith(undefined);
+      this.failWith();
     }
   }
 
