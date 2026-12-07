@@ -158,6 +158,8 @@ describe("the commands that call CAMS", () => {
       code: "not-associated",
       hint: expect.stringContaining("aio commerce app associate"),
       message: expect.any(String),
+      next: [],
+      retryable: false,
     });
   });
 
@@ -212,15 +214,36 @@ describe("the commands that call CAMS", () => {
         ),
       error: {
         code: "commerce-access-denied",
+        details: {
+          service: {
+            code: "commerce-access-denied",
+            message: "No access.",
+            name: "Commerce App Management Service",
+          },
+        },
         hint: expect.any(String),
         message: "No access.",
+        next: [],
+        retryable: false,
       },
       exitCode: 1,
     },
     {
       answer: () =>
         createCamsProblem("attempt-not-found", { detail: "No run." }, 404),
-      error: { code: "attempt-not-found", message: "No run." },
+      error: {
+        code: "attempt-not-found",
+        details: {
+          service: {
+            code: "attempt-not-found",
+            message: "No run.",
+            name: "Commerce App Management Service",
+          },
+        },
+        message: "No run.",
+        next: [],
+        retryable: false,
+      },
       exitCode: 3,
     },
   ])(
@@ -239,7 +262,10 @@ describe("the commands that call CAMS", () => {
 
 describe("--follow", () => {
   beforeEach(() => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    vi.useFakeTimers({
+      fakeNodeBuiltins: true,
+      toFake: ["setTimeout", "clearTimeout"],
+    });
     serveAssociation();
     camsServer.use(
       createCamsHandler("get", RUN, () =>
@@ -264,7 +290,11 @@ describe("--follow", () => {
     );
 
     expect(exitCode).toBe(0);
-    expect(json).toEqual({ kind: "succeeded", run: run("run-1", "succeeded") });
+    expect(json).toEqual({
+      kind: "succeeded",
+      run: run("run-1", "succeeded"),
+      timedOut: false,
+    });
     expect(camsRequests).toContain(`POST ${SYNC}`);
   });
 
@@ -321,11 +351,18 @@ describe("--follow", () => {
       );
 
       expect(exitCode).toBe(1);
-      expect(json).toEqual({ error: { code: "events-failed", ...expected } });
+      expect(json).toEqual({
+        error: {
+          code: "events-failed",
+          next: [],
+          retryable: false,
+          ...expected,
+        },
+      });
     },
   );
 
-  test("passes the code of a CAMS failure while following through and names the status command", async () => {
+  test("passes the code of a CAMS failure while following through", async () => {
     camsServer.use(
       createCamsHandler("post", SYNC, () =>
         createCamsProblem(
@@ -341,16 +378,13 @@ describe("--follow", () => {
     );
 
     expect(exitCode).toBe(1);
-    expect(json).toEqual({
-      error: {
-        code: "commerce-access-denied",
-        hint: expect.stringContaining("aio commerce app install status run-1"),
-        message: "No access.",
-      },
+    expect(json.error).toMatchObject({
+      code: "commerce-access-denied",
+      message: "No access.",
     });
   });
 
-  test("stops following after the failures in a row that can pass, with a one-line hint that names the status command", async () => {
+  test("stops following after the failures in a row that can pass", async () => {
     camsServer.use(
       createCamsHandler("post", SYNC, () =>
         createCamsProblem("upstream-app", {}, 503),
@@ -362,14 +396,10 @@ describe("--follow", () => {
     );
 
     expect(exitCode).toBe(1);
-    expect(json).toEqual({
-      error: {
-        code: "upstream-app",
-        hint: expect.stringContaining("aio commerce app install status run-1"),
-        message: expect.stringContaining("run-1"),
-      },
-    });
-    expect(json.error.hint).not.toContain("\n");
+    expect(json.error).toMatchObject({ code: "upstream-app", retryable: true });
+    expect(
+      camsRequests.filter((request) => request === `POST ${SYNC}`),
+    ).toHaveLength(4);
   });
 
   test("exits with 4 and the latest state when the timeout passes", async () => {
@@ -387,6 +417,7 @@ describe("--follow", () => {
     expect(json).toEqual({
       kind: "in-progress",
       run: run("run-1", "in-progress"),
+      timedOut: true,
     });
   });
 

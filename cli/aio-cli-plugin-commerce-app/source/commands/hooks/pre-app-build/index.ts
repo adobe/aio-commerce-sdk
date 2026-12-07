@@ -10,12 +10,9 @@
  * governing permissions and limitations under the License.
  */
 
-import { EXIT_CODES } from "@adobe/aio-cli-lib-commerce/errors";
-import {
-  setNodeEnv,
-  syncImsCredentials,
-} from "@aio-commerce-sdk/scripting-utils/env";
+import { writeDotEnv } from "@adobe/aio-cli-lib-commerce/project";
 
+import { syncImsCredentials } from "#lib/aio/ims-credentials";
 import { reportChecks } from "#lib/checks/common";
 import { checkActionReferences } from "#lib/checks/references";
 import { BaseCommand } from "#lib/command";
@@ -60,7 +57,7 @@ export default class PreAppBuild extends BaseCommand<typeof PreAppBuild> {
     }
 
     if (extensions.some(({ view }) => view.length > 0)) {
-      await setNodeEnv("production", root);
+      await writeDotEnv(root, { NODE_ENV: "production" });
     }
 
     const references = await checkActionReferences(
@@ -68,9 +65,9 @@ export default class PreAppBuild extends BaseCommand<typeof PreAppBuild> {
       description.actionReferences.filter(inScope),
     );
 
-    if (references.status !== "pass") {
-      reportChecks([references], log);
-      this.exit(EXIT_CODES.FAILED);
+    if (references.status !== "passed") {
+      reportChecks([references], this.output);
+      this.failWith(undefined);
     }
   }
 

@@ -24,7 +24,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { readOptionalFile } from "@aio-commerce-sdk/scripting-utils/filesystem/helpers";
+import { ProjectDraft } from "@adobe/aio-cli-lib-commerce/project";
 import { withChdir } from "@aio-commerce-sdk/test-utils/filesystem";
 import { expect, inject } from "vitest";
 
@@ -167,8 +167,8 @@ export async function writeProjectFiles(
 }
 
 /** Reads a file of the project, or `undefined` when it doesn't exist. */
-export function readProjectFile(projectDir: string, path: string) {
-  return readOptionalFile(join(projectDir, path));
+export async function readProjectFile(projectDir: string, path: string) {
+  return await new ProjectDraft(projectDir).read(path);
 }
 
 /** Expects each file of the project at a path of `expected` to have its content, or to be missing for `undefined`. */

@@ -10,8 +10,8 @@
  * governing permissions and limitations under the License.
  */
 
-import { CommandError } from "@adobe/aio-cli-lib-commerce/errors";
-import { formatTree } from "@adobe/aio-cli-lib-commerce/output/style";
+import { CommandError } from "@adobe/aio-cli-lib-commerce";
+import { formatList } from "@adobe/aio-cli-lib-commerce/output";
 import { HTTP_NOT_FOUND } from "@adobe/aio-commerce-lib-core/responses";
 import { CamsClientError, isRunFinished } from "@aio-commerce-sdk/cams-client";
 
@@ -109,7 +109,7 @@ export function toRefusalError(
 
       return refused(
         fallback,
-        blocking.length > 0 ? formatTree(blocking) : undefined,
+        blocking.length > 0 ? formatList(blocking) : undefined,
       );
     }
 

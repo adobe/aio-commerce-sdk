@@ -10,15 +10,13 @@
  * governing permissions and limitations under the License.
  */
 
-import {
-  appendCommand,
-  getRunScriptCommand,
-} from "@aio-commerce-sdk/scripting-utils/project";
 import { set } from "es-toolkit/compat";
 
+import { appendCommand } from "#lib/sync/command-chain";
+
 import type { PackageNeeds } from "@adobe/aio-commerce-lib-app/project";
-import type { PackageManager } from "@aio-commerce-sdk/scripting-utils/project";
-import type { PackageJson } from "#lib/files";
+import type { PackageJson } from "type-fest";
+import type { PackageManager } from "#lib/packages";
 
 /**
  * Lists the names of the packages `needs` declares.
@@ -52,16 +50,13 @@ function addScripts(
     if (script.partOf) {
       pkg.scripts[script.partOf] = appendCommand(
         pkg.scripts[script.partOf],
-        getRunScriptCommand(packageManager, script.name),
+        packageManager.runScriptCommand(script.name),
       );
     }
   }
 }
 
-/**
- * Adds to `key` each package that neither `dependencies` nor `devDependencies` lists, keeping `key`
- * sorted.
- */
+/** Adds to `key` each package that neither `dependencies` nor `devDependencies` lists. */
 function declareMissingPackages(
   pkg: PackageJson,
   key: "dependencies" | "devDependencies",
@@ -73,11 +68,7 @@ function declareMissingPackages(
       Object.hasOwn(pkg.devDependencies ?? {}, name);
 
     if (!declared) {
-      pkg[key] = Object.fromEntries(
-        Object.entries({ ...pkg[key], [name]: range }).toSorted(
-          ([left], [right]) => left.localeCompare(right),
-        ),
-      );
+      pkg[key] = { ...pkg[key], [name]: range };
     }
   }
 }

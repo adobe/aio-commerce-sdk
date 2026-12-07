@@ -12,8 +12,6 @@
 
 import { join } from "node:path";
 
-import { value } from "@adobe/aio-cli-lib-commerce/output/style";
-
 import { BaseCommand } from "#lib/command";
 import {
   ENCRYPTION_KEY_ENV_VAR,
@@ -36,6 +34,6 @@ export default class EncryptionDoctor extends BaseCommand<
 
     await requireValidEncryptionKey(this.projectRoot);
 
-    this.output.log.success(`${value(ENCRYPTION_KEY_ENV_VAR)} is valid.`);
+    this.output.print(`${ENCRYPTION_KEY_ENV_VAR} is valid.`);
   }
 }

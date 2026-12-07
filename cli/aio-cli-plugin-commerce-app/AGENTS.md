@@ -10,7 +10,7 @@ The `aio commerce` plugins follow one written contract for flags, exit codes, er
 
 - Every command extends the plugin's base command, which builds on the core package's, and reports a failure by throwing the core package's command error with a kebab-case code. Any other error is an unexpected error. A new code goes into the table of the plugin's conventions doc; a code CAMS sent passes through as it is.
 - A command gets `--json` only when a script uses its result.
-- A command writes only through the output the base command gives it, never to the process's streams or the console. Each log call site picks the spacing variant that reads best; it never picks it from a condition. Every list or nesting is a tree, never bullets.
+- A command writes only through the output the base command gives it, never to the process's streams or the console. Each log call site picks the spacing variant that reads best; it never picks it from a condition. Every list goes through the core package's list formatter.
 - What every `aio commerce` plugin shares (the base command, errors, flags, prompts, output, diagnostics, the token read) comes from the core package; don't copy it here. A gap in it is raised in the facade.
 - Command logic lives in this plugin. The SDK libraries expose programmatic functions only; when a command needs something a library doesn't export, the library gains a public function for it.
 

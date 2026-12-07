@@ -10,7 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
-import { setNodeEnv } from "@aio-commerce-sdk/scripting-utils/env";
+import { writeDotEnv } from "@adobe/aio-cli-lib-commerce/project";
 
 import { BaseCommand } from "#lib/command";
 import { hookExtensionFlag } from "#lib/flags";
@@ -26,6 +26,6 @@ export default class PreAppDev extends BaseCommand<typeof PreAppDev> {
   public static override flags = { extension: hookExtensionFlag };
 
   public async run() {
-    await setNodeEnv("development", this.projectRoot);
+    await writeDotEnv(this.projectRoot, { NODE_ENV: "development" });
   }
 }

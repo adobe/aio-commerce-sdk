@@ -10,10 +10,6 @@
  * governing permissions and limitations under the License.
  */
 
-import { createTokenReader } from "@adobe/aio-cli-lib-commerce/auth";
-import { isLiveTerminal } from "@adobe/aio-cli-lib-commerce/output/streams";
-import { box } from "@clack/prompts";
-
 import { BaseCommand } from "#lib/command";
 
 import { collectInfo, formatReport } from "./report";
@@ -28,31 +24,16 @@ export default class Info extends BaseCommand<typeof Info> {
   public static override enableJsonFlag = true;
 
   public async run() {
-    const { log, stdout } = this.output;
     const { json, sections } = await collectInfo(
       this.projectRoot,
       this.config,
-      createTokenReader(this.promptContext),
+      async () => await this.readToken(),
     );
 
-    if (!this.jsonEnabled()) {
-      if (isLiveTerminal(this.output)) {
-        box(formatReport(sections, stdout.columns ?? 80), "", {
-          output: stdout,
-          rounded: true,
-          width: "auto",
-        });
-      } else {
-        for (const { lines, title } of sections) {
-          log.step(title);
-          log.message(lines.join("\n"));
-        }
-      }
-
-      log.info(
-        `When you contact support, attach ${json.project.appConfigFile} along with this output.`,
-      );
-    }
+    this.output.print(formatReport(sections));
+    this.output.log.info(
+      `When you contact support, attach ${json.project.appConfigFile} along with this output.`,
+    );
 
     return json;
   }

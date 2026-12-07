@@ -10,31 +10,50 @@
  * governing permissions and limitations under the License.
  */
 
-import { formatTree } from "@adobe/aio-cli-lib-commerce/output/style";
+import { isDeepStrictEqual } from "node:util";
+
+import { formatList } from "@adobe/aio-cli-lib-commerce/output";
+import { ProjectDraft } from "@adobe/aio-cli-lib-commerce/project";
 import { parse as parseYaml } from "yaml";
 
 import type { Check } from "#lib/checks/common";
-import type { FileChange } from "#lib/files";
 
 const YAML_FILE = /\.ya?ml$/u;
 
 /** What a file's content means: its parsed value for JSON and YAML, its text for anything else. */
-function meaning(path: string, content: string) {
+function meaning(path: string, content: string): unknown {
   if (path.endsWith(".json")) {
-    return JSON.stringify(JSON.parse(content));
+    return JSON.parse(content);
   }
 
-  return YAML_FILE.test(path) ? JSON.stringify(parseYaml(content)) : content;
+  return YAML_FILE.test(path) ? parseYaml(content) : content;
 }
 
-/** Whether a change alters the file's meaning. Content that doesn't parse compares as text. */
-function changesMeaning({ after, before, path }: FileChange) {
+/**
+ * Whether the draft changes a file's meaning from what is on disk. Content that doesn't parse
+ * compares as text.
+ */
+async function changesMeaning(files: ProjectDraft, path: string) {
+  const disk = new ProjectDraft(files.root);
+
+  if (path === "package.json") {
+    return !isDeepStrictEqual(
+      await disk.readPackageJson(),
+      await files.readPackageJson(),
+    );
+  }
+
+  const [before, after] = await Promise.all([
+    disk.read(path),
+    files.read(path),
+  ]);
+
   if (before === undefined || after === undefined) {
     return before !== after;
   }
 
   try {
-    return meaning(path, before) !== meaning(path, after);
+    return !isDeepStrictEqual(meaning(path, before), meaning(path, after));
   } catch {
     return before !== after;
   }
@@ -43,12 +62,19 @@ function changesMeaning({ after, before, path }: FileChange) {
 /**
  * Runs the `drift` check: whether sync would change the meaning of any file.
  *
- * @param changes - The changes a sync would make.
+ * @param files - The draft with the changes a sync would make.
+ * @param changes - The paths of the files it changes.
  */
-export function checkDrift(changes: FileChange[]) {
+export async function checkDrift(
+  files: ProjectDraft,
+  changes: { path: string }[],
+) {
+  const changed = await Promise.all(
+    changes.map(async ({ path }) => await changesMeaning(files, path)),
+  );
   const paths = changes
-    .filter((change) => changesMeaning(change))
-    .map((change) => change.path);
+    .filter((_, index) => changed[index])
+    .map(({ path }) => path);
 
   if (paths.length === 0) {
     return {
@@ -56,15 +82,15 @@ export function checkDrift(changes: FileChange[]) {
       message: "The project's files match what app.commerce.config needs.",
       name: "drift",
       scope: "local",
-      status: "pass",
+      status: "passed",
     } satisfies Check;
   }
 
   return {
     fixable: true,
-    message: `Sync would change ${paths.length} file(s):\n${formatTree(paths)}`,
+    message: `Sync would change ${paths.length} file(s):\n${formatList(paths)}`,
     name: "drift",
     scope: "local",
-    status: "fail",
+    status: "failed",
   } satisfies Check;
 }

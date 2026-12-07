@@ -12,19 +12,16 @@
 
 import { posix } from "node:path";
 
-import { CommandError } from "@adobe/aio-cli-lib-commerce/errors";
-import {
-  getOrCreateMap,
-  getOrCreateSeq,
-} from "@aio-commerce-sdk/scripting-utils/yaml/helpers";
+import { CommandError } from "@adobe/aio-cli-lib-commerce";
+import { ensureYamlNode } from "@adobe/aio-cli-lib-commerce/project";
 import * as v from "valibot";
-import { isMap, isNode } from "yaml";
+import { isMap, isNode, YAMLMap, YAMLSeq } from "yaml";
 
 import { APP_CONFIG_PATH } from "#lib/files";
 import { getPairKey, removeObsoleteHookCommands } from "#lib/sync/ext-config";
 
 import type { ExtensionNeeds } from "@adobe/aio-commerce-lib-app/project";
-import type { Document, Pair, YAMLMap } from "yaml";
+import type { Document, Pair } from "yaml";
 
 /**
  * The path of the file that lists the extension points to install, relative to the project root.
@@ -138,7 +135,7 @@ export function reconcileAppConfig(
     return { added: [], includes: [], reordered: false };
   }
 
-  const map = getOrCreateMap(doc, ["extensions"]);
+  const map = ensureYamlNode(doc, ["extensions"], new YAMLMap());
   const added: string[] = [];
 
   for (const { extConfigPath, extensionPointId } of extensions) {
@@ -150,10 +147,8 @@ export function reconcileAppConfig(
     }
 
     added.push(extensionPointId);
-    const entry = getOrCreateMap(doc, path, {
-      onBeforeCreate: (pair) => {
-        pair.key.spaceBefore = map.items.length > 0;
-      },
+    const entry = ensureYamlNode(doc, path, new YAMLMap(), {
+      blankLineBefore: map.items.length > 0,
     });
 
     entry.set("$include", extConfigPath);
@@ -187,7 +182,7 @@ export function reconcileInstallYaml(
     return;
   }
 
-  const list = getOrCreateSeq(doc, ["extensions"]);
+  const list = ensureYamlNode(doc, ["extensions"], new YAMLSeq());
 
   for (const { extensionPointId } of extensions) {
     const listed = list.items.some(

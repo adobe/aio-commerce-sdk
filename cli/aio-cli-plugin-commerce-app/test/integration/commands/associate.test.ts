@@ -131,6 +131,8 @@ describe("aio commerce app associate", () => {
           code: "workspace-already-associated",
           hint: expect.stringContaining("aio commerce app unassociate"),
           message: expect.any(String),
+          next: [],
+          retryable: false,
         },
       },
       name: "with another instance",
@@ -236,10 +238,21 @@ describe("aio commerce app associate", () => {
 
     expect(exitCode).toBe(0);
     expect(json).toEqual({
-      changes: [{ action: "create", resource: "association" }],
+      changes: [
+        {
+          action: "create",
+          resource: "association",
+          summary: expect.any(String),
+        },
+      ],
       dryRun: true,
       target: {
-        instance: { env: "saas", tenantId: "tenant-1", url: SAAS_URL },
+        instance: {
+          baseUrl: SAAS_URL,
+          id: "tenant-1",
+          name: null,
+          type: "saas",
+        },
         org: ORG_ID,
       },
     });

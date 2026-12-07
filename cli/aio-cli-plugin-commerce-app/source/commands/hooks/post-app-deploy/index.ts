@@ -10,24 +10,20 @@
  * governing permissions and limitations under the License.
  */
 
-import { value } from "@adobe/aio-cli-lib-commerce/output/style";
-import { getAioCliEnv } from "@aio-commerce-sdk/scripting-utils/aio/context";
-
+import { isStageCli } from "#lib/aio/config";
 import { NOT_ASSOCIATED_MESSAGE } from "#lib/cams";
 import { hookExtensionFlag } from "#lib/flags";
-import { LifecycleCommand } from "#lib/lifecycle/command";
-import { createLineProgress } from "#lib/lifecycle/progress";
+import { LifecycleCommand, statusCommand } from "#lib/lifecycle/command";
 import {
   describeRunInProgress,
   NOT_INSTALLED,
   toRefusalError,
   UPGRADE_CONFLICT,
 } from "#lib/lifecycle/refusals";
-import { describeRunEnd, followRun, OPERATIONS } from "#lib/lifecycle/run";
-import { startWatcher } from "#lib/lifecycle/watcher";
+import { describeRunEnd, OPERATIONS } from "#lib/lifecycle/run";
 import { readAppConfig } from "#lib/project";
 
-import type { CommandError } from "@adobe/aio-cli-lib-commerce/errors";
+import type { CommandError } from "@adobe/aio-cli-lib-commerce";
 import type { Plan } from "@aio-commerce-sdk/cams-client";
 import type { Association } from "#lib/cams";
 
@@ -50,9 +46,9 @@ export default class PostAppDeploy extends LifecycleCommand<
   public async run() {
     const { log } = this.output;
 
-    if (getAioCliEnv() === "stage" && process.env[SKIP_VARIABLE]) {
+    if (isStageCli() && process.env[SKIP_VARIABLE]) {
       log.warn(
-        `The post-app-deploy hook was skipped because ${value(SKIP_VARIABLE)} is set.`,
+        `The post-app-deploy hook was skipped because ${SKIP_VARIABLE} is set.`,
       );
 
       return;
@@ -77,19 +73,19 @@ export default class PostAppDeploy extends LifecycleCommand<
 
     if (config.metadata.upgradeMode === "manual") {
       log.success(
-        `Upgrade detected. A plan has been created but will not be executed since ${value("metadata.upgradeMode")} is set to ${value("manual")}.`,
+        "Upgrade detected. A plan has been created but will not be executed since metadata.upgradeMode is set to manual.",
       );
 
       return;
     }
 
     log.success(
-      `Upgrade detected. A plan has been created and execution will begin shortly since ${value("metadata.upgradeMode")} is set to ${value("auto")}.`,
+      "Upgrade detected. A plan has been created and execution will begin shortly since metadata.upgradeMode is set to auto.",
     );
 
     if (plan.issues.some((issue) => !issue.blocking)) {
       log.warn(
-        `In ${value("auto")} mode, all the non-blocking issues of the plan are acknowledged automatically.`,
+        "In auto mode, all the non-blocking issues of the plan are acknowledged automatically.",
       );
     }
 
@@ -156,18 +152,19 @@ export default class PostAppDeploy extends LifecycleCommand<
       throw toRefusalError("upgrade", started);
     }
 
-    log.info(`App upgrade started (run ${value(started.run.id)}).`);
-    startWatcher("upgrade", started.run, this.diagnostics);
+    log.info(`App upgrade started (run ${started.run.id}).`);
+    const watcherLog = this.startWatcher("upgrade", started.run);
 
-    const { run } = await followRun({
+    const { state } = await this.followRun(
       association,
-      operation: "upgrade",
-      progress: createLineProgress("upgrade", (line) => {
-        log.step.tight(line);
-      }),
-      run: started.run,
-    });
+      "upgrade",
+      started.run,
+      {
+        resume: [...statusCommand("upgrade", started.run.id), "--follow"],
+        watcherLog,
+      },
+    );
 
-    log.success(describeRunEnd("upgrade", run));
+    log.success(describeRunEnd("upgrade", state));
   }
 }

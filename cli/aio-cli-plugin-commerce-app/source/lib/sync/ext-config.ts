@@ -10,20 +10,16 @@
  * governing permissions and limitations under the License.
  */
 
-import { CommandError } from "@adobe/aio-cli-lib-commerce/errors";
+import { CommandError } from "@adobe/aio-cli-lib-commerce";
+import { ensureYamlNode } from "@adobe/aio-cli-lib-commerce/project";
+import * as v from "valibot";
+import { isMap, isScalar, YAMLMap, YAMLSeq } from "yaml";
+
 import {
   appendCommand,
   COMMAND_SEPARATOR,
   splitCommands,
-} from "@aio-commerce-sdk/scripting-utils/project";
-import {
-  getExistingInputs,
-  getExistingString,
-  getOrCreateMap,
-  getOrCreateSeq,
-} from "@aio-commerce-sdk/scripting-utils/yaml/helpers";
-import * as v from "valibot";
-import { isMap, isScalar, YAMLMap } from "yaml";
+} from "#lib/sync/command-chain";
 
 import type {
   ActionNeeds,
@@ -31,20 +27,41 @@ import type {
   ObsoleteInput,
   RuntimePackageNeeds,
 } from "@adobe/aio-commerce-lib-app/project";
-import type { Document, Node, Pair, ToStringOptions } from "yaml";
-
-/** How the plugin writes `ext.config.yaml` files. */
-export const EXT_CONFIG_OPTIONS: ToStringOptions = {
-  defaultStringType: "PLAIN",
-  indent: 2,
-  lineWidth: 0,
-};
+import type { Document, Pair } from "yaml";
 
 /** A hook that runs a script file instead of a command. */
 const SCRIPT_HOOK = /^\S+\.[cm]?[jt]s$/u;
 
-function addBlankLineBefore(pair: Pair<Node, Node>) {
-  pair.key.spaceBefore = true;
+/**
+ * Reads the `inputs` map of an action or package definition into a plain object, so a sync keeps
+ * the inputs the user added.
+ *
+ * @param existing - The action or package definition, when it exists.
+ */
+function getExistingInputs(existing?: YAMLMap) {
+  const inputs = existing?.get("inputs");
+
+  if (!isMap(inputs)) {
+    return {};
+  }
+
+  return Object.fromEntries(
+    inputs.items.map((item) => [
+      String(item.key),
+      isScalar(item.value) ? item.value.value : item.value,
+    ]),
+  );
+}
+
+/**
+ * Reads a string field of a YAML map, so a sync keeps a value the user set, such as `runtime`.
+ *
+ * @param key - The field to read.
+ * @param existing - The map, when it exists.
+ */
+function getExistingString(key: string, existing?: YAMLMap) {
+  const value = existing?.get(key);
+  return typeof value === "string" ? value : undefined;
 }
 
 /**
@@ -121,11 +138,9 @@ function setHooks(doc: Document, path: string, hooks: Record<string, string>) {
     return;
   }
 
-  const map = getOrCreateMap(doc, ["hooks"], {
-    onBeforeCreate: (pair) => {
-      addBlankLineBefore(pair);
-      pair.key.commentBefore = ` The [${names.join(", ")}] hooks run the aio commerce app plugin. Do not remove them.`;
-    },
+  const map = ensureYamlNode(doc, ["hooks"], new YAMLMap(), {
+    blankLineBefore: true,
+    comment: `The [${names.join(", ")}] hooks run the aio commerce app plugin. Do not remove them.`,
   });
 
   for (const [name, command] of Object.entries(hooks)) {
@@ -153,17 +168,15 @@ function setOperations(
   const viewPath = ["operations", "view"];
 
   if (workerProcess.length > 0 || view.length > 0) {
-    getOrCreateMap(doc, operationsPath, {
-      onBeforeCreate: addBlankLineBefore,
+    ensureYamlNode(doc, operationsPath, new YAMLMap(), {
+      blankLineBefore: true,
     });
   }
 
   if (workerProcess.length > 0) {
-    const workers = getOrCreateSeq(doc, workerPath, {
-      onBeforeCreate: (pair) => {
-        pair.key.commentBefore =
-          " These worker processes definitions are auto-generated. Do not remove or manually edit.";
-      },
+    const workers = ensureYamlNode(doc, workerPath, new YAMLSeq(), {
+      comment:
+        "These worker processes definitions are auto-generated. Do not remove or manually edit.",
     });
 
     workers.items = workerProcess.map((impl) =>
@@ -174,7 +187,7 @@ function setOperations(
   }
 
   if (view.length > 0) {
-    const views = getOrCreateSeq(doc, viewPath);
+    const views = ensureYamlNode(doc, viewPath, new YAMLSeq());
 
     if (views.items.length === 0) {
       views.items = view.map((impl) => doc.createNode({ type: "web", impl }));
@@ -230,20 +243,19 @@ function setPackages(
     return;
   }
 
-  getOrCreateMap(doc, ["runtimeManifest"], {
-    onBeforeCreate: addBlankLineBefore,
+  ensureYamlNode(doc, ["runtimeManifest"], new YAMLMap(), {
+    blankLineBefore: true,
   });
-  getOrCreateMap(doc, ["runtimeManifest", "packages"]);
+  ensureYamlNode(doc, ["runtimeManifest", "packages"], new YAMLMap());
 
   for (const [name, needs] of Object.entries(packages)) {
-    const packageMap = getOrCreateMap(
+    const packageMap = ensureYamlNode(
       doc,
       ["runtimeManifest", "packages", name],
+      new YAMLMap(),
       {
-        onBeforeCreate: (pair) => {
-          pair.key.commentBefore =
-            " This package definition is auto-generated. Do not remove or manually edit.";
-        },
+        comment:
+          "This package definition is auto-generated. Do not remove or manually edit.",
       },
     );
 

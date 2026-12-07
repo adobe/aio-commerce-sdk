@@ -10,24 +10,19 @@
  * governing permissions and limitations under the License.
  */
 
-import { LOGIN_HINT } from "@adobe/aio-cli-lib-commerce/auth";
-import { CommerceCommand } from "@adobe/aio-cli-lib-commerce/command";
-import {
-  CommandError,
-  EXIT_CODES,
-  toCommandError as toCommonCommandError,
-} from "@adobe/aio-cli-lib-commerce/errors";
-import { stringifyError } from "@adobe/aio-commerce-lib-core/error";
+import { CommandError, CommerceCommand } from "@adobe/aio-cli-lib-commerce";
 import { HTTP_NOT_FOUND } from "@adobe/aio-commerce-lib-core/responses";
 import { CamsClientError } from "@aio-commerce-sdk/cams-client";
 
 import { ENCRYPTION_KEY_ENV_VAR } from "#lib/encryption";
 import { enterProject } from "#lib/project";
 
-import type { ErrorMapper } from "@adobe/aio-cli-lib-commerce/errors";
 import type { CommerceEnv } from "@adobe/aio-commerce-lib-core/commerce";
 import type { CommerceInstance } from "@aio-commerce-sdk/cams-client";
 import type { Command } from "@oclif/core";
+
+/** The name of CAMS in the `details.service` of the errors it caused. */
+const CAMS_NAME = "Commerce App Management Service";
 
 /** How to give the credential access to a Commerce instance of each deployment type. */
 const COMMERCE_ACCESS_HINTS: Record<CommerceEnv, string> = {
@@ -53,7 +48,7 @@ function camsHint(
     }
 
     case "invalid-token": {
-      return LOGIN_HINT;
+      return "Log in again with `aio login`, then run the command again.";
     }
 
     case "project-access-denied": {
@@ -67,7 +62,8 @@ function camsHint(
 }
 
 /**
- * Turns a failed call to CAMS into the {@link CommandError} a command reports, with CAMS's code.
+ * Turns a failed call to CAMS into the {@link CommandError} a command reports, with CAMS's code,
+ * and with CAMS's own code and message in `details.service`.
  *
  * @param error - An error a command threw, or one of its causes.
  * @param commerceEnv - The deployment type of the Commerce instance the command acts on, which
@@ -83,12 +79,13 @@ function toCamsCommandError(error: Error, commerceEnv?: CommerceEnv) {
   return new CommandError(
     {
       code: error.code ?? "cams-request-failed",
-      exitCode:
-        error.status === HTTP_NOT_FOUND
-          ? EXIT_CODES.NOT_FOUND
-          : EXIT_CODES.FAILED,
+      details: {
+        service: { code: error.code, message: error.message, name: CAMS_NAME },
+      },
+      exit: error.status === HTTP_NOT_FOUND ? "not-found" : "failed",
       hint: camsHint(error, commerceEnv),
       message: error.message,
+      retryable: error.retryable,
     },
     { cause: error },
   );
@@ -103,9 +100,8 @@ function toCamsCommandError(error: Error, commerceEnv?: CommerceEnv) {
  * picks the hint of a CAMS error about access to it.
  */
 export function toCommandError(error: unknown, commerceEnv?: CommerceEnv) {
-  return toCommonCommandError(
-    error instanceof Error ? error : new Error(stringifyError(error)),
-    [(cause) => toCamsCommandError(cause, commerceEnv)],
+  return CommandError.from(error, (cause) =>
+    toCamsCommandError(cause, commerceEnv),
   );
 }
 
@@ -121,10 +117,6 @@ export abstract class BaseCommand<
 
   protected override readonly secretKeys = [ENCRYPTION_KEY_ENV_VAR];
 
-  protected override readonly errorMappers: readonly ErrorMapper[] = [
-    (error) => toCamsCommandError(error, this.instance?.env),
-  ];
-
   /** Whether the command runs in an app project, whose root becomes the working directory. */
   protected readonly requiresProject: boolean = true;
 
@@ -137,6 +129,9 @@ export abstract class BaseCommand<
    * needs.
    */
   protected instance?: CommerceInstance;
+
+  protected override mapError = (error: Error) =>
+    toCamsCommandError(error, this.instance?.env);
 
   /**
    * Parses the flags and arguments and, for a command that requires a project, enters it.

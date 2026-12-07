@@ -13,19 +13,19 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
+import { ProjectDraft } from "@adobe/aio-cli-lib-commerce/project";
 import { set } from "es-toolkit/compat";
 import { generateCode, parseModule } from "magicast";
 import { getDefaultExportOptions } from "magicast/helpers";
 
-import { formatNewFile, readProjectPackageJson } from "#lib/files";
+import { formatNewFile } from "#lib/files";
 import { LIB_APP, toAppConfigError } from "#lib/project";
 
-import type { CommandError } from "@adobe/aio-cli-lib-commerce/errors";
-import type { Log } from "@adobe/aio-cli-lib-commerce/output/log";
+import type { CommandError } from "@adobe/aio-cli-lib-commerce";
+import type { Output } from "@adobe/aio-cli-lib-commerce/output";
 import type * as LibAppConfig from "@adobe/aio-commerce-lib-app/config";
-import type { CommerceSdkValidationError } from "@adobe/aio-commerce-lib-core/error";
 import type { ProxifiedModule } from "magicast";
-import type { PackageJson } from "#lib/files";
+import type { PackageJson } from "type-fest";
 
 /** The base name of an app config file, without its extension. */
 export const CONFIG_NAME = "app.commerce.config";
@@ -118,16 +118,13 @@ export function listAppConfigDomains(libAppConfig: typeof LibAppConfig) {
  * @param answers - The app's name, the file's format and the domains to start with.
  * @param log - Where it prints the file for people.
  *
- * @throws A {@link CommandError} If lib-app finds the config invalid.
- * @throws A {@link SyntaxError} If `package.json` isn't JSON.
- * @throws A {@link CommerceSdkValidationError} If a field of `package.json` that the plugin reads
- * has the wrong type.
+ * @throws A {@link CommandError} If lib-app finds the config invalid, or `package.json` is invalid.
  */
 export async function createAppConfig(
   root: string,
   libAppConfig: typeof LibAppConfig,
   answers: { domains: string[]; format: AppConfigFormat; name: string },
-  log: Log,
+  log: Output["log"],
 ) {
   const config: LibAppConfig.CommerceAppConfig = {
     metadata: {
@@ -154,7 +151,7 @@ export async function createAppConfig(
 
   const name = appConfigFileName(
     answers.format,
-    await readProjectPackageJson(root),
+    await new ProjectDraft(root).readPackageJson(),
   );
 
   const path = join(root, name);

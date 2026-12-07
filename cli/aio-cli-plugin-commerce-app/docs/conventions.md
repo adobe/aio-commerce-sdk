@@ -4,7 +4,7 @@ The `aio commerce` plugins share one set of conventions for flags, exit codes, e
 
 - `--json` is on every command of the [Usage Guide](./usage.md) except `app init`, `app sync`, `app config encryption setup` and `app config encryption doctor`, whose exit code is the result. The hidden commands don't get it either.
 - `app init` prompts only for an answer whose flag is missing. Without a terminal, a missing answer exits with 2 and `missing-input`; with `--template`, only `--name` is needed.
-- `app info` collects its facts at the same time and prints nothing until it prints the report, in a box on a live terminal. It exits with 0 inside a project, whatever it can't read. A fact it can't read is `{ "error": { "code", "message" } }` in its place under `--json`.
+- `app info` collects its facts at the same time and prints nothing until it prints the report. It exits with 0 inside a project, whatever it can't read. A fact it can't read is `{ "error": { "code", "message" } }` in its place under `--json`.
 - `app sync` changes only local files, so it has no `--dry-run`: `app doctor --local` shows what it would change. The package manager's output goes to stderr.
 - Exit code 0 covers a state that already holds: `already-current`, `already-installed`, `already-unassociated`, a workspace associated with the same instance, an encryption key already set. Exit code 1 covers a state that differs from what the command needs: `not-associated`, `not-installed`, a workspace associated with another instance, `plan-blocked`, `stale-plan`.
 - `app unassociate` asks for a confirmation. Without a terminal, it needs `-y`.
@@ -12,10 +12,9 @@ The `aio commerce` plugins share one set of conventions for flags, exit codes, e
 - Instances are selected as [section 6 of the conventions](https://github.com/adobe-commerce/aio-cli-plugin-commerce/blob/aio-commerce-cli/core/CONVENTIONS.md#6-instance-selection) says. The project's binding is its association with an instance: `install`, `upgrade`, `unassociate` and `doctor` act on the associated instance, and `--instance` takes a base URL. `associate` uses `--instance`, else the global default when it was selected for the org selected in aio. The service needs the instance's URL and deployment type: the default records the type, and for `--instance` the URL decides it, as it does for `aio commerce instance use`. In CI, pass `--instance`.
 - The workspace and its IMS org come from the project's `.aio` file, or the `AIO_PROJECT_*` variables in CI. The token comes from aio's login, as section 6 says.
 - `install` and `upgrade` return once the run has begun, and `unassociate` follows it by default. A start that finds a run of the same operation in progress takes that run over and exits with 0.
-- Every start, with or without `--follow`, leaves a background process that follows the run after the command ends, and logs to a file in the temp folder. After an uninstallation it removes the association. It doesn't start in CI, where nothing outlives the job: use `--follow` there. The background process allows about an hour of failed polls.
-- `status` reads the run without changing anything. `--follow` syncs the run, which records its outcome in the service. Runs are polled every 2 seconds, and following stops after 10 failed polls in a row. When following stops on a failure, the error keeps the service's code and its hint names the `status` command that shows the run later. The `post-app-deploy` hook follows its upgrade the same way. The error of a failed run names the run's execution activation.
+- Every start, with or without `--follow`, leaves a background process that follows the run after the command ends, and logs to a file in the temp folder. After an uninstallation it removes the association. It doesn't start in CI, where nothing outlives the job: use `--follow` there. The background process stops after the same failures as `--follow`.
+- `status` reads the run without changing anything. `--follow` syncs the run, which records its outcome in the service. Runs are polled every 2 seconds. A failed poll that the service marks as retryable is retried as section 4 of the conventions says; any other failure stops following, and the error keeps the service's code. The `post-app-deploy` hook follows its upgrade the same way. The error of a failed run names the run's execution activation.
 - `aio config set cli.env stage`, or `AIO_CLI_ENV=stage`, calls the stage service. `AIO_COMMERCE_APP_MANAGEMENT_SERVICE_URL` overrides the service's URL.
-- Ids, versions, environment variables and config keys are cyan, and so is a `code` span such as a command, without its backticks. A run's status is yellow while it runs, green when it succeeded and red when it failed. File paths stay plain. Without colors, the backticks stay.
 
 ## Exit codes and errors
 
@@ -30,7 +29,7 @@ Errors print as [section 2 of the conventions](https://github.com/adobe-commerce
 | `lib-app-not-installed` | 1 | The working directory resolves no `@adobe/aio-commerce-lib-app`. |
 | `lib-app-too-old` | 1 | The project's `@adobe/aio-commerce-lib-app` has no `./project` entry point. Update lib-app; the hint names the minimum version. |
 | `invalid-app-config` | 1 | lib-app can't read or validate `app.commerce.config`. The hint lists the issues. |
-| `invalid-project-file` | 1 | A file that `sync` edits is not valid YAML or JSON. In a fact of `app info`, `app.config.yaml` is invalid, and `app info` still exits with 0. |
+| `invalid-project-file` | 1 | A file that `sync` edits is not valid YAML or JSON, `app.config.yaml` or a file it includes can't be read, or the `.env` file can't be read. In a fact of `app info`, `app.config.yaml` is invalid, and `app info` still exits with 0. |
 | `invalid-extension-point-entry` | 1 | `app.config.yaml` has an entry for an extension point the app needs that is not only `$include` of its `ext.config.yaml`, such as settings declared inline or an include of another file. `sync` changes nothing. |
 | `hook-conflict` | 1 | A hook in an `ext.config.yaml` runs a script file, which a command can't join. |
 | `project-exists` | 1 | `app init --template` runs in a folder of an app project. Run `app init` without `--template` to finish setting it up. |
@@ -44,7 +43,7 @@ Errors print as [section 2 of the conventions](https://github.com/adobe-commerce
 | `encryption-key-invalid` | 1 | `AIO_COMMERCE_CONFIG_ENCRYPTION_KEY` is not 64 hex characters. |
 | `missing-input` | 2 | `app associate` has no instance: neither `--instance` nor a global default. Or `app init` needs an answer, there is no terminal to ask in, and its flag is missing. |
 | `confirmation-required` | 2 | `app unassociate` needs a confirmation, there is no terminal to ask in, and `-y` is missing. |
-| `cancelled` | 1 | The user declined the confirmation of `app unassociate`. Ctrl-C at a prompt exits with 130 instead. |
+| `cancelled` | 130 | The user declined the confirmation of `app unassociate`, or pressed Ctrl-C. |
 | `workspace-not-selected` | 1 | aio's config names no App Builder workspace. |
 | `invalid-saas-host` | 2 | `--instance` is on `api.commerce.adobe.com`, but its host is not `<region>` or `<region>-qa`, `-stage` or `-sandbox` there. |
 | `invalid-saas-tenant` | 2 | The path of a SaaS `--instance` is not just the tenant id. |
@@ -57,5 +56,5 @@ Errors print as [section 2 of the conventions](https://github.com/adobe-commerce
 | `not-installable` | 1 | The service refused the installation, and the app is not installed: for example its last upgrade failed. When the app is installed, `install` exits with 0 and `already-installed` instead. |
 | `run-not-found` | 3 | The app never ran the operation, so there is no newest run to show. |
 | `run-failed` | 1 | A run failed without an error key. A failed run with an error key uses that key as the code and its message as the hint; without a message, the command's message names the key. |
-| CAMS codes | 1, or 3 for a 404 | A refusal or failure of the Commerce App Management Service passes its code through, such as `stale-plan`, `plan-blocked`, `workspace-already-associated`, `commerce-access-denied` or `attempt-not-found`. |
+| CAMS codes | 1, or 3 for a 404 | A refusal or failure of the Commerce App Management Service passes its code through, such as `stale-plan`, `plan-blocked`, `workspace-already-associated`, `commerce-access-denied` or `attempt-not-found`. The `--json` error keeps the service's own code and message in `details.service`. |
 | `cams-request-failed` | 1 | The service could not be reached, or answered without a code. |

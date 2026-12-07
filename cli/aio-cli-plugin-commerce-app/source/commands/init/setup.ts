@@ -10,23 +10,18 @@
  * governing permissions and limitations under the License.
  */
 
-import { existsSync } from "node:fs";
-import { writeFile } from "node:fs/promises";
-import { join } from "node:path";
-
-import { formatTree } from "@adobe/aio-cli-lib-commerce/output/style";
+import { formatList } from "@adobe/aio-cli-lib-commerce/output";
 import {
-  readEnvFile,
-  writeEnvValues,
-} from "@aio-commerce-sdk/scripting-utils/env";
-import { note } from "@clack/prompts";
+  ProjectDraft,
+  readDotEnv,
+  writeDotEnv,
+} from "@adobe/aio-cli-lib-commerce/project";
 
-import { ProjectFiles, writeChanges } from "#lib/files";
 import { syncProject } from "#lib/sync/reconcile";
 
 import { CONFIG_NAME } from "./config";
 
-import type { Output } from "@adobe/aio-cli-lib-commerce/output/streams";
+import type { Output } from "@adobe/aio-cli-lib-commerce/output";
 
 /**
  * The variables that make aio reload the config after pre-app-build and fail the build when the
@@ -44,13 +39,12 @@ const NEW_PACKAGE_JSON = {
   version: "1.0.0",
 };
 
-/** Writes the {@link HOOK_VARIABLES} that the project's `.env` file doesn't set yet. */
+/** Writes the {@link HOOK_VARIABLES} that the project's dot-env file doesn't set yet. */
 async function setHookVariables(root: string) {
-  const envPath = join(root, ".env");
-  const current = (await readEnvFile(envPath)) ?? {};
+  const current = await readDotEnv(root);
 
-  await writeEnvValues(
-    envPath,
+  await writeDotEnv(
+    root,
     Object.fromEntries(
       Object.entries(HOOK_VARIABLES).filter(
         ([name]) => current[name] === undefined,
@@ -65,15 +59,14 @@ async function setHookVariables(root: string) {
  *
  * @param root - The project root.
  * @param metadata - The app's metadata, from its config.
- * @param output - The command's output.
+ * @param log - Where it prints each step.
  */
 export async function finishInit(
   root: string,
   metadata: { description: string; id: string; version: string },
-  output: Output,
+  log: Output["log"],
 ) {
-  const { log } = output;
-  const files = new ProjectFiles(root);
+  const files = new ProjectDraft(root);
 
   await files.editPackageJson((pkg) => {
     pkg.name = metadata.id;
@@ -81,19 +74,13 @@ export async function finishInit(
     pkg.version = metadata.version;
   });
 
-  await writeChanges(root, files.changes());
+  await files.commit();
   await setHookVariables(root);
 
   await syncProject(root, { log });
   log.success("Initialization complete!");
-
-  note(
-    formatTree([
-      `Review and customize ${CONFIG_NAME}.*`,
-      "Build and deploy your app",
-    ]),
-    "Next steps",
-    { output: output.stdout },
+  log.info(
+    `Next steps:\n${formatList([`Review and customize ${CONFIG_NAME}.*`, "Build and deploy your app"])}`,
   );
 }
 
@@ -104,13 +91,16 @@ export async function finishInit(
  * @param log - Where it prints what it created.
  */
 export async function ensurePackageJson(root: string, log: Output["log"]) {
-  const path = join(root, "package.json");
+  const files = new ProjectDraft(root);
 
-  if (existsSync(path)) {
+  if ((await files.readPackageJson()) !== undefined) {
     return;
   }
 
   log.warn.tight("package.json not found. Creating one...");
-  await writeFile(path, `${JSON.stringify(NEW_PACKAGE_JSON, null, 2)}\n`);
+  await files.editPackageJson((pkg) => {
+    Object.assign(pkg, NEW_PACKAGE_JSON);
+  });
+  await files.commit();
   log.success.tight("Wrote package.json");
 }

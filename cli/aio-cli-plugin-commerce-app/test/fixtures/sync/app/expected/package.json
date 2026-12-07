@@ -1,15 +1,15 @@
 {
-  "imports": {
-    "#app.commerce.config": "./src/commerce-extensibility-1/.generated/app.commerce.config.js"
-  },
-  "scripts": {
-    "typecheck:actions": "tsc --noEmit -p tsconfig.json",
-    "typecheck": "npm run typecheck:actions"
-  },
   "devDependencies": {
     "@tsconfig/bases": "^1.0.26",
     "@types/node": "^24.12.0",
     "ts-loader": "^9.6.2",
     "typescript": "^6.0.3"
+  },
+  "scripts": {
+    "typecheck:actions": "tsc --noEmit -p tsconfig.json",
+    "typecheck": "npm run typecheck:actions"
+  },
+  "imports": {
+    "#app.commerce.config": "./src/commerce-extensibility-1/.generated/app.commerce.config.js"
   }
 }

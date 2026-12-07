@@ -43,12 +43,12 @@ const { install, uninstall, upgrade } = OPERATIONS;
 const NOT_INSTALLED_STATE = {
   message: NOT_INSTALLED,
   remediation: INSTALL_HINT,
-  status: "warn",
+  status: "warning",
 } as const;
 /** How the lifecycle check reports an installed app. */
 const INSTALLED_STATE = {
   message: "The app is installed.",
-  status: "pass",
+  status: "passed",
 } as const;
 
 /** How the lifecycle check reports each status of the app's extension. */
@@ -61,39 +61,39 @@ const LIFECYCLE: Record<
   INSTALLING: {
     message: "An installation is in progress.",
     remediation: `Run \`${install.command} status --follow\`.`,
-    status: "warn",
+    status: "warning",
   },
   PARTIALLY_INSTALLED: {
     message: "The last installation or uninstallation failed.",
     remediation: `Run \`${install.command}\` or \`${uninstall.command}\` to try again.`,
-    status: "fail",
+    status: "failed",
   },
   UNASSOCIATED: {
     message: "The association was removed.",
     remediation: ASSOCIATE_HINT,
-    status: "fail",
+    status: "failed",
   },
   UNINSTALLED: NOT_INSTALLED_STATE,
   UNINSTALLING: {
     message: "An uninstallation is in progress.",
     remediation: `Run \`${uninstall.command} status --follow\`.`,
-    status: "warn",
+    status: "warning",
   },
   UPGRADE_AVAILABLE: {
     message: "The app is installed, and an upgrade is available.",
     remediation: `Run \`${upgrade.command} preview\`, then \`${upgrade.command}\`.`,
-    status: "warn",
+    status: "warning",
   },
   UPGRADE_FAILED: {
     message: "The last upgrade failed.",
     remediation: `Run \`${upgrade.command}\` to try again.`,
-    status: "fail",
+    status: "failed",
   },
   UPGRADE_SUCCEEDED: INSTALLED_STATE,
   UPGRADING: {
     message: "An upgrade is in progress.",
     remediation: `Run \`${upgrade.command} status --follow\`.`,
-    status: "warn",
+    status: "warning",
   },
 };
 
@@ -105,7 +105,7 @@ function lifecycleCheck({ currentStatus, currentVersion }: Extension) {
       message: "The Commerce App Management Service reports no status.",
       name: "lifecycle",
       scope: "live",
-      status: "warn",
+      status: "warning",
     } satisfies Check;
   }
 
@@ -137,7 +137,7 @@ function associationCheck(association: Association, instance?: URL) {
     message: `Associated with ${baseUrl} (${env}).`,
     name: "association",
     scope: "live",
-    status: "pass",
+    status: "passed",
   } satisfies Check;
 }
 
@@ -174,7 +174,7 @@ export async function runLiveChecks(
     message: `Workspace ${workspace.workspaceName ?? workspace.workspaceId} of project ${workspace.projectId}.`,
     name: "workspace",
     scope: "live",
-    status: "pass",
+    status: "passed",
   });
 
   try {
@@ -196,7 +196,7 @@ export async function runLiveChecks(
     message: "aio is logged in.",
     name: "login",
     scope: "live",
-    status: "pass",
+    status: "passed",
   });
 
   let association: Association | null;
@@ -222,7 +222,7 @@ export async function runLiveChecks(
         name: "association",
         remediation: ASSOCIATE_HINT,
         scope: "live",
-        status: "fail",
+        status: "failed",
       },
       ...createSkippedChecks("live", ["lifecycle"]),
     );

@@ -15,7 +15,7 @@ import { Args } from "@oclif/core";
 import { LifecycleCommand, runFlags } from "#lib/lifecycle/command";
 import { readRun } from "#lib/lifecycle/run";
 
-import type { CommandError } from "@adobe/aio-cli-lib-commerce/errors";
+import type { CommandError } from "@adobe/aio-cli-lib-commerce";
 import type { LifecycleOperation } from "@aio-commerce-sdk/cams-client";
 import type { Association } from "#lib/cams";
 
@@ -36,20 +36,19 @@ export abstract class RunStatusCommand extends LifecycleCommand<
    * @param association - The association whose app runs the operation.
    * @param operation - The operation of the run.
    *
-   * @returns The run's status as `kind`, and the run.
+   * @returns The run's status as `kind`, the run, and with `--follow` whether the timeout passed
+   * first.
    * @throws A {@link CommandError} If there is no such run, or it failed.
    */
   protected async showRun(
     association: Association,
     operation: LifecycleOperation,
   ) {
-    const run = await this.settleRun(
+    return await this.settleRun(
       association,
       operation,
       await readRun(association, operation, this.args["run-id"]),
-      this.flags,
+      { follow: this.flags.follow },
     );
-
-    return { kind: run.status, run };
   }
 }

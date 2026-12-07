@@ -10,8 +10,6 @@
  * governing permissions and limitations under the License.
  */
 
-import { createTokenReader } from "@adobe/aio-cli-lib-commerce/auth";
-import { EXIT_CODES } from "@adobe/aio-cli-lib-commerce/errors";
 import { Flags } from "@oclif/core";
 
 import { associatedInstanceFlag } from "#lib/aio/instance";
@@ -43,22 +41,16 @@ export default class Doctor extends BaseCommand<typeof Doctor> {
 
     if (!this.flags.local) {
       const live = await runLiveChecks(
-        createTokenReader(this.promptContext),
+        async () => await this.readToken(),
         this.flags.instance,
       );
       checks.push(...live.checks);
     }
 
-    reportChecks(checks, this.output.log);
+    reportChecks(checks, this.output);
 
-    if (checks.some((check) => check.status === "fail")) {
-      if (this.jsonEnabled()) {
-        this.logJson({ checks });
-      }
-
-      return this.exit(EXIT_CODES.FAILED);
-    }
-
-    return { checks };
+    return checks.some((check) => check.status === "failed")
+      ? this.failWith({ checks })
+      : { checks };
   }
 }

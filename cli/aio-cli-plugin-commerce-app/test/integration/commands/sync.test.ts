@@ -115,9 +115,7 @@ describe("aio commerce app sync", () => {
           const { exitCode, stderr } = await runCommand(Sync);
 
           expect(exitCode).toBe(1);
-          expect(
-            stderr.split("\n").filter((line) => line.includes("metadata.id")),
-          ).toHaveLength(1);
+          expect(stderr.match(/at metadata\.id\b/gu)).toHaveLength(1);
         },
       );
     });

@@ -50,6 +50,8 @@ describe("aio commerce app install preview", () => {
           code: "plan-blocked",
           hint: expect.stringContaining(SAMPLE_BLOCKING_ISSUE.message),
           message: expect.any(String),
+          next: [],
+          retryable: false,
         },
       },
       name: "a blocked plan",
@@ -113,11 +115,12 @@ describe("aio commerce app install", () => {
       ),
     );
 
-    const { exitCode, stdout } = await runCommand(Install);
+    const { exitCode, stderr, stdout } = await runCommand(Install);
 
     expect(exitCode).toBe(0);
-    expect(stdout).toContain("plan-1");
-    expect(stdout).toContain("aio commerce app install status run-1 --follow");
+    expect(stderr).toContain("plan-1");
+    expect(stdout).toContain("run-1");
+    expect(stderr).toContain("aio commerce app install status run-1 --follow");
   });
 
   test("starts PLAN-ID without a new preview", async () => {
@@ -224,6 +227,8 @@ describe("aio commerce app install", () => {
           code: "not-installable",
           hint: expect.stringContaining("aio commerce app doctor"),
           message: expect.stringContaining("UPGRADE_FAILED"),
+          next: [],
+          retryable: false,
         },
       },
     },
@@ -235,6 +240,8 @@ describe("aio commerce app install", () => {
           code: "not-installable",
           hint: expect.stringContaining("aio commerce app doctor"),
           message: expect.stringContaining("UNASSOCIATED"),
+          next: [],
+          retryable: false,
         },
       },
     },
@@ -319,6 +326,8 @@ describe("aio commerce app install", () => {
       code: "stale-plan",
       hint: expect.stringContaining("aio commerce app install preview"),
       message: expect.any(String),
+      next: [],
+      retryable: false,
     });
   });
 });

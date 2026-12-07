@@ -47,7 +47,7 @@ const PREVIEW = `POST ${PREVIEW_PATH}`;
 const START = `POST ${START_PATH}`;
 const SYNC = `POST ${SYNC_PATH}`;
 const DELETE = `DELETE ${EXTENSION_PATH}`;
-const WATCHER_LOG = /aio-commerce-app-uninstall-run-1\.log$/u;
+const WATCHER_LOG = /aio-commerce-app-uninstall-run-1-\d+\.log$/u;
 
 const UNASSOCIATED = {
   appCleanup: "DONE",
@@ -198,9 +198,10 @@ describe("aio commerce app unassociate", () => {
     const { exitCode, json } = await runJson(Unassociate);
 
     expect(exitCode).toBe(2);
-    expect(json.error).toMatchObject({
-      code: "confirmation-required",
-      hint: expect.stringContaining("aio commerce app unassociate preview"),
+    expect(json.error.code).toBe("confirmation-required");
+    expect(json.error.next).toContainEqual({
+      argv: ["aio", "commerce", "app", "unassociate", "preview"],
+      command: "aio commerce app unassociate preview",
     });
     expect(camsRequests).toEqual([WORKSPACE]);
   });

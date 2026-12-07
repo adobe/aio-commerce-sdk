@@ -45,7 +45,7 @@ export default class Install extends LifecycleCommand<typeof Install> {
           association,
           "install",
           outcome,
-          this.flags,
+          this.flags.follow,
         );
       }
 

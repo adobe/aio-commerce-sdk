@@ -13,14 +13,16 @@
 import { createRequire } from "node:module";
 import { dirname, relative } from "node:path";
 
-import { CommandError } from "@adobe/aio-cli-lib-commerce/errors";
+import { CommandError } from "@adobe/aio-cli-lib-commerce";
+import {
+  findInstalledPackage,
+  ProjectDraft,
+} from "@adobe/aio-cli-lib-commerce/project";
 import {
   CommerceSdkValidationError,
   stringifyError,
 } from "@adobe/aio-commerce-lib-core/error";
 import aioConfig from "@adobe/aio-lib-core-config";
-import { findNearestPackageJson } from "@aio-commerce-sdk/scripting-utils/project";
-import { getPackageInfoSync } from "local-pkg";
 import { satisfies } from "semver";
 import * as v from "valibot";
 
@@ -82,7 +84,7 @@ const ADD_LIB_APP = `add ${LIB_APP}@${LIB_APP_INSTALL_RANGE} with the project's 
  * `undefined` when `dir` resolves none.
  */
 function findLibApp(dir: string) {
-  const info = getPackageInfoSync(LIB_APP, { paths: [dir] });
+  const info = findInstalledPackage(dir, LIB_APP);
 
   if (!info) {
     return;
@@ -240,7 +242,7 @@ export async function requireAppConfigFile(dir: string) {
 export async function enterProject() {
   const cwd = process.cwd();
 
-  if ((await findNearestPackageJson(cwd)) === null) {
+  if (ProjectDraft.findRoot(cwd) === undefined) {
     throw new CommandError(NOT_IN_PROJECT);
   }
 

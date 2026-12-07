@@ -10,7 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
-import { CommandError } from "@adobe/aio-cli-lib-commerce/errors";
+import { CommandError } from "@adobe/aio-cli-lib-commerce";
 
 import { createFailedCheck, createSkippedChecks } from "#lib/checks/common";
 import { checkDrift } from "#lib/checks/drift";
@@ -40,7 +40,7 @@ async function encryptionKeyCheck(root: string, needed: boolean) {
       message: "No config field is a password, so no encryption key is needed.",
       name: "encryption-key",
       scope: "local",
-      status: "pass",
+      status: "passed",
     } satisfies Check;
   }
 
@@ -60,7 +60,7 @@ async function encryptionKeyCheck(root: string, needed: boolean) {
     message: `${ENCRYPTION_KEY_ENV_VAR}, which the actions with password fields read, is valid.`,
     name: "encryption-key",
     scope: "local",
-    status: "pass",
+    status: "passed",
   } satisfies Check;
 }
 
@@ -76,7 +76,7 @@ function webpackCheck(webpack: WebpackTypeScript) {
         "The actions are JavaScript, so webpack needs no TypeScript rule.",
       name: "webpack",
       scope: "local",
-      status: "pass",
+      status: "passed",
     } satisfies Check;
   }
 
@@ -90,7 +90,7 @@ function webpackCheck(webpack: WebpackTypeScript) {
       name: "webpack",
       remediation,
       scope: "local",
-      status: "warn",
+      status: "warning",
     } satisfies Check;
   }
 
@@ -100,7 +100,7 @@ function webpackCheck(webpack: WebpackTypeScript) {
       message: `The project has no webpack config that compiles TypeScript actions. Sync creates ${webpack.path}.`,
       name: "webpack",
       scope: "local",
-      status: "fail",
+      status: "failed",
     } satisfies Check;
   }
 
@@ -109,7 +109,7 @@ function webpackCheck(webpack: WebpackTypeScript) {
     message: `${webpack.path} compiles TypeScript actions.`,
     name: "webpack",
     scope: "local",
-    status: "pass",
+    status: "passed",
   } satisfies Check;
 }
 
@@ -138,7 +138,7 @@ export async function runLocalChecks(root: string) {
   let webpack: Check;
   try {
     const reconciliation = await reconcileProject(root, description);
-    drift = checkDrift(reconciliation.changes);
+    drift = await checkDrift(reconciliation.files, reconciliation.changes);
     webpack = webpackCheck(reconciliation.webpack);
   } catch (error) {
     drift = createFailedCheck("local", "drift", error);

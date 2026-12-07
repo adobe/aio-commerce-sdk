@@ -10,9 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
-import { createTokenReader } from "@adobe/aio-cli-lib-commerce/auth";
-import { dryRunFlag } from "@adobe/aio-cli-lib-commerce/flags";
-import { value } from "@adobe/aio-cli-lib-commerce/output/style";
+import { commerceFlags } from "@adobe/aio-cli-lib-commerce";
 
 import { readWorkspace } from "#lib/aio/config";
 import { instanceFlags, selectInstance } from "#lib/aio/instance";
@@ -32,7 +30,7 @@ export default class Associate extends BaseCommand<typeof Associate> {
 
   public static override enableJsonFlag = true;
   public static override flags = {
-    ...dryRunFlag,
+    ...commerceFlags.dryRun,
     ...instanceFlags,
   };
 
@@ -42,7 +40,7 @@ export default class Associate extends BaseCommand<typeof Associate> {
     const client = createInstanceClient(
       workspace,
       instance,
-      createTokenReader(this.promptContext),
+      async () => await this.readToken(),
     );
     this.instance = instance;
 
@@ -76,7 +74,7 @@ export default class Associate extends BaseCommand<typeof Associate> {
     }
 
     this.output.log.success(
-      `Associated the workspace with ${instance.baseUrl}. The association is ${value(outcome.association.id)}.`,
+      `Associated the workspace with ${instance.baseUrl}. The association is ${outcome.association.id}.`,
     );
 
     return outcome;
@@ -84,18 +82,24 @@ export default class Associate extends BaseCommand<typeof Associate> {
 
   /** Prints what the association would change and returns the `--json` document of a dry-run. */
   private reportDryRun(orgId: string, instance: SelectedInstance) {
-    const { baseUrl: url, ...facts } = instance;
-    const tenant =
-      instance.env === "saas" ? `, tenant ${value(instance.tenantId)}` : "";
-    this.output.log.info(
-      `Org ${value(orgId)}\nInstance ${url} (${instance.env}${tenant})\nWould associate the workspace with this instance.`,
-    );
-
-    return {
-      changes: [{ action: "create", resource: "association" }],
-      dryRun: true,
-      target: { instance: { url, ...facts }, org: orgId },
-    };
+    return this.preview({
+      changes: [
+        {
+          action: "create",
+          resource: "association",
+          summary: "Would associate the workspace with this instance.",
+        },
+      ],
+      target: {
+        instance: {
+          baseUrl: instance.baseUrl,
+          id: instance.env === "saas" ? instance.tenantId : null,
+          name: null,
+          type: instance.env,
+        },
+        org: orgId,
+      },
+    });
   }
 
   /** Reports a workspace already associated with this instance as the command's result. */

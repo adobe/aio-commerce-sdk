@@ -17,13 +17,18 @@ import { format, stripVTControlCharacters } from "node:util";
 import { Config, Errors, settings } from "@oclif/core";
 import { expect, vi } from "vitest";
 
-import type { CommandStreams } from "@adobe/aio-cli-lib-commerce/output/streams";
+import type { CommerceCommand } from "@adobe/aio-cli-lib-commerce";
 import type { Command } from "@oclif/core";
 
 const PLUGIN_ROOT = fileURLToPath(new URL("../..", import.meta.url));
 
 // The command classes come from source, so oclif has nothing to transpile.
 settings.enableAutoTranspile = false;
+
+/** The streams a command writes to. */
+type CommandStreams = NonNullable<
+  ConstructorParameters<typeof CommerceCommand>[2]
+>;
 
 /**
  * A command of the plugin, built with the streams it writes to, whose `run` {@link runCommand}

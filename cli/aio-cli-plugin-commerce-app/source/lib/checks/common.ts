@@ -10,24 +10,24 @@
  * governing permissions and limitations under the License.
  */
 
-import { formatTree } from "@adobe/aio-cli-lib-commerce/output/style";
+import { formatList } from "@adobe/aio-cli-lib-commerce/output";
 
 import { toCommandError } from "#lib/command";
 
-import type { Log } from "@adobe/aio-cli-lib-commerce/output/log";
+import type {
+  Check as CoreCheck,
+  Output,
+} from "@adobe/aio-cli-lib-commerce/output";
 import type { CommerceEnv } from "@adobe/aio-commerce-lib-core/commerce";
 
 /**
- * One check of a diagnosis. `remediation` says what to do when it did not pass, and `fixable`
- * whether `aio commerce app sync` fixes it, as a linter's fixable findings.
+ * One check of a diagnosis. `fixable` says whether `aio commerce app sync` fixes it, as a linter's
+ * fixable findings, and `scope` whether it reads the project's files or calls services.
  */
-export type Check = {
+export type Check = CoreCheck & {
   fixable: boolean;
   message: string;
-  name: string;
-  remediation?: string;
   scope: "live" | "local";
-  status: "fail" | "pass" | "skip" | "warn";
 };
 
 const SYNC_COMMAND = "aio commerce app sync";
@@ -35,7 +35,8 @@ const SYNC_COMMAND = "aio commerce app sync";
 const SKIPPED = "Skipped because an earlier check failed.";
 
 /**
- * Creates a failed check with the error's message and hint.
+ * Creates a failed check with the error's message, and its hint and next commands as the
+ * remediation.
  *
  * @param scope - Whether the check reads the project's files or calls services.
  * @param name - The check's name.
@@ -49,14 +50,21 @@ export function createFailedCheck(
   error: unknown,
   commerceEnv?: CommerceEnv,
 ) {
-  const { hint, message } = toCommandError(error, commerceEnv);
+  const { hint, message, next } = toCommandError(error, commerceEnv);
+  const steps = [
+    ...(hint === undefined ? [] : [hint]),
+    ...next.map(
+      ({ command, label }) => `${label} with \`${command.join(" ")}\`.`,
+    ),
+  ];
+
   return {
     fixable: false,
     message,
     name,
-    remediation: hint,
+    remediation: steps.length === 0 ? undefined : steps.join(" "),
     scope,
-    status: "fail",
+    status: "failed",
   } satisfies Check;
 }
 
@@ -74,53 +82,27 @@ export function createSkippedChecks(scope: Check["scope"], names: string[]) {
         message: SKIPPED,
         name,
         scope,
-        status: "skip",
+        status: "skipped",
       }) satisfies Check,
   );
 }
 
 /**
- * Prints each check for people, then the checks that sync fixes.
+ * Prints the checks as the command's result, then the checks that sync fixes.
  *
  * @param checks - The checks, in order.
- * @param log - Where it prints them.
+ * @param output - The command's output.
  */
-export function reportChecks(checks: Check[], log: Log) {
-  for (const { message, name, remediation, status } of checks) {
-    const text =
-      remediation === undefined
-        ? `${name}: ${message}`
-        : `${name}: ${message}\n${remediation}`;
-
-    switch (status) {
-      case "fail": {
-        log.error.tight(text);
-        break;
-      }
-
-      case "pass": {
-        log.success.tight(text);
-        break;
-      }
-
-      case "skip": {
-        log.info.tight(text);
-        break;
-      }
-
-      default: {
-        log.warn.tight(text);
-      }
-    }
-  }
+export function reportChecks(checks: Check[], output: Output) {
+  output.checks(checks);
 
   const fixable = checks
     .filter((item) => item.fixable)
     .map((item) => item.name);
 
   if (fixable.length > 0) {
-    log.info(
-      `Run \`${SYNC_COMMAND}\` to fix these checks:\n${formatTree(fixable)}`,
+    output.log.info(
+      `Run \`${SYNC_COMMAND}\` to fix these checks:\n${formatList(fixable)}`,
     );
   }
 }

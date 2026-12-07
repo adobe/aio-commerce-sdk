@@ -10,24 +10,17 @@
  * governing permissions and limitations under the License.
  */
 
-import { CommandError } from "@adobe/aio-cli-lib-commerce/errors";
-import { followFlags, yesFlag } from "@adobe/aio-cli-lib-commerce/flags";
-import { value } from "@adobe/aio-cli-lib-commerce/output/style";
-import {
-  answerOrExit,
-  requireConfirmation,
-} from "@adobe/aio-cli-lib-commerce/prompts";
+import { commerceFlags } from "@adobe/aio-cli-lib-commerce";
 import { isRunFinished } from "@aio-commerce-sdk/cams-client";
-import { confirm } from "@clack/prompts";
-import { Args, Flags } from "@oclif/core";
+import { Args } from "@oclif/core";
 
 import { associatedInstanceFlag } from "#lib/aio/instance";
 import { NOT_ASSOCIATED_MESSAGE } from "#lib/cams";
 import { LifecycleCommand, removeAssociation } from "#lib/lifecycle/command";
 import { adoptRunInProgress, toRefusalError } from "#lib/lifecycle/refusals";
 import { describeRun } from "#lib/lifecycle/run";
-import { startWatcher } from "#lib/lifecycle/watcher";
 
+import type { CommandError } from "@adobe/aio-cli-lib-commerce";
 import type { RunStatus } from "@aio-commerce-sdk/cams-client";
 import type { Association } from "#lib/cams";
 
@@ -50,15 +43,14 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
   };
 
   public static override flags = {
-    follow: Flags.boolean({
-      allowNo: true,
-      default: true,
+    ...commerceFlags.followByDefault,
+    follow: {
+      ...commerceFlags.followByDefault.follow,
       description:
         "Follow the run and remove the association when it succeeds. With --no-follow, a background process does it.",
-    }),
+    },
     instance: associatedInstanceFlag,
-    timeout: followFlags.timeout,
-    ...yesFlag,
+    ...commerceFlags.yes,
   };
 
   public async run() {
@@ -72,18 +64,27 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
       return { kind: "already-unassociated" as const };
     }
 
-    const { extensionId, instance } = association;
-    await this.confirmUninstall(association);
+    const { extensionId, instance, orgId } = association;
+    await this.confirm({
+      action: "unassociate",
+      details: { extensionId, instance: instance.baseUrl, orgId },
+      effects: [
+        `It uninstalls the app from the instance and removes the association ${extensionId}.`,
+      ],
+      next: [
+        {
+          command: ["aio", "commerce", "app", "unassociate", "preview"],
+          label: "Check the uninstallation",
+        },
+      ],
+      target: `the app from ${instance.baseUrl}`,
+    });
 
     const started = await this.uninstall(association);
     let run: RunStatus | undefined;
 
     if (started) {
-      const watcherLog = startWatcher(
-        "uninstall",
-        started.run,
-        this.diagnostics,
-      );
+      const watcherLog = this.startWatcher("uninstall", started.run);
 
       if (!(isRunFinished(started.run) || this.flags.follow)) {
         const state = describeRun("uninstall", started.run);
@@ -96,22 +97,21 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
         return { ...started, watcherLog };
       }
 
-      const { run: followedRun, timedOut } = await this.followWithProgress(
+      const { state, timedOut } = await this.followRun(
         association,
         "uninstall",
         started.run,
-        this.flags.timeout,
+        {
+          resume: ["aio", "commerce", "app", "unassociate", "--yes"],
+          watcherLog,
+        },
       );
 
       if (timedOut) {
-        this.exitNotReady(
-          followedRun,
-          `${describeRun("uninstall", followedRun)} The timeout passed before it ended, so the association is still there.`,
-          AGAIN_HINT,
-        );
+        return { kind: state.status, run: state, timedOut, watcherLog };
       }
 
-      run = followedRun;
+      run = state;
     }
 
     const removed = await removeAssociation(association);
@@ -122,43 +122,6 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
     );
 
     return { ...removed, extensionId, run };
-  }
-
-  /**
-   * Asks the user to confirm the uninstallation, unless `-y` already did.
-   *
-   * @param association - The association whose app to uninstall.
-   *
-   * @throws A {@link CommandError} If the command can't prompt and `-y` is missing, or the user
-   * declines.
-   */
-  private async confirmUninstall({
-    extensionId,
-    instance,
-    orgId,
-  }: Association) {
-    if (this.flags.yes) {
-      return;
-    }
-
-    requireConfirmation(
-      this.promptContext,
-      "Check the uninstallation with `aio commerce app unassociate preview`, then add -y to confirm it.",
-    );
-
-    const answer = answerOrExit(
-      await confirm({
-        message: `Uninstall the app from ${instance.baseUrl} (org ${value(orgId)}) and remove the association ${value(extensionId)}?`,
-        output: this.output.stdout,
-      }),
-    );
-
-    if (!answer) {
-      throw new CommandError({
-        code: "cancelled",
-        message: "Nothing changed.",
-      });
-    }
   }
 
   /**

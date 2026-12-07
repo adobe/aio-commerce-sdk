@@ -14,33 +14,27 @@ import { readdir } from "node:fs/promises";
 import { release as osRelease, type as osType } from "node:os";
 import { extname, join, relative } from "node:path";
 
-import { stringifyError } from "@adobe/aio-commerce-lib-core/error";
-import { loadAppActions } from "@aio-commerce-sdk/scripting-utils/aio/app-config";
 import {
   detectPackageManager,
-  getInstalledPackageVersion,
-} from "@aio-commerce-sdk/scripting-utils/project";
+  findInstalledPackage,
+  ProjectDraft,
+} from "@adobe/aio-cli-lib-commerce/project";
 import { isPlainObject } from "es-toolkit";
 
+import { readAppActions } from "#lib/aio/app-config";
 import { readWorkspace } from "#lib/aio/config";
 import { runLiveChecks } from "#lib/checks/live";
 import { runLocalChecks } from "#lib/checks/local";
 import { toCommandError } from "#lib/command";
-import {
-  APP_CONFIG_PATH,
-  createInvalidFileError,
-  readProjectPackageJson,
-} from "#lib/files";
 import { findHistoryRunId } from "#lib/lifecycle/run";
 import { parseAppConfig, requireAppConfigFile } from "#lib/project";
 
-import type { CommandError } from "@adobe/aio-cli-lib-commerce/errors";
+import type { CommandError } from "@adobe/aio-cli-lib-commerce";
 import type { CommerceAppConfig } from "@adobe/aio-commerce-lib-app/config";
 import type { Config } from "@oclif/core";
-import type { AsyncReturnType } from "type-fest";
+import type { AsyncReturnType, PackageJson } from "type-fest";
 import type { Check } from "#lib/checks/common";
 import type { LiveDiagnosis } from "#lib/checks/live";
-import type { PackageJson } from "#lib/files";
 
 /** The name prefix of the SDK libraries whose versions `info` reports. */
 const LIBRARY_PREFIX = "@adobe/aio-commerce-";
@@ -115,7 +109,7 @@ async function readLibraries(root: string, pkg: PackageJson | undefined) {
   const versions = await Promise.all(
     names.map(
       async (name) =>
-        [name, await getInstalledPackageVersion(name, root)] as const,
+        [name, findInstalledPackage(root, name)?.version] as const,
     ),
   );
 
@@ -177,17 +171,28 @@ function summarizeAppConfig(config: CommerceAppConfig) {
 
 /**
  * The extension points, packages and action names of the App Builder app, and whether each action
- * is a web action, as `aio app info` reads them.
+ * is a web action, as `app.config.yaml` declares them.
  *
  * @throws A {@link CommandError} If the App Builder config is invalid.
  */
-async function readExtensionPoints() {
-  try {
-    // aio's loader reads the app of the working directory, which is the project root.
-    return await loadAppActions();
-  } catch (error) {
-    throw createInvalidFileError(APP_CONFIG_PATH, stringifyError(error), error);
-  }
+async function readExtensionPoints(root: string) {
+  const byExtension = Object.groupBy(
+    await readAppActions(root),
+    (action) => action.extension,
+  );
+
+  return Object.entries(byExtension).map(([id, actions = []]) => ({
+    id,
+    packages: Object.entries(
+      Object.groupBy(actions, (action) => action.package),
+    ).map(([name, packageActions = []]) => ({
+      actions: packageActions.map((action) => ({
+        name: action.name,
+        web: action.web,
+      })),
+      name,
+    })),
+  }));
 }
 
 /** A fact that could not be read. Its `--json` is the error in the shape of the CLI conventions. */
@@ -249,10 +254,10 @@ async function readCams({ cams }: LiveDiagnosis) {
 /** How many checks ended with each status, and the ones that did not pass. */
 function summarizeChecks(checks: Check[]) {
   const counts: Record<Check["status"], number> = {
-    fail: 0,
-    pass: 0,
-    skip: 0,
-    warn: 0,
+    failed: 0,
+    passed: 0,
+    skipped: 0,
+    warning: 0,
   };
 
   for (const { status } of checks) {
@@ -262,7 +267,7 @@ function summarizeChecks(checks: Check[]) {
   return {
     counts,
     problems: checks
-      .filter(({ status }) => status === "fail" || status === "warn")
+      .filter(({ status }) => status === "failed" || status === "warning")
       .map(({ message, name, status }) => ({ message, name, status })),
   };
 }
@@ -283,9 +288,9 @@ export async function readFacts(
   getToken: () => Promise<string>,
 ) {
   const appConfigFile = relative(root, await requireAppConfigFile(root));
-  const pkg = readProjectPackageJson(root);
+  const pkg = new ProjectDraft(root).readPackageJson();
   const live = runLiveChecks(getToken);
-  const extensionPoints = readFact(readExtensionPoints);
+  const extensionPoints = readFact(async () => await readExtensionPoints(root));
   const libraries = readFact(async () => await readLibraries(root, await pkg));
   const appConfig = readFact(async () =>
     summarizeAppConfig(await parseAppConfig(root)),
@@ -299,7 +304,7 @@ export async function readFacts(
     return { orgId, projectId, workspaceId };
   });
   const local = runLocalChecks(root);
-  const packageManager = detectPackageManager(root);
+  const packageManager = detectPackageManager(root).then(({ name }) => name);
 
   const plugins: Record<string, string> = {};
 

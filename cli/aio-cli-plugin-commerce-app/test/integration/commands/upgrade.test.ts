@@ -44,7 +44,11 @@ describe("aio commerce app upgrade", () => {
     const { exitCode, json } = await runJson(Upgrade, ["--follow"]);
 
     expect(exitCode).toBe(0);
-    expect(json).toEqual({ kind: "succeeded", run: run("run-9", "succeeded") });
+    expect(json).toEqual({
+      kind: "succeeded",
+      run: run("run-9", "succeeded"),
+      timedOut: false,
+    });
   });
 
   test("exits with 0 when the app is already up to date", async () => {

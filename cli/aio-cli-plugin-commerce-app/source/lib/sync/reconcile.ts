@@ -10,23 +10,20 @@
  * governing permissions and limitations under the License.
  */
 
-import { CommandError } from "@adobe/aio-cli-lib-commerce/errors";
-import { formatTree } from "@adobe/aio-cli-lib-commerce/output/style";
-import { stringifyError } from "@adobe/aio-commerce-lib-core/error";
+import { join } from "node:path";
+
+import { CommandError } from "@adobe/aio-cli-lib-commerce";
+import { formatList } from "@adobe/aio-cli-lib-commerce/output";
 import {
   detectPackageManager,
-  getPackageDependencyInstallPlan,
-  getProjectInstallCommand,
-} from "@aio-commerce-sdk/scripting-utils/project";
+  findMissingPackages,
+  ProjectDraft,
+} from "@adobe/aio-cli-lib-commerce/project";
+import { stringifyError } from "@adobe/aio-commerce-lib-core/error";
 import { build } from "esbuild";
 
 import { ensureEncryptionKey } from "#lib/encryption";
-import {
-  APP_CONFIG_PATH,
-  ProjectFiles,
-  readProjectPackageJson,
-  writeChanges,
-} from "#lib/files";
+import { APP_CONFIG_PATH, formatNewFile } from "#lib/files";
 import { installPackages } from "#lib/packages";
 import { describeProject } from "#lib/project";
 import {
@@ -34,7 +31,7 @@ import {
   reconcileAppConfig,
   reconcileInstallYaml,
 } from "#lib/sync/app-config";
-import { EXT_CONFIG_OPTIONS, reconcileExtConfig } from "#lib/sync/ext-config";
+import { reconcileExtConfig } from "#lib/sync/ext-config";
 import {
   getNeededPackageNames,
   reconcilePackageJson,
@@ -45,7 +42,7 @@ import {
   TYPESCRIPT_LOADER_PACKAGE,
 } from "#lib/sync/webpack";
 
-import type { Log } from "@adobe/aio-cli-lib-commerce/output/log";
+import type { Output } from "@adobe/aio-cli-lib-commerce/output";
 import type {
   AfterSync,
   PackageNeeds,
@@ -53,7 +50,25 @@ import type {
   Scaffold,
 } from "@adobe/aio-commerce-lib-app/project";
 import type { AsyncReturnType } from "type-fest";
-import type { FileChange } from "#lib/files";
+
+/** A file that a sync creates, updates or deletes. */
+type FileChange = { kind: "created" | "deleted" | "updated"; path: string };
+
+/**
+ * Lists the files the draft changes, and how.
+ *
+ * @param files - The draft.
+ */
+function listChanges(files: ProjectDraft) {
+  // The next core alpha's ProjectDraft.changes() returns the kind itself.
+  return files.changes().map(({ after, before, path }): FileChange => {
+    if (before === undefined) {
+      return { kind: "created", path };
+    }
+
+    return { kind: after === undefined ? "deleted" : "updated", path };
+  });
+}
 
 /** What {@link reconcileProject} works out for a project. */
 export type Reconciliation = AsyncReturnType<typeof reconcileProject>;
@@ -63,9 +78,9 @@ export type Reconciliation = AsyncReturnType<typeof reconcileProject>;
  *
  * @returns What the package needs, when it created a file.
  */
-async function applyScaffold(files: ProjectFiles, scaffold: Scaffold) {
+async function applyScaffold(files: ProjectDraft, scaffold: Scaffold) {
   for (const path of scaffold.unlessExists ?? []) {
-    if (await files.exists(path)) {
+    if ((await files.read(path)) !== undefined) {
       return;
     }
   }
@@ -73,8 +88,11 @@ async function applyScaffold(files: ProjectFiles, scaffold: Scaffold) {
   let created = false;
 
   for (const [path, content] of Object.entries(scaffold.files)) {
-    if (!(await files.exists(path))) {
-      await files.writeFormatted(path, content);
+    if ((await files.read(path)) === undefined) {
+      await files.write(
+        path,
+        await formatNewFile(join(files.root, path), content),
+      );
       created = true;
     }
   }
@@ -84,7 +102,7 @@ async function applyScaffold(files: ProjectFiles, scaffold: Scaffold) {
 
 /**
  * Works out, in memory, what the project's files must become for what the description declares. It
- * writes nothing. Nothing outside the description is removed, except what it names as obsolete.
+ * writes nothing; `commit()` on the returned `files` writes the changes. Nothing outside the description is removed, except what it names as obsolete.
  *
  * @param root - The project root.
  * @param description - What the project needs, from its lib-app.
@@ -100,7 +118,7 @@ export async function reconcileProject(
   description: ProjectDescription,
   options: { scope?: string } = {},
 ) {
-  const files = new ProjectFiles(root);
+  const files = new ProjectDraft(root);
   const packageManager = await detectPackageManager(root);
 
   for (const [path, content] of Object.entries(description.files.generated)) {
@@ -141,13 +159,9 @@ export async function reconcileProject(
         ? extensions.find((extension) => extension.extensionPointId === id)
         : undefined;
 
-    await files.editYaml(
-      include,
-      (doc) => {
-        reconcileExtConfig(doc, include, needs, obsoleteHookCommands);
-      },
-      EXT_CONFIG_OPTIONS,
-    );
+    await files.editYaml(include, (doc) => {
+      reconcileExtConfig(doc, include, needs, obsoleteHookCommands);
+    });
   }
 
   const webpack = await reconcileWebpack(files, description.typeScriptActions);
@@ -161,30 +175,12 @@ export async function reconcileProject(
   });
 
   return {
-    changes: files.changes(),
+    changes: listChanges(files),
+    files,
     packageNeeds,
     reorderedExtensions: reordered,
     webpack,
   };
-}
-
-/**
- * The packages that `needs` names and the project doesn't resolve at the range `package.json`
- * declares.
- */
-async function findMissingPackages(root: string, needs: PackageNeeds[]) {
-  const pkg = await readProjectPackageJson(root);
-  const declared = { ...pkg?.devDependencies, ...pkg?.dependencies };
-
-  const { incompatible, missing } = await getPackageDependencyInstallPlan(
-    getNeededPackageNames(needs).map((name) => ({
-      name,
-      version: declared[name] ?? "*",
-    })),
-    root,
-  );
-
-  return [...missing, ...incompatible].map(({ name }) => name);
 }
 
 /** Bundles the TypeScript app config into the module the generated actions import. */
@@ -218,18 +214,10 @@ async function bundleAppConfig(
 
 /** How sync reports a change: a generated file, or a file it created, deleted or updated. */
 function changeKind(
-  { after, before, path }: FileChange,
+  { kind, path }: FileChange,
   generated: Record<string, string>,
 ) {
-  if (Object.hasOwn(generated, path)) {
-    return "generated";
-  }
-
-  if (before === undefined) {
-    return "created";
-  }
-
-  return after === undefined ? "deleted" : "updated";
+  return Object.hasOwn(generated, path) ? "generated" : kind;
 }
 
 /** How sync reports each kind of change, in the order it prints them: a verb and a noun. */
@@ -247,7 +235,7 @@ const CHANGE_REPORTS = [
 function reportChanges(
   { changes, reorderedExtensions, webpack }: Reconciliation,
   generatedFiles: Record<string, string>,
-  log: Log,
+  log: Output["log"],
 ) {
   if (reorderedExtensions) {
     log.warn(
@@ -264,7 +252,7 @@ function reportChanges(
 
     if (files) {
       log.success(
-        `${verb} ${files.length} ${noun}\n${formatTree(files.map(({ path }) => path))}`,
+        `${verb} ${files.length} ${noun}\n${formatList(files.map(({ path }) => path))}`,
       );
     }
   }
@@ -289,19 +277,27 @@ function reportChanges(
  */
 export async function syncProject(
   root: string,
-  options: { log: Log; scope?: string },
+  options: { log: Output["log"]; scope?: string },
 ) {
   const { log, scope } = options;
   const description = await describeProject(root);
   const reconciliation = await reconcileProject(root, description, { scope });
 
-  await writeChanges(root, reconciliation.changes);
+  await reconciliation.files.commit();
   reportChanges(reconciliation, description.files.generated, log);
 
-  const missing = await findMissingPackages(root, reconciliation.packageNeeds);
+  const missing = await findMissingPackages(
+    root,
+    getNeededPackageNames(reconciliation.packageNeeds),
+  );
 
   if (missing.length > 0) {
-    await installPackages(root, missing, getProjectInstallCommand, log);
+    await installPackages(
+      root,
+      missing,
+      async (packageManager) => await packageManager.install(),
+      log,
+    );
   }
 
   const { bundleAppConfig: bundle, encryptionKey } = description.after;

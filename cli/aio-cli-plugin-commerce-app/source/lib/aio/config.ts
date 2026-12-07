@@ -10,11 +10,10 @@
  * governing permissions and limitations under the License.
  */
 
-import { CommandError } from "@adobe/aio-cli-lib-commerce/errors";
+import { CommandError } from "@adobe/aio-cli-lib-commerce";
 import aioConfig from "@adobe/aio-lib-core-config";
 import { PROD_CAMS_URL, STAGE_CAMS_URL } from "@aio-commerce-sdk/cams-client";
 import { nonEmptyStringValueSchema } from "@aio-commerce-sdk/runtime-utils/valibot";
-import { getAioCliEnv } from "@aio-commerce-sdk/scripting-utils/aio/context";
 import * as v from "valibot";
 
 /** Overrides the CAMS host, for example to reach a QA deployment. */
@@ -66,10 +65,15 @@ export function readWorkspace(): Workspace {
   };
 }
 
+/** Whether aio's `cli.env` setting selects Adobe's stage services instead of production. */
+export function isStageCli() {
+  return aioConfig.get("cli.env") === "stage";
+}
+
 /** The CAMS host: the override variable, else stage or prod as aio's `cli.env` says. */
 export function readCamsBaseUrl() {
   return (
     process.env[CAMS_URL_ENV_VAR] ||
-    (getAioCliEnv() === "stage" ? STAGE_CAMS_URL : PROD_CAMS_URL)
+    (isStageCli() ? STAGE_CAMS_URL : PROD_CAMS_URL)
   );
 }

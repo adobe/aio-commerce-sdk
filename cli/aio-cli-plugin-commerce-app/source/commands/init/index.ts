@@ -11,28 +11,17 @@
  */
 
 import { dirname } from "node:path";
-import { styleText } from "node:util";
 
-import { CommandError, EXIT_CODES } from "@adobe/aio-cli-lib-commerce/errors";
-import {
-  answerOrExit,
-  canPrompt,
-  requireInput,
-} from "@adobe/aio-cli-lib-commerce/prompts";
+import { CommandError } from "@adobe/aio-cli-lib-commerce";
 import {
   detectPackageManager,
-  findNearestPackageJson,
-  getProjectInstallCommand,
-} from "@aio-commerce-sdk/scripting-utils/project";
+  ProjectDraft,
+} from "@adobe/aio-cli-lib-commerce/project";
 import { multiselect, select, text } from "@clack/prompts";
 import { Flags } from "@oclif/core";
 
 import { BaseCommand } from "#lib/command";
-import {
-  DEPENDENCIES_INSTALLED,
-  installLibraries,
-  runPackageManager,
-} from "#lib/packages";
+import { DEPENDENCIES_INSTALLED, installLibraries } from "#lib/packages";
 import {
   findAppConfigFile,
   LIB_APP,
@@ -98,8 +87,7 @@ export default class Init extends BaseCommand<typeof Init> {
       return;
     }
 
-    const packageJson = await findNearestPackageJson();
-    const root = packageJson === null ? process.cwd() : dirname(packageJson);
+    const root = ProjectDraft.findRoot() ?? process.cwd();
     process.chdir(root);
 
     const { log } = this.output;
@@ -113,7 +101,11 @@ export default class Init extends BaseCommand<typeof Init> {
       const { config: libAppConfig } = loadLibApp(root);
       const domains = listAppConfigDomains(libAppConfig);
 
-      this.requireAnswerFlags();
+      this.output.requireInputs({
+        domain: this.flags.domain?.join(","),
+        format: this.flags.format,
+        name: this.flags.name,
+      });
       await createAppConfig(root, libAppConfig, await this.ask(domains), log);
     }
 
@@ -123,7 +115,7 @@ export default class Init extends BaseCommand<typeof Init> {
       log.success.tight(`${CONFIG_NAME} found and is valid. Continuing...`);
     }
 
-    await finishInit(root, config.metadata, this.output);
+    await finishInit(root, config.metadata, this.output.log);
   }
 
   /**
@@ -143,15 +135,15 @@ export default class Init extends BaseCommand<typeof Init> {
       domain !== undefined ||
       format ||
       (await findAppConfigFile(process.cwd())) !== null ||
-      !canPrompt(this.promptContext)
+      !this.output.interactive
     ) {
       return;
     }
 
-    const start = answerOrExit(
-      await select({
+    const start = await this.output.ask("template", (io) =>
+      select({
+        ...io,
         message: "How do you want to start?",
-        output: this.output.stdout,
         options: [
           {
             hint: "Pick the config file's format and features",
@@ -168,10 +160,10 @@ export default class Init extends BaseCommand<typeof Init> {
     }
 
     const catalog = await loadTemplateCatalog(this.diagnostics);
-    return answerOrExit(
-      await select<Template>({
+    return await this.output.ask("template", (io) =>
+      select<Template>({
+        ...io,
         message: "Which one do you want to start from?",
-        output: this.output.stdout,
         options: catalog
           .filter(({ group }) => group === start)
           .map((entry) => ({
@@ -204,9 +196,7 @@ export default class Init extends BaseCommand<typeof Init> {
       });
     }
 
-    if (this.flags.name === undefined) {
-      requireInput(this.promptContext, "name");
-    }
+    this.output.requireInputs({ name: this.flags.name });
 
     const name = await this.askName();
     const { log } = this.output;
@@ -217,9 +207,9 @@ export default class Init extends BaseCommand<typeof Init> {
 
     const packageManager = await detectPackageManager(root);
     log.step.tight(
-      `Installing the template's dependencies with ${packageManager}...`,
+      `Installing the template's dependencies with ${packageManager.name}...`,
     );
-    await runPackageManager(getProjectInstallCommand(packageManager), root);
+    await packageManager.install();
     log.success.tight(DEPENDENCIES_INSTALLED);
     const configFile = await requireAppConfigFile(root);
 
@@ -230,20 +220,7 @@ export default class Init extends BaseCommand<typeof Init> {
     }
 
     const config = await readAppConfig(root);
-    await finishInit(root, config.metadata, this.output);
-  }
-
-  /**
-   * Checks that every answer has its flag, or that there is a terminal to ask in.
-   *
-   * @throws A {@link CommandError} If an answer has no flag and there is no terminal.
-   */
-  private requireAnswerFlags() {
-    for (const flag of ["name", "format", "domain"] as const) {
-      if (this.flags[flag] === undefined) {
-        requireInput(this.promptContext, flag);
-      }
-    }
+    await finishInit(root, config.metadata, this.output.log);
   }
 
   /**
@@ -261,7 +238,7 @@ export default class Init extends BaseCommand<typeof Init> {
     if (unknown.length > 0) {
       throw new CommandError({
         code: "invalid-usage",
-        exitCode: EXIT_CODES.USAGE,
+        exit: "usage",
         hint: `Use one of: ${domainOptions.map(({ value }) => value).join(", ")}.`,
         message: `The project's ${LIB_APP} has no ${unknown.join(", ")} feature.`,
       });
@@ -269,29 +246,30 @@ export default class Init extends BaseCommand<typeof Init> {
 
     const format =
       this.flags.format ??
-      answerOrExit(
-        await select<AppConfigFormat>({
+      (await this.output.ask("format", (io) =>
+        select<AppConfigFormat>({
+          ...io,
           message: "What format do you want to use for the config file?",
-          output: this.output.stdout,
           options: [
             { hint: "Recommended", label: "TypeScript", value: "ts" },
             { hint: "ES module", label: "JavaScript", value: "esm" },
             { hint: "CommonJS", label: "JavaScript", value: "cjs" },
           ],
         }),
-      );
+      ));
 
     const name = await this.askName();
     const domains =
       this.flags.domain ??
-      answerOrExit(
-        await multiselect({
-          message: `What features do you want to add to your app? ${styleText("gray", "Space to select/deselect, Enter to submit")}`,
+      (await this.output.ask("domain", (io) =>
+        multiselect({
+          ...io,
+          message:
+            "What features do you want to add to your app? Press Space to select or deselect one, and Enter to submit.",
           options: domainOptions,
-          output: this.output.stdout,
           required: true,
         }),
-      );
+      ));
 
     return { domains, format, name };
   }
@@ -300,14 +278,14 @@ export default class Init extends BaseCommand<typeof Init> {
   private async askName() {
     const name =
       this.flags.name ??
-      answerOrExit(
-        await text({
+      (await this.output.ask("name", (io) =>
+        text({
+          ...io,
           defaultValue: "My Application",
           message: "What is the name of your app?",
-          output: this.output.stdout,
           placeholder: "Application Display Name",
         }),
-      );
+      ));
 
     return name.trim();
   }

@@ -10,15 +10,12 @@
  * governing permissions and limitations under the License.
  */
 
-import { CommandError } from "@adobe/aio-cli-lib-commerce/errors";
-import { formatTree } from "@adobe/aio-cli-lib-commerce/output/style";
+import { formatList } from "@adobe/aio-cli-lib-commerce/output";
 import {
   detectPackageManager,
-  getInstallCommand,
-  getInstalledPackageVersion,
-} from "@aio-commerce-sdk/scripting-utils/project";
+  findInstalledPackage,
+} from "@adobe/aio-cli-lib-commerce/project";
 
-import { spawnCommand } from "#lib/process";
 import {
   hasUsableLibApp,
   LIB_APP,
@@ -26,43 +23,14 @@ import {
   SDK,
 } from "#lib/project";
 
-import type { Log } from "@adobe/aio-cli-lib-commerce/output/log";
-import type { PackageManager } from "@aio-commerce-sdk/scripting-utils/project";
+import type { CommandError } from "@adobe/aio-cli-lib-commerce";
+import type { Output } from "@adobe/aio-cli-lib-commerce/output";
+
+/** The package manager of a project, as core detects it. */
+export type PackageManager = Awaited<ReturnType<typeof detectPackageManager>>;
 
 /** The message of a successful install. */
 export const DEPENDENCIES_INSTALLED = "Dependencies installed successfully";
-
-/** A package manager command line, as scripting-utils builds it. */
-type CommandLine = { args: string[]; command: string };
-
-/**
- * Runs a package manager command line in the project at `root`, with its output on stderr.
- *
- * @param commandLine - The command line, as scripting-utils builds it, such as
- * `getProjectInstallCommand`.
- * @param root - The project root.
- *
- * @throws A {@link CommandError} If it fails.
- */
-export async function runPackageManager(
-  commandLine: CommandLine,
-  root: string,
-) {
-  const { args, command } = commandLine;
-  try {
-    await spawnCommand(command, args, root);
-  } catch (error) {
-    const line = [command, ...args].join(" ");
-    throw new CommandError(
-      {
-        code: "install-failed",
-        hint: `Run \`${line}\` in ${root} to see why.`,
-        message: `\`${line}\` failed.`,
-      },
-      { cause: error },
-    );
-  }
-}
 
 /**
  * Installs packages with the project's package manager, and prints them before and the success
@@ -70,8 +38,7 @@ export async function runPackageManager(
  *
  * @param root - The project root.
  * @param packages - The packages to install, for the message.
- * @param commandLine - Builds the command line that installs them for the project's package
- * manager.
+ * @param install - Installs them with the project's package manager.
  * @param log - Where it prints the packages and the success.
  *
  * @throws A {@link CommandError} If the package manager fails.
@@ -79,15 +46,15 @@ export async function runPackageManager(
 export async function installPackages(
   root: string,
   packages: string[],
-  commandLine: (packageManager: PackageManager) => CommandLine,
-  log: Log,
+  install: (packageManager: PackageManager) => Promise<void>,
+  log: Output["log"],
 ) {
   const packageManager = await detectPackageManager(root);
   log.step(
-    `Installing the following dependencies with ${packageManager}:\n${formatTree(packages)}\n\nThis may take a few seconds...`,
+    `Installing the following dependencies with ${packageManager.name}:\n${formatList(packages)}\n\nThis may take a few seconds...`,
   );
 
-  await runPackageManager(commandLine(packageManager), root);
+  await install(packageManager);
   log.success(DEPENDENCIES_INSTALLED);
 }
 
@@ -100,9 +67,8 @@ export async function installPackages(
  *
  * @throws A {@link CommandError} If the package manager fails.
  */
-export async function installLibraries(root: string, log: Log) {
-  const missing =
-    (await getInstalledPackageVersion(SDK, root)) === null ? [SDK] : [];
+export async function installLibraries(root: string, log: Output["log"]) {
+  const missing = findInstalledPackage(root, SDK) === undefined ? [SDK] : [];
 
   if (!hasUsableLibApp(root)) {
     missing.push(`${LIB_APP}@${LIB_APP_INSTALL_RANGE}`);
@@ -112,7 +78,7 @@ export async function installLibraries(root: string, log: Log) {
     await installPackages(
       root,
       missing,
-      (packageManager) => getInstallCommand(packageManager, missing),
+      async (packageManager) => await packageManager.add(missing),
       log,
     );
   }

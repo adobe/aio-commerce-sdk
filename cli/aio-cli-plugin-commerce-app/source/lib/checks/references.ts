@@ -13,20 +13,20 @@
 import { existsSync } from "node:fs";
 import { relative } from "node:path";
 
-import { formatTree } from "@adobe/aio-cli-lib-commerce/output/style";
-import { listExtensionRuntimeActions } from "@aio-commerce-sdk/scripting-utils/aio/app-config";
+import { formatList } from "@adobe/aio-cli-lib-commerce/output";
 
+import { readAppActions } from "#lib/aio/app-config";
 import { createFailedCheck } from "#lib/checks/common";
 
 import type { ActionReference } from "@adobe/aio-commerce-lib-app/project";
-import type { DeclaredRuntimeAction } from "@aio-commerce-sdk/scripting-utils/aio/app-config";
+import type { AppAction } from "#lib/aio/app-config";
 import type { Check } from "#lib/checks/common";
 
 /** Why a referenced runtime action doesn't work, or `undefined` when it does. */
 function referenceProblem(
   root: string,
   reference: ActionReference,
-  action: DeclaredRuntimeAction | undefined,
+  action: AppAction | undefined,
 ) {
   if (!action) {
     return `Runtime action "${reference.action}" is not declared under "runtimeManifest.packages" of ${reference.extensionPointId}`;
@@ -42,7 +42,7 @@ function referenceProblem(
     return `Runtime action "${reference.action}" points to "${relative(root, action.function)}" in ${source}, which does not exist`;
   }
 
-  return reference.web && !action.isWebAction
+  return reference.web && !action.web
     ? `Runtime action "${reference.action}" must be a web action (set "web: yes" in ${source})`
     : undefined;
 }
@@ -64,21 +64,13 @@ export async function checkActionReferences(
       message: "app.commerce.config references no runtime actions.",
       name: "action-references",
       scope: "local",
-      status: "pass",
+      status: "passed",
     } satisfies Check;
   }
 
-  const ids = new Set(references.map((ref) => ref.extensionPointId));
-  let declared: Record<string, Map<string, DeclaredRuntimeAction>>;
+  let declared: AppAction[];
   try {
-    declared = Object.fromEntries(
-      await Promise.all(
-        [...ids].map(
-          async (id) =>
-            [id, await listExtensionRuntimeActions(root, id)] as const,
-        ),
-      ),
-    );
+    declared = await readAppActions(root);
   } catch (error) {
     return createFailedCheck("local", "action-references", error);
   }
@@ -86,7 +78,11 @@ export async function checkActionReferences(
   const problems: string[] = [];
 
   for (const reference of references) {
-    const action = declared[reference.extensionPointId].get(reference.action);
+    const action = declared.find(
+      ({ extension, name, package: packageName }) =>
+        extension === reference.extensionPointId &&
+        `${packageName}/${name}` === reference.action,
+    );
     const problem = referenceProblem(root, reference, action);
 
     if (problem) {
@@ -100,7 +96,7 @@ export async function checkActionReferences(
       message: `The ${references.length} runtime action(s) app.commerce.config references exist.`,
       name: "action-references",
       scope: "local",
-      status: "pass",
+      status: "passed",
     } satisfies Check;
   }
 
@@ -112,12 +108,12 @@ export async function checkActionReferences(
 
   return {
     fixable: false,
-    message: `app.commerce.config references runtime actions that don't work:\n${formatTree(problems)}`,
+    message: `app.commerce.config references runtime actions that don't work:\n${formatList(problems)}`,
     name: "action-references",
     remediation: hasWebhookActions
       ? `${remediation} Webhook actions must be web actions.`
       : remediation,
     scope: "local",
-    status: "fail",
+    status: "failed",
   } satisfies Check;
 }

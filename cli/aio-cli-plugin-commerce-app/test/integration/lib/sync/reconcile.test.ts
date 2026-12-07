@@ -13,7 +13,6 @@
 import { withTempFiles } from "@aio-commerce-sdk/test-utils/filesystem";
 import { describe, expect, test } from "vitest";
 
-import { writeChanges } from "#lib/files";
 import { reconcileProject } from "#lib/sync/reconcile";
 import { EMPTY_DESCRIPTION } from "#test/fixtures/lib-app";
 import {
@@ -96,7 +95,7 @@ async function reconcile(
       ...description,
     });
 
-    await writeChanges(projectDir, reconciliation.changes);
+    await reconciliation.files.commit();
 
     await check(projectDir, reconciliation);
   });
@@ -405,12 +404,12 @@ describe("reconcileProject", () => {
     };
 
     await withTempFiles({ ...APP_PROJECT, ...files }, async (projectDir) => {
-      const { changes } = await reconcileProject(
+      const { files: draft } = await reconcileProject(
         projectDir,
         { ...EMPTY_DESCRIPTION, extensions: [BACKEND_UI, EXTENSIBILITY] },
         { scope: "commerce/backend-ui/2" },
       );
-      await writeChanges(projectDir, changes);
+      await draft.commit();
 
       await expect(readProjectFile(projectDir, EXT_CONFIG)).resolves.toBe(
         files[EXT_CONFIG],

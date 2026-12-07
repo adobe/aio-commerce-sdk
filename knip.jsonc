@@ -30,15 +30,7 @@
       "entry": ["bin/run.js", "bin/dev.js", "bin/dev-commands.ts"],
 
       // Projects and scripts the tests copy or run by path.
-      "ignore": ["test/fixtures/**"],
-
-      // Dependencies of the bundled scripting-utils, which the build adds to
-      // the packed dependencies. They are devDependencies only so the built
-      // plugin loads in the repository when packing writes the oclif manifest.
-      "ignoreDependencies": [
-        "@adobe/aio-cli-lib-app-config",
-        "@npmcli/package-json"
-      ]
+      "ignore": ["test/fixtures/**"]
     },
 
     "packages/aio-commerce-lib-app": {

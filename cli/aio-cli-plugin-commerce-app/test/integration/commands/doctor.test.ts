@@ -37,8 +37,8 @@ describe("aio commerce app doctor", () => {
   });
 
   test.each([
-    { currentStatus: "INSTALLED", lifecycle: "pass" },
-    { currentStatus: "UPGRADE_AVAILABLE", lifecycle: "warn" },
+    { currentStatus: "INSTALLED", lifecycle: "passed" },
+    { currentStatus: "UPGRADE_AVAILABLE", lifecycle: "warning" },
   ] as const)(
     "exits with 0 when no check fails ($currentStatus)",
     async ({ currentStatus, lifecycle }) => {
@@ -57,9 +57,9 @@ describe("aio commerce app doctor", () => {
           (check: { scope: string }) => check.scope === "live",
         ),
       ).toMatchObject([
-        { name: "workspace", status: "pass" },
-        { name: "login", status: "pass" },
-        { name: "association", status: "pass" },
+        { name: "workspace", status: "passed" },
+        { name: "login", status: "passed" },
+        { name: "association", status: "passed" },
         { name: "lifecycle", status: lifecycle },
       ]);
     },
@@ -70,14 +70,14 @@ describe("aio commerce app doctor", () => {
       arrange: serveNoAssociation,
       case: "the workspace has no association",
       checks: [
-        { name: "workspace", status: "pass" },
-        { name: "login", status: "pass" },
+        { name: "workspace", status: "passed" },
+        { name: "login", status: "passed" },
         {
           name: "association",
           remediation: expect.stringContaining("aio commerce app associate"),
-          status: "fail",
+          status: "failed",
         },
-        { name: "lifecycle", status: "skip" },
+        { name: "lifecycle", status: "skipped" },
       ],
     },
     {
@@ -93,11 +93,11 @@ describe("aio commerce app doctor", () => {
         {
           name: "workspace",
           remediation: expect.stringContaining("aio app use"),
-          status: "fail",
+          status: "failed",
         },
-        { name: "login", status: "skip" },
-        { name: "association", status: "skip" },
-        { name: "lifecycle", status: "skip" },
+        { name: "login", status: "skipped" },
+        { name: "association", status: "skipped" },
+        { name: "lifecycle", status: "skipped" },
       ],
     },
   ])(
@@ -134,7 +134,7 @@ describe("aio commerce app doctor", () => {
       expect.objectContaining({
         message: expect.stringContaining("https://other.example.com"),
         name: "association",
-        status: "fail",
+        status: "failed",
       }),
     );
   });

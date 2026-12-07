@@ -44,7 +44,7 @@ export default class Upgrade extends LifecycleCommand<typeof Upgrade> {
           association,
           "upgrade",
           outcome,
-          this.flags,
+          this.flags.follow,
         );
       }
 

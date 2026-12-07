@@ -16,28 +16,36 @@ import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, normalize } from "node:path";
 import { gunzipSync } from "node:zlib";
 
-import { CommandError, EXIT_CODES } from "@adobe/aio-cli-lib-commerce/errors";
-import { formatTree } from "@adobe/aio-cli-lib-commerce/output/style";
+import { CommandError } from "@adobe/aio-cli-lib-commerce";
+import { formatList } from "@adobe/aio-cli-lib-commerce/output";
+import { detectPackageManager } from "@adobe/aio-cli-lib-commerce/project";
 import { stringifyError } from "@adobe/aio-commerce-lib-core/error";
 import { HTTP_NOT_FOUND } from "@adobe/aio-commerce-lib-core/responses";
 import {
   nonEmptyStringValueSchema,
   parseOrThrow,
 } from "@aio-commerce-sdk/runtime-utils/valibot";
-import { detectPackageManager } from "@aio-commerce-sdk/scripting-utils/project";
 import ky, { HTTPError } from "ky";
 import { dependencyTypes, parse as parseLock } from "lockparse";
 import { unpackTar } from "modern-tar";
 import { LOCKS } from "package-manager-detector/constants";
 import * as v from "valibot";
 
-import { PackageJsonSchema } from "#lib/files";
 import { isLibAppTooOld, LIB_APP, MINIMUM_LIB_APP_VERSION } from "#lib/project";
 import shippedCatalog from "#templates.json" with { type: "json" };
 
-import type { Diagnostics } from "@adobe/aio-cli-lib-commerce/diagnostics";
-import type { PackageManager } from "@aio-commerce-sdk/scripting-utils/project";
 import type { ParsedTarEntryWithData } from "modern-tar";
+
+/** The command's diagnostics, which templates log to. */
+type Diagnostics = { debug: (message: string, ...args: unknown[]) => unknown };
+
+/** The fields of a template's `package.json` that `lockparse` reads. */
+const TemplatePackageJsonSchema = v.looseObject({
+  dependencies: v.optional(v.record(v.string(), v.string())),
+  devDependencies: v.optional(v.record(v.string(), v.string())),
+  optionalDependencies: v.optional(v.record(v.string(), v.string())),
+  peerDependencies: v.optional(v.record(v.string(), v.string())),
+});
 
 /** The template catalog on the SDK repository's default branch. */
 const CATALOG_URL =
@@ -125,7 +133,7 @@ function findTemplate(catalog: Template[], name: string) {
   if (!template) {
     throw new CommandError({
       code: "template-not-found",
-      exitCode: EXIT_CODES.NOT_FOUND,
+      exit: "not-found",
       hint: `Use one of: ${catalog.map((entry) => entry.name).join(", ")}. For a folder of another GitHub repository, pass ${GITHUB_PREFIX}<owner>/<repo>/<path>.`,
       message: `There is no template named ${name}.`,
     });
@@ -170,7 +178,7 @@ export async function resolveTemplate(
   if (!REPOSITORY.test(repository)) {
     throw new CommandError({
       code: "invalid-usage",
-      exitCode: EXIT_CODES.USAGE,
+      exit: "usage",
       hint: `Pass ${GITHUB_PREFIX}<owner>/<repo>/<path>, with #<ref> for a branch, tag or commit.`,
       message: `${value} names no GitHub repository.`,
     });
@@ -217,7 +225,7 @@ async function downloadRepository(template: TemplateSource) {
       throw new CommandError(
         {
           code: "template-not-found",
-          exitCode: EXIT_CODES.NOT_FOUND,
+          exit: "not-found",
           hint: "Check the repository and the ref of the template.",
           message: `${templateUrl(template)} does not exist.`,
         },
@@ -285,8 +293,8 @@ const READABLE_LOCKS = [
 ];
 
 /**
- * Detects the package manager of files that aren't on disk yet, as `detectPackageManager` of
- * scripting-utils would once they are written.
+ * Detects the package manager of files that aren't on disk yet, as `detectPackageManager` would
+ * once they are written.
  *
  * @param files - The content of each of {@link DETECTION_FILES} the project has, by path.
  */
@@ -299,7 +307,8 @@ async function detectPackageManagerOfFiles(files: Map<string, string>) {
       }),
     );
 
-    return await detectPackageManager(dir, { stopDir: dir });
+    const packageManager = await detectPackageManager(dir, { stopAt: dir });
+    return packageManager.name;
   } finally {
     await rm(dir, { force: true, recursive: true });
   }
@@ -313,7 +322,7 @@ async function detectPackageManagerOfFiles(files: Map<string, string>) {
  * @param files - The content of each of {@link DETECTION_FILES} the project has, by path.
  */
 async function lockedLibAppVersion(
-  packageManager: PackageManager,
+  packageManager: string,
   files: Map<string, string>,
 ) {
   const file = READABLE_LOCKS.find(
@@ -334,7 +343,7 @@ async function lockedLibAppVersion(
       file === "npm-shrinkwrap.json" ? "npm" : file,
       packageJson === undefined
         ? undefined
-        : parseOrThrow(PackageJsonSchema, JSON.parse(packageJson)),
+        : parseOrThrow(TemplatePackageJsonSchema, JSON.parse(packageJson)),
     );
 
     return dependencyTypes
@@ -395,7 +404,7 @@ export async function copyTemplate(template: TemplateSource, root: string) {
   if (files.length === 0) {
     throw new CommandError({
       code: "template-not-found",
-      exitCode: EXIT_CODES.NOT_FOUND,
+      exit: "not-found",
       hint: "Check the folder of the template, or pick another template.",
       message: `${templateUrl(template)} has no files.`,
     });
@@ -410,7 +419,7 @@ export async function copyTemplate(template: TemplateSource, root: string) {
   if (conflicts.length > 0) {
     throw new CommandError({
       code: "would-overwrite",
-      hint: `Run the command in an empty folder, or move these files away:\n${formatTree(conflicts)}`,
+      hint: `Run the command in an empty folder, or move these files away:\n${formatList(conflicts)}`,
       message: `The ${template.name} template would overwrite files in ${root}.`,
     });
   }

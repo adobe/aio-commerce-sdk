@@ -10,13 +10,8 @@
  * governing permissions and limitations under the License.
  */
 
-import { createTokenReader } from "@adobe/aio-cli-lib-commerce/auth";
-import { CommandError, EXIT_CODES } from "@adobe/aio-cli-lib-commerce/errors";
-import {
-  DEFAULT_FOLLOW_TIMEOUT_MS,
-  followFlags,
-} from "@adobe/aio-cli-lib-commerce/flags";
-import { value } from "@adobe/aio-cli-lib-commerce/output/style";
+import { CommandError, commerceFlags } from "@adobe/aio-cli-lib-commerce";
+import { spawnDetached } from "@adobe/aio-cli-lib-commerce/project";
 import { isRunFinished } from "@aio-commerce-sdk/cams-client";
 
 import { associatedInstanceFlag } from "#lib/aio/instance";
@@ -26,16 +21,14 @@ import {
   readAssociation,
 } from "#lib/cams";
 import { BaseCommand } from "#lib/command";
-import { createProgress } from "#lib/lifecycle/progress";
 import { adoptRunInProgress, toRefusalError } from "#lib/lifecycle/refusals";
 import {
   createRunFailedError,
   describeRun,
   describeRunEnd,
-  followRun,
+  getRunCalls,
   OPERATIONS,
 } from "#lib/lifecycle/run";
-import { startWatcher } from "#lib/lifecycle/watcher";
 
 import type {
   ExtensionStatus,
@@ -50,13 +43,24 @@ import type { Command } from "@oclif/core";
 import type { Association } from "#lib/cams";
 
 /** `--follow`, `--timeout` and `--instance` of a command that starts or shows a run. */
-export const runFlags = { ...followFlags, instance: associatedInstanceFlag };
+export const runFlags = {
+  ...commerceFlags.follow,
+  instance: associatedInstanceFlag,
+};
 
 /** The punctuation that ends a sentence. */
 const SENTENCE_END = /[.!?]$/u;
 
-/** `--follow` and `--timeout`, as a command parsed them. */
-type FollowOptions = { follow: boolean; timeout?: number };
+/** How long a follow waits between two syncs of a run. */
+const SYNC_INTERVAL_MS = 2000;
+
+/** How each status of a run's step shows in the progress of a follow. */
+const STEP_STATUSES = {
+  failed: "failed",
+  "in-progress": "running",
+  pending: "pending",
+  succeeded: "succeeded",
+} as const;
 
 /** The statuses of an extension whose app is installed. */
 const INSTALLED_STATUSES = new Set<ExtensionStatus>([
@@ -65,6 +69,43 @@ const INSTALLED_STATUSES = new Set<ExtensionStatus>([
   "UPGRADE_SUCCEEDED",
   "UPGRADING",
 ]);
+
+/** A step of a run as the progress of a follow draws it. */
+type StepLine = {
+  depth: number;
+  label: string;
+  status: (typeof STEP_STATUSES)[RunStatus["step"]["status"]];
+};
+
+/**
+ * The steps of a run as the progress of a follow draws them: every step of its tree, indented by
+ * its depth.
+ */
+function describeSteps(step: RunStatus["step"], depth = 0) {
+  const steps: StepLine[] = [
+    {
+      depth,
+      label: step.meta.label || step.name,
+      status: STEP_STATUSES[step.status],
+    },
+  ];
+
+  for (const child of step.children) {
+    steps.push(...describeSteps(child, depth + 1));
+  }
+
+  return steps;
+}
+
+/**
+ * The command that shows a run of the operation, as its words.
+ *
+ * @param operation - The operation of the run.
+ * @param runId - The run.
+ */
+export function statusCommand(operation: LifecycleOperation, runId: string) {
+  return [...OPERATIONS[operation].command.split(" "), "status", runId];
+}
 
 /**
  * Removes the association once the app is uninstalled. An association that is already gone counts
@@ -119,9 +160,7 @@ export abstract class LifecycleCommand<
     options: { instance?: URL; tokenTimeoutMs?: number } = {},
   ) {
     const association = await readAssociation(
-      createTokenReader(this.promptContext, {
-        timeoutMs: options.tokenTimeoutMs,
-      }),
+      async () => await this.readToken({ timeoutMs: options.tokenTimeoutMs }),
       options.instance,
     );
 
@@ -153,106 +192,134 @@ export abstract class LifecycleCommand<
   }
 
   /**
-   * Ends the command with exit code 4 because the run did not end in time. It prints the run's
-   * latest state, which is its status and the run under `--json`, and what to run to continue.
+   * Starts the detached watcher that follows the run after the command ends, and for an
+   * uninstallation then removes the association. It is not started for a run that ended, nor in CI.
    *
-   * @param run - The run's latest state.
-   * @param message - What happened, for people.
-   * @param hint - What to run to continue.
+   * @param operation - The operation of the run.
+   * @param run - The run to follow.
+   *
+   * @returns The path of the watcher's log, or `undefined` when no watcher started.
    */
-  protected exitNotReady(run: RunStatus, message: string, hint: string): never {
-    if (this.jsonEnabled()) {
-      this.logJson({ kind: run.status, run });
-    } else {
-      this.output.stderrLog.warn(`${message}\n${hint}`);
+  protected startWatcher(operation: LifecycleOperation, run: RunStatus) {
+    if (isRunFinished(run) || process.env.CI) {
+      return;
     }
 
-    return this.exit(EXIT_CODES.NOT_READY);
+    const watcher = spawnDetached({
+      args: ["commerce", "app", "watch", operation, run.id],
+      logName: `aio-commerce-app-${operation}-${run.id}`,
+    });
+
+    if (!watcher) {
+      return;
+    }
+
+    this.diagnostics.debug(`The watcher logs to ${watcher.logPath}`);
+    return watcher.logPath;
   }
 
   /**
-   * Follows the run until it ends, with its progress for people.
+   * Follows the run until it ends, syncing it, which records its outcome in CAMS.
    *
    * @param association - The association whose app runs the operation.
    * @param operation - The operation of the run.
    * @param run - The run to follow.
-   * @param timeoutMs - How long to follow it, 5 minutes by default.
+   * @param stop - `resume`, the command that continues following when the follow stops before the
+   * end, and `watcherLog`, the log of the watcher that keeps following.
    *
-   * @returns The run that succeeded, or the latest state with `timedOut` when the timeout passed
-   * first.
-   * @throws A {@link CommandError} If the run failed, or reading it failed.
+   * @returns The run as it ended, or its latest state with `timedOut` when the timeout passed first.
+   * @throws A {@link CommandError} If the run failed, or syncing it failed.
    */
-  protected async followWithProgress(
+  protected async followRun(
     association: Association,
     operation: LifecycleOperation,
     run: RunStatus,
-    timeoutMs = DEFAULT_FOLLOW_TIMEOUT_MS,
+    stop: { resume: string[]; watcherLog?: string },
   ) {
-    return await followRun({
-      association,
-      operation,
-      progress: this.jsonEnabled()
-        ? undefined
-        : createProgress(operation, this.output),
-      run,
-      timeoutMs,
+    const isDone = (state: RunStatus) => {
+      if (state.status === "failed") {
+        throw createRunFailedError(operation, state);
+      }
+
+      return state.status === "succeeded";
+    };
+
+    if (isDone(run)) {
+      return { state: run, timedOut: false };
+    }
+
+    const { syncRun } = getRunCalls(association, operation);
+    return await this.follow({
+      activity: `waiting for the ${OPERATIONS[operation].noun} run ${run.id}`,
+      describe: (state) => [
+        describeRun(operation, state),
+        ...describeSteps(state.step),
+      ],
+      id: run.id,
+      initial: run,
+      intervalMs: SYNC_INTERVAL_MS,
+      isDone,
+      read: async (signal) =>
+        await syncRun(
+          { extensionId: association.extensionId, runId: run.id },
+          { signal },
+        ),
+      resume: stop.resume,
+      watcherLog: stop.watcherLog,
     });
   }
 
   /**
-   * Prints a run, and with `--follow` first follows it until it ends. Exits with 4 when the timeout
-   * passes first.
+   * Prints a run, and with `--follow` first follows it until it ends. When the timeout passes first,
+   * the command exits with 4 after its result.
    *
    * @param association - The association whose app runs the operation.
    * @param operation - The operation of the run.
    * @param run - The run to print or follow.
-   * @param flags - `--follow` and `--timeout`.
+   * @param follow - Whether to follow it, and the watcher's log when one keeps following.
    *
-   * @returns The run, as it ended when the command followed it.
+   * @returns The run, as it ended when the command followed it, and with `--follow` whether the
+   * timeout passed first.
    * @throws A {@link CommandError} If the run failed.
    */
   protected async settleRun(
     association: Association,
     operation: LifecycleOperation,
     run: RunStatus,
-    flags: FollowOptions,
+    follow: { follow: boolean; watcherLog?: string },
   ) {
-    const { command } = OPERATIONS[operation];
-    const { log } = this.output;
-    let settled = run;
+    const resume = statusCommand(operation, run.id);
+    const { output } = this;
 
-    if (flags.follow) {
-      const followed = await this.followWithProgress(
+    if (follow.follow) {
+      const { state, timedOut } = await this.followRun(
         association,
         operation,
         run,
-        flags.timeout,
+        { resume: [...resume, "--follow"], watcherLog: follow.watcherLog },
       );
 
-      settled = followed.run;
-
-      if (followed.timedOut) {
-        this.exitNotReady(
-          settled,
-          `${describeRun(operation, settled)} The timeout passed before it ended.`,
-          `Run \`${command} status ${settled.id} --follow\` to keep following it.`,
-        );
+      if (!timedOut) {
+        output.print(describeRunEnd(operation, state));
       }
+
+      return { kind: state.status, run: state, timedOut };
     }
 
-    if (settled.status === "failed") {
-      throw createRunFailedError(operation, settled);
+    if (run.status === "failed") {
+      throw createRunFailedError(operation, run);
     }
 
-    if (settled.status === "succeeded") {
-      log.success(describeRunEnd(operation, settled));
+    if (run.status === "succeeded") {
+      output.print(describeRunEnd(operation, run));
     } else {
-      log.info(
-        `${describeRun(operation, settled)}\nFollow it with \`${command} status ${settled.id} --follow\`.`,
+      output.print(describeRun(operation, run));
+      output.log.info(
+        `Follow it with \`${[...resume, "--follow"].join(" ")}\`.`,
       );
     }
 
-    return settled;
+    return { kind: run.status, run };
   }
 
   /**
@@ -263,7 +330,7 @@ export abstract class LifecycleCommand<
    * @param association - The association whose app runs the operation.
    * @param operation - The operation that started.
    * @param outcome - The start's outcome: the started run, or the refusal for a run in progress.
-   * @param flags - `--follow` and `--timeout`.
+   * @param follow - Whether to follow the run.
    *
    * @throws A {@link CommandError} If the run failed, or no run of the operation is in progress.
    */
@@ -274,16 +341,16 @@ export abstract class LifecycleCommand<
       | { kind: "started"; run: RunStatus }
       | InProgressRefusal
       | UpgradeConflictRefusal,
-    flags: FollowOptions,
+    follow: boolean,
   ) {
     const started =
       outcome.kind === "started"
         ? outcome.run
         : await adoptRunInProgress(association, operation, outcome);
 
-    const watcherLog = startWatcher(operation, started, this.diagnostics);
+    const watcherLog = this.startWatcher(operation, started);
 
-    if (!(flags.follow || isRunFinished(started))) {
+    if (!(follow || isRunFinished(started))) {
       this.output.log.info.tight(
         watcherLog
           ? `A background process follows the run. Its log is ${watcherLog}.`
@@ -291,15 +358,18 @@ export abstract class LifecycleCommand<
       );
     }
 
-    const run = await this.settleRun(association, operation, started, flags);
+    const settled = await this.settleRun(association, operation, started, {
+      follow,
+      watcherLog,
+    });
 
-    if (flags.follow) {
-      return { kind: run.status, run, watcherLog };
+    if (follow) {
+      return { ...settled, watcherLog };
     }
 
     return {
+      ...settled,
       kind: outcome.kind === "started" ? "started" : "in-progress",
-      run,
       watcherLog,
     };
   }
@@ -311,12 +381,12 @@ export abstract class LifecycleCommand<
    */
   protected reportPlan(preview: PlanPreview) {
     const { plan } = preview;
-    const versions = [plan.sourceVersion, plan.targetVersion]
-      .filter((version) => version !== null)
-      .map(value);
+    const versions = [plan.sourceVersion, plan.targetVersion].filter(
+      (version) => version !== null,
+    );
 
     this.output.log.info(
-      `Plan ${value(plan.id)}: ${[plan.operation, ...versions].join(", ")}.`,
+      `Plan ${plan.id}: ${[plan.operation, ...versions].join(", ")}.`,
     );
 
     for (const issue of plan.issues) {

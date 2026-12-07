@@ -15,8 +15,10 @@ import { join } from "node:path";
 
 import * as v from "valibot";
 
+import { formatNewFile } from "#lib/files";
+
+import type { ProjectDraft } from "@adobe/aio-cli-lib-commerce/project";
 import type { PackageNeeds } from "@adobe/aio-commerce-lib-app/project";
-import type { ProjectFiles } from "#lib/files";
 
 /** What App Builder's webpack build needs to compile TypeScript actions, as a webpack config. */
 const TYPESCRIPT_WEBPACK_CONFIG = `"use strict";
@@ -112,7 +114,7 @@ const WebpackConfigSchema = v.union([
  * @param typeScriptActions - Whether the actions are TypeScript.
  */
 export async function reconcileWebpack(
-  files: ProjectFiles,
+  files: ProjectDraft,
   typeScriptActions: boolean,
 ) {
   if (!typeScriptActions) {
@@ -120,12 +122,16 @@ export async function reconcileWebpack(
   }
 
   // App Builder reads only a CommonJS webpack config, so a new one is `.cjs`.
-  const path = (await files.exists("webpack-config.js"))
-    ? "webpack-config.js"
-    : "webpack-config.cjs";
+  const path =
+    (await files.read("webpack-config.js")) === undefined
+      ? "webpack-config.cjs"
+      : "webpack-config.js";
 
-  if (!(await files.exists(path))) {
-    await files.writeFormatted(path, TYPESCRIPT_WEBPACK_CONFIG);
+  if ((await files.read(path)) === undefined) {
+    await files.write(
+      path,
+      await formatNewFile(join(files.root, path), TYPESCRIPT_WEBPACK_CONFIG),
+    );
     return { path, status: "created" } satisfies WebpackTypeScript;
   }
 

@@ -10,7 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
-import { CommandError, EXIT_CODES } from "@adobe/aio-cli-lib-commerce/errors";
+import { CommandError } from "@adobe/aio-cli-lib-commerce";
 import aioConfig from "@adobe/aio-lib-core-config";
 import { Flags } from "@oclif/core";
 import * as v from "valibot";
@@ -99,7 +99,7 @@ function readInstanceUrl(url: URL): SelectedInstance {
   if (!SAAS_HOST.test(hostname)) {
     throw new CommandError({
       code: "invalid-saas-host",
-      exitCode: EXIT_CODES.USAGE,
+      exit: "usage",
       hint: `Use ${SAAS_URL_EXAMPLE}, or <region>-qa, <region>-stage or <region>-sandbox in place of <region> outside production.`,
       message: `${hostname} is not a Commerce SaaS API host.`,
     });
@@ -110,7 +110,7 @@ function readInstanceUrl(url: URL): SelectedInstance {
   if (tenantId === undefined) {
     throw new CommandError({
       code: "invalid-saas-tenant",
-      exitCode: EXIT_CODES.USAGE,
+      exit: "usage",
       hint: `Use ${SAAS_URL_EXAMPLE}.`,
       message: "A SaaS base URL ends with the tenant id and nothing after it.",
     });
@@ -133,7 +133,7 @@ function readSelectedOrg() {
   if (!org.success) {
     throw new CommandError({
       code: "org-required",
-      exitCode: EXIT_CODES.USAGE,
+      exit: "usage",
       hint: "Run `aio console org select` first.",
       message: "No IMS org is selected in aio.",
     });
@@ -200,7 +200,7 @@ export function selectInstance(flags: { instance?: URL }): SelectedInstance {
   if (!defaultInstance) {
     throw new CommandError({
       code: "missing-input",
-      exitCode: EXIT_CODES.USAGE,
+      exit: "usage",
       hint: "Pass --instance, or select a default with `aio commerce instance use`.",
       message: "No Commerce instance to associate with.",
     });

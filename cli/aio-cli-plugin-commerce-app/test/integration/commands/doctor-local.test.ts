@@ -50,7 +50,7 @@ describe("aio commerce app doctor --local", () => {
             "src/commerce-extensibility-1/ext.config.yaml",
           ),
           name: "drift",
-          status: "fail",
+          status: "failed",
         }),
       );
     });
@@ -58,9 +58,11 @@ describe("aio commerce app doctor --local", () => {
 
   test("names the sync command once in the human output", async () => {
     await withProject({ ...APP_PROJECT, ...NPM_LOCK }, async () => {
-      const { stdout } = await runCommand(Doctor, ["--local"]);
+      const { stderr, stdout } = await runCommand(Doctor, ["--local"]);
 
-      expect(stdout.match(/aio commerce app sync/gu)).toHaveLength(1);
+      expect(
+        `${stdout}${stderr}`.match(/aio commerce app sync/gu),
+      ).toHaveLength(1);
     });
   });
 
@@ -80,10 +82,10 @@ describe("aio commerce app doctor --local", () => {
 
       expect(exitCode).toBe(0);
       expect(json.checks).toMatchObject([
-        { name: "drift", status: "pass" },
-        { name: "action-references", status: "pass" },
-        { name: "encryption-key", status: "pass" },
-        { name: "webpack", status: "pass" },
+        { name: "drift", status: "passed" },
+        { name: "action-references", status: "passed" },
+        { name: "encryption-key", status: "passed" },
+        { name: "webpack", status: "passed" },
       ]);
     });
   });
@@ -176,7 +178,7 @@ describe("aio commerce app doctor --local", () => {
           ({ name }: { name: string }) => name === "action-references",
         );
 
-        expect(references.status).toBe("fail");
+        expect(references.status).toBe("failed");
 
         for (const fact of [
           "eventing.commerce.0.events.0.runtimeActions.0",
@@ -205,7 +207,7 @@ describe("aio commerce app doctor --local", () => {
             remediation: expect.stringContaining(
               "aio commerce app config encryption setup",
             ),
-            status: "fail",
+            status: "failed",
           }),
         );
       },
@@ -227,7 +229,7 @@ describe("aio commerce app doctor --local", () => {
             fixable: false,
             name: "webpack",
             remediation: expect.stringContaining('loader: "ts-loader"'),
-            status: "warn",
+            status: "warning",
           }),
         );
       },
@@ -243,11 +245,11 @@ describe("aio commerce app doctor --local", () => {
 
       expect(exitCode).toBe(1);
       expect(json.checks).toMatchObject([
-        { name: "lib-app", status: "fail" },
-        { name: "drift", status: "skip" },
-        { name: "action-references", status: "skip" },
-        { name: "encryption-key", status: "skip" },
-        { name: "webpack", status: "skip" },
+        { name: "lib-app", status: "failed" },
+        { name: "drift", status: "skipped" },
+        { name: "action-references", status: "skipped" },
+        { name: "encryption-key", status: "skipped" },
+        { name: "webpack", status: "skipped" },
       ]);
     });
   });

@@ -10,26 +10,23 @@
  * governing permissions and limitations under the License.
  */
 
+import { waitForOwnerExit } from "@adobe/aio-cli-lib-commerce/project";
 import { LIFECYCLE_OPERATIONS } from "@aio-commerce-sdk/cams-client";
 import { parseOrThrow } from "@aio-commerce-sdk/runtime-utils/valibot";
-import {
-  OWNER_PID_ENV,
-  waitForOwnerExit,
-} from "@aio-commerce-sdk/scripting-utils/process";
 import { Args } from "@oclif/core";
 import { maxBy } from "es-toolkit";
 import * as v from "valibot";
 
 import { NOT_ASSOCIATED_MESSAGE } from "#lib/cams";
-import { LifecycleCommand, removeAssociation } from "#lib/lifecycle/command";
-import { createLineProgress } from "#lib/lifecycle/progress";
-import { describeRunEnd, followRun, readRun } from "#lib/lifecycle/run";
+import {
+  LifecycleCommand,
+  removeAssociation,
+  statusCommand,
+} from "#lib/lifecycle/command";
+import { describeRunEnd, readRun } from "#lib/lifecycle/run";
 
 /** How long the watcher waits for a token. */
 const TOKEN_TIMEOUT_MS = 30_000;
-
-/** How many syncs in a row may fail before the watcher stops, about an hour of polling. */
-const MAX_CONSECUTIVE_FAILURES = 1800;
 
 export default class Watch extends LifecycleCommand<typeof Watch> {
   public static override enableJsonFlag = false;
@@ -56,9 +53,7 @@ export default class Watch extends LifecycleCommand<typeof Watch> {
       this.output.log.message.tight(`${new Date().toISOString()} ${line}`);
     };
 
-    if (process.env[OWNER_PID_ENV]) {
-      await waitForOwnerExit();
-    }
+    await waitForOwnerExit();
 
     log(`Following the ${operation} run ${runId}.`);
     const association = await this.findAssociation({
@@ -70,13 +65,12 @@ export default class Watch extends LifecycleCommand<typeof Watch> {
       return;
     }
 
-    const { run } = await followRun({
+    const { state: run } = await this.followRun(
       association,
-      maxConsecutiveFailures: MAX_CONSECUTIVE_FAILURES,
       operation,
-      progress: createLineProgress(operation, log),
-      run: await readRun(association, operation, runId),
-    });
+      await readRun(association, operation, runId),
+      { resume: [...statusCommand(operation, runId), "--follow"] },
+    );
 
     log(describeRunEnd(operation, run));
 

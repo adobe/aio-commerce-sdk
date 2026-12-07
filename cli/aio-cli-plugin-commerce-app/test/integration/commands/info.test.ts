@@ -180,12 +180,12 @@ describe("aio commerce app info", () => {
       "GET /v1/extensions/ext-1/upgrades",
     ]);
     expect(info.doctor).toEqual({
-      counts: { fail: 0, pass: 7, skip: 0, warn: 1 },
+      counts: { failed: 0, passed: 7, skipped: 0, warning: 1 },
       problems: [
         {
           message: expect.any(String),
           name: "lifecycle",
-          status: "warn",
+          status: "warning",
         },
       ],
     });

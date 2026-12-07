@@ -182,13 +182,13 @@ describe("aio commerce app hooks pre-app-build", () => {
           "module.exports = (env) => ({ mode: env.mode });\n",
       },
       async () => {
-        const { exitCode, stdout } = await runCommand(PreAppBuild, [
+        const { exitCode, stderr } = await runCommand(PreAppBuild, [
           "--extension",
           "commerce/extensibility/1",
         ]);
 
         expect(exitCode).toBe(0);
-        expect(stdout.match(/loader: "ts-loader"/gu)).toHaveLength(1);
+        expect(stderr.match(/loader: "ts-loader"/gu)).toHaveLength(1);
       },
     );
   });
@@ -237,13 +237,13 @@ describe("aio commerce app hooks pre-app-build", () => {
 
   test("warns when app.commerce.config no longer needs the extension point", async () => {
     await withProject(APP_PROJECT, async () => {
-      const { exitCode, stdout } = await runCommand(PreAppBuild, [
+      const { exitCode, stderr } = await runCommand(PreAppBuild, [
         "--extension",
         "commerce/configuration/1",
       ]);
 
       expect(exitCode).toBe(0);
-      expect(stdout).toContain("commerce/configuration/1");
+      expect(stderr).toContain("commerce/configuration/1");
     });
   });
 });
@@ -328,14 +328,14 @@ describe("aio commerce app hooks post-app-deploy", () => {
       }),
     );
 
-    const { exitCode, stdout } = await deploy("auto");
+    const { exitCode, stderr } = await deploy("auto");
 
     expect(exitCode).toBe(0);
     expect(camsRequests).toContain(START);
     expect(camsRequests).toContain(
       "POST /v1/extensions/ext-1/upgrades/run-1/sync",
     );
-    expect(stdout).toContain("2.0.0");
+    expect(stderr).toContain("2.0.0");
   });
 
   test("exits with 1 when the upgrade fails", async () => {
@@ -401,10 +401,10 @@ describe("aio commerce app hooks post-app-deploy", () => {
     stubAioConfigEnv({ AIO_CLI_ENV: "stage" });
     vi.stubEnv("AIO_COMMERCE_APP_SKIP_POST_DEPLOY_HOOK", "true");
 
-    const { exitCode, stdout } = await deploy();
+    const { exitCode, stderr } = await deploy();
 
     expect(exitCode).toBe(0);
-    expect(stdout).toContain("AIO_COMMERCE_APP_SKIP_POST_DEPLOY_HOOK");
+    expect(stderr).toContain("AIO_COMMERCE_APP_SKIP_POST_DEPLOY_HOOK");
     expect(camsRequests).not.toContain(PREVIEW);
   });
 });
