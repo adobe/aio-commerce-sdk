@@ -204,9 +204,18 @@ describe("aio commerce app doctor --local", () => {
           expect.objectContaining({
             fixable: true,
             name: "encryption-key",
-            remediation: expect.stringContaining(
-              "aio commerce app config encryption setup",
-            ),
+            next: [
+              expect.objectContaining({
+                command: [
+                  "aio",
+                  "commerce",
+                  "app",
+                  "config",
+                  "encryption",
+                  "setup",
+                ],
+              }),
+            ],
             status: "failed",
           }),
         );

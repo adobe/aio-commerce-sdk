@@ -12,13 +12,9 @@
 
 import { readWorkspace } from "#lib/aio/config";
 import { assertSameInstance } from "#lib/aio/instance";
-import {
-  ASSOCIATE_HINT,
-  NOT_ASSOCIATED_MESSAGE,
-  readAssociation,
-} from "#lib/cams";
+import { NOT_ASSOCIATED_MESSAGE, readAssociation } from "#lib/cams";
 import { createFailedCheck, createSkippedChecks } from "#lib/checks/common";
-import { INSTALL_HINT, NOT_INSTALLED } from "#lib/lifecycle/refusals";
+import { NOT_INSTALLED } from "#lib/lifecycle/refusals";
 import { OPERATIONS } from "#lib/lifecycle/run";
 
 import type { Extension, ExtensionStatus } from "@aio-commerce-sdk/cams-client";
@@ -37,12 +33,18 @@ export type LiveDiagnosis = {
     | { kind: "unreadable"; error: unknown };
 };
 
-const { install, uninstall, upgrade } = OPERATIONS;
+const INSTALL = OPERATIONS.install.command.split(" ");
+const UNINSTALL = OPERATIONS.uninstall.command.split(" ");
+const UPGRADE = OPERATIONS.upgrade.command.split(" ");
+const ASSOCIATE = {
+  command: ["aio", "commerce", "app", "associate"],
+  label: "Associate it",
+};
 
 /** How the lifecycle check reports an app that is not installed. */
 const NOT_INSTALLED_STATE = {
   message: NOT_INSTALLED,
-  remediation: INSTALL_HINT,
+  next: [{ command: INSTALL, label: "Install it" }],
   status: "warning",
 } as const;
 /** How the lifecycle check reports an installed app. */
@@ -54,45 +56,53 @@ const INSTALLED_STATE = {
 /** How the lifecycle check reports each status of the app's extension. */
 const LIFECYCLE: Record<
   ExtensionStatus,
-  { message: string; remediation?: string; status: Check["status"] }
+  Pick<Check, "message" | "next" | "status">
 > = {
   ASSOCIATED: NOT_INSTALLED_STATE,
   INSTALLED: INSTALLED_STATE,
   INSTALLING: {
     message: "An installation is in progress.",
-    remediation: `Run \`${install.command} status --follow\`.`,
+    next: [{ command: [...INSTALL, "status", "--follow"], label: "Follow it" }],
     status: "warning",
   },
   PARTIALLY_INSTALLED: {
     message: "The last installation or uninstallation failed.",
-    remediation: `Run \`${install.command}\` or \`${uninstall.command}\` to try again.`,
+    next: [
+      { command: INSTALL, label: "Install it again" },
+      { command: UNINSTALL, label: "Uninstall it" },
+    ],
     status: "failed",
   },
   UNASSOCIATED: {
     message: "The association was removed.",
-    remediation: ASSOCIATE_HINT,
+    next: [ASSOCIATE],
     status: "failed",
   },
   UNINSTALLED: NOT_INSTALLED_STATE,
   UNINSTALLING: {
     message: "An uninstallation is in progress.",
-    remediation: `Run \`${uninstall.command} status --follow\`.`,
+    next: [
+      { command: [...UNINSTALL, "status", "--follow"], label: "Follow it" },
+    ],
     status: "warning",
   },
   UPGRADE_AVAILABLE: {
     message: "The app is installed, and an upgrade is available.",
-    remediation: `Run \`${upgrade.command} preview\`, then \`${upgrade.command}\`.`,
+    next: [
+      { command: [...UPGRADE, "preview"], label: "Review the upgrade" },
+      { command: UPGRADE, label: "Upgrade it" },
+    ],
     status: "warning",
   },
   UPGRADE_FAILED: {
     message: "The last upgrade failed.",
-    remediation: `Run \`${upgrade.command}\` to try again.`,
+    next: [{ command: UPGRADE, label: "Upgrade it again" }],
     status: "failed",
   },
   UPGRADE_SUCCEEDED: INSTALLED_STATE,
   UPGRADING: {
     message: "An upgrade is in progress.",
-    remediation: `Run \`${upgrade.command} status --follow\`.`,
+    next: [{ command: [...UPGRADE, "status", "--follow"], label: "Follow it" }],
     status: "warning",
   },
 };
@@ -109,12 +119,12 @@ function lifecycleCheck({ currentStatus, currentVersion }: Extension) {
     } satisfies Check;
   }
 
-  const { message, remediation, status } = LIFECYCLE[currentStatus];
+  const { message, next, status } = LIFECYCLE[currentStatus];
   return {
     fixable: false,
     message: `${message} Version ${currentVersion}.`,
     name: "lifecycle",
-    remediation,
+    next,
     scope: "live",
     status,
   } satisfies Check;
@@ -220,7 +230,7 @@ export async function runLiveChecks(
         fixable: false,
         message: NOT_ASSOCIATED_MESSAGE,
         name: "association",
-        remediation: ASSOCIATE_HINT,
+        next: [ASSOCIATE],
         scope: "live",
         status: "failed",
       },

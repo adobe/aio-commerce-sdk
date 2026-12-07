@@ -35,8 +35,8 @@ const SYNC_COMMAND = "aio commerce app sync";
 const SKIPPED = "Skipped because an earlier check failed.";
 
 /**
- * Creates a failed check with the error's message, and its hint and next commands as the
- * remediation.
+ * Creates a failed check with the error's message, its hint as the remediation and its next
+ * commands.
  *
  * @param scope - Whether the check reads the project's files or calls services.
  * @param name - The check's name.
@@ -51,18 +51,13 @@ export function createFailedCheck(
   commerceEnv?: CommerceEnv,
 ) {
   const { hint, message, next } = toCommandError(error, commerceEnv);
-  const steps = [
-    ...(hint === undefined ? [] : [hint]),
-    ...next.map(
-      ({ command, label }) => `${label} with \`${command.join(" ")}\`.`,
-    ),
-  ];
 
   return {
     fixable: false,
     message,
     name,
-    remediation: steps.length === 0 ? undefined : steps.join(" "),
+    next,
+    remediation: hint,
     scope,
     status: "failed",
   } satisfies Check;

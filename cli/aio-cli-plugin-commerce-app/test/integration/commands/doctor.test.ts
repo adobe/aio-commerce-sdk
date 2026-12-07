@@ -74,7 +74,11 @@ describe("aio commerce app doctor", () => {
         { name: "login", status: "passed" },
         {
           name: "association",
-          remediation: expect.stringContaining("aio commerce app associate"),
+          next: [
+            expect.objectContaining({
+              command: ["aio", "commerce", "app", "associate"],
+            }),
+          ],
           status: "failed",
         },
         { name: "lifecycle", status: "skipped" },
