@@ -10,6 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
+import { commerceFlags } from "@adobe/aio-cli-lib-commerce";
 import { Flags } from "@oclif/core";
 
 import { associatedInstanceFlag } from "#lib/aio/instance";
@@ -35,6 +36,7 @@ export default class Doctor extends BaseCommand<typeof Doctor> {
 
   public static override enableJsonFlag = true;
   public static override flags = {
+    ...commerceFlags.json,
     instance: associatedInstanceFlag,
     local: Flags.boolean({
       description:

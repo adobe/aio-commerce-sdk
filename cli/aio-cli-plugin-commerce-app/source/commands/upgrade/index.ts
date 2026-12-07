@@ -35,6 +35,7 @@ export default class Upgrade extends LifecycleCommand<typeof Upgrade> {
   ];
 
   public static override flags = {
+    ...commerceFlags.json,
     ...runFlags,
     ...commerceFlags.yes,
     plan: createPlanFlag("upgrade"),

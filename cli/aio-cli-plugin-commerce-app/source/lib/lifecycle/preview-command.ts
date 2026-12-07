@@ -10,6 +10,9 @@
  * governing permissions and limitations under the License.
  */
 
+import { commerceFlags } from "@adobe/aio-cli-lib-commerce";
+import { formatCommand } from "@adobe/aio-cli-lib-commerce/output";
+
 import { associatedInstanceFlag } from "#lib/aio/instance";
 import { LifecycleCommand } from "#lib/lifecycle/command";
 import { describeRunInProgress, toRefusalError } from "#lib/lifecycle/refusals";
@@ -31,7 +34,10 @@ import type { Association } from "#lib/cams";
 export abstract class PreviewCommand extends LifecycleCommand<
   typeof PreviewCommand
 > {
-  public static override flags = { instance: associatedInstanceFlag };
+  public static override flags = {
+    ...commerceFlags.json,
+    instance: associatedInstanceFlag,
+  };
 
   /**
    * Prints what the app answered to a preview of the operation, and returns it as the command's
@@ -59,12 +65,12 @@ export abstract class PreviewCommand extends LifecycleCommand<
         const planId = this.reportPlan(operation, outcome.preview);
         const start = [...command.split(" "), "--plan", planId];
         log.info(
-          `The app keeps this plan as its pending ${noun} plan, in place of any earlier one. Start it with \`${start.join(" ")}\`.`,
+          `The app keeps this plan as its pending ${noun} plan, in place of any earlier one. Start it with \`${formatCommand(start)}\`.`,
         );
 
         return {
           ...outcome,
-          next: [{ argv: start, command: start.join(" ") }],
+          next: [{ argv: start, command: formatCommand(start) }],
         };
       }
 

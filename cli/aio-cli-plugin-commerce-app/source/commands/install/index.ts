@@ -37,6 +37,7 @@ export default class Install extends LifecycleCommand<typeof Install> {
   ];
 
   public static override flags = {
+    ...commerceFlags.json,
     ...runFlags,
     ...commerceFlags.yes,
     plan: createPlanFlag("install"),

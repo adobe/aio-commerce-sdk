@@ -11,6 +11,7 @@
  */
 
 import { CommandError, commerceFlags } from "@adobe/aio-cli-lib-commerce";
+import { formatCommand } from "@adobe/aio-cli-lib-commerce/output";
 import { spawnDetached } from "@adobe/aio-cli-lib-commerce/process";
 import { isRunFinished } from "@aio-commerce-sdk/cams-client";
 import { Flags } from "@oclif/core";
@@ -345,14 +346,14 @@ export abstract class LifecycleCommand<
       output.rows(rows);
 
       for (const { command, label } of next) {
-        output.log.info(`${label} with \`${command.join(" ")}\`.`);
+        output.log.info(`${label} with \`${formatCommand(command)}\`.`);
       }
     } else if (run.status === "succeeded") {
       output.print(describeRunEnd(operation, run));
     } else {
       output.print(describeRun(operation, run));
       output.log.info(
-        `Follow it with \`${[...resume, "--follow"].join(" ")}\`.`,
+        `Follow it with \`${formatCommand([...resume, "--follow"])}\`.`,
       );
     }
 

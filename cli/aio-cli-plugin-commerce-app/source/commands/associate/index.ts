@@ -36,6 +36,7 @@ export default class Associate extends BaseCommand<typeof Associate> {
 
   public static override enableJsonFlag = true;
   public static override flags = {
+    ...commerceFlags.json,
     ...commerceFlags.dryRun,
     ...instanceFlags,
   };

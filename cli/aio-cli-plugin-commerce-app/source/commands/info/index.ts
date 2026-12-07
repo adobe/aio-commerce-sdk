@@ -10,6 +10,8 @@
  * governing permissions and limitations under the License.
  */
 
+import { commerceFlags } from "@adobe/aio-cli-lib-commerce";
+
 import { BaseCommand } from "#lib/command";
 
 import { readFacts, Unreadable } from "./facts";
@@ -28,6 +30,7 @@ export default class Info extends BaseCommand<typeof Info> {
   ];
 
   public static override enableJsonFlag = true;
+  public static override flags = commerceFlags.json;
 
   protected override readonly requiresLibApp = false;
 

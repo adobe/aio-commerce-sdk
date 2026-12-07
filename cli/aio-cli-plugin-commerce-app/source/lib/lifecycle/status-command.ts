@@ -10,6 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
+import { commerceFlags } from "@adobe/aio-cli-lib-commerce";
 import { Args } from "@oclif/core";
 
 import { LifecycleCommand, runFlags } from "#lib/lifecycle/command";
@@ -27,7 +28,7 @@ export abstract class RunStatusCommand extends LifecycleCommand<
     "run-id": Args.string({ description: "The run to show." }),
   };
 
-  public static override flags = runFlags;
+  public static override flags = { ...commerceFlags.json, ...runFlags };
 
   /**
    * Prints RUN-ID, else the newest run of the operation, after one sync that records its progress

@@ -219,7 +219,11 @@ describe("aio commerce app unassociate", () => {
     expect(exitCode).toBe(1);
     expect(json.error).toMatchObject({
       code: "association-not-removed",
-      details: { extensionId: "ext-1", runId: "run-1" },
+      details: {
+        extensionId: "ext-1",
+        runId: "run-1",
+        service: { code: "upstream-unavailable" },
+      },
       next: [
         {
           argv: ["aio", "commerce", "app", "unassociate", "--yes"],

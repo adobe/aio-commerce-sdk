@@ -11,6 +11,7 @@
  */
 
 import { CommandError, commerceFlags } from "@adobe/aio-cli-lib-commerce";
+import { formatCommand } from "@adobe/aio-cli-lib-commerce/output";
 import { isRunFinished } from "@aio-commerce-sdk/cams-client";
 
 import { associatedInstanceFlag } from "#lib/aio/instance";
@@ -45,6 +46,7 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
   ];
 
   public static override flags = {
+    ...commerceFlags.json,
     ...commerceFlags.followByDefault,
     follow: {
       ...commerceFlags.followByDefault.follow,
@@ -78,7 +80,7 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
         const state = describeRun("uninstall", started.run);
         log.info(
           watcherLog === undefined
-            ? `${state}\nNothing removes the association in the background. Run \`${AGAIN.join(" ")}\` again to keep following the run and remove the association.`
+            ? `${state}\nNothing removes the association in the background. Run \`${formatCommand(AGAIN)}\` again to keep following the run and remove the association.`
             : `${state}\nA background process removes the association once it succeeds. Its log is ${watcherLog}.`,
         );
 
@@ -112,9 +114,9 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
         {
           code: "association-not-removed",
           details: {
-            cause: { code: cause.code, message: cause.message },
             extensionId,
             runId: run?.id,
+            service: cause.details?.service,
           },
           message: `The app is uninstalled from ${instance.baseUrl}, but the association ${extensionId} is still there.`,
           next: [
