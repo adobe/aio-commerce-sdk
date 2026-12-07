@@ -51,25 +51,6 @@ import type {
 } from "@adobe/aio-commerce-lib-app/project";
 import type { AsyncReturnType } from "type-fest";
 
-/** A file that a sync creates, updates or deletes. */
-type FileChange = { kind: "created" | "deleted" | "updated"; path: string };
-
-/**
- * Lists the files the draft changes, and how.
- *
- * @param files - The draft.
- */
-function listChanges(files: ProjectDraft) {
-  // The next core alpha's ProjectDraft.changes() returns the kind itself.
-  return files.changes().map(({ after, before, path }): FileChange => {
-    if (before === undefined) {
-      return { kind: "created", path };
-    }
-
-    return { kind: after === undefined ? "deleted" : "updated", path };
-  });
-}
-
 /** What {@link reconcileProject} works out for a project. */
 export type Reconciliation = AsyncReturnType<typeof reconcileProject>;
 
@@ -102,7 +83,8 @@ async function applyScaffold(files: ProjectDraft, scaffold: Scaffold) {
 
 /**
  * Works out, in memory, what the project's files must become for what the description declares. It
- * writes nothing; `commit()` on the returned `files` writes the changes. Nothing outside the description is removed, except what it names as obsolete.
+ * writes nothing; `commit()` on the returned `files` writes the changes. Nothing outside the
+ * description is removed, except what it names as obsolete.
  *
  * @param root - The project root.
  * @param description - What the project needs, from its lib-app.
@@ -175,7 +157,7 @@ export async function reconcileProject(
   });
 
   return {
-    changes: listChanges(files),
+    changes: files.changes(),
     files,
     packageNeeds,
     reorderedExtensions: reordered,
@@ -212,14 +194,6 @@ async function bundleAppConfig(
   }
 }
 
-/** How sync reports a change: a generated file, or a file it created, deleted or updated. */
-function changeKind(
-  { kind, path }: FileChange,
-  generated: Record<string, string>,
-) {
-  return Object.hasOwn(generated, path) ? "generated" : kind;
-}
-
 /** How sync reports each kind of change, in the order it prints them: a verb and a noun. */
 const CHANGE_REPORTS = [
   ["generated", "Generated", "file(s)"],
@@ -243,8 +217,8 @@ function reportChanges(
     );
   }
 
-  const byKind = Object.groupBy(changes, (change) =>
-    changeKind(change, generatedFiles),
+  const byKind = Object.groupBy(changes, ({ kind, path }) =>
+    Object.hasOwn(generatedFiles, path) ? "generated" : kind,
   );
 
   for (const [kind, verb, noun] of CHANGE_REPORTS) {

@@ -90,7 +90,7 @@ describe("aio commerce app hooks pre-app-build", () => {
           readProjectFile(projectDir, BACKEND_UI_EXT_CONFIG),
         ).resolves.toContain("web: web-src");
         await expectProjectFiles(projectDir, {
-          ".env": "NODE_ENV=production\n",
+          ".env": 'NODE_ENV="production"\n',
         });
       },
     );
@@ -226,8 +226,8 @@ describe("aio commerce app hooks pre-app-build", () => {
         await expectProjectFiles(projectDir, {
           ".env": [
             "FOO=bar",
-            "AIO_COMMERCE_AUTH_IMS_CLIENT_ID=client-1",
-            "AIO_COMMERCE_AUTH_IMS_ORG_ID=org-1@AdobeOrg",
+            'AIO_COMMERCE_AUTH_IMS_CLIENT_ID="client-1"',
+            'AIO_COMMERCE_AUTH_IMS_ORG_ID="org-1@AdobeOrg"',
             "",
           ].join("\n"),
         });
@@ -266,7 +266,7 @@ describe.each([
 
         expect(exitCode).toBe(0);
         await expectProjectFiles(projectDir, {
-          ".env": ["NODE_ENV=development", "FOO=bar", ""].join("\n"),
+          ".env": ["FOO=bar", 'NODE_ENV="development"', ""].join("\n"),
         });
       },
     );

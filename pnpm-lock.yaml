@@ -351,8 +351,8 @@ importers:
         specifier: 'catalog:'
         version: 4.2.0(supports-color@8.1.1)
       '@adobe/aio-cli-lib-commerce':
-        specifier: ^1.0.0-alpha-20261207165540
-        version: 1.0.0-alpha-20261207165540(supports-color@8.1.1)(typescript@6.0.3)
+        specifier: ^1.0.0-alpha-20261207174702
+        version: 1.0.0-alpha-20261207174702(supports-color@8.1.1)(typescript@6.0.3)
       '@adobe/aio-commerce-lib-core':
         specifier: workspace:*
         version: link:../../packages/aio-commerce-lib-core
@@ -1134,8 +1134,8 @@ packages:
     resolution: {integrity: sha512-IMKuOIBM7X6ZK7cXOI3d44fhf2nq7ac7rmkzp/M5w4yarntBgSBsba30zrQsJL/rZxhBQTlwK3ia4qfbheRnjg==}
     engines: {node: '>=18'}
 
-  '@adobe/aio-cli-lib-commerce@1.0.0-alpha-20261207165540':
-    resolution: {integrity: sha512-ou+YfpJDYbQwACWmbG2ngv1Ytu8jOBFTdR1DAXOa0PQ5f+/iaHwT+eKhTz72LQ77fme6/Fw3kT0YZiYG4vEZAA==, tarball: https://artifactory.corp.adobe.com/artifactory/api/npm/npm-adobe-release/@adobe/aio-cli-lib-commerce/-/@adobe/aio-cli-lib-commerce-1.0.0-alpha-20261207165540.tgz}
+  '@adobe/aio-cli-lib-commerce@1.0.0-alpha-20261207174702':
+    resolution: {integrity: sha512-HQPlQKbtDqZGvvQ5QMartyYOTjJG2g3lQHeP6x/QnPxRUmW4aCH24/dCTw3EIHV4Kv88+dQEX/fHMAo14/qP0g==, tarball: https://artifactory.corp.adobe.com/artifactory/api/npm/npm-adobe-release/@adobe/aio-cli-lib-commerce/-/@adobe/aio-cli-lib-commerce-1.0.0-alpha-20261207174702.tgz}
     engines: {node: ^22.23.4 || ^24.22.1 || ^26.12.1}
 
   '@adobe/aio-commerce-lib-core@1.5.0-alpha-20261204160819':
@@ -1628,6 +1628,9 @@ packages:
 
   '@dabh/diagnostics@2.0.9':
     resolution: {integrity: sha512-R6siwR65Hm+3yfgP7o8DKhNvputQAwfoz9zTc3kyDudnomj2/BcLmD+uGQQPICjuFUp8ounPBU+jmKsocwVVAg==}
+
+  '@dotenvx/primitives@4.4.0':
+    resolution: {integrity: sha512-swvcX4CxhlgE5G56r6pHYg7LgiKvBZ+cHz/2zk/AyrBxm6eig//oMYnK9IgQ8Jds9DSKIJ88G8RvvANgx7Qv0Q==}
 
   '@emnapi/core@1.11.2':
     resolution: {integrity: sha512-TC8MkTuZUtcTSiFeuC0ksCh9QIJ5+F21MvZ4Wn4ORfYaFJ/0dsiudv5tVkejgwZlwQ39jL9WWDe2lz8x0WglOA==}
@@ -5485,12 +5488,13 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@adobe/aio-cli-lib-commerce@1.0.0-alpha-20261207165540(supports-color@8.1.1)(typescript@6.0.3)':
+  '@adobe/aio-cli-lib-commerce@1.0.0-alpha-20261207174702(supports-color@8.1.1)(typescript@6.0.3)':
     dependencies:
       '@adobe/aio-commerce-lib-core': 1.5.0-alpha-20261204160819(typescript@6.0.3)
       '@adobe/aio-lib-core-config': 5.0.1(supports-color@8.1.1)
       '@adobe/aio-lib-ims': 8.1.2(supports-color@8.1.1)
       '@clack/prompts': 1.9.0
+      '@dotenvx/primitives': 4.4.0
       '@npmcli/package-json': 8.0.1
       '@oclif/core': 4.14.0
       fast-wrap-ansi: 0.2.2
@@ -6304,6 +6308,8 @@ snapshots:
       '@so-ric/colorspace': 1.1.6
       enabled: 2.0.0
       kuler: 2.0.0
+
+  '@dotenvx/primitives@4.4.0': {}
 
   '@emnapi/core@1.11.2':
     dependencies:

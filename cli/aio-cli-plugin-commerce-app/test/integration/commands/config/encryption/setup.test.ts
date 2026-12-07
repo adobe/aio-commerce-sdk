@@ -20,7 +20,7 @@ import EncryptionSetup from "#commands/config/encryption/setup";
 import { APP_PROJECT, readFileTree, withProject } from "#test/fixtures/project";
 import { runCommand } from "#test/fixtures/run-command";
 
-const NEW_KEY_LINE = /^AIO_COMMERCE_CONFIG_ENCRYPTION_KEY=[\da-f]{64}$/u;
+const NEW_KEY_LINE = /^AIO_COMMERCE_CONFIG_ENCRYPTION_KEY="[\da-f]{64}"$/u;
 
 describe("aio commerce app config encryption setup", () => {
   beforeEach(() => {
@@ -44,7 +44,7 @@ describe("aio commerce app config encryption setup", () => {
     );
   });
 
-  test("fills in an empty key line and keeps the other lines", async () => {
+  test("sets an empty key and keeps the other lines", async () => {
     await withProject(
       {
         ...APP_PROJECT,
@@ -63,8 +63,8 @@ describe("aio commerce app config encryption setup", () => {
         );
         expect(lines).toEqual([
           "FOO=bar",
-          expect.stringMatching(NEW_KEY_LINE),
           "BAZ=1",
+          expect.stringMatching(NEW_KEY_LINE),
           "",
         ]);
       },

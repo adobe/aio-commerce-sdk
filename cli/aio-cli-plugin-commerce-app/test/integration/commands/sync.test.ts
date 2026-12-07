@@ -40,7 +40,7 @@ import { useFakePackageManager } from "#test/setup/package-manager";
 const packageManager = useFakePackageManager();
 
 const VALID_KEY = "0123456789abcdef".repeat(4);
-const NEW_KEY_FILE = /^AIO_COMMERCE_CONFIG_ENCRYPTION_KEY=[\da-f]{64}\n$/u;
+const NEW_KEY_FILE = /^AIO_COMMERCE_CONFIG_ENCRYPTION_KEY="[\da-f]{64}"\n$/u;
 
 /** An ES module project with an app config whose business config needs lib-config. */
 const INSTALL_PROJECT = {
