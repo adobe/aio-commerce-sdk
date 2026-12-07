@@ -3,7 +3,7 @@
 The `aio commerce` plugins share one set of conventions for flags, exit codes, errors, `--json`, prompts and output: <https://github.com/adobe-commerce/aio-cli-plugin-commerce/blob/aio-commerce-cli/core/CONVENTIONS.md>. This plugin applies them as follows.
 
 - `--json` is on every command of the [Usage Guide](./usage.md) except `app init`, `app sync`, `app config encryption setup` and `app config encryption doctor`, whose exit code is the result. The hidden commands don't get it either.
-- `app init` prompts only for an answer whose flag is missing. Without a terminal, a missing answer exits with 2 and `missing-input`; with `--template`, only `--name` is needed.
+- `app init` prompts only for an answer whose flag is missing. Without a terminal, a missing answer exits with 2 and `missing-input`; with `--template`, only `--name` is needed. It checks the answers before it writes or installs anything, and reports every missing answer and an invalid name in one error. The features of `--domain` come from the project's lib-app, so when lib-app isn't installed yet, `init` checks them after it installs lib-app and before it writes the app config. In a folder with a `package.json` but without lib-app, only lib-app can tell whether the folder already has an app config, so the missing answers are checked at that point too.
 - `app info` collects its facts at the same time, under a spinner on a terminal, and prints them as rows. It exits with 0 inside a project, whatever it can't read. A fact it can't read is `{ "error": { "code", "message" } }` in its place under `--json`.
 - `app doctor` and `app info` never start aio's browser login. Logged out, the login check fails with `aio login` as its next command, and the checks of the project's files still run. They also run in a project whose dependencies are not installed: the `lib-app` check fails with the project's install command, and the facts that need lib-app are unreadable.
 - `app sync` changes only local files, so it has no `--dry-run`: `app doctor --local` shows what it would change. The package manager's output goes to stderr.
@@ -44,6 +44,7 @@ Errors print as [section 2 of the conventions](https://github.com/adobe-commerce
 | `encryption-key-not-set` | 1 | `AIO_COMMERCE_CONFIG_ENCRYPTION_KEY` is in neither the environment nor the `.env` file. |
 | `encryption-key-invalid` | 1 | `AIO_COMMERCE_CONFIG_ENCRYPTION_KEY` is not 64 hex characters. |
 | `missing-input` | 2 | `app associate` has no instance: neither `--instance` nor a global default. Or `app init` needs an answer, there is no terminal to ask in, and its flag is missing. |
+| `invalid-input` | 2 | `app init` got a name whose app id would have characters other than letters, numbers and hyphens, or a `--domain` the project's lib-app doesn't offer. The error lists the features it offers. |
 | `confirmation-required` | 2 | `app install`, `app upgrade` or `app unassociate` runs without a terminal, `-y` and `--plan`. |
 | `cancelled` | 130 | The user declined a confirmation, or pressed Ctrl-C. |
 | `workspace-not-selected` | 1 | aio's config names no App Builder workspace. |

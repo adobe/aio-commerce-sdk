@@ -10,7 +10,8 @@
  * governing permissions and limitations under the License.
  */
 
-import { dirname } from "node:path";
+import { existsSync } from "node:fs";
+import { dirname, join } from "node:path";
 
 import { CommandError } from "@adobe/aio-cli-lib-commerce";
 import {
@@ -24,6 +25,7 @@ import { BaseCommand } from "#lib/command";
 import { installLibraries } from "#lib/packages";
 import {
   findAppConfigFile,
+  hasUsableLibApp,
   LIB_APP,
   loadLibApp,
   readAppConfig,
@@ -36,6 +38,7 @@ import {
   APP_CONFIG_FORMATS,
   CONFIG_NAME,
   createAppConfig,
+  isValidAppName,
   listAppConfigDomains,
   renameApp,
 } from "./config";
@@ -49,6 +52,20 @@ import {
 
 import type { AppConfigFormat } from "./config";
 import type { Template, TemplateSource } from "./templates";
+
+/**
+ * Whether `init` has to write an app config in the folder: it has no `package.json`, or its
+ * lib-app finds no app config there. Without lib-app, only the install can tell, so it is `false`.
+ *
+ * @param root - The folder `init` sets up.
+ */
+async function needsAppConfig(root: string) {
+  if (!existsSync(join(root, "package.json"))) {
+    return true;
+  }
+
+  return hasUsableLibApp(root) && (await findAppConfigFile(root)) === null;
+}
 
 export default class Init extends BaseCommand<typeof Init> {
   public static override summary =
@@ -75,7 +92,8 @@ export default class Init extends BaseCommand<typeof Init> {
       options: APP_CONFIG_FORMATS,
     })(),
     name: Flags.string({
-      description: "The app's display name. Its id is the name in kebab case.",
+      description:
+        "The app's display name, of letters, numbers, spaces and hyphens. Its id is the name in kebab case.",
     }),
     template: Flags.string({
       description: `The starter kit, sample or reference app to start from, by name (${shippedCatalog.templates.map(({ name }) => name).join(", ")}), or github:<owner>/<repo>/<path> for a folder of any GitHub repository. Add #<ref> to either for a branch, tag or commit instead of the default branch. It can't be combined with --domain or --format. Without it, a terminal offers the list.`,
@@ -86,6 +104,16 @@ export default class Init extends BaseCommand<typeof Init> {
   protected override readonly requiresProject = false;
 
   public async run() {
+    const { name } = this.flags;
+    const root = ProjectDraft.findRoot() ?? process.cwd();
+
+    this.input.require(
+      await this.requiredAnswers(root),
+      name === undefined || isValidAppName(name)
+        ? []
+        : [{ input: "name", value: name }],
+    );
+
     const template = await this.chooseTemplate();
 
     if (template) {
@@ -93,7 +121,6 @@ export default class Init extends BaseCommand<typeof Init> {
       return;
     }
 
-    const root = ProjectDraft.findRoot() ?? process.cwd();
     process.chdir(root);
 
     const { log } = this.output;
@@ -106,12 +133,14 @@ export default class Init extends BaseCommand<typeof Init> {
     if (configFile === null) {
       const { config: libAppConfig } = await loadLibApp(root);
       const domains = listAppConfigDomains(libAppConfig);
+      const allowed = domains.map(({ value }) => value);
 
-      this.input.require({
-        domain: this.flags.domain,
-        format: this.flags.format,
-        name: this.flags.name,
-      });
+      this.input.require(
+        { domain: this.flags.domain, format: this.flags.format, name },
+        (this.flags.domain ?? [])
+          .filter((domain) => !allowed.includes(domain))
+          .map((value) => ({ allowed, input: "domain", value })),
+      );
       await createAppConfig(root, libAppConfig, await this.ask(domains), log);
     }
 
@@ -122,6 +151,22 @@ export default class Init extends BaseCommand<typeof Init> {
     }
 
     await finishInit(root, config.metadata, this.output.log);
+  }
+
+  /**
+   * The flags that answer the questions `init` would ask in the folder, which a run without a
+   * terminal needs.
+   *
+   * @param root - The folder `init` sets up.
+   */
+  private async requiredAnswers(root: string) {
+    const { domain, format, name, template } = this.flags;
+
+    if (template !== undefined) {
+      return { name };
+    }
+
+    return (await needsAppConfig(root)) ? { domain, format, name } : {};
   }
 
   /**
@@ -187,8 +232,8 @@ export default class Init extends BaseCommand<typeof Init> {
    *
    * @param template - The template to start from.
    *
-   * @throws A {@link CommandError} If the folder is in an app project, there is no name and no
-   * terminal, the template can't be copied, or its dependencies can't be installed.
+   * @throws A {@link CommandError} If the folder is in an app project, the template can't be
+   * copied, or its dependencies can't be installed.
    */
   private async initFromTemplate(template: TemplateSource) {
     const root = process.cwd();
@@ -201,8 +246,6 @@ export default class Init extends BaseCommand<typeof Init> {
         message: `${dirname(existingConfig)} is already an app project, with an ${CONFIG_NAME} file.`,
       });
     }
-
-    this.input.require({ name: this.flags.name });
 
     const name = await this.askName();
     const { log } = this.output;
@@ -235,23 +278,8 @@ export default class Init extends BaseCommand<typeof Init> {
    * Takes each answer from its flag, else asks for it.
    *
    * @param domainOptions - The features the project's lib-app offers.
-   *
-   * @throws A {@link CommandError} If `--domain` names a feature lib-app doesn't offer.
    */
   private async ask(domainOptions: { label: string; value: string }[]) {
-    const unknown = (this.flags.domain ?? []).filter(
-      (domain) => !domainOptions.some(({ value }) => value === domain),
-    );
-
-    if (unknown.length > 0) {
-      throw new CommandError({
-        code: "invalid-usage",
-        exit: "usage",
-        hint: `Use one of: ${domainOptions.map(({ value }) => value).join(", ")}.`,
-        message: `The project's ${LIB_APP} has no ${unknown.join(", ")} feature.`,
-      });
-    }
-
     const format =
       this.flags.format ??
       (await this.input.ask("format", (io) =>
@@ -289,9 +317,12 @@ export default class Init extends BaseCommand<typeof Init> {
       (await this.input.ask("name", (io) =>
         text({
           ...io,
-          defaultValue: "My Application",
+          initialValue: "My Application",
           message: "What is the name of your app?",
-          placeholder: "Application Display Name",
+          validate: (value) =>
+            isValidAppName(value ?? "")
+              ? undefined
+              : "Use letters, numbers, spaces and hyphens.",
         }),
       ));
 

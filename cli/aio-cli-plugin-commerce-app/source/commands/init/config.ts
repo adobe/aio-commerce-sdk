@@ -14,9 +14,11 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { ProjectDraft } from "@adobe/aio-cli-lib-commerce/project";
+import { alphaNumericOrHyphenSchema } from "@aio-commerce-sdk/runtime-utils/valibot";
 import { set } from "es-toolkit/compat";
 import { generateCode, parseModule } from "magicast";
 import { getDefaultExportOptions } from "magicast/helpers";
+import * as v from "valibot";
 
 import { formatNewFile } from "#lib/files";
 import { LIB_APP, toAppConfigError } from "#lib/project";
@@ -93,6 +95,15 @@ function renderAppConfig(
 /** The id of an app with this display name. */
 function appId(name: string) {
   return name.toLowerCase().replaceAll(" ", "-");
+}
+
+/**
+ * Whether a display name gives a valid app id: letters, numbers, spaces and hyphens.
+ *
+ * @param name - The app's display name.
+ */
+export function isValidAppName(name: string) {
+  return v.is(alphaNumericOrHyphenSchema("app id"), appId(name.trim()));
 }
 
 /**

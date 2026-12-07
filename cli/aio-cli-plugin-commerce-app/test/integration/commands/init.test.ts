@@ -135,17 +135,17 @@ describe("aio commerce app init", () => {
     });
   });
 
-  test("exits with 2 when an answer is missing and there is no terminal", async () => {
-    await withTempFiles(NPM_LOCK, async (projectDir) => {
+  test("exits with 2 before it writes or installs anything, naming an invalid name and the missing answers in one error", async () => {
+    await withTempFiles({}, async (projectDir) => {
       const { exitCode, stderr } = await withChdir(projectDir, () =>
-        runCommand(Init, ["--format", "ts", "--domain", "webhooks"]),
+        runCommand(Init, ["--name", "Acme Approvals!", "--domain", "webhooks"]),
       );
 
       expect(exitCode).toBe(2);
       expect(stderr).toContain("--name");
-      await expectProjectFiles(projectDir, {
-        "app.commerce.config.ts": undefined,
-      });
+      expect(stderr).toContain("--format");
+      await expectProjectFiles(projectDir, { "package.json": undefined });
+      await expect(packageManager.runs()).resolves.toEqual([]);
     });
   });
 
