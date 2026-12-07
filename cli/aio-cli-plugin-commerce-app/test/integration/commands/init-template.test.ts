@@ -128,7 +128,13 @@ describe("aio commerce app init --template", () => {
 
     await withTempFiles({ "package.json": "{}\n" }, async (projectDir) => {
       const { exitCode, stderr } = await withChdir(projectDir, () =>
-        runCommand(Init, ["--template", "remote-only", "--name", "My App"]),
+        runCommand(Init, [
+          "--template",
+          "remote-only",
+          "--name",
+          "My App",
+          "--yes",
+        ]),
       );
 
       expect(exitCode).toBe(1);
@@ -277,7 +283,14 @@ describe("aio commerce app init --template", () => {
       async (projectDir) => {
         const { exitCode, stderr } = await withChdir(
           join(projectDir, "src"),
-          () => runCommand(Init, ["--template", "remote-only", "--name", "A"]),
+          () =>
+            runCommand(Init, [
+              "--template",
+              "remote-only",
+              "--name",
+              "A",
+              "--yes",
+            ]),
         );
 
         expect(exitCode).toBe(1);
@@ -298,7 +311,9 @@ describe("aio commerce app init --template", () => {
       const files = await readFileTree(projectDir);
       const runs = await packageManager.runs();
 
-      const { exitCode } = await withChdir(projectDir, () => runCommand(Init));
+      const { exitCode } = await withChdir(projectDir, () =>
+        runCommand(Init, ["--yes"]),
+      );
 
       expect(exitCode).toBe(0);
       await expect(readFileTree(projectDir)).resolves.toEqual(files);

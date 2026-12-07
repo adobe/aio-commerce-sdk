@@ -3,6 +3,7 @@
 The `aio commerce` plugins share one set of conventions for flags, exit codes, errors, `--json`, prompts and output: <https://github.com/adobe-commerce/aio-cli-plugin-commerce/blob/aio-commerce-cli/core/CONVENTIONS.md>. This plugin applies them as follows.
 
 - `--json` is on every command of the [Usage Guide](./usage.md) except `app init`, `app sync`, `app config encryption setup` and `app config encryption doctor`, whose exit code is the result. The hidden commands don't get it either.
+- `app init` sets up the folder its path argument names, else the current folder; it never walks up to a parent project. On a terminal without the argument it asks which folder, offering the current one. It shows the folder before it writes anything. When the folder isn't empty, it asks once more before it writes anything, with No as the default, whether the folder came from the argument or the question. `-y` skips that question, and without a terminal a folder that isn't empty needs `-y`, otherwise it exits with 2 and `confirmation-required`.
 - `app init` prompts only for an answer whose flag is missing. Without a terminal, a missing answer exits with 2 and `missing-input`; with `--template`, only `--name` is needed. It checks the answers before it writes or installs anything, and reports every missing answer and an invalid name in one error. The features of `--domain` come from the project's lib-app, so when lib-app isn't installed yet, `init` checks them after it installs lib-app and before it writes the app config. In a folder with a `package.json` but without lib-app, only lib-app can tell whether the folder already has an app config, so the missing answers are checked at that point too. On a terminal it asks for the name and the format before it installs anything, and for the features once lib-app is installed, since the features come from it.
 - `app info` collects its facts at the same time, under a spinner on a terminal, and prints them as rows. It exits with 0 inside a project, whatever it can't read. A fact it can't read is `{ "error": { "code", "message" } }` in its place under `--json`.
 - `app doctor` and `app info` never start aio's browser login. Logged out, the login check fails with `aio login` as its next command, and the checks of the project's files still run. They also run in a project whose dependencies are not installed: the `lib-app` check fails with the project's install command, and the facts that need lib-app are unreadable.
@@ -34,7 +35,7 @@ Errors print as [section 2 of the conventions](https://github.com/adobe-commerce
 | `invalid-extension-point-entry` | 1 | `app.config.yaml` has an entry for an extension point the app needs that is not only `$include` of its `ext.config.yaml`, such as settings declared inline or an include of another file. `sync` changes nothing. |
 | `hook-conflict` | 1 | A hook in an `ext.config.yaml` runs a script file, which a command can't join. |
 | `project-exists` | 1 | `app init --template` runs in a folder of an app project. Run `app init` without `--template` to finish setting it up. |
-| `would-overwrite` | 1 | `app init --template` would overwrite a file in the current folder. The hint lists the files. |
+| `would-overwrite` | 1 | `app init --template` would overwrite a file in the folder it sets up. The hint lists the files. |
 | `template-not-found` | 3 | The list has no template of that name, or the repository, the ref or the folder of the template doesn't exist. |
 | `template-incompatible` | 1 | The template's lock file pins an `@adobe/aio-commerce-lib-app` older than this plugin reads. The template must be updated. |
 | `template-download-failed` | 1 | The template could not be downloaded from GitHub. |
@@ -45,7 +46,7 @@ Errors print as [section 2 of the conventions](https://github.com/adobe-commerce
 | `encryption-key-invalid` | 1 | `AIO_COMMERCE_CONFIG_ENCRYPTION_KEY` is not 64 hex characters. |
 | `missing-input` | 2 | `app associate` has no instance: neither `--instance` nor a global default. Or `app init` needs an answer, there is no terminal to ask in, and its flag is missing. |
 | `invalid-input` | 2 | `app init` got a name whose app id would have characters other than letters, numbers and hyphens, or a `--domain` the project's lib-app doesn't offer. The error lists the features it offers. |
-| `confirmation-required` | 2 | `app install`, `app upgrade` or `app unassociate` runs without a terminal, `-y` and `--plan`. |
+| `confirmation-required` | 2 | `app install`, `app upgrade` or `app unassociate` runs without a terminal, `-y` and `--plan`, or `app init` runs without a terminal and `-y` in a folder that isn't empty. |
 | `cancelled` | 130 | The user declined a confirmation, or pressed Ctrl-C. |
 | `workspace-not-selected` | 1 | aio's config names no App Builder workspace. |
 | `invalid-saas-host` | 2 | `--instance` is on `api.commerce.adobe.com`, but its host is not `<region>` or `<region>-qa`, `-stage` or `-sandbox` there. |

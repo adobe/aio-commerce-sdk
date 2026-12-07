@@ -57,6 +57,7 @@ describe("aio commerce app init", () => {
       async (projectDir) => {
         await withChdir(projectDir, () =>
           runCommand(Init, [
+            "--yes",
             "--name",
             "My App",
             "--format",
@@ -79,6 +80,7 @@ describe("aio commerce app init", () => {
     await withTempFiles(NPM_LOCK, async (projectDir) => {
       const { exitCode, stderr } = await withChdir(projectDir, () =>
         runCommand(Init, [
+          "--yes",
           "--name",
           "My App",
           "--format",
@@ -95,7 +97,7 @@ describe("aio commerce app init", () => {
 
   test("names the variables it adds to the dot-env file", async () => {
     await withProject(EXISTING_CONFIG, async () => {
-      const { stderr } = await runCommand(Init);
+      const { stderr } = await runCommand(Init, ["--yes"]);
 
       expect(stderr).toContain("AIO_FAIL_ON_HOOK_ERROR");
       expect(stderr).toContain("AIO_RELOAD_CONFIG_ON_PRE_HOOKS");
@@ -114,7 +116,7 @@ describe("aio commerce app init", () => {
     };
 
     await withProject(files, async (projectDir) => {
-      const { exitCode } = await runCommand(Init);
+      const { exitCode } = await runCommand(Init, ["--yes"]);
 
       expect(exitCode).toBe(0);
       await expect(
@@ -126,7 +128,9 @@ describe("aio commerce app init", () => {
 
   test("keeps an existing app config without a terminal when lib-app isn't installed yet", async () => {
     await withTempFiles(EXISTING_CONFIG, async (projectDir) => {
-      const { exitCode } = await withChdir(projectDir, () => runCommand(Init));
+      const { exitCode } = await withChdir(projectDir, () =>
+        runCommand(Init, ["--yes"]),
+      );
 
       expect(exitCode).toBe(0);
       await expect(
@@ -149,10 +153,80 @@ describe("aio commerce app init", () => {
     });
   });
 
+  test("exits with 2 and changes nothing in a folder that isn't empty, without a terminal and without --yes", async () => {
+    await withTempFiles(NPM_LOCK, async (projectDir) => {
+      const { exitCode, stderr } = await withChdir(projectDir, () =>
+        runCommand(Init, [
+          "--name",
+          "My App",
+          "--format",
+          "ts",
+          "--domain",
+          "webhooks",
+        ]),
+      );
+
+      expect(exitCode).toBe(2);
+      expect(stderr).toContain("--yes");
+      await expectProjectFiles(projectDir, { "package.json": undefined });
+      await expect(packageManager.runs()).resolves.toEqual([]);
+    });
+  });
+
+  test("sets up a folder that isn't empty with --yes", async () => {
+    await withTempFiles(NPM_LOCK, async (projectDir) => {
+      const { exitCode } = await withChdir(projectDir, () =>
+        runCommand(Init, [
+          "--yes",
+          "--name",
+          "My App",
+          "--format",
+          "ts",
+          "--domain",
+          "webhooks",
+        ]),
+      );
+
+      expect(exitCode).toBe(0);
+      await expect(
+        readProjectFile(projectDir, "app.commerce.config.ts"),
+      ).resolves.toContain('id: "my-app"');
+    });
+  });
+
+  test("sets up the folder the path names, and creates it, without touching the project around it", async () => {
+    await withTempFiles(
+      { ...NPM_LOCK, "package.json": "{}\n" },
+      async (projectDir) => {
+        const { exitCode } = await withChdir(projectDir, () =>
+          runCommand(Init, [
+            "apps/new",
+            "--name",
+            "My App",
+            "--format",
+            "ts",
+            "--domain",
+            "webhooks",
+          ]),
+        );
+
+        expect(exitCode).toBe(0);
+        await expect(
+          readProjectFile(projectDir, "apps/new/app.commerce.config.ts"),
+        ).resolves.toContain('id: "my-app"');
+        await expectProjectFiles(projectDir, {
+          "app.commerce.config.ts": undefined,
+          "package.json": "{}\n",
+        });
+      },
+    );
+  });
+
   test("exits with 2 when a feature is not one the project's lib-app offers", async () => {
     await withTempFiles(NPM_LOCK, async (projectDir) => {
       const { exitCode, stderr } = await withChdir(projectDir, () =>
         runCommand(Init, [
+          "--yes",
           "--name",
           "A",
           "--format",

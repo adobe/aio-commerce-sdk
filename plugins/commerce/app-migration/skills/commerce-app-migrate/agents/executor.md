@@ -473,9 +473,9 @@ Read `package.json` and store its `description` value as `originalPackageDescrip
 Run init with the `aio commerce` plugin. Install the plugin first if `aio commerce app` is not available:
 
     aio plugins install @adobe/aio-cli-plugin-commerce
-    aio commerce app init
+    aio commerce app init --yes
 
-The `init` command installs required dependencies and generates the full `src/` extension structure from `app.commerce.config.ts` in one step.
+`--yes` lets init set up the project folder, which isn't empty, without asking. The `init` command installs required dependencies and generates the full `src/` extension structure from `app.commerce.config.ts` in one step.
 
 It also wires the `post-app-deploy` hook, which plans an upgrade after every deployment of an installed app:
 
@@ -490,7 +490,7 @@ Do NOT retry. Record the failure and emit the following manual instruction in St
 
     Run this manually in your terminal before continuing:
         aio plugins install @adobe/aio-cli-plugin-commerce
-        aio commerce app init
+        aio commerce app init --yes
 
 Continue to Step 5 even if init failed.
 
@@ -504,7 +504,7 @@ If the command exits with an error, inspect the output:
 
         To resolve:
           1. aio plugins install @adobe/aio-cli-plugin-commerce
-          2. aio commerce app init
+          2. aio commerce app init --yes
 
 2.  **Schema validation errors** — Record the error and report it in Step 8 so the developer can fix the config and re-run init manually.
 

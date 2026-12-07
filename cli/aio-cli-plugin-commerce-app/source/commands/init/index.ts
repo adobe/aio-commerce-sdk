@@ -11,15 +11,13 @@
  */
 
 import { existsSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { mkdir, readdir } from "node:fs/promises";
+import { dirname, join, resolve } from "node:path";
 
-import { CommandError } from "@adobe/aio-cli-lib-commerce";
-import {
-  detectPackageManager,
-  ProjectDraft,
-} from "@adobe/aio-cli-lib-commerce/project";
+import { CommandError, commerceFlags } from "@adobe/aio-cli-lib-commerce";
+import { detectPackageManager } from "@adobe/aio-cli-lib-commerce/project";
 import { multiselect, select, text } from "@clack/prompts";
-import { Flags } from "@oclif/core";
+import { Args, Flags } from "@oclif/core";
 
 import { BaseCommand } from "#lib/command";
 import { installLibraries } from "#lib/packages";
@@ -69,18 +67,27 @@ async function needsAppConfig(root: string) {
 
 export default class Init extends BaseCommand<typeof Init> {
   public static override summary =
-    "Set up an App Management app in the current folder.";
+    "Set up an App Management app in a folder, the current one by default.";
 
   public static override description =
-    `Creates package.json when there is none, installs ${SDK} and ${LIB_APP}, and, when there is no app.commerce.config file, asks for the app's name, the file's format and the features to start with, then writes it. With --template, it starts instead from an App Management starter kit, sample or reference app: it downloads it into the current folder, which must not be in an app project or have any of its files, installs its dependencies and sets the app's name in its config. Then it sets the package's name, description and version from the config's metadata, makes aio reload the config after the pre-app-build hook and fail the build when the hook fails, and runs sync. It ends with the checks of \`aio commerce app doctor --local\` that don't pass yet and the next steps. Without a terminal, pass every answer as a flag.`;
+    `Sets up the folder that PATH names. Without PATH, a terminal asks which folder, the current one by default, and without a terminal it is the current folder. It shows the folder before it writes anything, creates it when it doesn't exist, and asks before it changes a folder that isn't empty: --yes skips the question, and without a terminal such a folder needs --yes. It creates package.json when there is none, installs ${SDK} and ${LIB_APP}, and, when there is no app.commerce.config file, asks for the app's name, the file's format and the features to start with, then writes it. With --template, it starts instead from an App Management starter kit, sample or reference app: it downloads it into the folder, which must not be in an app project or have any of its files, installs its dependencies and sets the app's name in its config. Then it sets the package's name, description and version from the config's metadata, makes aio reload the config after the pre-app-build hook and fail the build when the hook fails, and runs sync. It ends with the checks of \`aio commerce app doctor --local\` that don't pass yet and the next steps. Without a terminal, pass every answer as a flag.`;
 
   public static override examples = [
     "<%= config.bin %> <%= command.id %>",
-    "<%= config.bin %> <%= command.id %> --name <NAME> --format ts --domain webhooks",
+    "<%= config.bin %> <%= command.id %> my-app --name <NAME> --format ts --domain webhooks",
+    "<%= config.bin %> <%= command.id %> --yes --name <NAME> --format ts --domain webhooks",
     "<%= config.bin %> <%= command.id %> --template payment-method --name <NAME>",
   ];
 
+  public static override args = {
+    path: Args.string({
+      description:
+        "The folder to set up the app in. The current folder by default.",
+    }),
+  };
+
   public static override flags = {
+    ...commerceFlags.yes,
     domain: Flags.string({
       description:
         "A feature to start the app config with, such as webhooks. Repeat it for more.",
@@ -105,14 +112,33 @@ export default class Init extends BaseCommand<typeof Init> {
 
   public async run() {
     const { name } = this.flags;
-    const root = ProjectDraft.findRoot() ?? process.cwd();
+    const { path } = this.args;
 
+    // Without a terminal no prompt changes the folder, so this is the folder init sets up.
     this.input.require(
-      await this.requiredAnswers(root),
+      await this.requiredAnswers(resolve(path ?? ".")),
       name === undefined || isValidAppName(name)
         ? []
         : [{ input: "name", value: name }],
     );
+
+    const root = resolve(
+      path ?? (this.input.interactive ? await this.askFolder() : "."),
+    );
+
+    this.output.context([["Folder", root]]);
+    const entries = existsSync(root) ? await readdir(root) : [];
+
+    if (entries.length > 0) {
+      await this.confirm({
+        action: "set up the app in",
+        effects: ["The folder isn't empty, and init may change files in it."],
+        target: root,
+      });
+    }
+
+    await mkdir(root, { recursive: true });
+    process.chdir(root);
 
     const template = await this.chooseTemplate();
 
@@ -120,8 +146,6 @@ export default class Init extends BaseCommand<typeof Init> {
       await this.initFromTemplate(template);
       return;
     }
-
-    process.chdir(root);
 
     // Without lib-app, whether the folder needs an app config shows only after the install.
     let answers = (await needsAppConfig(root))
@@ -239,7 +263,7 @@ export default class Init extends BaseCommand<typeof Init> {
   }
 
   /**
-   * Downloads the template into the current folder, installs its dependencies, names the app and
+   * Downloads the template into the working directory, installs its dependencies, names the app and
    * finishes the init.
    *
    * @param template - The template to start from.
@@ -284,6 +308,18 @@ export default class Init extends BaseCommand<typeof Init> {
 
     const config = await readAppConfig(root);
     await finishInit(root, config.metadata, this.output.log);
+  }
+
+  /** The folder to set up the app in, from a prompt that offers the current one. */
+  private async askFolder() {
+    return await this.input.ask("path", (io) =>
+      text({
+        ...io,
+        defaultValue: ".",
+        message: "Which folder do you want to set up the app in?",
+        placeholder: ".",
+      }),
+    );
   }
 
   /** The app's name and the format of its config file, from their flags, else from prompts. */
