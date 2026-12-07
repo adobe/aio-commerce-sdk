@@ -276,7 +276,8 @@ export abstract class LifecycleCommand<
    * @param association - The association whose app runs the operation.
    * @param operation - The operation of the run.
    * @param run - The run to print or follow.
-   * @param follow - Whether to follow it, and the watcher's log when one keeps following.
+   * @param options - `follow`, whether to follow it, and `watcherLog`, the log of the watcher that
+   * keeps following.
    *
    * @returns The run, as it ended when the command followed it, and with `--follow` whether the
    * timeout passed first.
@@ -286,17 +287,17 @@ export abstract class LifecycleCommand<
     association: Association,
     operation: LifecycleOperation,
     run: RunStatus,
-    follow: { follow: boolean; watcherLog?: string },
+    options: { follow: boolean; watcherLog?: string },
   ) {
     const resume = statusCommand(operation, run.id);
     const { output } = this;
 
-    if (follow.follow) {
+    if (options.follow) {
       const { state, timedOut } = await this.followRun(
         association,
         operation,
         run,
-        { resume: [...resume, "--follow"], watcherLog: follow.watcherLog },
+        { resume: [...resume, "--follow"], watcherLog: options.watcherLog },
       );
 
       if (!timedOut) {

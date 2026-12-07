@@ -28,7 +28,7 @@ function unknownLine({ error }: Unreadable) {
 /**
  * A list under its label, or `<label>: none` without items, as the report shows other empty facts.
  */
-function labeledTree(label: string, items: string[]) {
+function labeledList(label: string, items: string[]) {
   return items.length > 0
     ? [`${label}:`, formatList(items)]
     : [`${label}: none`];
@@ -42,7 +42,7 @@ function versionLines({ versions }: Facts) {
     `Node ${node}`,
     `Package manager: ${packageManager instanceof Unreadable ? unknownLine(packageManager) : packageManager}`,
     `aio ${aio.version ?? "(version unknown)"} on ${aio.os}`,
-    ...labeledTree(
+    ...labeledList(
       "aio plugins",
       aio.plugins.map(
         ({ name, type, version }) => `${name} ${version} (${type})`,
@@ -50,7 +50,7 @@ function versionLines({ versions }: Facts) {
     ),
     ...(libraries instanceof Unreadable
       ? ["Libraries:", unknownLine(libraries)]
-      : labeledTree(
+      : labeledList(
           "Libraries",
           Object.entries(libraries).map(
             ([name, version]) => `${name} ${version}`,
@@ -88,7 +88,7 @@ function appBuilderLines({ appBuilder }: Facts) {
     ...(extensionPoints instanceof Unreadable
       ? [unknownLine(extensionPoints)]
       : extensionPoints.flatMap(({ id, packages }) =>
-          labeledTree(
+          labeledList(
             id,
             packages.flatMap(({ actions, name }) =>
               actions.map(
@@ -190,13 +190,7 @@ export async function collectInfo(
 export function formatReport(sections: { lines: string[]; title: string }[]) {
   return sections
     .map(({ lines, title }) =>
-      [
-        title,
-        ...lines
-          .join("\n")
-          .split("\n")
-          .map((line) => `  ${line}`),
-      ].join("\n"),
+      [title, ...lines].join("\n").replaceAll("\n", "\n  "),
     )
     .join("\n\n");
 }

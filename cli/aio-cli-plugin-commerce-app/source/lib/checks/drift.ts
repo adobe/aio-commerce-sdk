@@ -32,10 +32,16 @@ function meaning(path: string, content: string): unknown {
 /**
  * Whether the draft changes a file's meaning from what is on disk. Content that doesn't parse
  * compares as text.
+ *
+ * @param disk - A draft without changes, which reads the files as they are on disk.
+ * @param files - The draft with the changes.
+ * @param path - The file.
  */
-async function changesMeaning(files: ProjectDraft, path: string) {
-  const disk = new ProjectDraft(files.root);
-
+async function changesMeaning(
+  disk: ProjectDraft,
+  files: ProjectDraft,
+  path: string,
+) {
   if (path === "package.json") {
     return !isDeepStrictEqual(
       await disk.readPackageJson(),
@@ -63,14 +69,12 @@ async function changesMeaning(files: ProjectDraft, path: string) {
  * Runs the `drift` check: whether sync would change the meaning of any file.
  *
  * @param files - The draft with the changes a sync would make.
- * @param changes - The paths of the files it changes.
  */
-export async function checkDrift(
-  files: ProjectDraft,
-  changes: { path: string }[],
-) {
+export async function checkDrift(files: ProjectDraft) {
+  const disk = new ProjectDraft(files.root);
+  const changes = files.changes();
   const changed = await Promise.all(
-    changes.map(async ({ path }) => await changesMeaning(files, path)),
+    changes.map(async ({ path }) => await changesMeaning(disk, files, path)),
   );
   const paths = changes
     .filter((_, index) => changed[index])

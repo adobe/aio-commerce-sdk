@@ -10,8 +10,6 @@
  * governing permissions and limitations under the License.
  */
 
-/// <reference path="./aio-cli-lib-app-config.d.ts" />
-
 import { join } from "node:path";
 
 import { coalesce } from "@adobe/aio-cli-lib-app-config";

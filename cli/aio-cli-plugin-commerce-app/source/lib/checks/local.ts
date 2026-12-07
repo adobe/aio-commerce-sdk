@@ -138,7 +138,7 @@ export async function runLocalChecks(root: string) {
   let webpack: Check;
   try {
     const reconciliation = await reconcileProject(root, description);
-    drift = await checkDrift(reconciliation.files, reconciliation.changes);
+    drift = await checkDrift(reconciliation.files);
     webpack = webpackCheck(reconciliation.webpack);
   } catch (error) {
     drift = createFailedCheck("local", "drift", error);

@@ -10,8 +10,6 @@
  * governing permissions and limitations under the License.
  */
 
-/// <reference path="./aio-lib-core-config.d.ts" />
-
 import { writeDotEnv } from "@adobe/aio-cli-lib-commerce/project";
 import aioConfig from "@adobe/aio-lib-core-config";
 import aioIms from "@adobe/aio-lib-ims";
