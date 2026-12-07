@@ -17,7 +17,6 @@
     "@aio-commerce-sdk/config-typescript",
     "@aio-commerce-sdk/config-vitest",
     "@aio-commerce-sdk/generators",
-    "@aio-commerce-sdk/scripting-utils",
     "@aio-commerce-sdk/scripts",
     "@aio-commerce-sdk/test-utils"
   ],

@@ -206,9 +206,6 @@ catalogs:
     '@clack/prompts':
       specifier: ^1.9.0
       version: 1.9.0
-    '@npmcli/package-json':
-      specifier: ^8.0.0
-      version: 8.0.1
     '@types/semver':
       specifier: ^7.8.0
       version: 7.8.0
@@ -235,7 +232,7 @@ catalogs:
       version: 3.0.8
     package-manager-detector:
       specifier: ^1.9.0
-      version: 1.10.0
+      version: 1.9.0
     prettier:
       specifier: ^3.8.1
       version: 3.10.1
@@ -571,67 +568,6 @@ importers:
       '@aio-commerce-sdk/config-vitest':
         specifier: workspace:*
         version: link:../../configs/vitest
-      typescript:
-        specifier: 'catalog:'
-        version: 6.0.3
-
-  packages-private/scripting-utils:
-    dependencies:
-      '@adobe/aio-cli-lib-app-config':
-        specifier: 'catalog:'
-        version: 4.2.0(supports-color@8.1.1)
-      '@adobe/aio-lib-core-config':
-        specifier: 'catalog:'
-        version: 5.0.1(supports-color@8.1.1)
-      '@adobe/aio-lib-ims':
-        specifier: 'catalog:'
-        version: 8.1.2(supports-color@8.1.1)
-      '@aio-commerce-sdk/runtime-utils':
-        specifier: workspace:*
-        version: link:../runtime-utils
-      '@npmcli/package-json':
-        specifier: 'catalog:'
-        version: 8.0.1
-      '@types/semver':
-        specifier: 'catalog:'
-        version: 7.8.0
-      local-pkg:
-        specifier: 'catalog:'
-        version: 2.0.0
-      package-manager-detector:
-        specifier: 'catalog:'
-        version: 1.10.0
-      semver:
-        specifier: 'catalog:'
-        version: 7.8.6
-      type-fest:
-        specifier: 'catalog:'
-        version: 6.0.3
-      valibot:
-        specifier: 'catalog:'
-        version: 1.5.0(typescript@6.0.3)
-      yaml:
-        specifier: 'catalog:'
-        version: 2.9.1
-    devDependencies:
-      '@adobe/aio-commerce-lib-core':
-        specifier: workspace:*
-        version: link:../../packages/aio-commerce-lib-core
-      '@aio-commerce-sdk/config-typedoc':
-        specifier: workspace:*
-        version: link:../../configs/typedoc
-      '@aio-commerce-sdk/config-typescript':
-        specifier: workspace:*
-        version: link:../../configs/typescript
-      '@aio-commerce-sdk/config-vitest':
-        specifier: workspace:*
-        version: link:../../configs/vitest
-      '@aio-commerce-sdk/test-utils':
-        specifier: workspace:*
-        version: link:../test-utils
-      '@types/npmcli__package-json':
-        specifier: ^4.0.4
-        version: 4.0.4
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
@@ -2882,9 +2818,6 @@ packages:
 
   '@types/node@25.9.12':
     resolution: {integrity: sha512-49uWGmIcvfuuEnFIm83Pn7MGcDvdY8UQ3v3DF4O0ouWbElWTaT/HudacSntQwFrnLAgiMoKtXEVV5dFC+DZ2cQ==}
-
-  '@types/npmcli__package-json@4.0.4':
-    resolution: {integrity: sha512-6QjlFUSHBmZJWuC08bz1ZCx6tm4t+7+OJXAdvM6tL2pI7n6Bh5SIp/YxQvnOLFf8MzCXs2ijyFgrzaiu1UFBGA==}
 
   '@types/react-dom@19.3.0':
     resolution: {integrity: sha512-ZI7bU42mZXXKHn/qNLEw2IrbiINU7X5+vfgdixBHkCNpYWXjKgfQ/P+uyGb5CjOLB9UcnTeg3rylQtV2hym44Q==}
@@ -7368,8 +7301,6 @@ snapshots:
   '@types/node@25.9.12':
     dependencies:
       undici-types: 7.24.6
-
-  '@types/npmcli__package-json@4.0.4': {}
 
   '@types/react-dom@19.3.0(@types/react@19.3.3)':
     dependencies:

@@ -16,7 +16,6 @@ catalog:
   "@adobe/aio-lib-ims": ^8.1.2
   "@adobe/aio-lib-state": ^5.3.1
   "@clack/prompts": ^1.9.0
-  "@npmcli/package-json": ^8.0.0
   "@types/semver": ^7.8.0
   ansis: ^4.1.0
   camelcase: ^10.0.0
