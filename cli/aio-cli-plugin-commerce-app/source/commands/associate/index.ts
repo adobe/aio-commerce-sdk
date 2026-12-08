@@ -11,11 +11,14 @@
  */
 
 import { CommandError, commerceFlags } from "@adobe/aio-cli-lib-commerce";
+import { Flags } from "@oclif/core";
 
 import { readConsoleWorkspace, readWorkspace } from "#lib/aio/config";
 import { createInstanceClient } from "#lib/cams";
 import { BaseCommand, toCommandError } from "#lib/command";
 import { instanceFlag } from "#lib/flags";
+
+import type { Workspace } from "#lib/aio/config";
 
 const ALREADY_ASSOCIATED =
   "This workspace is already associated with this instance.";
@@ -52,12 +55,13 @@ export default class Associate extends BaseCommand<typeof Associate> {
     "Associate an App Builder workspace with a Commerce instance";
 
   public static override description =
-    "Links an App Builder workspace to a Commerce instance through the Commerce App Management Service. The workspace is the app project's, or outside a project the one that aio console workspace select selects. The instance is --instance, else the one the app project is associated with, else the default that aio commerce instance use selects. Exits with 0 when the workspace is already associated with that instance.";
+    "Links an App Builder workspace to a Commerce instance through the Commerce App Management Service. The workspace is the app project's, or outside a project the one --project and --workspace name, else on a terminal the one that aio console workspace select selects. The instance is --instance, else the one the app project is associated with, else the default that aio commerce instance use selects. Exits with 0 when the workspace is already associated with that instance.";
 
   public static override examples = [
     "<%= config.bin %> <%= command.id %> --instance <INSTANCE>",
     "<%= config.bin %> <%= command.id %> --instance <INSTANCE> --dry-run",
     "<%= config.bin %> <%= command.id %>",
+    "<%= config.bin %> <%= command.id %> --project <PROJECT_ID> --workspace <WORKSPACE_ID> --instance <INSTANCE>",
   ];
 
   public static override enableJsonFlag = true;
@@ -65,13 +69,25 @@ export default class Associate extends BaseCommand<typeof Associate> {
     ...commerceFlags.json,
     ...commerceFlags.dryRun,
     instance: instanceFlag,
+    project: Flags.string({
+      dependsOn: ["workspace"],
+      description:
+        "The App Builder project id of --workspace. In an app project, it must be the project's.",
+      helpValue: "<id>",
+    }),
+    workspace: Flags.string({
+      dependsOn: ["project"],
+      description:
+        "Associate this App Builder workspace id. In an app project, it must be the project's workspace.",
+      helpValue: "<id>",
+    }),
   };
 
   protected override readonly project = "optional";
 
   public async run() {
     const { log } = this.output;
-    const workspace = this.inProject ? readWorkspace() : readConsoleWorkspace();
+    const workspace = await this.readTargetWorkspace();
     const resolved = await this.resolveInstance(this.flags.instance, {
       checkOrg: true,
     });
@@ -110,9 +126,10 @@ export default class Associate extends BaseCommand<typeof Associate> {
 
     this.printContext({
       ...resolved,
-      workspace: this.inProject
-        ? undefined
-        : `${name} from the console selection`,
+      workspace:
+        this.inProject || this.flags.workspace !== undefined
+          ? undefined
+          : `${name} from the console selection`,
     });
 
     if (this.flags["dry-run"]) {
@@ -170,6 +187,48 @@ export default class Associate extends BaseCommand<typeof Associate> {
       outcome: "associated" as const,
       target,
     };
+  }
+
+  /**
+   * The workspace to associate: the app project's, else the one `--project` and `--workspace`
+   * name with the organization selected in aio, else the one the console selects. A saved
+   * selection is never acted on without a terminal.
+   *
+   * @throws A {@link CommandError} If the flags name another workspace than the project's, no
+   * terminal can confirm the console selection, or no workspace is selected.
+   */
+  private async readTargetWorkspace(): Promise<Workspace> {
+    const { project, workspace } = this.flags;
+
+    if (this.inProject) {
+      const selected = readWorkspace();
+
+      if (
+        workspace !== undefined &&
+        (workspace !== selected.workspaceId || project !== selected.projectId)
+      ) {
+        throw new CommandError({
+          code: "workspace-mismatch",
+          exit: "usage",
+          hint: "Leave out --project and --workspace in the app project, or run the command outside it.",
+          message: `The app project's workspace is ${selected.workspaceId} in project ${selected.projectId}, not ${workspace} in project ${project}.`,
+        });
+      }
+
+      return selected;
+    }
+
+    if (project !== undefined && workspace !== undefined) {
+      return {
+        orgId: await this.readSelectedOrg(),
+        projectId: project,
+        workspaceId: workspace,
+        workspaceName: undefined,
+      };
+    }
+
+    this.input.require({ project, workspace });
+    return readConsoleWorkspace();
   }
 
   /**

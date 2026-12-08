@@ -22,6 +22,7 @@ import {
 import { HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
+import Associate from "#commands/associate";
 import Install from "#commands/install";
 import InstallStatus from "#commands/install/status";
 import Unassociate from "#commands/unassociate";
@@ -183,9 +184,61 @@ describe("the lifecycle commands outside an app project", () => {
     expect(camsRequests).toContain("DELETE /v1/extensions/ext-3");
     expect(existsSync(join(folder, ".aio"))).toBe(false);
   });
+
+  test("associate associates the workspace --project and --workspace name and writes no .aio", async () => {
+    let body: unknown;
+    camsServer.use(
+      createCamsHandler(
+        "post",
+        "/v1/extensions/association",
+        async ({ request }) => {
+          body = await request.json();
+          return HttpResponse.json(workspaceExtension("ws-2", "Production"), {
+            status: 201,
+          });
+        },
+      ),
+    );
+
+    const { exitCode } = await runJson(Associate, [
+      "--project",
+      "project-2",
+      "--workspace",
+      "ws-2",
+      "--instance",
+      INSTANCE_URL,
+    ]);
+
+    expect(exitCode).toBe(0);
+    expect(body).toEqual({ projectId: "project-2", workspaceId: "ws-2" });
+    expect(existsSync(join(folder, ".aio"))).toBe(false);
+  });
+
+  test("associate exits with 2 without --project and --workspace when there is no terminal", async () => {
+    const { exitCode, json } = await runJson(Associate, [
+      "--instance",
+      INSTANCE_URL,
+    ]);
+
+    expect(exitCode).toBe(2);
+    expect(json.error.details.missing).toEqual(["project", "workspace"]);
+    expect(camsRequests).toEqual([]);
+  });
 });
 
 describe("the lifecycle commands in an app project", () => {
+  test("associate exits with 2 when --workspace names another workspace", async () => {
+    const { exitCode, json } = await runJson(Associate, [
+      "--project",
+      "project-1",
+      "--workspace",
+      "ws-9",
+    ]);
+
+    expect(exitCode).toBe(2);
+    expect(json.error.code).toBe("workspace-mismatch");
+  });
+
   test.each([
     {
       argv: ["--workspace", "ws-9"],

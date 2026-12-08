@@ -46,7 +46,7 @@ The app's App Builder workspace is associated with a Commerce instance, and the 
 
 A start leaves a background process that follows the run after the command ends, so the app's state is recorded even when you don't wait. In CI, use `--follow` instead.
 
-These commands also run outside an app project, for an app deployed from elsewhere. There they act on the app that `--extension <id>` names on the instance `--instance` or the saved default selects, else on the app of the workspace `--workspace <id>` names, else on the app of the workspace `aio console workspace select` selects. `associate` uses that console selection only. Outside a project nothing reads or writes `.aio`, and the commands they print name the workspace with `--workspace`. Without a terminal, `install`, `upgrade` and `unassociate` don't act on the console selection: pass `--workspace` or `--extension`.
+These commands also run outside an app project, for an app deployed from elsewhere. There they act on the app that `--extension <id>` names on the instance `--instance` or the saved default selects, else on the app of the workspace `--workspace <id>` names, else on the app of the workspace `aio console workspace select` selects. `associate` takes the workspace from `--project <id>` and `--workspace <id>` together, else from that console selection. Outside a project nothing reads or writes `.aio`, and the commands they print name the workspace with `--workspace`. Without a terminal, none of them acts on the console selection: pass `--workspace` or `--extension`, and to `associate` `--project` and `--workspace`.
 
 ## App Builder hooks
 
