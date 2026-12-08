@@ -257,7 +257,7 @@ catalogs:
       version: 3.0.8
     package-manager-detector:
       specifier: ^1.9.0
-      version: 1.9.0
+      version: 1.10.0
     prettier:
       specifier: ^3.8.1
       version: 3.10.1
@@ -373,8 +373,8 @@ importers:
   cli/aio-cli-plugin-commerce-api:
     dependencies:
       '@adobe/aio-cli-lib-commerce':
-        specifier: ^1.0.0-alpha-20261208213143
-        version: 1.0.0-alpha-20261208213143(supports-color@8.1.1)(typescript@6.0.3)
+        specifier: ^1.0.0-alpha-20261208230323
+        version: 1.0.0-alpha-20261208230323(supports-color@8.1.1)(typescript@6.0.3)
       '@adobe/aio-commerce-lib-api':
         specifier: workspace:*
         version: link:../../packages/aio-commerce-lib-api
@@ -462,7 +462,7 @@ importers:
         version: 0.8.7
       package-manager-detector:
         specifier: 'catalog:'
-        version: 1.9.0
+        version: 1.10.0
       prettier:
         specifier: 'catalog:'
         version: 3.10.1
@@ -652,8 +652,8 @@ importers:
   packages-private/test-utils:
     dependencies:
       '@adobe/aio-cli-lib-commerce':
-        specifier: ^1.0.0-alpha-20261208213143
-        version: 1.0.0-alpha-20261208213143(supports-color@8.1.1)(typescript@6.0.3)
+        specifier: ^1.0.0-alpha-20261208230323
+        version: 1.0.0-alpha-20261208230323(supports-color@8.1.1)(typescript@6.0.3)
       '@adobe/aio-lib-core-config':
         specifier: 'catalog:'
         version: 5.0.1(supports-color@8.1.1)
@@ -4541,9 +4541,6 @@ packages:
 
   package-manager-detector@1.10.0:
     resolution: {integrity: sha512-FlC7wr4YYRfVyk1E3u3qwi7Vh6qVvPowYkHQSDEoSKCN0o0F7w0TzNfJSBb/1rwEQbU3c96Exx/2vMYiCIx+wQ==}
-
-  package-manager-detector@1.9.0:
-    resolution: {integrity: sha512-zAMfbta9nPA8AKkA4WdmNAT8R8s6Dk0/xwPsqNnRidMFcLo1YkLuPDTgs2f64XdzS8vbLNnoJ+uUIkgbz7oRHA==}
 
   param-case@3.0.4:
     resolution: {integrity: sha512-RXlj7zCYokReqWpOPH9oYivUzLYZ5vAPIfEmCTNViosC78F8F0H9y7T7gG2M39ymgutxF5gcFEsyZQSph9Bp3A==}
@@ -9023,8 +9020,6 @@ snapshots:
   p-cancelable@3.0.0: {}
 
   package-manager-detector@1.10.0: {}
-
-  package-manager-detector@1.9.0: {}
 
   param-case@3.0.4:
     dependencies:
