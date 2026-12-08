@@ -86,6 +86,24 @@ const PlanDomainSchema = v.looseObject({
   path: v.array(v.string()),
 });
 
+/** An operation of a plan, as a plan diff names it. */
+const PlanOperationRefSchema = v.looseObject({
+  id: v.string(),
+  label: v.string(),
+  path: v.array(v.string()),
+});
+
+/**
+ * How the plan of a run differs from the reviewed plan the run was started from, which the app plans
+ * again as the run starts.
+ */
+const PlanDiffSchema = v.looseObject({
+  added: v.array(PlanOperationRefSchema),
+  changed: v.array(PlanOperationRefSchema),
+  dropped: v.array(PlanOperationRefSchema),
+  reviewedPlanId: v.string(),
+});
+
 /** The schema of {@link Plan}. */
 export const PlanSchema = v.looseObject({
   domains: v.array(PlanDomainSchema),
@@ -187,7 +205,7 @@ export const RunStatusSchema = v.object({
   id: v.string(),
   operation: v.optional(v.picklist(LIFECYCLE_OPERATIONS)),
   plan: v.optional(PlanSchema),
-  planDiff: v.optional(v.unknown()),
+  planDiff: v.nullish(PlanDiffSchema),
   planId: v.optional(v.string()),
   previousAttemptId: v.nullish(v.string()),
   previousPlanId: v.nullish(v.string()),

@@ -107,6 +107,10 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
     let run: RunStatus | undefined;
 
     if (started) {
+      if (started.kind === "started") {
+        this.reportPlanDiff(started.run);
+      }
+
       const watcherLog = this.startWatcher("uninstall", started.run);
 
       if (!(isRunFinished(started.run) || this.flags.follow)) {
