@@ -88,6 +88,7 @@
     "@adobe/aio-commerce-lib-core": "workspace:*",
     "@adobe/aio-lib-core-config": "catalog:",
     "@adobe/aio-lib-ims": "catalog:",
+    "@adobe/aio-lib-runtime": "^7.5.0",
     "@clack/prompts": "catalog:",
     "@oclif/core": "^4.14.0",
     "esbuild": "^0.28.2",

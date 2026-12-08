@@ -14,6 +14,7 @@ import { ProjectDraft } from "@adobe/aio-cli-lib-commerce/project";
 import * as v from "valibot";
 import { isMap, isScalar } from "yaml";
 
+import { GENERATED_PACKAGE } from "#lib/aio/app-config";
 import { APP_CONFIG_PATH } from "#lib/files";
 import { extensionIncludes } from "#lib/sync/app-config";
 import { COMMAND_SEPARATOR, splitCommands } from "#lib/sync/command-chain";
@@ -30,9 +31,6 @@ const BIN_POSTINSTALL = "aio-commerce-lib-app hooks postinstall";
 
 /** What each generate command of the `aio-commerce-lib-app` binary runs. */
 const BIN_GENERATE = "aio-commerce-lib-app generate";
-
-/** The runtime package of the actions lib-app generates. */
-const GENERATED_PACKAGE = "app-management";
 
 /** The action inputs that the `include-ims-credentials` annotation replaced. */
 const IMS_CREDENTIAL_INPUTS = [

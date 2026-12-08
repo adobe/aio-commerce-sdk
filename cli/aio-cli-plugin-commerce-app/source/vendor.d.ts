@@ -44,4 +44,34 @@ declare module "@adobe/aio-cli-lib-app-config" {
     config: Record<string, unknown>;
     includeIndex: Record<string, { file: string; key: string }>;
   }>;
+
+  /**
+   * Reads the app project in the working directory: its app config, with each extension's config
+   * merged with the project's aio config, such as the Runtime namespace.
+   *
+   * @param options - Whether the app config is checked against its JSON schema.
+   *
+   * @returns The config of each extension and of the standalone app, by name.
+   */
+  export function load(options?: { validateAppConfig?: boolean }): Promise<{
+    all: Record<string, { ow: { namespace?: string } }>;
+  }>;
+}
+
+declare module "@adobe/aio-lib-runtime" {
+  /** The helpers of aio's Runtime library. */
+  export const utils: {
+    /**
+     * Builds the URL of each action of a config that `load` returns, as `aio app get-url` does.
+     *
+     * @param appConfig - The config of one extension or of the standalone app.
+     * @param isRemoteDev - Whether the URLs point at Runtime's API host instead of the CDN.
+     *
+     * @returns The URLs by `<package>/<action>`.
+     */
+    getActionUrls: (
+      appConfig: unknown,
+      isRemoteDev?: boolean,
+    ) => Record<string, string>;
+  };
 }

@@ -20,6 +20,9 @@ import * as v from "valibot";
 
 import { APP_CONFIG_PATH } from "#lib/files";
 
+/** The runtime package of the actions lib-app generates. */
+export const GENERATED_PACKAGE = "app-management";
+
 /** Values of the `web` action property that expose the action over HTTP. */
 const WEB_ACTION_VALUES = new Set<unknown>([true, "yes", "raw"]);
 
