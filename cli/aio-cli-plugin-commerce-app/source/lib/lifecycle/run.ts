@@ -259,8 +259,39 @@ export async function findLatestRun(
 }
 
 /**
- * Reads a run that the user named by its id, reporting the service's 404 as `run-not-found`, with
- * CAMS's own code and message in `details.service`.
+ * Creates the `run-not-found` error of a run the app doesn't have.
+ *
+ * @param operation - The operation of the run.
+ * @param runId - The run that was asked for, or `undefined` when the newest one was.
+ * @param cause - CAMS's answer that it has no such run, whose code and message go in
+ * `details.service`.
+ */
+export function createRunNotFoundError(
+  operation: LifecycleOperation,
+  runId: string | undefined,
+  cause?: CamsClientError,
+) {
+  const { command, noun } = OPERATIONS[operation];
+  return new CommandError(
+    {
+      code: "run-not-found",
+      details: cause && {
+        service: { code: cause.code, message: cause.message, name: CAMS_NAME },
+      },
+      exit: "not-found",
+      hint: runId
+        ? `Run \`${command} status\` without a run id to see the newest ${noun} run.`
+        : `Start one with \`${command}\`.`,
+      message: runId
+        ? `The app has no ${noun} run ${runId}.`
+        : `The app has no ${noun} run.`,
+    },
+    { cause },
+  );
+}
+
+/**
+ * Reads a run that the user named by its id, reporting the service's 404 as `run-not-found`.
  *
  * @param operation - The operation of the run.
  * @param runId - The run.
@@ -276,29 +307,11 @@ async function readNamedRun(
   try {
     return await read();
   } catch (error) {
-    if (
-      !(error instanceof CamsClientError && error.status === HTTP_NOT_FOUND)
-    ) {
-      throw error;
+    if (error instanceof CamsClientError && error.status === HTTP_NOT_FOUND) {
+      throw createRunNotFoundError(operation, runId, error);
     }
 
-    const { command, noun } = OPERATIONS[operation];
-    throw new CommandError(
-      {
-        code: "run-not-found",
-        details: {
-          service: {
-            code: error.code,
-            message: error.message,
-            name: CAMS_NAME,
-          },
-        },
-        exit: "not-found",
-        hint: `Run \`${command} status\` without a run id to see the newest ${noun} run.`,
-        message: `The app has no ${noun} run ${runId}.`,
-      },
-      { cause: error },
-    );
+    throw error;
   }
 }
 
@@ -324,12 +337,7 @@ export async function readRun(
     : await findLatestRun(association, operation);
 
   if (!run) {
-    throw new CommandError({
-      code: "run-not-found",
-      exit: "not-found",
-      hint: `Start one with \`${OPERATIONS[operation].command}\`.`,
-      message: `The app has no ${OPERATIONS[operation].noun} run.`,
-    });
+    throw createRunNotFoundError(operation, undefined);
   }
 
   return run;
@@ -364,4 +372,44 @@ export async function syncRunOnce(
   return isRunFinished(run)
     ? run
     : await syncRun({ extensionId, runId: run.id });
+}
+
+/**
+ * Finds a run among the workspace's removed associations without changing anything: the given
+ * one, or the newest run of the operation across them.
+ *
+ * @param associations - The removed associations.
+ * @param operation - The operation of the run.
+ * @param runId - The run to find, or `undefined` for the newest one.
+ *
+ * @returns The run and the association it belongs to, or `undefined` when none of them has it.
+ */
+export async function findRemovedRun(
+  associations: Association[],
+  operation: LifecycleOperation,
+  runId: string | undefined,
+) {
+  const found = await Promise.all(
+    associations.map(async (association) => {
+      try {
+        return {
+          association,
+          run: await readRun(association, operation, runId),
+        };
+      } catch (error) {
+        if (error instanceof CommandError && error.code === "run-not-found") {
+          return null;
+        }
+
+        throw error;
+      }
+    }),
+  );
+
+  return found
+    .filter((entry) => entry !== null)
+    .toSorted(
+      (left, right) =>
+        Date.parse(right.run.startedAt) - Date.parse(left.run.startedAt),
+    )[0];
 }

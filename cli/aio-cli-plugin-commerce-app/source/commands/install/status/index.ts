@@ -15,7 +15,7 @@ import { RunStatusCommand } from "#lib/lifecycle/status-command";
 export default class InstallStatus extends RunStatusCommand {
   public static override summary = "Show an installation run of the app";
   public static override description =
-    "Shows RUN-ID, else the newest installation run, without waiting. Reading a run also saves its progress in the Commerce App Management Service. With --follow, it reads the run until it ends and exits with 1 when the run failed.";
+    "Shows RUN-ID, else the newest installation run of the workspace, without waiting. Reading a run of the association also saves its progress in the Commerce App Management Service. A run of an association the workspace no longer has, such as the one that unassociate removed, is only read. With --follow, it reads the run until it ends and exits with 1 when the run failed.";
 
   public static override examples = [
     "<%= config.bin %> <%= command.id %>",
@@ -23,10 +23,6 @@ export default class InstallStatus extends RunStatusCommand {
   ];
 
   public async run() {
-    const association = await this.requireAssociation(this.flags.instance);
-    return {
-      ...(await this.showRun(association, "install")),
-      target: association.target,
-    };
+    return await this.showRun("install");
   }
 }

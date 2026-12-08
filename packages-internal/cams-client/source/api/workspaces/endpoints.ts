@@ -23,8 +23,34 @@ import type { CamsHttpClient } from "#lib/http-client";
 import type { WorkspaceExtension, WorkspaceParams } from "./schema";
 
 /**
- * Gets the extension associated with a workspace. CAMS also lists the workspace's unassociated
- * extensions for a while, which this skips.
+ * Lists the extensions of a workspace: the one associated with it, and the unassociated ones that
+ * CAMS keeps for a while.
+ *
+ * @param httpClient - The client the request goes through, with the user's token and organization.
+ * @param params - The workspace whose extensions to list.
+ * @param fetchOptions - The ky options of this request only, such as a `signal`.
+ *
+ * @throws A {@link CommerceSdkValidationError} If the parameters are in the wrong format.
+ * @throws A {@link CamsClientError} If the request fails.
+ */
+export async function listWorkspaceExtensions(
+  httpClient: CamsHttpClient,
+  params: WorkspaceParams,
+  fetchOptions?: Options,
+): Promise<WorkspaceExtension[]> {
+  const { workspaceId } = parseOrThrow(WorkspaceParamsSchema, params);
+  return await send(
+    httpClient.get(
+      `v1/workspaces/${encodeURIComponent(workspaceId)}/extensions`,
+      fetchOptions,
+    ),
+    (response) => readBody(WorkspaceExtensionListSchema, response),
+  );
+}
+
+/**
+ * Gets the extension associated with a workspace, skipping the unassociated ones that
+ * {@link listWorkspaceExtensions} also returns.
  *
  * @param httpClient - The client the request goes through, with the user's token and organization.
  * @param params - The workspace to look the extension up by.
@@ -39,13 +65,10 @@ export async function getWorkspaceExtension(
   params: WorkspaceParams,
   fetchOptions?: Options,
 ): Promise<WorkspaceExtension | null> {
-  const { workspaceId } = parseOrThrow(WorkspaceParamsSchema, params);
-  const extensions = await send(
-    httpClient.get(
-      `v1/workspaces/${encodeURIComponent(workspaceId)}/extensions`,
-      fetchOptions,
-    ),
-    (response) => readBody(WorkspaceExtensionListSchema, response),
+  const extensions = await listWorkspaceExtensions(
+    httpClient,
+    params,
+    fetchOptions,
   );
 
   return (

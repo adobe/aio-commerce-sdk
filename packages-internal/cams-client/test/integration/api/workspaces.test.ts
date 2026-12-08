@@ -56,3 +56,20 @@ describe("getWorkspaceExtension", () => {
     ).resolves.toBeNull();
   });
 });
+
+describe("listWorkspaceExtensions", () => {
+  test("lists every extension of the workspace, the unassociated ones included", async () => {
+    serveJson([UNASSOCIATED, SAMPLE_EXTENSION]);
+
+    const extensions = await client.listWorkspaceExtensions({
+      workspaceId: "ws-1",
+    });
+
+    expect(
+      extensions.map(({ currentStatus, id }) => [id, currentStatus]),
+    ).toEqual([
+      ["ext-0", "UNASSOCIATED"],
+      ["ext-1", "INSTALLED"],
+    ]);
+  });
+});

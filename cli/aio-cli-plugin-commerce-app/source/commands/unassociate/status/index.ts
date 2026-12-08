@@ -10,7 +10,6 @@
  * governing permissions and limitations under the License.
  */
 
-import { NOT_ASSOCIATED_MESSAGE } from "#lib/cams";
 import { RunStatusCommand } from "#lib/lifecycle/status-command";
 
 export default class UnassociateStatus extends RunStatusCommand {
@@ -18,7 +17,7 @@ export default class UnassociateStatus extends RunStatusCommand {
     "Show the uninstallation run that unassociate started";
 
   public static override description =
-    "Shows RUN-ID, else the newest uninstallation run, without waiting. Reading a run also saves its progress in the Commerce App Management Service. With --follow, it reads the run until it ends and exits with 1 when the run failed. Once the association is removed there is no run to read, and the command reports the workspace as unassociated with exit code 0.";
+    "Shows RUN-ID, else the newest uninstallation run of the workspace, without waiting. Reading a run of the association also saves its progress in the Commerce App Management Service. A run of an association the workspace no longer has, such as the one that unassociate removed, is only read. With --follow, it reads the run until it ends and exits with 1 when the run failed.";
 
   public static override examples = [
     "<%= config.bin %> <%= command.id %>",
@@ -26,18 +25,6 @@ export default class UnassociateStatus extends RunStatusCommand {
   ];
 
   public async run() {
-    const association = await this.findAssociation({
-      instance: this.flags.instance,
-    });
-
-    if (!association) {
-      this.output.log.info(NOT_ASSOCIATED_MESSAGE);
-      return { run: null };
-    }
-
-    return {
-      ...(await this.showRun(association, "uninstall")),
-      target: association.target,
-    };
+    return await this.showRun("uninstall");
   }
 }

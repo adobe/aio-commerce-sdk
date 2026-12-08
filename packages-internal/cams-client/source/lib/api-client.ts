@@ -40,7 +40,10 @@ import {
   startUpgrade,
   syncUpgradeRun,
 } from "#api/upgrades/endpoints";
-import { getWorkspaceExtension } from "#api/workspaces/endpoints";
+import {
+  getWorkspaceExtension,
+  listWorkspaceExtensions,
+} from "#api/workspaces/endpoints";
 import { CamsHttpClient } from "#lib/http-client";
 
 import type { Options } from "ky";
@@ -72,6 +75,10 @@ export function createCamsWorkspaceApiClient(
 
   return {
     getWorkspaceExtension: getWorkspaceExtension.bind(undefined, httpClient),
+    listWorkspaceExtensions: listWorkspaceExtensions.bind(
+      undefined,
+      httpClient,
+    ),
   };
 }
 

@@ -170,6 +170,34 @@ export function createStartStep(
 /** The punctuation that ends a sentence. */
 const SENTENCE_END = /[.!?]$/u;
 
+/** Creates the `not-associated` error of a command that needs an association the workspace lacks. */
+export function createNotAssociatedError() {
+  return new CommandError({
+    code: "not-associated",
+    hint: ASSOCIATE_HINT,
+    message: NOT_ASSOCIATED_MESSAGE,
+  });
+}
+
+/**
+ * The target of a command that acts on an association: the workspace, the instance and its org.
+ *
+ * @param association - The association.
+ * @param source - Where the instance came from: `--instance`, or the association.
+ */
+export function describeTarget(
+  { instance, orgId }: Association,
+  source: "association" | "selector",
+) {
+  const { workspaceId, workspaceName } = readWorkspace();
+  return {
+    instance: { baseUrl: instance.baseUrl, type: instance.env },
+    org: orgId,
+    source,
+    workspace: { id: workspaceId, name: workspaceName },
+  };
+}
+
 /** How long a follow waits between two syncs of a run. */
 const SYNC_INTERVAL_MS = 2000;
 
@@ -291,7 +319,7 @@ export abstract class LifecycleCommand<
       return null;
     }
 
-    const { instance, orgId } = association;
+    const { instance } = association;
 
     if (resolved?.source === "selector") {
       assertSameInstance(instance, resolved);
@@ -330,18 +358,11 @@ export abstract class LifecycleCommand<
       this.printContext({ baseUrl: instance.baseUrl, name, source });
     }
 
-    const { workspaceId, workspaceName } = readWorkspace();
-
     this.instance = instance;
     return {
       ...association,
       instanceName: name,
-      target: {
-        instance: { baseUrl: instance.baseUrl, type: instance.env },
-        org: orgId,
-        source,
-        workspace: { id: workspaceId, name: workspaceName },
-      },
+      target: describeTarget(association, source),
     };
   }
 
@@ -358,11 +379,7 @@ export abstract class LifecycleCommand<
     const association = await this.findAssociation({ instance });
 
     if (!association) {
-      throw new CommandError({
-        code: "not-associated",
-        hint: ASSOCIATE_HINT,
-        message: NOT_ASSOCIATED_MESSAGE,
-      });
+      throw createNotAssociatedError();
     }
 
     return association;

@@ -314,12 +314,78 @@ describe("aio commerce app unassociate", () => {
 });
 
 describe("aio commerce app unassociate status", () => {
-  test("reports the workspace as unassociated once the association is gone", async () => {
-    serveNoAssociation();
+  test("reads a run by id from the association that unassociate removed", async () => {
+    camsServer.use(
+      createCamsHandler("get", "/v1/workspaces/ws-1/extensions", () =>
+        HttpResponse.json([extension("UNASSOCIATED")]),
+      ),
+      createCamsHandler(
+        "get",
+        "/v1/extensions/ext-1/uninstallation/run-1",
+        () => HttpResponse.json(run("run-1", "succeeded")),
+      ),
+    );
 
     const { exitCode, json } = await runJson(UnassociateStatus, ["run-1"]);
 
     expect(exitCode).toBe(0);
-    expect(json).toEqual({ run: null });
+    expect(json).toEqual({
+      run: run("run-1", "succeeded"),
+      target: ASSOCIATED_TARGET,
+    });
+  });
+
+  test("reads the newest uninstallation run of the workspace's removed associations", async () => {
+    const removed = (id: string, attemptId: string) => ({
+      ...extension("UNASSOCIATED", [
+        { attemptId, seq: 1, status: "UNINSTALLING" },
+      ]),
+      id,
+    });
+
+    camsServer.use(
+      createCamsHandler("get", "/v1/workspaces/ws-1/extensions", () =>
+        HttpResponse.json([
+          removed("ext-0", "run-0"),
+          removed("ext-1", "run-1"),
+        ]),
+      ),
+      createCamsHandler("get", "/v1/extensions/ext-0", () =>
+        HttpResponse.json(removed("ext-0", "run-0")),
+      ),
+      createCamsHandler("get", "/v1/extensions/ext-1", () =>
+        HttpResponse.json(removed("ext-1", "run-1")),
+      ),
+      createCamsHandler(
+        "get",
+        "/v1/extensions/ext-0/uninstallation/run-0",
+        () =>
+          HttpResponse.json(
+            run("run-0", "succeeded", { startedAt: "2026-01-01T00:00:00Z" }),
+          ),
+      ),
+      createCamsHandler(
+        "get",
+        "/v1/extensions/ext-1/uninstallation/run-1",
+        () =>
+          HttpResponse.json(
+            run("run-1", "succeeded", { startedAt: "2026-01-02T00:00:00Z" }),
+          ),
+      ),
+    );
+
+    const { exitCode, json } = await runJson(UnassociateStatus);
+
+    expect(exitCode).toBe(0);
+    expect(json.run.id).toBe("run-1");
+  });
+
+  test("exits with 1 and not-associated when the workspace has no association, removed or not", async () => {
+    serveNoAssociation();
+
+    const { exitCode, json } = await runJson(UnassociateStatus, ["run-1"]);
+
+    expect(exitCode).toBe(1);
+    expect(json.error.code).toBe("not-associated");
   });
 });
