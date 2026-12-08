@@ -1,0 +1,19 @@
+runtimeManifest:
+  packages:
+    app-management:
+      license: Apache-2.0
+      actions:
+        config:
+          function: .generated/actions/app-management/config.js
+          web: yes
+          runtime: nodejs:26
+          annotations:
+            final: true
+            require-adobe-auth: true
+        scope-tree:
+          function: .generated/actions/app-management/scope-tree.js
+          web: yes
+          runtime: nodejs:26
+          annotations:
+            final: true
+            require-adobe-auth: true
