@@ -6,6 +6,7 @@ The `@adobe/aio-commerce-lib-api` package provides:
 
 - **HTTP Clients**: Pre-configured Ky-based HTTP clients for Adobe Commerce and Adobe I/O Events
 - **API Client Builder**: A flexible system for binding API functions to HTTP clients
+- **GraphQL Client**: A client for the GraphQL APIs of a Commerce instance, from `@adobe/aio-commerce-lib-api/graphql`
 - **Search Criteria**: A serializer for the `searchCriteria` query parameters used by Commerce REST list endpoints
 - **Authentication Support**: Built-in integration with `@adobe/aio-commerce-lib-auth` for both IMS and OAuth authentication
 - **Transformation Utilities**: Response transformation hooks for data normalization
@@ -227,6 +228,50 @@ const updated = await commerceApiClient.updateProduct("test-sku", {
   name: "Updated Product",
 });
 ```
+
+### Sending GraphQL Requests
+
+`commerceGraphQL` creates a client for one GraphQL API of a Commerce instance, and `execute` sends a request with it. They come from `@adobe/aio-commerce-lib-api/graphql`, so an app that only calls REST doesn't bundle them.
+
+```typescript
+import { commerceGraphQL, execute } from "@adobe/aio-commerce-lib-api/graphql";
+
+// The storefront API of a SaaS instance, which takes no credentials.
+const storefront = commerceGraphQL({
+  flavor: "saas",
+  baseUrl: "https://na1.api.commerce.adobe.com/<tenant-id>",
+  store: "default",
+});
+
+const result = await execute(storefront, {
+  query: "query Product($sku: String!) { products(filter: { sku: { eq: $sku } }) { items { name } } }",
+  variables: { sku: "MB01" },
+});
+
+if (result.ok) {
+  console.log(result.data);
+} else {
+  console.error(result.error.code, result.error.errors);
+}
+```
+
+Each flavor and API takes its own URL and credentials:
+
+| Configuration | URL | Credentials |
+| --- | --- | --- |
+| `flavor: "saas"` (storefront, the default) | `<baseUrl>/graphql` | None; the storefront API rejects IMS tokens |
+| `flavor: "saas", endpoint: "admin"` | `<baseUrl>/admin/graphql` | `auth`, an IMS provider or IMS params |
+| `flavor: "paas"` | `<baseUrl>/graphql` | `auth` when given, IMS or integration |
+
+`store` sets the `Store` header, and `fetchOptions` extends the Ky instance, as for the HTTP clients.
+
+`execute` sends the request as a POST and resolves to `{ ok: true, status, data, extensions }`, or to `{ ok: false, status, error }` with a `CommerceGraphQLError`. A network failure or a timeout throws Ky's error. The error's `code` tells what failed:
+
+- `UNAUTHENTICATED`, `UNAUTHORIZED`, `INVALID_INPUT`, `NOT_FOUND`, `ALREADY_EXISTS` or `UNKNOWN`: the response has GraphQL errors, and the code comes from the `category` extension of the first one. `errors` holds them all and `data` the partial data.
+- `HTTP`: an HTTP error without a GraphQL response.
+- `INVALID_RESPONSE`: a successful answer that isn't a GraphQL response, such as a login page.
+
+`status` is the response's HTTP status, and `body` its JSON, or its text when it isn't JSON.
 
 ### Building Search Criteria
 

@@ -84,7 +84,7 @@ function getCommerceUrl(config: RequiredComerceHttpClientConfig) {
  * Supports both IMS and Integration authentication.
  * @param auth The authentication provider (IMS or Integration).
  */
-function buildAuthBeforeRequestHook(
+export function buildAuthBeforeRequestHook(
   flavor: CommerceFlavor,
   auth:
     | ImsAuthParams

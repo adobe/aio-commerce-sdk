@@ -1,0 +1,212 @@
+/*
+ * Copyright 2026 Adobe. All rights reserved.
+ * This file is licensed to you under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License. You may obtain a copy
+ * of the License at http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software distributed under
+ * the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR REPRESENTATIONS
+ * OF ANY KIND, either express or implied. See the License for the specific language
+ * governing permissions and limitations under the License.
+ */
+
+import { createKy, optionallyExtendKy } from "#utils/http/ky";
+
+import { buildAuthBeforeRequestHook } from "../helpers";
+import { CommerceGraphQLError } from "./error";
+
+import type { BeforeRequestHook } from "ky";
+import type { CommerceGraphQLErrorCode } from "./error";
+import type {
+  CommerceGraphQLClient,
+  CommerceGraphQLConfig,
+  CommerceGraphQLResult,
+  GraphQLRequest,
+  GraphQLResponseError,
+} from "./types";
+
+/** The codes of Commerce's GraphQL error categories, from the `category` extension of an error. */
+const CATEGORY_CODES: Record<string, CommerceGraphQLErrorCode> = {
+  "graphql-already-exists": "ALREADY_EXISTS",
+  "graphql-authentication": "UNAUTHENTICATED",
+  "graphql-authorization": "UNAUTHORIZED",
+  "graphql-input": "INVALID_INPUT",
+  "graphql-no-such-entity": "NOT_FOUND",
+};
+
+/**
+ * Gets the URL of the GraphQL API a configuration names: `graphql` under the base URL, or
+ * `admin/graphql` for the Admin GraphQL API of a SaaS instance.
+ * @param config - The client's configuration.
+ */
+function getGraphQLUrl(config: CommerceGraphQLConfig) {
+  const url = new URL(
+    config.baseUrl.endsWith("/") ? config.baseUrl : `${config.baseUrl}/`,
+  );
+
+  url.pathname += config.endpoint === "admin" ? "admin/graphql" : "graphql";
+  return url.toString();
+}
+
+/**
+ * Creates a client for one GraphQL API of a Commerce instance. The client is a value that
+ * {@link execute} sends requests with.
+ *
+ * - SaaS, `endpoint: "storefront"` (the default): the storefront API, without credentials, which it rejects.
+ * - SaaS, `endpoint: "admin"`: the Admin GraphQL API, with an IMS token.
+ * - PaaS: the instance's GraphQL API, with IMS or integration credentials, or without.
+ *
+ * @param config - The instance, the API, the credentials, the store view and the Ky options.
+ * @example
+ * ```ts
+ * import { commerceGraphQL, execute } from "@adobe/aio-commerce-lib-api/graphql";
+ *
+ * const commerce = commerceGraphQL({ flavor: "saas", baseUrl, store: "default" });
+ * const result = await execute(commerce, { query: "{ storeConfig { store_code } }" });
+ * ```
+ */
+export function commerceGraphQL(
+  config: CommerceGraphQLConfig,
+): CommerceGraphQLClient {
+  const beforeRequest: BeforeRequestHook[] = [];
+
+  if (config.auth !== undefined) {
+    beforeRequest.push(buildAuthBeforeRequestHook(config.flavor, config.auth));
+  }
+
+  const { store } = config;
+
+  if (store !== undefined) {
+    beforeRequest.push((request) => {
+      request.headers.set("Store", store);
+    });
+  }
+
+  const http = optionallyExtendKy(
+    createKy({ hooks: { beforeRequest } }),
+    config.fetchOptions,
+  );
+
+  return Object.freeze({ http, url: getGraphQLUrl(config) });
+}
+
+/**
+ * Parses a response's body as JSON.
+ * @param text - The body.
+ * @returns The JSON, or the text when it isn't JSON.
+ */
+function parseBody(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return text;
+  }
+}
+
+/**
+ * Checks whether a value is a GraphQL error with a message.
+ * @param value - The value.
+ */
+function isResponseError(value: unknown): value is GraphQLResponseError {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    typeof (value as { message?: unknown }).message === "string"
+  );
+}
+
+/**
+ * Reads a GraphQL response from a body: an object with `data` or with a list of `errors`.
+ * @param body - The parsed body.
+ * @returns The response, or `undefined` when the body isn't a GraphQL response.
+ */
+function readResponse(body: unknown) {
+  if (typeof body !== "object" || body === null || Array.isArray(body)) {
+    return;
+  }
+
+  const { data, errors, extensions } = body as Record<string, unknown>;
+  const hasErrors = Array.isArray(errors) && errors.every(isResponseError);
+
+  if (!(hasErrors || "data" in body)) {
+    return;
+  }
+
+  return {
+    data,
+    errors: hasErrors ? (errors as GraphQLResponseError[]) : [],
+    extensions:
+      typeof extensions === "object" && extensions !== null
+        ? (extensions as Record<string, unknown>)
+        : undefined,
+  };
+}
+
+/**
+ * Sends a GraphQL request as a POST and reads its response. Ky's own errors, such as a network
+ * failure or a timeout, are thrown as they are.
+ *
+ * @param client - The client from {@link commerceGraphQL}.
+ * @param request - The document, its variables and the operation to run.
+ * @param options - `signal` aborts the request.
+ *
+ * @returns `{ ok: true }` with the response's `data` and `extensions`, or `{ ok: false }` with a
+ * {@link CommerceGraphQLError} when the response has errors, is an HTTP error, or isn't a GraphQL
+ * response.
+ */
+export async function execute(
+  client: CommerceGraphQLClient,
+  request: GraphQLRequest,
+  options: { signal?: AbortSignal } = {},
+): Promise<CommerceGraphQLResult> {
+  const response = await client.http.post(client.url, {
+    json: request,
+    signal: options.signal,
+    throwHttpErrors: false,
+  });
+
+  const { status } = response;
+  const body = parseBody(await response.text());
+  const graphql = readResponse(body);
+
+  if (graphql === undefined || (!response.ok && graphql.errors.length === 0)) {
+    const code = response.ok ? "INVALID_RESPONSE" : "HTTP";
+    const message = response.ok
+      ? "Commerce answered with something that isn't a GraphQL response."
+      : `Commerce answered with HTTP ${status}.`;
+
+    return {
+      error: new CommerceGraphQLError(message, { body, code, status }),
+      ok: false,
+      status,
+    };
+  }
+
+  const [first] = graphql.errors;
+
+  if (first === undefined) {
+    return {
+      data: graphql.data,
+      extensions: graphql.extensions,
+      ok: true,
+      status,
+    };
+  }
+
+  const category = first.extensions?.category;
+  const code =
+    (typeof category === "string" ? CATEGORY_CODES[category] : undefined) ??
+    "UNKNOWN";
+
+  return {
+    error: new CommerceGraphQLError(first.message, {
+      body,
+      code,
+      data: graphql.data,
+      errors: graphql.errors,
+      status,
+    }),
+    ok: false,
+    status,
+  };
+}

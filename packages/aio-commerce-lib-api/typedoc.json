@@ -2,7 +2,11 @@
   "$schema": "https://typedoc-plugin-markdown.org/schema.json",
   "extends": ["@aio-commerce-sdk/config-typedoc/typedoc.base.json"],
 
-  "entryPoints": ["./source/index.ts", "./source/utils/index.ts"],
+  "entryPoints": [
+    "./source/index.ts",
+    "./source/utils/index.ts",
+    "./source/graphql/index.ts"
+  ],
   "out": "docs/api-reference",
 
   "intentionallyNotExported": [
