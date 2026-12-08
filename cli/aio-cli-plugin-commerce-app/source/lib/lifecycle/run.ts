@@ -11,7 +11,10 @@
  */
 
 import { CommandError } from "@adobe/aio-cli-lib-commerce";
-import { isRunFinished } from "@aio-commerce-sdk/cams-client";
+import { HTTP_NOT_FOUND } from "@adobe/aio-commerce-lib-core/responses";
+import { CamsClientError, isRunFinished } from "@aio-commerce-sdk/cams-client";
+
+import { CAMS_NAME } from "#lib/cams";
 
 import type { Row } from "@adobe/aio-cli-lib-commerce/output";
 import type {
@@ -256,13 +259,58 @@ export async function findLatestRun(
 }
 
 /**
+ * Reads a run that the user named by its id, reporting the service's 404 as `run-not-found`, with
+ * CAMS's own code and message in `details.service`.
+ *
+ * @param operation - The operation of the run.
+ * @param runId - The run.
+ * @param read - Reads the run from CAMS.
+ *
+ * @throws A {@link CommandError} `run-not-found` If CAMS has no such run of the operation.
+ */
+async function readNamedRun(
+  operation: LifecycleOperation,
+  runId: string,
+  read: () => Promise<RunStatus>,
+) {
+  try {
+    return await read();
+  } catch (error) {
+    if (
+      !(error instanceof CamsClientError && error.status === HTTP_NOT_FOUND)
+    ) {
+      throw error;
+    }
+
+    const { command, noun } = OPERATIONS[operation];
+    throw new CommandError(
+      {
+        code: "run-not-found",
+        details: {
+          service: {
+            code: error.code,
+            message: error.message,
+            name: CAMS_NAME,
+          },
+        },
+        exit: "not-found",
+        hint: `Run \`${command} status\` without a run id to see the newest ${noun} run.`,
+        message: `The app has no ${noun} run ${runId}.`,
+      },
+      { cause: error },
+    );
+  }
+}
+
+/**
  * Reads a run without changing anything: the given one, or the newest one of the operation.
  *
  * @param association - The association whose app runs the operation.
  * @param operation - The operation of the run.
  * @param runId - The run to read, or `undefined` for the newest one.
  *
- * @throws A {@link CommandError} If no run id is given and the operation never ran.
+ * @throws A {@link CommandError} `run-not-found` If the given run doesn't exist, or no run id is given
+ * and the operation never ran.
  */
 export async function readRun(
   association: Association,
@@ -270,8 +318,9 @@ export async function readRun(
   runId: string | undefined,
 ) {
   const { extensionId } = association;
+  const { getRun } = getRunCalls(association, operation);
   const run = runId
-    ? await getRunCalls(association, operation).getRun({ extensionId, runId })
+    ? await readNamedRun(operation, runId, () => getRun({ extensionId, runId }))
     : await findLatestRun(association, operation);
 
   if (!run) {
@@ -294,7 +343,8 @@ export async function readRun(
  * @param operation - The operation of the run.
  * @param runId - The run to sync, or `undefined` for the newest one.
  *
- * @throws A {@link CommandError} If no run id is given and the operation never ran.
+ * @throws A {@link CommandError} `run-not-found` If the given run doesn't exist, or no run id is given
+ * and the operation never ran.
  */
 export async function syncRunOnce(
   association: Association,
@@ -305,7 +355,9 @@ export async function syncRunOnce(
   const { syncRun } = getRunCalls(association, operation);
 
   if (runId) {
-    return await syncRun({ extensionId, runId });
+    return await readNamedRun(operation, runId, () =>
+      syncRun({ extensionId, runId }),
+    );
   }
 
   const run = await readRun(association, operation, undefined);

@@ -306,24 +306,6 @@ describe("the commands that call CAMS", () => {
       },
       exitCode: 1,
     },
-    {
-      answer: () =>
-        createCamsProblem("attempt-not-found", { detail: "No run." }, 404),
-      error: {
-        code: "attempt-not-found",
-        details: {
-          service: {
-            code: "attempt-not-found",
-            message: "No run.",
-            name: "Commerce App Management Service",
-          },
-        },
-        message: "No run.",
-        next: [],
-        retryable: false,
-      },
-      exitCode: 3,
-    },
   ])(
     "pass the code of a CAMS failure through and exit with $exitCode",
     async ({ answer, error, exitCode }) => {

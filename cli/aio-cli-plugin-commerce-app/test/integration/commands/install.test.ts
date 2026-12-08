@@ -440,6 +440,34 @@ describe("aio commerce app install status", () => {
     expect(json.error.code).toBe("run-not-found");
   });
 
+  test("exits with 3 and run-not-found, with CAMS's answer in its details, when CAMS has no such run", async () => {
+    serveAssociation();
+    camsServer.use(
+      createCamsHandler(
+        "post",
+        "/v1/extensions/ext-1/installation/run-9/sync",
+        () =>
+          HttpResponse.json(
+            { message: "Lifecycle attempt run-9 not found" },
+            { status: 404 },
+          ),
+      ),
+    );
+
+    const { exitCode, json } = await runJson(InstallStatus, ["run-9"]);
+
+    expect(exitCode).toBe(3);
+    expect(json.error).toMatchObject({
+      code: "run-not-found",
+      details: {
+        service: {
+          message: "Lifecycle attempt run-9 not found",
+          name: "Commerce App Management Service",
+        },
+      },
+    });
+  });
+
   test("syncs a failed run once and exits with 0 with the run", async () => {
     serveAssociation();
     camsServer.use(
