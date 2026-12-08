@@ -10,13 +10,15 @@
  * governing permissions and limitations under the License.
  */
 
+import { join } from "node:path";
+
 import {
   createCamsHandler,
   createCamsProblem,
   SAMPLE_PLAN_PREVIEW,
 } from "@aio-commerce-sdk/cams-client/testing";
 import { HttpResponse } from "msw";
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import PostAppDeploy from "#commands/hooks/post-app-deploy";
 import PreAppBuild from "#commands/hooks/pre-app-build";
@@ -26,11 +28,12 @@ import { run } from "#test/fixtures/cams";
 import {
   APP_PROJECT,
   expectProjectFiles,
+  FIXTURES_DIR,
   readProjectFile,
   withProject,
   writeProjectFiles,
 } from "#test/fixtures/project";
-import { runCommand } from "#test/fixtures/run-command";
+import { runCommand, settle } from "#test/fixtures/run-command";
 import {
   camsRequests,
   camsServer,
@@ -410,6 +413,36 @@ describe("aio commerce app hooks post-app-deploy", () => {
     expect(exitCode).toBe(1);
     expect(stderr).toContain("A step failed.");
     expect(stderr).toContain("activation-2");
+  });
+
+  describe("when the upgrade takes longer than five minutes", () => {
+    beforeEach(() => {
+      vi.useFakeTimers({
+        fakeNodeBuiltins: true,
+        toFake: ["setTimeout", "clearTimeout"],
+      });
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    test("leaves the run to the watcher and exits with 0", async () => {
+      stubAioConfigEnv({
+        CI: undefined,
+        WATCHER_RECORD: join(cams.projectDir, "watcher-launch.json"),
+      });
+      serveUpgrade(run("run-1", "pending"));
+
+      // The plugin starts the watcher with its own binary, which it reads from `process.argv`.
+      const [, binary] = process.argv;
+      process.argv[1] = join(FIXTURES_DIR, "watcher/record-launch.mjs");
+      const { exitCode } = await settle(deploy("auto")).finally(() => {
+        process.argv[1] = binary;
+      });
+
+      expect(exitCode).toBe(0);
+    });
   });
 
   test("leaves the plan for the user when metadata.upgradeMode is manual", async () => {

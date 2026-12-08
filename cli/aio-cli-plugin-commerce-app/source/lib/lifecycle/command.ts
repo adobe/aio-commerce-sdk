@@ -365,8 +365,9 @@ export abstract class LifecycleCommand<
    * @param operation - The operation of the run.
    * @param run - The run to follow.
    * @param options - `resume`, the command that continues following when the follow stops before
-   * the end, `watcherLog`, the log of the watcher that keeps following, and `retry`, how ky retries
-   * each sync in place of core's foreground budget.
+   * the end, `watcherLog`, the log of the watcher that keeps following, `retry`, how ky retries
+   * each sync in place of core's foreground budget, and `timeoutMs`, how long a command without
+   * `--timeout` follows.
    *
    * @returns The run as it ended, or its latest state with `timedOut` when the timeout passed first.
    * @throws A {@link CommandError} If the run failed, or syncing it failed.
@@ -377,7 +378,7 @@ export abstract class LifecycleCommand<
     run: RunStatus,
     options: Pick<
       FollowOperation<RunStatus>,
-      "resume" | "retry" | "watcherLog"
+      "resume" | "retry" | "timeoutMs" | "watcherLog"
     >,
   ) {
     const isDone = (state: RunStatus) => {

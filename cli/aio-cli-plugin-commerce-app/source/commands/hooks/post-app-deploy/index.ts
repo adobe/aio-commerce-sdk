@@ -27,6 +27,9 @@ import type { CommandError } from "@adobe/aio-cli-lib-commerce";
 import type { Plan } from "@aio-commerce-sdk/cams-client";
 import type { Association } from "#lib/cams";
 
+/** How long the hook follows an upgrade before it leaves the run to the watcher, CONV section 4's default. */
+const UPGRADE_TIMEOUT_MS = 5 * 60 * 1000;
+
 /** The variable that skips the hook on stage. */
 const SKIP_VARIABLE = "AIO_COMMERCE_APP_SKIP_POST_DEPLOY_HOOK";
 
@@ -181,16 +184,21 @@ export default class PostAppDeploy extends LifecycleCommand<
     log.info.tight(`App upgrade started (run ${started.run.id}).`);
     const watcherLog = this.startWatcher("upgrade", started.run);
 
-    const { state } = await this.followRun(
+    const { state, timedOut } = await this.followRun(
       association,
       "upgrade",
       started.run,
       {
         resume: [...statusCommand("upgrade", started.run.id), "--follow"],
+        // In CI no watcher can take the run over, so the hook follows it to the end there.
+        timeoutMs: watcherLog === undefined ? undefined : UPGRADE_TIMEOUT_MS,
         watcherLog,
       },
     );
 
-    log.success.tight(describeRunEnd("upgrade", state));
+    // Core already said that following stopped, where the watcher logs and how to continue.
+    if (!timedOut) {
+      log.success.tight(describeRunEnd("upgrade", state));
+    }
   }
 }
