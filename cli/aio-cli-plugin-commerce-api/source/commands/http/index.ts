@@ -22,11 +22,19 @@ import * as v from "valibot";
 import { BaseCommand } from "#lib/command";
 import { headerFlag, instanceFlag, storeFlag, timeoutFlag } from "#lib/flags";
 import { parseHeaders, setHeaders } from "#lib/headers";
+import { MAX_PAGES, pageFailed, tooManyPages } from "#lib/pages";
 import { readInput, requestFailed, unreachable } from "#lib/request";
 
 import { isListPage, pagePath } from "./paginate";
 import { MethodSchema, parseBody, readErrorData, resolvePath } from "./request";
-import { RETRY_STATUSES, RetriedResponseSchema, SAFE_METHODS } from "./retry";
+import {
+  RETRY_STATUSES,
+  RetriedResponseSchema,
+  SAFE_METHODS,
+  trackRetries,
+} from "./retry";
+
+import type { RetryTracker } from "./retry";
 
 /** The newline a body ends with, which the output's own newline replaces. */
 const LAST_NEWLINE = /\n$/u;
@@ -39,8 +47,8 @@ const RETRY_LIMIT = 2;
  *
  * @param method - The client's method for the request's HTTP method.
  * @param path - The path relative to the REST API.
- * @param options - The body, and whether the method changes nothing, which says whether a
- * request without an answer may have changed something.
+ * @param options - The body, whether the method changes nothing, which says whether a request
+ * without an answer may have changed something, and the tracker of the client's retries.
  *
  * @returns The status and the body of a successful answer.
  * @throws A {@link CommandError} `commerce-request-failed` For an HTTP error, or
@@ -49,10 +57,12 @@ const RETRY_LIMIT = 2;
 async function send(
   method: AdobeCommerceHttpClient["get"],
   path: string,
-  options: { body?: string; safe: boolean },
+  options: { body?: string; retries: RetryTracker; safe: boolean },
 ) {
   let response: Response;
   let text: string;
+
+  options.retries.count = 0;
 
   try {
     response = await method(path, { body: options.body });
@@ -61,12 +71,16 @@ async function send(
     const retried = v.safeParse(RetriedResponseSchema, error);
 
     if (!retried.success) {
-      throw unreachable(error, { mayHaveChanged: !options.safe });
+      throw unreachable(error, {
+        mayHaveChanged: !options.safe,
+        retries: options.retries.count,
+      });
     }
 
     const { data, response: last } = retried.output;
     throw requestFailed({
       body: readErrorData(data),
+      retries: options.retries.count,
       status: last.status,
       statusText: last.statusText,
     });
@@ -160,18 +174,22 @@ export default class Http extends BaseCommand<typeof Http> {
 
     const instance = await this.resolveInstance(flags.instance);
     const logHooks = createRequestHooks(this.diagnostics);
+    const retries = trackRetries(() => {
+      this.output.log.warn("Retrying the request automatically…");
+    });
     const params = {
       auth: await this.readCredentials(),
       fetchOptions: {
         hooks: {
           ...logHooks,
           beforeRequest: [...logHooks.beforeRequest, setHeaders(headers)],
+          beforeRetry: [...logHooks.beforeRetry, retries.beforeRetry],
         },
         redirect: "error",
         retry: { limit: RETRY_LIMIT, methods: SAFE_METHODS },
         // ky retries only a status it throws for, and throws for the last one too.
         throwHttpErrors: (code: number) => RETRY_STATUSES.has(code),
-        timeout: flags.timeout * 1000,
+        timeout: flags.timeout,
       },
     } as const;
     const config = { baseUrl: instance.baseUrl, storeViewCode: flags.store };
@@ -227,10 +245,14 @@ export default class Http extends BaseCommand<typeof Http> {
     }[args.method];
 
     if (flags.paginate) {
-      return await this.sendPages(client.get, resolved);
+      return await this.sendPages(client.get, resolved, retries);
     }
 
-    const { status, text } = await send(method, path, { body, safe });
+    const { status, text } = await send(method, path, {
+      body,
+      retries,
+      safe,
+    });
 
     if (text !== "") {
       this.output.print(text.replace(LAST_NEWLINE, ""));
@@ -245,11 +267,18 @@ export default class Http extends BaseCommand<typeof Http> {
    *
    * @param get - The client's `get`.
    * @param path - The list's path relative to the REST API, with its query.
+   * @param retries - The tracker of the client's retries.
    *
    * @returns The status of the first page and the list.
+   * @throws A {@link CommandError} `too-many-pages` If the list has more than {@link MAX_PAGES}
+   * pages, or the error of a page that failed, with the items fetched before it.
    */
-  private async sendPages(get: AdobeCommerceHttpClient["get"], path: string) {
-    const first = await send(get, pagePath(path, 1), { safe: true });
+  private async sendPages(
+    get: AdobeCommerceHttpClient["get"],
+    path: string,
+    retries: RetryTracker,
+  ) {
+    const first = await send(get, pagePath(path, 1), { retries, safe: true });
     const firstBody = parseBody(first.text);
 
     if (!isListPage(firstBody)) {
@@ -260,18 +289,38 @@ export default class Http extends BaseCommand<typeof Http> {
       return { body: firstBody, status: first.status };
     }
 
+    const pageSize = firstBody.items.length;
+    const pages =
+      pageSize === 0 ? 1 : Math.ceil(firstBody.total_count / pageSize);
+
+    if (pages > MAX_PAGES) {
+      throw tooManyPages(pages);
+    }
+
     const items = [...firstBody.items];
     let page = firstBody;
 
     for (
       let current = 2;
-      items.length < firstBody.total_count && page.items.length > 0;
+      current <= MAX_PAGES &&
+      items.length < firstBody.total_count &&
+      page.items.length > 0;
       current += 1
     ) {
-      // biome-ignore lint/performance/noAwaitInLoops: Each page waits for the one before, which says whether there is another.
-      const next = await send(get, pagePath(path, current), {
-        safe: true,
-      });
+      let next: Awaited<ReturnType<typeof send>>;
+
+      try {
+        // biome-ignore lint/performance/noAwaitInLoops: Each page waits for the one before, which says whether there is another.
+        next = await send(get, pagePath(path, current), {
+          retries,
+          safe: true,
+        });
+      } catch (error) {
+        throw error instanceof CommandError
+          ? pageFailed(error, { page: current, rowsFetched: items.length })
+          : error;
+      }
+
       const nextBody = parseBody(next.text);
 
       if (!isListPage(nextBody)) {

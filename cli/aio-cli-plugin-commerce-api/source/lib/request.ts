@@ -89,10 +89,23 @@ export function readCommerceMessage(body: JsonValue) {
 }
 
 /**
+ * The row and the detail that say how often a request was tried again before it failed, or
+ * nothing when it was sent once.
+ *
+ * @param retries - How often the request was tried again.
+ */
+function retriesFacts(retries = 0) {
+  return retries === 0
+    ? { details: {}, rows: [] }
+    : { details: { retries }, rows: [["Retries", String(retries)] as const] };
+}
+
+/**
  * The error of a request that Commerce answered with an HTTP error: exit 3 for a 404, else 1, with
  * Commerce's own message as a row and the status and body in the details.
  *
- * @param response - The status, its text, and the body as parsed JSON or text.
+ * @param response - The status, its text, the body as parsed JSON or text, and how often the
+ * request was tried again.
  * @param message - Commerce's message, when the body has one.
  */
 export function requestFailed(
@@ -100,10 +113,15 @@ export function requestFailed(
     status,
     statusText,
     body,
-  }: { status: number; statusText?: string; body: JsonValue },
+    retries,
+  }: { status: number; statusText?: string; body: JsonValue; retries?: number },
   message = readCommerceMessage(body),
 ) {
-  const rows: Row[] = message === undefined ? [] : [[COMMERCE, message]];
+  const tried = retriesFacts(retries);
+  const rows: Row[] = [
+    ...(message === undefined ? [] : [[COMMERCE, message] as const]),
+    ...tried.rows,
+  ];
 
   return new CommandError({
     code: "commerce-request-failed",
@@ -111,6 +129,7 @@ export function requestFailed(
       body,
       service: { code: String(status), message, name: COMMERCE },
       status,
+      ...tried.details,
     },
     exit: status === 404 ? "not-found" : "failed",
     message: `Commerce answered with HTTP ${[status, statusText].filter(Boolean).join(" ")}.`,
@@ -123,17 +142,24 @@ export function requestFailed(
  * which the command never follows so the token stays with the instance.
  *
  * @param error - What the request threw.
- * @param sent - Whether the request may have changed something, so a retry could repeat it.
+ * @param sent - Whether the request may have changed something, so sending it again could repeat
+ * it, and how often it was tried again.
  */
-export function unreachable(error: unknown, sent: { mayHaveChanged: boolean }) {
+export function unreachable(
+  error: unknown,
+  sent: { mayHaveChanged: boolean; retries?: number },
+) {
+  const tried = retriesFacts(sent.retries);
+
   return new CommandError(
     {
       code: "commerce-unreachable",
+      details: tried.details,
       hint: sent.mayHaveChanged
         ? "The request may have reached Commerce. Check what it would have changed before you send it again."
         : "Check the instance's base URL and your network, then try again.",
       message: "Commerce didn't answer the request.",
-      rows: [["Error", stringifyError(error)]],
+      rows: [["Error", stringifyError(error)], ...tried.rows],
     },
     { cause: error },
   );

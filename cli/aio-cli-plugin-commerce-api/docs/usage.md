@@ -17,7 +17,7 @@ aio commerce api http GET "products?searchCriteria[pageSize]=200" --paginate
 - `--data` takes the body, or `@` and a file's path. It goes as JSON unless `-H, --header` sets `Content-Type`. GET and HEAD take no body.
 - `-H, --header NAME:VALUE` adds a header, and can repeat. It replaces a header the command sets, `Authorization` included, so `-H "Authorization: Bearer <token>"` sends another token instead of your aio login's.
 - The body prints on stdout as Commerce sent it. With `--json`, stdout holds `{ "status": 200, "body": ... }`, where `body` is the JSON Commerce sent, its text, or `null` when it was empty.
-- GET and HEAD are tried again, at most twice, after a network failure or a 408, 413, 429 or 5xx answer, honoring `Retry-After`. Other methods are sent once.
+- GET and HEAD are tried again, at most twice, after a network failure or a 408, 413, 429 or 5xx answer, honoring `Retry-After`. Other methods are sent once. Without `--json`, the first retry prints a notice on stderr. When the last try fails too, the error has a `Retries` row, and `details.retries` holds the count.
 - `--paginate` gets every page of a list, such as `products` or `orders`, by setting `searchCriteria[currentPage]`, with 100 items a page unless the path sets `searchCriteria[pageSize]`. It stops once it has `total_count` items or a page is empty, and prints one list with every item and the first page's other fields. GET only.
 
 ## `aio commerce api graphql`
@@ -46,6 +46,11 @@ aio commerce api graphql @products.graphql -F search=bag -F pageSize=20 --pagina
 
 The response prints on stdout. With `--json`, stdout holds `{ "status": 200, "body": { "data": ... } }`. When the response has GraphQL errors, the command prints it, lists the errors on stderr and exits with 1. The request is sent once.
 
+## Both commands
+
+- `--timeout <duration>` sets how long a command waits for each answer, such as `30s` or `2m`. It is 15s by default.
+- `--paginate` prints nothing until it has every page. It refuses a list of more than 1000 pages after the first page, with `too-many-pages`. When a page after the first fails, the error is that page's, and `details` also holds `page` and `rowsFetched`, the number of items the pages before it held.
+
 ## Exit codes and errors
 
 | Code | Exit | When |
@@ -55,7 +60,8 @@ The response prints on stdout. With `--json`, stdout holds `{ "status": 200, "bo
 | `commerce-request-failed` | 3 for a 404, else 1 | Commerce answered with an HTTP error. `details` holds the status, Commerce's message and the body. |
 | `graphql-error` | 3 when the first error's category is not found, else 1 | The GraphQL response has errors. `details` holds the body. |
 | `invalid-graphql-response` | 1 | The answer isn't a GraphQL response, such as a login page. |
-| `commerce-unreachable` | 1 | No answer: a network failure, a timeout after `--timeout` seconds, 15 by default, or a redirect, which the commands never follow. After a request that may change something, check its effect before you send it again. |
+| `too-many-pages` | 1 | The list has more than 1000 pages for `--paginate`. `details.pages` holds how many. Filter the list or ask for bigger pages. |
+| `commerce-unreachable` | 1 | No answer: a network failure, running out of `--timeout`, or a redirect, which the commands never follow. After a request that may change something, check its effect before you send it again. |
 
 Selecting the instance and reading the login can fail with the instance plugin's and the core package's codes, such as `org-mismatch` and `not-logged-in`.
 

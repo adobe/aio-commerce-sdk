@@ -255,6 +255,51 @@ describe("commerce api graphql", () => {
     expect(context.requests).toHaveLength(3);
   });
 
+  test.each([
+    {
+      code: "graphql-error",
+      details: { page: 2, rowsFetched: 1 },
+      requests: 2,
+      totalPages: 3,
+    },
+    {
+      code: "too-many-pages",
+      details: { pages: 1001 },
+      requests: 1,
+      totalPages: 1001,
+    },
+  ])(
+    "--paginate fails with $code for a list of $totalPages pages whose second page fails",
+    async ({ code, details, requests, totalPages }) => {
+      const query =
+        "query ($currentPage: Int) { products(currentPage: $currentPage) { items { sku } page_info { total_pages } } }";
+      commerce.use(
+        http.post(`${PAAS_URL}/graphql`, async ({ request }) => {
+          const { variables } = (await request.json()) as {
+            variables: { currentPage: number };
+          };
+
+          return variables.currentPage === 1
+            ? HttpResponse.json({
+                data: {
+                  products: {
+                    items: [{ sku: "MB01" }],
+                    page_info: { total_pages: totalPages },
+                  },
+                },
+              })
+            : HttpResponse.json({ data: null, errors: [{ message: "Gone." }] });
+        }),
+      );
+
+      const run = await runJson(GraphQL, [query, "-i", PAAS_URL, "--paginate"]);
+
+      expect(run.exitCode).toBe(1);
+      expect(run.json).toMatchObject({ error: { code, details } });
+      expect(context.requests).toHaveLength(requests);
+    },
+  );
+
   test("refuses --paginate for a document without $currentPage before any request", async () => {
     const run = await runJson(GraphQL, [QUERY, "-i", PAAS_URL, "--paginate"]);
 

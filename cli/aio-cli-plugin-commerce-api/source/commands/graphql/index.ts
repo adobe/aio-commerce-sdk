@@ -21,6 +21,7 @@ import { Args, Flags } from "@oclif/core";
 import { BaseCommand } from "#lib/command";
 import { headerFlag, instanceFlag, storeFlag, timeoutFlag } from "#lib/flags";
 import { parseHeaders, setHeaders } from "#lib/headers";
+import { MAX_PAGES, pageFailed, tooManyPages } from "#lib/pages";
 import { requestFailed, unreachable } from "#lib/request";
 
 import { CURRENT_PAGE, findPagedList, withItems } from "./paginate";
@@ -73,7 +74,7 @@ export default class GraphQL extends BaseCommand<typeof GraphQL> {
       char: "F",
       description:
         "A variable, as NAME=VALUE. A value that is JSON, such as 20, true or {...}, goes as that JSON, @ and a path as the file's text, and any other value as a string. Repeat it to set more. It overrides --variables.",
-      helpValue: "<field>",
+      helpValue: "<key=value>",
       multiple: true,
     }),
     header: headerFlag,
@@ -92,6 +93,7 @@ export default class GraphQL extends BaseCommand<typeof GraphQL> {
     variables: Flags.string({
       description:
         "The values of the document's variables, as a JSON object, or @ and the path of a file that holds one. They override the variables of a JSON body.",
+      helpValue: "<json>",
     }),
   };
 
@@ -132,7 +134,7 @@ export default class GraphQL extends BaseCommand<typeof GraphQL> {
         },
         redirect: "error",
         retry: 0,
-        timeout: flags.timeout * 1000,
+        timeout: flags.timeout,
       },
       store: flags.store,
     } as const;
@@ -205,13 +207,16 @@ export default class GraphQL extends BaseCommand<typeof GraphQL> {
    *
    * @param client - The client of the API.
    * @param request - The document, its variables and the operation.
+   * @param options - Whether an answer with GraphQL errors prints on stdout, which a page after
+   * the first doesn't, so the output is never one page of a list.
    *
    * @throws A {@link CommandError} When Commerce didn't answer, answered with an HTTP error or
-   * something else than GraphQL, or answered with GraphQL errors, which print on stdout first.
+   * something else than GraphQL, or answered with GraphQL errors.
    */
   private async execute(
     client: AdobeCommerceGraphQLClient,
     request: GraphQLRequest,
+    { printErrors = true }: { printErrors?: boolean } = {},
   ) {
     let result: Awaited<ReturnType<AdobeCommerceGraphQLClient["execute"]>>;
 
@@ -224,7 +229,7 @@ export default class GraphQL extends BaseCommand<typeof GraphQL> {
     }
 
     if (!result.ok) {
-      throw this.reportFailure(result.error);
+      throw this.reportFailure(result.error, { printErrors });
     }
 
     return result;
@@ -238,17 +243,20 @@ export default class GraphQL extends BaseCommand<typeof GraphQL> {
    * @param request - The document, its variables and the operation.
    *
    * @returns The status of the first page and the answer with every item.
-   * @throws A {@link CommandError} `invalid-input` If the first answer has no paged list.
+   * @throws A {@link CommandError} `invalid-input` If the first answer has no paged list,
+   * `too-many-pages` If it has more than {@link MAX_PAGES} pages, or the error of a page that
+   * failed, with the items fetched before it.
    */
   private async executePages(
     client: AdobeCommerceGraphQLClient,
     request: GraphQLRequest,
   ) {
     const page = (currentPage: number) =>
-      this.execute(client, {
-        ...request,
-        variables: { ...request.variables, currentPage },
-      });
+      this.execute(
+        client,
+        { ...request, variables: { ...request.variables, currentPage } },
+        { printErrors: currentPage === 1 },
+      );
     const first = await page(1);
     const list = findPagedList(first.data);
 
@@ -263,11 +271,24 @@ export default class GraphQL extends BaseCommand<typeof GraphQL> {
       });
     }
 
+    if (list.totalPages > MAX_PAGES) {
+      throw tooManyPages(list.totalPages);
+    }
+
     const items = [...list.items];
 
     for (let current = 2; current <= list.totalPages; current += 1) {
-      // biome-ignore lint/performance/noAwaitInLoops: Each page waits for the one before, which says whether there is another.
-      const result = await page(current);
+      let result: Awaited<ReturnType<typeof page>>;
+
+      try {
+        // biome-ignore lint/performance/noAwaitInLoops: Each page waits for the one before, which says whether there is another.
+        result = await page(current);
+      } catch (error) {
+        throw error instanceof CommandError
+          ? pageFailed(error, { page: current, rowsFetched: items.length })
+          : error;
+      }
+
       const next = findPagedList(result.data);
 
       if (next === undefined || next.items.length === 0) {
@@ -288,11 +309,15 @@ export default class GraphQL extends BaseCommand<typeof GraphQL> {
 
   /**
    * The error of a request that failed. A response with GraphQL errors prints on stdout first,
-   * since its partial data is part of the result.
+   * since its partial data is part of the result, unless `printErrors` is false.
    *
    * @param error - Why the request failed.
+   * @param options - Whether a response with GraphQL errors prints on stdout.
    */
-  private reportFailure(error: CommerceGraphQLError) {
+  private reportFailure(
+    error: CommerceGraphQLError,
+    { printErrors }: { printErrors: boolean },
+  ) {
     const { body, code, errors, status } = error;
 
     if (code === "HTTP") {
@@ -309,7 +334,9 @@ export default class GraphQL extends BaseCommand<typeof GraphQL> {
       });
     }
 
-    this.output.print(JSON.stringify(body, null, 2));
+    if (printErrors) {
+      this.output.print(JSON.stringify(body, null, 2));
+    }
 
     return new CommandError({
       code: "graphql-error",

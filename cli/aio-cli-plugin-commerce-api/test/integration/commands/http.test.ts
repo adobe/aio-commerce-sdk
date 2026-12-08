@@ -178,13 +178,13 @@ describe("commerce api http", () => {
   );
 
   test.each([
-    { exitCode: 3, status: 404 },
-    { exitCode: 1, status: 403 },
+    { exitCode: 3, retries: undefined, status: 404 },
+    { exitCode: 1, retries: undefined, status: 403 },
     // A GET is retried on 503, so the error comes from the last response.
-    { exitCode: 1, status: 503 },
+    { exitCode: 1, retries: 2, status: 503 },
   ])(
     "fails with commerce-request-failed and exit $exitCode on HTTP $status, with Commerce's message",
-    async ({ exitCode, status }) => {
+    async ({ exitCode, retries, status }) => {
       const body = {
         message: 'The "%1" product doesn\'t exist.',
         parameters: ["MB01"],
@@ -207,6 +207,7 @@ describe("commerce api http", () => {
           },
         },
       });
+      expect(run.json.error.details.retries).toBe(retries);
     },
   );
 
@@ -284,6 +285,59 @@ describe("commerce api http", () => {
     },
   );
 
+  test("--paginate reports the page that failed and the items fetched before it", async () => {
+    commerce.use(
+      http.get(`${PAAS_URL}/rest/all/V1/products`, ({ request }) => {
+        const page = new URL(request.url).searchParams.get(
+          "searchCriteria[currentPage]",
+        );
+
+        return page === "1"
+          ? HttpResponse.json({
+              items: [{ sku: "MB01" }, { sku: "MB02" }],
+              total_count: 3,
+            })
+          : HttpResponse.json({ message: "Gone." }, { status: 404 });
+      }),
+    );
+
+    const run = await runJson(Http, [
+      "GET",
+      "products?searchCriteria[pageSize]=2",
+      "-i",
+      PAAS_URL,
+      "--paginate",
+    ]);
+
+    expect(run.exitCode).toBe(3);
+    expect(run.json).toMatchObject({
+      error: {
+        code: "commerce-request-failed",
+        details: { page: 2, rowsFetched: 2, status: 404 },
+      },
+    });
+  });
+
+  test("--paginate refuses a list of more than 1000 pages after the first", async () => {
+    serve(PAAS_URL, () =>
+      HttpResponse.json({ items: [{ sku: "MB01" }], total_count: 1001 }),
+    );
+
+    const run = await runJson(Http, [
+      "GET",
+      "products?searchCriteria[pageSize]=1",
+      "-i",
+      PAAS_URL,
+      "--paginate",
+    ]);
+
+    expect(run.exitCode).toBe(1);
+    expect(run.json).toMatchObject({
+      error: { code: "too-many-pages", details: { pages: 1001 } },
+    });
+    expect(context.requests).toHaveLength(1);
+  });
+
   test("refuses --paginate on a method other than GET before any request", async () => {
     const run = await runJson(Http, [
       "POST",
@@ -300,7 +354,7 @@ describe("commerce api http", () => {
     expect(context.requests).toStrictEqual([]);
   });
 
-  test("gives up after --timeout seconds without an answer", async () => {
+  test("gives up after the --timeout duration without an answer", async () => {
     commerce.use(
       http.all(`${PAAS_URL}*`, async () => {
         await delay(2000);
@@ -314,7 +368,7 @@ describe("commerce api http", () => {
       "-i",
       PAAS_URL,
       "--timeout",
-      "1",
+      "1s",
     ]);
 
     expect(run.exitCode).toBe(1);

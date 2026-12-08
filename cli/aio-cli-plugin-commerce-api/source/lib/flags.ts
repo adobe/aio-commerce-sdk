@@ -10,6 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
+import { commerceFlags } from "@adobe/aio-cli-lib-commerce";
 import { Flags } from "@oclif/core";
 
 /** `--instance`, the instance the command sends its request to. */
@@ -35,10 +36,5 @@ export const headerFlag = Flags.string({
   multiple: true,
 });
 
-/** `--timeout`, how long the command waits for each answer. */
-export const timeoutFlag = Flags.integer({
-  default: 15,
-  description: "How many seconds to wait for each answer before giving up.",
-  helpValue: "<seconds>",
-  min: 1,
-});
+/** `--timeout`, how long the command waits for each answer, in milliseconds: 15s by default. */
+export const timeoutFlag = commerceFlags.requestTimeout(15_000).timeout;

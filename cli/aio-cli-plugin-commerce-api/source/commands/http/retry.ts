@@ -27,3 +27,30 @@ export const RetriedResponseSchema = v.object({
   name: v.literal("HTTPError"),
   response: v.instance(Response),
 });
+
+/** What {@link trackRetries} returns. */
+export type RetryTracker = ReturnType<typeof trackRetries>;
+
+/**
+ * Counts how often the request in flight was tried again, through a `beforeRetry` hook, and
+ * announces the first retry of the command.
+ *
+ * @param announce - Called on the first retry.
+ * @returns The hook and the count, which the caller sets to 0 before each request.
+ */
+export function trackRetries(announce: () => void) {
+  let announced = false;
+  const tracker = {
+    beforeRetry: ({ retryCount }: { retryCount: number }) => {
+      tracker.count = retryCount;
+
+      if (!announced) {
+        announced = true;
+        announce();
+      }
+    },
+    count: 0,
+  };
+
+  return tracker;
+}
