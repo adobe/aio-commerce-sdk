@@ -16,6 +16,8 @@ import { formatList } from "@adobe/aio-cli-lib-commerce/output";
 import { ProjectDraft } from "@adobe/aio-cli-lib-commerce/project";
 import { parse as parseYaml } from "yaml";
 
+import { SYNC_FIX } from "#lib/checks/common";
+
 import type { Check } from "#lib/checks/common";
 
 const YAML_FILE = /\.ya?ml$/u;
@@ -82,20 +84,17 @@ export async function checkDrift(files: ProjectDraft) {
 
   if (paths.length === 0) {
     return {
-      fixable: false,
       message: "The project's files match what app.commerce.config needs.",
       name: "drift",
-      scope: "local",
       status: "passed",
     } satisfies Check;
   }
 
   return {
     files: paths,
-    fixable: true,
+    fix: SYNC_FIX,
     message: `Sync would change these files:\n${formatList(paths)}`,
     name: "drift",
-    scope: "local",
     status: "failed",
   } satisfies Check;
 }

@@ -36,8 +36,9 @@ export default class Info extends BaseCommand<typeof Info> {
 
   public async run() {
     const token = this.readToken({ login: false });
-    // The token read ends before the spinner starts, since nothing else may print while it spins.
-    await Promise.allSettled([token]);
+    const saved = this.resolveInstance();
+    // The reads end before the spinner starts, since nothing else may print while it spins.
+    await Promise.allSettled([token, saved]);
 
     const facts = await this.output.spinner(
       "Reading the project, the workspace and the app's state",
@@ -46,7 +47,7 @@ export default class Info extends BaseCommand<typeof Info> {
           this.projectRoot,
           this.config,
           async () => await token,
-          async () => await this.resolveInstance(),
+          async () => await saved,
         ),
     );
     const { appConfigFile } = facts.project;

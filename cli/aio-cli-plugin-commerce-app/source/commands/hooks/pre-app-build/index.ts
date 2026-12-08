@@ -13,7 +13,7 @@
 import { writeDotEnv } from "@adobe/aio-cli-lib-commerce/project";
 
 import { syncImsCredentials } from "#lib/aio/ims-credentials";
-import { reportChecks } from "#lib/checks/common";
+import { GROUPS, labelChecks } from "#lib/checks/common";
 import { checkActionReferences } from "#lib/checks/references";
 import { BaseCommand } from "#lib/command";
 import { APP_CONFIG_PATH } from "#lib/files";
@@ -38,6 +38,7 @@ export default class PreAppBuild extends BaseCommand<typeof PreAppBuild> {
     const scope = this.flags.extension;
     const { log } = this.output;
     const { description } = await syncProject(root, {
+      diagnostics: this.diagnostics,
       log,
       scope,
     });
@@ -66,7 +67,7 @@ export default class PreAppBuild extends BaseCommand<typeof PreAppBuild> {
     );
 
     if (references.status !== "passed") {
-      reportChecks([references], this.output);
+      this.output.checks(labelChecks(GROUPS.local, [references]));
       this.failWith();
     }
   }

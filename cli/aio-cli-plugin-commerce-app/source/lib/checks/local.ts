@@ -12,7 +12,13 @@
 
 import { CommandError } from "@adobe/aio-cli-lib-commerce";
 
-import { createFailedCheck, createSkippedChecks } from "#lib/checks/common";
+import {
+  createFailedCheck,
+  createSkippedChecks,
+  GROUPS,
+  labelChecks,
+  SYNC_FIX,
+} from "#lib/checks/common";
 import { checkDrift } from "#lib/checks/drift";
 import { checkActionReferences } from "#lib/checks/references";
 import {
@@ -36,10 +42,8 @@ import type { WebpackTypeScript } from "#lib/sync/webpack";
 async function encryptionKeyCheck(root: string, needed: boolean) {
   if (!needed) {
     return {
-      fixable: false,
       message: "No config field is a password, so no encryption key is needed.",
       name: "encryption-key",
-      scope: "local",
       status: "passed",
     } satisfies Check;
   }
@@ -47,19 +51,16 @@ async function encryptionKeyCheck(root: string, needed: boolean) {
   try {
     await requireValidEncryptionKey(root);
   } catch (error) {
-    return {
-      ...createFailedCheck("local", "encryption-key", error),
-      fixable:
-        error instanceof CommandError &&
-        error.code === "encryption-key-not-set",
-    };
+    const check = createFailedCheck("encryption-key", error);
+    return error instanceof CommandError &&
+      error.code === "encryption-key-not-set"
+      ? { ...check, fix: SYNC_FIX }
+      : check;
   }
 
   return {
-    fixable: false,
     message: `${ENCRYPTION_KEY_ENV_VAR}, which the actions with password fields read, is valid.`,
     name: "encryption-key",
-    scope: "local",
     status: "passed",
   } satisfies Check;
 }
@@ -71,11 +72,9 @@ async function encryptionKeyCheck(root: string, needed: boolean) {
 function webpackCheck(webpack: WebpackTypeScript) {
   if (webpack.status === "not-needed") {
     return {
-      fixable: false,
       message:
         "The actions are JavaScript, so webpack needs no TypeScript rule.",
       name: "webpack",
-      scope: "local",
       status: "passed",
     } satisfies Check;
   }
@@ -85,36 +84,32 @@ function webpackCheck(webpack: WebpackTypeScript) {
       webpack.path,
     );
     return {
-      fixable: false,
       message,
       name: "webpack",
       remediation,
-      scope: "local",
       status: "warning",
     } satisfies Check;
   }
 
   if (webpack.status === "created") {
     return {
-      fixable: true,
+      fix: SYNC_FIX,
       message: `The project has no webpack config that compiles TypeScript actions. Sync creates ${webpack.path}.`,
       name: "webpack",
-      scope: "local",
       status: "failed",
     } satisfies Check;
   }
 
   return {
-    fixable: false,
     message: `${webpack.path} compiles TypeScript actions.`,
     name: "webpack",
-    scope: "local",
     status: "passed",
   } satisfies Check;
 }
 
 /**
- * Runs the local checks in order. A check that can't run is a `skip`. Never throws.
+ * Runs the local checks in order, under the heading of the project's files. A check that can't
+ * run is skipped. Never throws.
  *
  * @param root - The project root.
  */
@@ -123,15 +118,15 @@ export async function runLocalChecks(root: string) {
   try {
     description = await describeProject(root);
   } catch (error) {
-    return [
-      createFailedCheck("local", "lib-app", error),
-      ...createSkippedChecks("local", [
+    return labelChecks(GROUPS.local, [
+      createFailedCheck("lib-app", error),
+      ...createSkippedChecks([
         "drift",
         "action-references",
         "encryption-key",
         "webpack",
       ]),
-    ];
+    ]);
   }
 
   let drift: Check;
@@ -141,14 +136,14 @@ export async function runLocalChecks(root: string) {
     drift = await checkDrift(reconciliation.files);
     webpack = webpackCheck(reconciliation.webpack);
   } catch (error) {
-    drift = createFailedCheck("local", "drift", error);
-    [webpack] = createSkippedChecks("local", ["webpack"]);
+    drift = createFailedCheck("drift", error);
+    [webpack] = createSkippedChecks(["webpack"]);
   }
 
-  return [
+  return labelChecks(GROUPS.local, [
     drift,
     await checkActionReferences(root, description.actionReferences),
     await encryptionKeyCheck(root, description.after.encryptionKey),
     webpack,
-  ];
+  ]);
 }

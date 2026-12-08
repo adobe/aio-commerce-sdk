@@ -126,7 +126,7 @@ export function toRefusalError(
           : [
               {
                 command: [...statusCommand(run.operation, run.id), "--follow"],
-                label: "Follow it",
+                label: "To follow it, run",
               },
             ];
 

@@ -33,6 +33,7 @@ export default class Sync extends BaseCommand<typeof Sync> {
   public async run() {
     const { log } = this.output;
     const result = await syncProject(this.projectRoot, {
+      diagnostics: this.diagnostics,
       log,
       scope: this.flags.extension,
     });

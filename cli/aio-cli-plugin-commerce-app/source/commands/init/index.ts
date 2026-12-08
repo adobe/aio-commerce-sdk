@@ -163,7 +163,7 @@ export default class Init extends BaseCommand<typeof Init> {
     log.step("Initializing app...");
 
     await ensurePackageJson(root, log);
-    await installLibraries(root, log);
+    await installLibraries(root, log, this.diagnostics);
     const configFile = await findAppConfigFile(root);
 
     if (configFile === null) {
@@ -195,7 +195,7 @@ export default class Init extends BaseCommand<typeof Init> {
       log.info.tight(`Using the app's ${CONFIG_NAME} file.`);
     }
 
-    await finishInit(root, config.metadata, this.output.log);
+    await finishInit(root, config.metadata, this.output.log, this.diagnostics);
   }
 
   /**
@@ -301,7 +301,9 @@ export default class Init extends BaseCommand<typeof Init> {
       `Copied ${count} ${count === 1 ? "file" : "files"} from ${url}.`,
     );
 
-    const packageManager = await getPackageManager(root);
+    const packageManager = await getPackageManager(root, {
+      diagnostics: this.diagnostics,
+    });
     log.step.tight(
       `Installing the template's dependencies with ${packageManager.name}...`,
     );
@@ -316,7 +318,7 @@ export default class Init extends BaseCommand<typeof Init> {
     }
 
     const config = await readAppConfig(root);
-    await finishInit(root, config.metadata, this.output.log);
+    await finishInit(root, config.metadata, this.output.log, this.diagnostics);
   }
 
   /** The folder to set up the app in, from a prompt that offers the current one. */

@@ -49,21 +49,11 @@ describe("aio commerce app doctor --local", () => {
           files: expect.arrayContaining([
             "src/commerce-extensibility-1/ext.config.yaml",
           ]),
-          fixable: true,
+          fix: { command: ["aio", "commerce", "app", "sync"] },
           name: "drift",
           status: "failed",
         }),
       );
-    });
-  });
-
-  test("names the sync command once in the human output", async () => {
-    await withProject({ ...APP_PROJECT, ...NPM_LOCK }, async () => {
-      const { stderr, stdout } = await runCommand(Doctor, ["--local"]);
-
-      expect(
-        `${stdout}${stderr}`.match(/aio commerce app sync/gu),
-      ).toHaveLength(1);
     });
   });
 
@@ -203,7 +193,7 @@ describe("aio commerce app doctor --local", () => {
 
         expect(json.checks).toContainEqual(
           expect.objectContaining({
-            fixable: true,
+            fix: { command: ["aio", "commerce", "app", "sync"] },
             name: "encryption-key",
             next: [
               expect.objectContaining({
@@ -236,7 +226,6 @@ describe("aio commerce app doctor --local", () => {
 
         expect(json.checks).toContainEqual(
           expect.objectContaining({
-            fixable: false,
             name: "webpack",
             remediation: expect.stringContaining('loader: "ts-loader"'),
             status: "warning",

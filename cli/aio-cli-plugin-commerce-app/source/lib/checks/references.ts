@@ -60,10 +60,8 @@ export async function checkActionReferences(
 ) {
   if (references.length === 0) {
     return {
-      fixable: false,
       message: "app.commerce.config references no runtime actions.",
       name: "action-references",
-      scope: "local",
       status: "passed",
     } satisfies Check;
   }
@@ -72,7 +70,7 @@ export async function checkActionReferences(
   try {
     declared = await readAppActions(root);
   } catch (error) {
-    return createFailedCheck("local", "action-references", error);
+    return createFailedCheck("action-references", error);
   }
 
   const problems: string[] = [];
@@ -92,13 +90,11 @@ export async function checkActionReferences(
 
   if (problems.length === 0) {
     return {
-      fixable: false,
       message:
         references.length === 1
           ? "The runtime action app.commerce.config references exists."
           : `The ${references.length} runtime actions app.commerce.config references exist.`,
       name: "action-references",
-      scope: "local",
       status: "passed",
     } satisfies Check;
   }
@@ -110,13 +106,11 @@ export async function checkActionReferences(
     "Declare each action in the ext.config.yaml of its extension point, and write its file.";
 
   return {
-    fixable: false,
     message: `app.commerce.config references runtime actions that don't work:\n${formatList(problems)}`,
     name: "action-references",
     remediation: hasWebhookActions
       ? `${remediation} Webhook actions must be web actions.`
       : remediation,
-    scope: "local",
     status: "failed",
   } satisfies Check;
 }

@@ -42,6 +42,7 @@ import {
   TYPESCRIPT_LOADER_PACKAGE,
 } from "#lib/sync/webpack";
 
+import type { Diagnostics } from "@adobe/aio-cli-lib-commerce";
 import type { Output } from "@adobe/aio-cli-lib-commerce/output";
 import type {
   AfterSync,
@@ -90,7 +91,7 @@ async function applyScaffold(files: ProjectDraft, scaffold: Scaffold) {
  * @param description - What the project needs, from its lib-app.
  * @param options - `scope` is the extension point to reconcile, as a hook runs it. The shared
  * files, and the extension points that `app.config.yaml` didn't list yet, are reconciled whatever
- * the scope.
+ * the scope. `diagnostics` are the command's, which log the package manager.
  *
  * @throws A {@link CommandError} If a project file can't be read or can't take what the project
  * needs.
@@ -98,10 +99,12 @@ async function applyScaffold(files: ProjectDraft, scaffold: Scaffold) {
 export async function reconcileProject(
   root: string,
   description: ProjectDescription,
-  options: { scope?: string } = {},
+  options: { diagnostics?: Diagnostics; scope?: string } = {},
 ) {
   const files = new ProjectDraft(root);
-  const packageManager = await getPackageManager(root);
+  const packageManager = await getPackageManager(root, {
+    diagnostics: options.diagnostics,
+  });
 
   for (const [path, content] of Object.entries(description.files.generated)) {
     await files.write(path, content);
@@ -244,18 +247,22 @@ function reportChanges(
  * files, installs the packages they declare and runs the work that follows.
  *
  * @param root - The project root.
- * @param options - `log` is where it prints each step for people, and `scope` the extension point a
- * hook runs for, as in {@link reconcileProject}.
+ * @param options - `log` is where it prints each step for people, `scope` the extension point a
+ * hook runs for, as in {@link reconcileProject}, and `diagnostics` the command's, which log the
+ * package manager's commands.
  *
  * @returns The changed files and the project's description.
  */
 export async function syncProject(
   root: string,
-  options: { log: Output["log"]; scope?: string },
+  options: { diagnostics?: Diagnostics; log: Output["log"]; scope?: string },
 ) {
-  const { log, scope } = options;
+  const { diagnostics, log, scope } = options;
   const description = await describeProject(root);
-  const reconciliation = await reconcileProject(root, description, { scope });
+  const reconciliation = await reconcileProject(root, description, {
+    diagnostics,
+    scope,
+  });
 
   await reconciliation.files.commit();
   reportChanges(reconciliation, description.files.generated, log);
@@ -271,6 +278,7 @@ export async function syncProject(
       missing,
       async (packageManager) => await packageManager.install(),
       log,
+      diagnostics,
     );
   }
 

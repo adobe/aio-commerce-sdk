@@ -166,7 +166,7 @@ export function describeFailure(run: RunStatus) {
       : [
           {
             command: ["aio", "rt", "activation", "logs", execution],
-            label: "Read the app's logs",
+            label: "To read the app's logs, run",
           },
         ];
 

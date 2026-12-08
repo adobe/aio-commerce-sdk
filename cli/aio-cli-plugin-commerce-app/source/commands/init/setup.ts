@@ -20,6 +20,7 @@ import {
 import { runLocalChecks } from "#lib/checks/local";
 import { syncProject } from "#lib/sync/reconcile";
 
+import type { Diagnostics } from "@adobe/aio-cli-lib-commerce";
 import type { Output } from "@adobe/aio-cli-lib-commerce/output";
 
 /**
@@ -63,6 +64,7 @@ async function setHookVariables(root: string) {
  * @param root - The project root.
  * @param metadata - The app's metadata, from its config.
  * @param log - Where it prints each step.
+ * @param diagnostics - The command's diagnostics, which log the package manager's commands.
  */
 export async function finishInit(
   root: string,
@@ -73,6 +75,7 @@ export async function finishInit(
     version: string;
   },
   log: Output["log"],
+  diagnostics?: Diagnostics,
 ) {
   const files = new ProjectDraft(root);
 
@@ -89,7 +92,7 @@ export async function finishInit(
     log.success(`Added ${added.join(" and ")} to .env.`);
   }
 
-  await syncProject(root, { log });
+  await syncProject(root, { diagnostics, log });
   const checks = await runLocalChecks(root);
   const failing = checks.filter(
     ({ status }) => status === "failed" || status === "warning",

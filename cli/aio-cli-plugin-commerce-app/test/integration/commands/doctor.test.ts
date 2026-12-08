@@ -34,6 +34,14 @@ useFakePackageManager();
 
 const cams = setupCamsTest();
 
+const LIVE_CHECKS = [
+  "workspace",
+  "login",
+  "association",
+  "aio-instance",
+  "lifecycle",
+];
+
 describe("aio commerce app doctor", () => {
   beforeEach(async () => {
     serveAssociation();
@@ -57,8 +65,8 @@ describe("aio commerce app doctor", () => {
 
       expect(exitCode).toBe(0);
       expect(
-        json.checks.filter(
-          (check: { scope: string }) => check.scope === "live",
+        json.checks.filter((check: { name: string }) =>
+          LIVE_CHECKS.includes(check.name),
         ),
       ).toMatchObject([
         { name: "workspace", status: "passed" },
@@ -120,8 +128,8 @@ describe("aio commerce app doctor", () => {
 
       expect(exitCode).toBe(1);
       expect(
-        json.checks.filter(
-          (check: { scope: string }) => check.scope === "live",
+        json.checks.filter((check: { name: string }) =>
+          LIVE_CHECKS.includes(check.name),
         ),
       ).toMatchObject(checks);
     },
@@ -174,7 +182,7 @@ describe("aio commerce app doctor", () => {
       expect(exitCode).toBe(1);
       expect(json.checks).toContainEqual(
         expect.objectContaining({
-          fixable: true,
+          fix: { command: ["aio", "commerce", "app", "sync"] },
           name: "aio-instance",
           status: "failed",
         }),

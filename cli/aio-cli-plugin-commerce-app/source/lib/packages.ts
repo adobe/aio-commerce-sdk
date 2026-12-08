@@ -23,7 +23,7 @@ import {
   SDK,
 } from "#lib/project";
 
-import type { CommandError } from "@adobe/aio-cli-lib-commerce";
+import type { CommandError, Diagnostics } from "@adobe/aio-cli-lib-commerce";
 import type { Output } from "@adobe/aio-cli-lib-commerce/output";
 import type { PackageManager } from "@adobe/aio-cli-lib-commerce/project";
 
@@ -35,6 +35,7 @@ import type { PackageManager } from "@adobe/aio-cli-lib-commerce/project";
  * @param packages - The packages to install, for the message.
  * @param install - Installs them with the project's package manager.
  * @param log - Where it prints the packages and the success.
+ * @param diagnostics - The command's diagnostics, which log the package manager's commands.
  *
  * @throws A {@link CommandError} If the package manager fails.
  */
@@ -43,8 +44,9 @@ export async function installPackages(
   packages: string[],
   install: (packageManager: PackageManager) => Promise<void>,
   log: Output["log"],
+  diagnostics?: Diagnostics,
 ) {
-  const packageManager = await getPackageManager(root);
+  const packageManager = await getPackageManager(root, { diagnostics });
   const count = `${packages.length} ${packages.length === 1 ? "package" : "packages"}`;
   log.step(
     `Installing ${count} with ${packageManager.name}\n${formatList(packages)}`,
@@ -60,10 +62,15 @@ export async function installPackages(
  *
  * @param root - The project root.
  * @param log - Where it prints the packages it installs.
+ * @param diagnostics - The command's diagnostics, which log the package manager's commands.
  *
  * @throws A {@link CommandError} If the package manager fails.
  */
-export async function installLibraries(root: string, log: Output["log"]) {
+export async function installLibraries(
+  root: string,
+  log: Output["log"],
+  diagnostics?: Diagnostics,
+) {
   const missing = findInstalledPackage(root, SDK) === undefined ? [SDK] : [];
 
   if (!hasUsableLibApp(root)) {
@@ -76,6 +83,7 @@ export async function installLibraries(root: string, log: Output["log"]) {
       missing,
       async (packageManager) => await packageManager.add(missing),
       log,
+      diagnostics,
     );
   }
 }

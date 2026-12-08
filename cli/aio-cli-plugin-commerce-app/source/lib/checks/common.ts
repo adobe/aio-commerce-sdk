@@ -10,29 +10,41 @@
  * governing permissions and limitations under the License.
  */
 
-import { formatList } from "@adobe/aio-cli-lib-commerce/output";
-
 import { toCommandError } from "#lib/command";
 
-import type {
-  Check as CoreCheck,
-  Output,
-} from "@adobe/aio-cli-lib-commerce/output";
+import type { Check as CoreCheck } from "@adobe/aio-cli-lib-commerce/output";
 import type { CommerceEnv } from "@adobe/aio-commerce-lib-core/commerce";
 
-/**
- * One check of a diagnosis. `fixable` says whether `aio commerce app sync` fixes it, as a linter's
- * fixable findings, `scope` whether it reads the project's files or calls services, and `files`
- * the files it found, for scripts.
- */
+/** What people read in place of each check's name. */
+const LABELS = {
+  "action-references": "Action references",
+  "aio-instance": "Instance in .aio",
+  association: "Association",
+  drift: "Generated files",
+  "encryption-key": "Encryption key",
+  "lib-app": "lib-app",
+  lifecycle: "Installation",
+  login: "Login",
+  webpack: "Webpack config",
+  workspace: "Workspace",
+};
+
+/** The headings the checks print under: the project's files, or the services. */
+export const GROUPS = {
+  local: "Project files",
+  live: "Workspace and installation",
+};
+
+/** The `fix` of the checks that `aio commerce app sync` fixes. */
+export const SYNC_FIX = { command: ["aio", "commerce", "app", "sync"] };
+
+/** One check of a diagnosis. `files` lists the files it found, for scripts. */
 export type Check = CoreCheck & {
-  fixable: boolean;
   message: string;
-  scope: "live" | "local";
+  name: keyof typeof LABELS;
   files?: string[];
 };
 
-const SYNC_COMMAND = "aio commerce app sync";
 /** The message of a check that didn't run because an earlier one failed. */
 const SKIPPED = "Skipped because an earlier check failed.";
 
@@ -40,27 +52,23 @@ const SKIPPED = "Skipped because an earlier check failed.";
  * Creates a failed check with the error's message, its hint as the remediation and its next
  * commands.
  *
- * @param scope - Whether the check reads the project's files or calls services.
  * @param name - The check's name.
  * @param error - What kept the check from passing.
  * @param commerceEnv - The deployment type of the Commerce instance the check reads, which picks
  * the hint of a CAMS error about access to it.
  */
 export function createFailedCheck(
-  scope: Check["scope"],
-  name: string,
+  name: Check["name"],
   error: unknown,
   commerceEnv?: CommerceEnv,
 ) {
   const { hint, message, next } = toCommandError(error, commerceEnv);
 
   return {
-    fixable: false,
     message,
     name,
     next,
     remediation: hint,
-    scope,
     status: "failed",
   } satisfies Check;
 }
@@ -68,38 +76,24 @@ export function createFailedCheck(
 /**
  * Creates the checks `names`, skipped because an earlier check failed.
  *
- * @param scope - Whether the checks read the project's files or call services.
  * @param names - The checks' names.
  */
-export function createSkippedChecks(scope: Check["scope"], names: string[]) {
+export function createSkippedChecks(names: Check["name"][]) {
   return names.map(
-    (name) =>
-      ({
-        fixable: false,
-        message: SKIPPED,
-        name,
-        scope,
-        status: "skipped",
-      }) satisfies Check,
+    (name) => ({ message: SKIPPED, name, status: "skipped" }) satisfies Check,
   );
 }
 
 /**
- * Prints the checks as the command's result, then the checks that sync fixes.
+ * Gives each check its label and the heading it prints under.
  *
- * @param checks - The checks, in order.
- * @param output - The command's output.
+ * @param group - The heading.
+ * @param checks - The checks.
  */
-export function reportChecks(checks: Check[], output: Output) {
-  output.checks(checks);
-
-  const fixable = checks
-    .filter((item) => item.fixable)
-    .map((item) => item.name);
-
-  if (fixable.length > 0) {
-    output.log.info(
-      `Run \`${SYNC_COMMAND}\` to fix these checks:\n${formatList(fixable)}`,
-    );
-  }
+export function labelChecks(group: string, checks: Check[]) {
+  return checks.map((check) => ({
+    ...check,
+    group,
+    label: LABELS[check.name],
+  }));
 }

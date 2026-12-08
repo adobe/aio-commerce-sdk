@@ -13,7 +13,13 @@
 import { readWorkspace } from "#lib/aio/config";
 import { assertSameInstance, isSameInstance } from "#lib/aio/instance";
 import { NOT_ASSOCIATED_MESSAGE, readAssociation } from "#lib/cams";
-import { createFailedCheck, createSkippedChecks } from "#lib/checks/common";
+import {
+  createFailedCheck,
+  createSkippedChecks,
+  GROUPS,
+  labelChecks,
+  SYNC_FIX,
+} from "#lib/checks/common";
 import { NOT_INSTALLED } from "#lib/lifecycle/refusals";
 import { OPERATIONS } from "#lib/lifecycle/run";
 
@@ -112,21 +118,17 @@ const LIFECYCLE: Record<
 function lifecycleCheck({ currentStatus, currentVersion }: Extension) {
   if (!currentStatus) {
     return {
-      fixable: false,
       message: "The Commerce App Management Service reports no status.",
       name: "lifecycle",
-      scope: "live",
       status: "warning",
     } satisfies Check;
   }
 
   const { message, next, status } = LIFECYCLE[currentStatus];
   return {
-    fixable: false,
     message: `${message} Version ${currentVersion}.`,
     name: "lifecycle",
     next,
-    scope: "live",
     status,
   } satisfies Check;
 }
@@ -144,15 +146,13 @@ function associationCheck(
       assertSameInstance(association.instance, instance);
     }
   } catch (error) {
-    return createFailedCheck("live", "association", error);
+    return createFailedCheck("association", error);
   }
 
   const { baseUrl, env } = association.instance;
   return {
-    fixable: false,
     message: `Associated with ${baseUrl} (${env}).`,
     name: "association",
-    scope: "live",
     status: "passed",
   } satisfies Check;
 }
@@ -169,7 +169,7 @@ async function savedInstanceCheck(
   try {
     saved = await readSaved();
   } catch (error) {
-    return createFailedCheck("live", "aio-instance", error);
+    return createFailedCheck("aio-instance", error);
   }
 
   const { baseUrl } = association.instance;
@@ -179,10 +179,8 @@ async function savedInstanceCheck(
     isSameInstance(association.instance, saved.baseUrl)
   ) {
     return {
-      fixable: false,
       message: `.aio records ${baseUrl}.`,
       name: "aio-instance",
-      scope: "live",
       status: "passed",
     } satisfies Check;
   }
@@ -193,10 +191,9 @@ async function savedInstanceCheck(
       : "records no instance";
 
   return {
-    fixable: true,
+    fix: SYNC_FIX,
     message: `.aio ${recorded}, but the workspace is associated with ${baseUrl}.`,
     name: "aio-instance",
-    scope: "live",
     status: "failed",
   } satisfies Check;
 }
@@ -216,14 +213,27 @@ export async function runLiveChecks(
   readSaved: () => Promise<ResolvedInstance | null>,
   instance?: ResolvedInstance | null,
 ) {
+  const diagnosis = await diagnose(getToken, readSaved, instance);
+  return {
+    ...diagnosis,
+    checks: labelChecks(GROUPS.live, diagnosis.checks),
+  } satisfies LiveDiagnosis;
+}
+
+/** Runs the live checks of {@link runLiveChecks}, without their labels. */
+async function diagnose(
+  getToken: () => Promise<string>,
+  readSaved: () => Promise<ResolvedInstance | null>,
+  instance?: ResolvedInstance | null,
+) {
   const checks: Check[] = [];
   let workspace: Workspace;
   try {
     workspace = readWorkspace();
   } catch (error) {
     checks.push(
-      createFailedCheck("live", "workspace", error),
-      ...createSkippedChecks("live", [
+      createFailedCheck("workspace", error),
+      ...createSkippedChecks([
         "login",
         "association",
         "aio-instance",
@@ -238,23 +248,21 @@ export async function runLiveChecks(
   }
 
   checks.push({
-    fixable: false,
     message: `Workspace ${workspace.workspaceName ?? workspace.workspaceId} of project ${workspace.projectId}.`,
     name: "workspace",
-    scope: "live",
     status: "passed",
   });
 
+  let started = performance.now();
   try {
     await getToken();
   } catch (error) {
     checks.push(
-      createFailedCheck("live", "login", error),
-      ...createSkippedChecks("live", [
-        "association",
-        "aio-instance",
-        "lifecycle",
-      ]),
+      {
+        ...createFailedCheck("login", error),
+        durationMs: Math.round(performance.now() - started),
+      },
+      ...createSkippedChecks(["association", "aio-instance", "lifecycle"]),
     );
 
     return {
@@ -264,20 +272,23 @@ export async function runLiveChecks(
   }
 
   checks.push({
-    fixable: false,
+    durationMs: Math.round(performance.now() - started),
     message: "aio is logged in.",
     name: "login",
-    scope: "live",
     status: "passed",
   });
 
+  started = performance.now();
   let association: Association | null;
   try {
     association = await readAssociation(getToken);
   } catch (error) {
     checks.push(
-      createFailedCheck("live", "association", error),
-      ...createSkippedChecks("live", ["aio-instance", "lifecycle"]),
+      {
+        ...createFailedCheck("association", error),
+        durationMs: Math.round(performance.now() - started),
+      },
+      ...createSkippedChecks(["aio-instance", "lifecycle"]),
     );
 
     return {
@@ -289,38 +300,45 @@ export async function runLiveChecks(
   if (!association) {
     checks.push(
       {
-        fixable: false,
+        durationMs: Math.round(performance.now() - started),
         message: NOT_ASSOCIATED_MESSAGE,
         name: "association",
         next: [ASSOCIATE],
-        scope: "live",
         status: "failed",
       },
-      ...createSkippedChecks("live", ["aio-instance", "lifecycle"]),
+      ...createSkippedChecks(["aio-instance", "lifecycle"]),
     );
 
     return { cams: { kind: "not-associated" }, checks } satisfies LiveDiagnosis;
   }
 
   checks.push(
-    associationCheck(association, instance),
+    {
+      ...associationCheck(association, instance),
+      durationMs: Math.round(performance.now() - started),
+    },
     await savedInstanceCheck(association, readSaved),
   );
 
+  started = performance.now();
   try {
     const extension = await association.client.getExtensionById({
       extensionId: association.extensionId,
     });
 
-    checks.push(lifecycleCheck(extension));
+    checks.push({
+      ...lifecycleCheck(extension),
+      durationMs: Math.round(performance.now() - started),
+    });
     return {
       cams: { association, extension, kind: "associated" },
       checks,
     } satisfies LiveDiagnosis;
   } catch (error) {
-    checks.push(
-      createFailedCheck("live", "lifecycle", error, association.instance.env),
-    );
+    checks.push({
+      ...createFailedCheck("lifecycle", error, association.instance.env),
+      durationMs: Math.round(performance.now() - started),
+    });
 
     return {
       cams: { error, kind: "unreadable" },

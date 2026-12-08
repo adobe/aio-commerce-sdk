@@ -14,7 +14,6 @@ import { commerceFlags } from "@adobe/aio-cli-lib-commerce";
 import { Flags } from "@oclif/core";
 
 import { associatedInstanceFlag } from "#lib/aio/instance";
-import { reportChecks } from "#lib/checks/common";
 import { runLiveChecks } from "#lib/checks/live";
 import { runLocalChecks } from "#lib/checks/local";
 import { BaseCommand } from "#lib/command";
@@ -54,22 +53,27 @@ export default class Doctor extends BaseCommand<typeof Doctor> {
       this.flags.instance === undefined
         ? undefined
         : await this.resolveInstance(this.flags.instance);
-    const token = this.flags.local
+    const reads = this.flags.local
       ? undefined
-      : this.readToken({ login: false });
-    // The token read ends before the spinner starts, since nothing else may print while it spins.
-    await Promise.allSettled([token]);
+      : {
+          saved: this.resolveInstance(),
+          token: this.readToken({ login: false }),
+        };
+    // The reads end before the spinner starts, since nothing else may print while it spins.
+    await Promise.allSettled([reads?.saved, reads?.token]);
+
+    this.output.context([["Project", this.projectRoot]]);
 
     const checks = await this.output.spinner(
       "Checking the project's files",
       async (phase) => {
         const result: Check[] = await runLocalChecks(this.projectRoot);
 
-        if (token) {
+        if (reads) {
           phase("Checking the workspace, the login and the association");
           const live = await runLiveChecks(
-            async () => await token,
-            async () => await this.resolveInstance(),
+            async () => await reads.token,
+            async () => await reads.saved,
             instance,
           );
           result.push(...live.checks);
@@ -79,7 +83,7 @@ export default class Doctor extends BaseCommand<typeof Doctor> {
       },
     );
 
-    reportChecks(checks, this.output);
+    this.output.checks(checks);
 
     return checks.some((check) => check.status === "failed")
       ? this.failWith({ checks })

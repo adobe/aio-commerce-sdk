@@ -11,7 +11,6 @@
  */
 
 import { CommandError, commerceFlags } from "@adobe/aio-cli-lib-commerce";
-import { formatCommand } from "@adobe/aio-cli-lib-commerce/output";
 import { spawnDetached } from "@adobe/aio-cli-lib-commerce/process";
 import { isRunFinished } from "@aio-commerce-sdk/cams-client";
 import { Flags } from "@oclif/core";
@@ -280,6 +279,7 @@ export abstract class LifecycleCommand<
 
     const watcher = spawnDetached({
       args: ["commerce", "app", "watch", operation, run.id],
+      diagnostics: this.diagnostics,
       logName: `aio-commerce-app-${operation}-${run.id}`,
     });
 
@@ -388,16 +388,17 @@ export abstract class LifecycleCommand<
       output.print(describeRun(operation, run));
       output.rows(rows);
 
-      for (const { command, label } of next) {
-        output.log.info(`${label} with \`${formatCommand(command)}\`.`);
+      for (const step of next) {
+        output.next(step);
       }
     } else if (run.status === "succeeded") {
       output.print(describeRunEnd(operation, run));
     } else {
       output.print(describeRun(operation, run));
-      output.log.info(
-        `Follow it with \`${formatCommand([...resume, "--follow"])}\`.`,
-      );
+      output.next({
+        command: [...resume, "--follow"],
+        label: "To follow it, run",
+      });
     }
 
     return { run };
