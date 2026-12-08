@@ -13,15 +13,9 @@
 import { commerceFlags } from "@adobe/aio-cli-lib-commerce";
 import { Flags } from "@oclif/core";
 
-import { GROUPS, labelChecks } from "#lib/checks/common";
-import { runLiveChecks } from "#lib/checks/live";
-import { runLocalChecks } from "#lib/checks/local";
+import { checkProjectFiles, diagnoseProject } from "#lib/checks/diagnose";
 import { BaseCommand } from "#lib/command";
 import { associatedInstanceFlag } from "#lib/flags";
-
-import { checkLatestVersions, checkPluginAppVersion } from "./versions";
-
-import type { Check } from "#lib/checks/common";
 
 export default class Doctor extends BaseCommand<typeof Doctor> {
   public static override summary =
@@ -63,30 +57,26 @@ export default class Doctor extends BaseCommand<typeof Doctor> {
     this.output.context([["Project", this.projectRoot]]);
 
     const checks = await this.output.spinner(
-      "Checking the project's files",
-      async (phase) => {
-        const result: Check[] = [
-          ...(await runLocalChecks(this.projectRoot)),
-          ...labelChecks(GROUPS.local, [checkPluginAppVersion(this.config)]),
-        ];
-
-        if (reads) {
-          phase(
-            "Checking the workspace, the login, the association and the latest aio versions",
-          );
-          const [live, latest] = await Promise.all([
-            runLiveChecks(
-              async () => await reads.token,
-              async () => await reads.saved,
-              this.diagnostics,
-              instance,
-            ),
-            checkLatestVersions(this.config, this.diagnostics),
-          ]);
-          result.push(...live.checks, ...labelChecks(GROUPS.live, [latest]));
+      reads
+        ? "Checking the project's files, the workspace, the login, the association and the latest aio versions"
+        : "Checking the project's files",
+      async () => {
+        if (!reads) {
+          return await checkProjectFiles(this.projectRoot, this.config);
         }
 
-        return result;
+        const { checks: all } = await diagnoseProject(
+          this.projectRoot,
+          this.config,
+          {
+            diagnostics: this.diagnostics,
+            getToken: async () => await reads.token,
+            instance,
+            readSaved: async () => await reads.saved,
+          },
+        );
+
+        return all;
       },
     );
 

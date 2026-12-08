@@ -23,8 +23,7 @@ import { isPlainObject } from "es-toolkit";
 
 import { readAppActions } from "#lib/aio/app-config";
 import { readWorkspace } from "#lib/aio/config";
-import { runLiveChecks } from "#lib/checks/live";
-import { runLocalChecks } from "#lib/checks/local";
+import { diagnoseProject } from "#lib/checks/diagnose";
 import { toCommandError } from "#lib/command";
 import { findHistoryRunId } from "#lib/lifecycle/run";
 import { readAppConfig, requireAppConfigFile } from "#lib/project";
@@ -216,7 +215,7 @@ async function readFact<T>(read: () => Promise<T> | T) {
  * couldn't read the association or its extension. The upgrade run takes a request of its own, so it
  * is {@link Unreadable} on its own when that request fails.
  */
-async function readCams({ cams }: LiveDiagnosis) {
+async function readCams(cams: LiveDiagnosis["cams"]) {
   if (cams.kind === "not-associated") {
     return { associated: false as const };
   }
@@ -292,18 +291,23 @@ export async function readFacts(
   const file = requireAppConfigFile(root);
   const appConfigFile = readFact(async () => relative(root, await file));
   const format = readFact(async () => appConfigFormat(await file, await pkg));
-  const live = runLiveChecks(getToken, readSaved, diagnostics);
+  const diagnosis = diagnoseProject(root, config, {
+    diagnostics,
+    getToken,
+    readSaved,
+  });
   const extensionPoints = readFact(async () => await readExtensionPoints(root));
   const libraries = readFact(async () => await readLibraries(root, await pkg));
   const appConfig = readFact(async () =>
     summarizeAppConfig(await readAppConfig(root)),
   );
-  const cams = live.then(readCams);
+  const cams = diagnosis.then(
+    async (diagnosed) => await readCams(diagnosed.cams),
+  );
   const workspace = readFact(() => {
     const { orgId, projectId, workspaceId } = readWorkspace();
     return { orgId, projectId, workspaceId };
   });
-  const local = runLocalChecks(root);
   const packageManager = readFact(
     async () => (await getPackageManager(root)).name,
   );
@@ -318,7 +322,7 @@ export async function readFacts(
     }
   }
 
-  const { checks } = await live;
+  const { checks } = await diagnosis;
   return {
     appBuilder: {
       extensionPoints: await extensionPoints,
@@ -326,7 +330,7 @@ export async function readFacts(
     },
     appConfig: await appConfig,
     cams: await cams,
-    doctor: summarizeChecks([...(await local), ...checks]),
+    doctor: summarizeChecks(checks),
     project: { appConfigFile: await appConfigFile, format: await format, root },
     versions: {
       aio: readAioInfo(config),
