@@ -14,8 +14,8 @@ import { CommandError, CommerceCommand } from "@adobe/aio-cli-lib-commerce";
 import { instanceContext } from "@adobe/aio-cli-lib-commerce/output";
 import { HTTP_NOT_FOUND } from "@adobe/aio-commerce-lib-core/responses";
 import { CamsClientError } from "@aio-commerce-sdk/cams-client";
-import { parseOrThrow } from "@aio-commerce-sdk/runtime-utils/valibot";
 import { isHTTPError } from "ky";
+import * as v from "valibot";
 
 import { ResolvedInstanceSchema, SOURCES } from "#lib/aio/instance";
 import { CAMS_NAME } from "#lib/cams";
@@ -211,21 +211,19 @@ export abstract class BaseCommand<
    * in aio.
    *
    * @returns The instance and where it came from, or `null` when none is saved.
-   * @throws A {@link CommandError} If no plugin answers the hook, or the error the hook threw, such
-   * as `org-mismatch` with `checkOrg`.
+   * @throws A {@link CommandError} `plugin-missing` If no plugin answers the hook, or the error the
+   * hook threw, such as `org-mismatch` with `checkOrg`.
    */
   protected async resolveInstance(
     selector?: string,
     options: { checkOrg?: boolean } = {},
   ) {
-    return parseOrThrow(
-      ResolvedInstanceSchema,
-      await this.runInstanceHook("commerce:instance:resolve", {
-        checkOrg: options.checkOrg,
-        root: this.projectRoot,
-        selector,
-      }),
-    );
+    return await this.runHook({
+      answer: ResolvedInstanceSchema,
+      event: "commerce:instance:resolve",
+      options: { checkOrg: options.checkOrg, root: this.projectRoot, selector },
+      provider: COMMERCE_PLUGIN,
+    });
   }
 
   /**
@@ -294,62 +292,15 @@ export abstract class BaseCommand<
    *
    * @param baseUrl - The instance's base URL, or `null` to clear the binding.
    *
-   * @throws A {@link CommandError} If no plugin answers the hook, or the error the hook threw, such
-   * as `invalid-project-file` for a `.aio` that aio can't parse.
+   * @throws A {@link CommandError} `plugin-missing` If no plugin answers the hook, or the error the
+   * hook threw, such as `invalid-project-file` for a `.aio` that aio can't parse.
    */
   protected async bindInstance(baseUrl: string | null) {
-    await this.runInstanceHook("commerce:instance:bind", {
-      baseUrl,
-      root: this.projectRoot,
+    await this.runHook({
+      answer: v.unknown(),
+      event: "commerce:instance:bind",
+      options: { baseUrl, root: this.projectRoot },
+      provider: COMMERCE_PLUGIN,
     });
-  }
-
-  /**
-   * Runs a hook of the instance plugin and returns what it answered.
-   *
-   * @param hook - The hook's name.
-   * @param options - What the hook takes.
-   *
-   * @throws A {@link CommandError} `instance-plugin-missing` If no plugin answers the hook, or the
-   * error the hook threw.
-   */
-  private async runInstanceHook(
-    hook: string,
-    options: Record<string, unknown>,
-  ): Promise<unknown> {
-    this.diagnostics.debug(`Running the ${hook} hook`, options);
-    const { failures, successes } = await this.config.runHook(hook, options);
-    const [failure] = failures;
-
-    if (failure) {
-      this.diagnostics.debug(
-        `The ${hook} hook of ${failure.plugin.name} failed`,
-      );
-      throw failure.error;
-    }
-
-    const [success] = successes;
-
-    if (!success) {
-      throw new CommandError({
-        code: "instance-plugin-missing",
-        message: `No installed plugin answers ${hook}, which the aio commerce instance commands provide.`,
-        next: [
-          {
-            command: ["aio", "plugins", "install", COMMERCE_PLUGIN],
-            label: "Install them",
-          },
-        ],
-      });
-    }
-
-    this.diagnostics.debug(
-      `The ${hook} hook of ${success.plugin.name} answered`,
-      {
-        result: success.result,
-      },
-    );
-
-    return success.result;
   }
 }

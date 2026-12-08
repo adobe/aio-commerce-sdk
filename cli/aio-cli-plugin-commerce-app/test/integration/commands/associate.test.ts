@@ -233,7 +233,7 @@ describe("aio commerce app associate", () => {
     expect(run.exitCode).toBe(1);
     expect(run.json).toMatchObject({
       error: {
-        code: "instance-plugin-missing",
+        code: "plugin-missing",
         next: [
           {
             argv: [

@@ -17,7 +17,6 @@ import {
 } from "@adobe/aio-cli-lib-commerce";
 import { instanceContext } from "@adobe/aio-cli-lib-commerce/output";
 import { getForwardedImsAuthProvider } from "@adobe/aio-commerce-lib-auth";
-import * as v from "valibot";
 
 import { ResolvedInstanceSchema, SOURCES } from "#lib/instance";
 
@@ -54,10 +53,11 @@ export abstract class BaseCommand<
    * hook threw.
    */
   protected async resolveInstance(selector: string | undefined) {
-    const instance = await this.runResolveHook({
-      checkOrg: true,
-      root: process.cwd(),
-      selector,
+    const instance = await this.runHook({
+      answer: ResolvedInstanceSchema,
+      event: "commerce:instance:resolve",
+      options: { checkOrg: true, root: process.cwd(), selector },
+      provider: COMMERCE_PLUGIN,
     });
 
     if (instance === null) {
@@ -99,52 +99,5 @@ export abstract class BaseCommand<
       from: "getter",
       getHeaders: () => headers,
     });
-  }
-
-  /**
-   * Runs the instance plugin's `commerce:instance:resolve` hook and parses its answer.
-   *
-   * TODO: Replace with core's `this.runHook` once a core alpha has it (.local/open-items.md).
-   *
-   * @param options - What the hook takes.
-   *
-   * @throws A {@link CommandError} `plugin-missing` If no plugin answers the hook, or the error
-   * the hook threw.
-   */
-  private async runResolveHook(options: {
-    checkOrg: boolean;
-    root: string;
-    selector: string | undefined;
-  }) {
-    const event = "commerce:instance:resolve";
-
-    this.diagnostics.debug(`Running the ${event} hook`, options);
-    const { failures, successes } = await this.config.runHook(event, options);
-    const [failure] = failures;
-
-    if (failure !== undefined) {
-      throw failure.error;
-    }
-
-    const [success] = successes;
-
-    if (success === undefined) {
-      throw new CommandError({
-        code: "plugin-missing",
-        message: `No installed plugin answers the ${event} hook, which ${COMMERCE_PLUGIN} provides.`,
-        next: [
-          {
-            command: ["aio", "plugins", "install", COMMERCE_PLUGIN],
-            label: `Install ${COMMERCE_PLUGIN}`,
-          },
-        ],
-      });
-    }
-
-    // oclif types a hook's answer as any.
-    const result: unknown = success.result;
-
-    this.diagnostics.debug(`The ${event} hook answered`, { result });
-    return v.parse(ResolvedInstanceSchema, result);
   }
 }
