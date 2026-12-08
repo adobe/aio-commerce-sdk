@@ -11,7 +11,7 @@
  */
 
 import { HttpClientBase } from "../http-client-base";
-import { buildCommerceHttpClient } from "./helpers";
+import { buildCommerceHttpClient, getCommerceUrl } from "./helpers";
 
 import type { RequiredDeep } from "type-fest";
 import type {
@@ -47,6 +47,12 @@ export type CommerceHttpClientParamsWithRequiredConfig =
  */
 export class AdobeCommerceHttpClient extends HttpClientBase<RequiredComerceHttpClientConfig> {
   /**
+   * The URL that request paths are relative to: `<baseUrl>/rest/<storeViewCode>/V1/` on PaaS, or
+   * `<baseUrl>/V1/` on SaaS, which takes the store view in the `Store` header instead.
+   */
+  public readonly url: string;
+
+  /**
    * Creates a new Commerce HTTP client instance.
    * @param params The parameters for building the Commerce HTTP client.
    */
@@ -66,5 +72,7 @@ export class AdobeCommerceHttpClient extends HttpClientBase<RequiredComerceHttpC
 
     const httpClient = buildCommerceHttpClient(requiredParams);
     super(config, httpClient);
+
+    this.url = `${getCommerceUrl(config)}/`;
   }
 }

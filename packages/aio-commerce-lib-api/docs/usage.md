@@ -93,6 +93,8 @@ const commerceClient = new AdobeCommerceHttpClient({
 });
 ```
 
+Request paths are relative to the client's `url`: `<baseUrl>/rest/<storeViewCode>/V1/` on PaaS, and `<baseUrl>/V1/` on SaaS, where the store view goes in the `Store` header. `commerceClient.get("products/MB01")` sends the same request on either flavor.
+
 #### Adobe I/O Events HTTP Client
 
 ```typescript

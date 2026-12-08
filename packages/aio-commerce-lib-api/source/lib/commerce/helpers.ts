@@ -64,7 +64,7 @@ const COMMERCE_SAAS_IMS_REQUIRED_SCOPES = [
  * Gets the Commerce URL for the given configuration and flavor.
  * @param config The Commerce HTTP client configuration.
  */
-function getCommerceUrl(config: RequiredComerceHttpClientConfig) {
+export function getCommerceUrl(config: RequiredComerceHttpClientConfig) {
   const { baseUrl, storeViewCode, version } = config;
 
   const commerceUrl = new URL(baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`);
