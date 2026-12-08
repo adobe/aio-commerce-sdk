@@ -239,7 +239,7 @@ export abstract class BaseCommand<
 
   /**
    * Prints the instance the command acts on as context rows, with its name when the instance
-   * plugin saved one, and where it came from unless `--instance` named it.
+   * plugin saved one and where it came from. It prints nothing when `--instance` named it.
    *
    * @param target - The instance, its name and where it came from.
    */
@@ -252,13 +252,11 @@ export abstract class BaseCommand<
     name?: string;
     source: keyof typeof SOURCES | "selector";
   }) {
-    this.output.context(
-      instanceContext({
-        baseUrl,
-        name,
-        source: source === "selector" ? undefined : SOURCES[source],
-      }),
-    );
+    if (source !== "selector") {
+      this.output.context(
+        instanceContext({ baseUrl, name, source: SOURCES[source] }),
+      );
+    }
   }
 
   /**
