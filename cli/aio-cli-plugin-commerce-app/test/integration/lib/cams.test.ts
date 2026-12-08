@@ -36,7 +36,6 @@ import {
   serveNoAssociation,
   setupCamsTest,
   stubAioConfigEnv,
-  writeGlobalConfig,
 } from "#test/setup/cams";
 
 const cams = setupCamsTest();
@@ -123,12 +122,12 @@ describe("the commands that call CAMS", () => {
       name: "no workspace is selected",
     },
     {
-      env: { AIO_IMS_CONTEXTS_CLI_ACCESS__TOKEN_TOKEN: undefined },
+      env: { AIO_IMS_CONTEXTS_CLI_ACCESS__TOKEN_EXPIRY: "0" },
       error: {
         code: "not-logged-in",
         hint: expect.stringContaining("adobe/aio-apps-action"),
       },
-      name: "aio is not logged in in CI",
+      name: "aio's login has expired in CI",
     },
   ])("exit with 1 when $name", async ({ env, error }) => {
     stubAioConfigEnv(env);
@@ -194,11 +193,10 @@ describe("the commands that call CAMS", () => {
   });
 
   test("warn once and name sync when .aio records no instance and the saved default is another one", async () => {
-    await writeGlobalConfig({
+    await cams.aioConfig.write({
       commerce: {
         instance: { baseUrl: OTHER_URL, orgId: ORG_ID, type: "paas" },
       },
-      console: { org: { code: ORG_ID } },
     });
     serveAssociation();
     camsServer.use(
@@ -227,11 +225,10 @@ describe("the commands that call CAMS", () => {
 
   test("warn once when the saved default is another instance than the associated one", async () => {
     await bindProject(cams.projectDir);
-    await writeGlobalConfig({
+    await cams.aioConfig.write({
       commerce: {
         instance: { baseUrl: OTHER_URL, orgId: ORG_ID, type: "paas" },
       },
-      console: { org: { code: ORG_ID } },
     });
     serveAssociation();
     camsServer.use(

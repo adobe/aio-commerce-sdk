@@ -10,15 +10,14 @@
  * governing permissions and limitations under the License.
  */
 
-import { randomUUID } from "node:crypto";
-import { mkdir, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 
 import {
   readAioConfig,
   writeAioConfig,
 } from "@adobe/aio-cli-lib-commerce/project";
+import { createTempAioConfig } from "@adobe/aio-cli-lib-commerce/testing";
 import aioConfig from "@adobe/aio-lib-core-config";
 import { createCamsHandler } from "@aio-commerce-sdk/cams-client/testing";
 import { HttpResponse } from "msw";
@@ -41,14 +40,15 @@ export const camsRequests: string[] = [];
  * Runs every test of the file against an msw server for CAMS, in the `src` folder of a new
  * {@link APP_PROJECT} with the packed lib-app linked.
  *
- * aio's config comes from environment variables, a workspace and a valid login, and from a global
- * config file with the workspace's org selected and no default instance.
+ * aio's config has a valid login and the workspace's org selected in a temporary global config
+ * file, and the workspace in environment variables.
  *
- * @returns The folder of the running test's project, in `projectDir`.
+ * @returns The folder of the running test's project, in `projectDir`, and its aio config, in
+ * `aioConfig`.
  */
 export function setupCamsTest() {
   const startDir = process.cwd();
-  let configFile = "";
+  let tempConfig: Awaited<ReturnType<typeof createTempAioConfig>>;
   let projectDir = "";
 
   beforeAll(() => {
@@ -59,30 +59,29 @@ export function setupCamsTest() {
   });
 
   beforeEach(async () => {
-    configFile = join(tmpdir(), `aio-config-${randomUUID()}`);
     camsRequests.length = 0;
     projectDir = await createProject(APP_PROJECT);
     await mkdir(join(projectDir, "src"));
     process.chdir(join(projectDir, "src"));
 
-    stubAioConfigEnv({
-      AIO_CLI_ENV: undefined,
-      AIO_COMMERCE_APP_MANAGEMENT_SERVICE_URL: undefined,
-      AIO_CONFIG_FILE: configFile,
-      AIO_IMS_CONTEXTS_CLI_ACCESS__TOKEN_EXPIRY: String(Date.now() + 3_600_000),
-      AIO_IMS_CONTEXTS_CLI_ACCESS__TOKEN_TOKEN: TOKEN,
-      AIO_PROJECT_ID: "project-1",
-      AIO_PROJECT_ORG_IMS__ORG__ID: ORG_ID,
-      AIO_PROJECT_WORKSPACE_ID: "ws-1",
-      AIO_PROJECT_WORKSPACE_NAME: "Stage",
+    tempConfig = await createTempAioConfig({
+      login: { token: TOKEN },
+      org: { code: ORG_ID },
     });
-    await writeGlobalConfig({ console: { org: { code: ORG_ID } } });
+    vi.stubEnv("AIO_PROJECT_ID", "project-1");
+    vi.stubEnv("AIO_PROJECT_ORG_IMS__ORG__ID", ORG_ID);
+    vi.stubEnv("AIO_PROJECT_WORKSPACE_ID", "ws-1");
+    vi.stubEnv("AIO_PROJECT_WORKSPACE_NAME", "Stage");
   });
 
   afterEach(async () => {
     camsServer.resetHandlers();
+    // Out of the project, so the reload in cleanup doesn't load its dot-env file again.
     process.chdir(startDir);
-    await rm(configFile, { force: true });
+    // The stubs are undone on the original process.env, not on a copy aio's config made.
+    process.env = STUBBED_ENV;
+    vi.unstubAllEnvs();
+    await tempConfig.cleanup();
     await rm(projectDir, { force: true, recursive: true });
   });
 
@@ -91,6 +90,9 @@ export function setupCamsTest() {
   return {
     get projectDir() {
       return projectDir;
+    },
+    get aioConfig() {
+      return tempConfig;
     },
   };
 }
@@ -109,25 +111,6 @@ export function stubAioConfigEnv(
     vi.stubEnv(name, value);
   }
 
-  aioConfig.reload();
-}
-
-/**
- * Writes aio's global config file, where `aio console org select` and `aio commerce instance use`
- * save their selections.
- *
- * @param config - The whole content of the file.
- */
-export async function writeGlobalConfig(config: Record<string, unknown>) {
-  const configFile = process.env.AIO_CONFIG_FILE;
-
-  if (!configFile) {
-    throw new Error(
-      "Call writeGlobalConfig in a test that runs setupCamsTest.",
-    );
-  }
-
-  await writeFile(configFile, JSON.stringify(config));
   aioConfig.reload();
 }
 

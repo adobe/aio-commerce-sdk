@@ -29,7 +29,6 @@ import {
   camsServer,
   readBinding,
   setupCamsTest,
-  writeGlobalConfig,
 } from "#test/setup/cams";
 
 const cams = setupCamsTest();
@@ -46,12 +45,9 @@ const SAAS_DEFAULT = {
   type: "saas",
 };
 
-/** Saves the global default instance for `ORG_ID`, the org selected in aio. */
+/** Saves `instance` in aio's global config, as `aio commerce instance use` does. */
 function saveDefaultInstance(instance: Record<string, string>) {
-  return writeGlobalConfig({
-    commerce: { instance },
-    console: { org: { code: ORG_ID } },
-  });
+  return cams.aioConfig.write({ commerce: { instance } });
 }
 
 describe("aio commerce app associate", () => {
@@ -216,10 +212,7 @@ describe("aio commerce app associate", () => {
   });
 
   test("exits with 1 when aio has selected another org than the global default's", async () => {
-    await writeGlobalConfig({
-      commerce: { instance: PAAS_DEFAULT },
-      console: { org: { code: "org-2@AdobeOrg" } },
-    });
+    await saveDefaultInstance({ ...PAAS_DEFAULT, orgId: "org-2@AdobeOrg" });
 
     const { exitCode, json } = await runJson(Associate);
 
