@@ -12,7 +12,7 @@
 
 import { CommandError, commerceFlags } from "@adobe/aio-cli-lib-commerce";
 
-import { readWorkspace } from "#lib/aio/config";
+import { readConsoleWorkspace, readWorkspace } from "#lib/aio/config";
 import { createInstanceClient } from "#lib/cams";
 import { BaseCommand, toCommandError } from "#lib/command";
 import { instanceFlag } from "#lib/flags";
@@ -49,10 +49,10 @@ function createAssociationRefusedError(
 
 export default class Associate extends BaseCommand<typeof Associate> {
   public static override summary =
-    "Associate the app project's App Builder workspace with a Commerce instance";
+    "Associate an App Builder workspace with a Commerce instance";
 
   public static override description =
-    "Links the App Builder workspace of this folder to a Commerce instance through the Commerce App Management Service. The instance is --instance, else the one the app project is associated with, else the default that aio commerce instance use selects. Exits with 0 when the workspace is already associated with that instance.";
+    "Links an App Builder workspace to a Commerce instance through the Commerce App Management Service. The workspace is the app project's, or outside a project the one that aio console workspace select selects. The instance is --instance, else the one the app project is associated with, else the default that aio commerce instance use selects. Exits with 0 when the workspace is already associated with that instance.";
 
   public static override examples = [
     "<%= config.bin %> <%= command.id %> --instance <INSTANCE>",
@@ -67,9 +67,11 @@ export default class Associate extends BaseCommand<typeof Associate> {
     instance: instanceFlag,
   };
 
+  protected override readonly project = "optional";
+
   public async run() {
     const { log } = this.output;
-    const workspace = readWorkspace();
+    const workspace = this.inProject ? readWorkspace() : readConsoleWorkspace();
     const resolved = await this.resolveInstance(this.flags.instance, {
       checkOrg: true,
     });
@@ -102,8 +104,16 @@ export default class Associate extends BaseCommand<typeof Associate> {
       source: resolved.source,
       workspace: { id: workspace.workspaceId, name: workspace.workspaceName },
     };
+    const name = workspace.workspaceName
+      ? `${workspace.workspaceName} (${workspace.workspaceId})`
+      : workspace.workspaceId;
 
-    this.printContext(resolved);
+    this.printContext({
+      ...resolved,
+      workspace: this.inProject
+        ? undefined
+        : `${name} from the console selection`,
+    });
 
     if (this.flags["dry-run"]) {
       const preview = await client.previewAssociation(params);
@@ -138,13 +148,7 @@ export default class Associate extends BaseCommand<typeof Associate> {
       throw createAssociationRefusedError(created.kind, created.message);
     }
 
-    try {
-      await this.bindInstance(instance.baseUrl);
-    } catch (error) {
-      log.warn(
-        `.aio doesn't record ${instance.baseUrl}, the instance this workspace is associated with. ${toCommandError(error).message} Run \`aio commerce app sync\` to record it.`,
-      );
-    }
+    await this.recordInstance(instance.baseUrl);
 
     if (created.kind === "duplicate-association") {
       log.info(ALREADY_ASSOCIATED);
@@ -166,5 +170,25 @@ export default class Associate extends BaseCommand<typeof Associate> {
       outcome: "associated" as const,
       target,
     };
+  }
+
+  /**
+   * Records the associated instance in the app project's `.aio`, which only a project has. It warns
+   * instead of failing, since the association exists.
+   *
+   * @param baseUrl - The instance's base URL.
+   */
+  private async recordInstance(baseUrl: string) {
+    if (!this.inProject) {
+      return;
+    }
+
+    try {
+      await this.bindInstance(baseUrl);
+    } catch (error) {
+      this.output.log.warn(
+        `.aio doesn't record ${baseUrl}, the instance this workspace is associated with. ${toCommandError(error).message} Run \`aio commerce app sync\` to record it.`,
+      );
+    }
   }
 }

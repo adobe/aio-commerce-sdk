@@ -33,7 +33,7 @@ export default class Install extends LifecycleCommand<typeof Install> {
   ];
 
   public static override usage =
-    "<%= command.id %> [--plan <id>] [--follow [--timeout <duration>]] [--json] [-y] [-i <instance>]";
+    "<%= command.id %> [--plan <id>] [--follow [--timeout <duration>]] [--json] [-y] [-i <instance>] [--workspace <id> | --extension <id>]";
 
   public static override flags = {
     ...commerceFlags.json,
@@ -46,7 +46,8 @@ export default class Install extends LifecycleCommand<typeof Install> {
   };
 
   public async run() {
-    const association = await this.requireAssociation(this.flags.instance);
+    const association = await this.requireAssociation(this.flags);
+    this.requireNamedApp(this.flags);
     return { ...(await this.install(association)), target: association.target };
   }
 
@@ -92,7 +93,7 @@ export default class Install extends LifecycleCommand<typeof Install> {
       }
 
       default: {
-        throw toRefusalError("install", outcome);
+        throw toRefusalError("install", outcome, association.appArgs);
       }
     }
   }
@@ -106,7 +107,7 @@ export default class Install extends LifecycleCommand<typeof Install> {
    * @returns The start's outcome, or the preview's refusal.
    */
   private async start(association: Association) {
-    const { client, extensionId, instance } = association;
+    const { client, extensionId } = association;
 
     if (this.flags.plan !== undefined) {
       return await client.startInstallation({
@@ -115,7 +116,7 @@ export default class Install extends LifecycleCommand<typeof Install> {
       });
     }
 
-    const step = createStartStep("install", instance);
+    const step = createStartStep("install", association);
 
     // A preview stores a plan, so a command that can't ask refuses before it.
     if (!this.input.interactive) {

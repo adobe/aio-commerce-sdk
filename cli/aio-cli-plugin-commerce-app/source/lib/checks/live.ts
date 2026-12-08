@@ -301,7 +301,7 @@ async function diagnose(
   started = performance.now();
   let association: Association | null;
   try {
-    association = await readAssociation(getToken, diagnostics);
+    association = await readAssociation(workspace, getToken, diagnostics);
   } catch (error) {
     checks.push(
       {

@@ -65,6 +65,45 @@ export function readWorkspace(): Workspace {
   };
 }
 
+/** The part of aio's `console` config that `aio console workspace select` writes. */
+const ConsoleSelectionSchema = v.object({
+  org: v.object({ code: nonEmptyStringValueSchema("console.org.code") }),
+  project: v.object({ id: nonEmptyStringValueSchema("console.project.id") }),
+  workspace: v.object({
+    id: nonEmptyStringValueSchema("console.workspace.id"),
+    name: v.optional(v.string()),
+  }),
+});
+
+/**
+ * Reads the App Builder workspace that `aio console workspace select` selected, from aio's global
+ * config only, for a command that runs outside an app project.
+ *
+ * @throws A {@link CommandError} If no workspace is selected.
+ */
+export function readConsoleWorkspace(): Workspace {
+  const selection = v.safeParse(
+    ConsoleSelectionSchema,
+    aioConfig.get("console", "global"),
+  );
+
+  if (!selection.success) {
+    throw new CommandError({
+      code: "workspace-not-selected",
+      hint: "Run the command in the app project, or select a workspace with `aio console workspace select`.",
+      message: "No App Builder workspace is selected.",
+    });
+  }
+
+  const { org, project, workspace } = selection.output;
+  return {
+    orgId: org.code,
+    projectId: project.id,
+    workspaceId: workspace.id,
+    workspaceName: workspace.name,
+  };
+}
+
 /** The CAMS host: the override variable, else stage or prod as aio's CLI environment says. */
 export function readCamsBaseUrl() {
   return (

@@ -14,7 +14,7 @@ import { BACKGROUND_RETRY } from "@adobe/aio-cli-lib-commerce";
 import { waitForOwnerExit } from "@adobe/aio-cli-lib-commerce/process";
 import { LIFECYCLE_OPERATIONS } from "@aio-commerce-sdk/cams-client";
 import { parseOrThrow } from "@aio-commerce-sdk/runtime-utils/valibot";
-import { Args } from "@oclif/core";
+import { Args, Flags } from "@oclif/core";
 import { maxBy } from "es-toolkit";
 import * as v from "valibot";
 
@@ -44,6 +44,14 @@ export default class Watch extends LifecycleCommand<typeof Watch> {
     "run-id": Args.string({ required: true }),
   };
 
+  public static override flags = {
+    workspace: Flags.string({
+      description:
+        "The workspace of the app, which the commands that start a run always pass.",
+      required: true,
+    }),
+  };
+
   public async run() {
     const { operation } = this.args;
     const runId = this.args["run-id"];
@@ -56,6 +64,7 @@ export default class Watch extends LifecycleCommand<typeof Watch> {
     log(`Following the ${operation} run ${runId}.`);
     const association = await this.findAssociation({
       tokenTimeoutMs: TOKEN_TIMEOUT_MS,
+      workspace: this.flags.workspace,
     });
 
     if (!association) {
@@ -68,7 +77,10 @@ export default class Watch extends LifecycleCommand<typeof Watch> {
       operation,
       await readRun(association, operation, runId),
       {
-        resume: [...statusCommand(operation, runId), "--follow"],
+        resume: [
+          ...statusCommand(operation, runId, association.appArgs),
+          "--follow",
+        ],
         retry: BACKGROUND_RETRY,
       },
     );
@@ -95,7 +107,11 @@ export default class Watch extends LifecycleCommand<typeof Watch> {
     }
 
     const removed = await removeAssociation(association);
-    await this.bindInstance(null);
+
+    if (this.inProject) {
+      await this.bindInstance(null);
+    }
+
     log(
       removed.kind === "unassociated"
         ? "Removed the association."

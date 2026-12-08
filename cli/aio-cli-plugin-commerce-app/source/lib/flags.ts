@@ -42,3 +42,19 @@ export const associatedInstanceFlag = Flags.string({
     "Fail unless the app is associated with this instance, given by its base URL, tenant id or alias.",
   helpValue: "<instance>",
 });
+
+/** `--workspace` and `--extension`, which name the app a lifecycle command acts on. */
+export const appFlags = {
+  extension: Flags.string({
+    description:
+      "Act on the app with this App Management extension id, as aio commerce instance apps lists it. The instance comes from --instance, else the saved one.",
+    exclusive: ["workspace"],
+    helpValue: "<id>",
+  }),
+  workspace: Flags.string({
+    description:
+      "Act on the app of this App Builder workspace id. In an app project, it must be the project's workspace.",
+    exclusive: ["extension"],
+    helpValue: "<id>",
+  }),
+};

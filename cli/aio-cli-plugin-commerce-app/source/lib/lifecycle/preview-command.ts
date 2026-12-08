@@ -11,8 +11,9 @@
  */
 
 import { commerceFlags } from "@adobe/aio-cli-lib-commerce";
+import { formatCommand } from "@adobe/aio-cli-lib-commerce/output";
 
-import { associatedInstanceFlag } from "#lib/flags";
+import { appFlags, associatedInstanceFlag } from "#lib/flags";
 import { LifecycleCommand } from "#lib/lifecycle/command";
 import { describePlan } from "#lib/lifecycle/plan";
 import {
@@ -20,7 +21,7 @@ import {
   describeRunInProgress,
   toRefusalError,
 } from "#lib/lifecycle/refusals";
-import { OPERATIONS } from "#lib/lifecycle/run";
+import { OPERATIONS, operationCommand } from "#lib/lifecycle/run";
 
 import type { CommandError } from "@adobe/aio-cli-lib-commerce";
 import type {
@@ -38,9 +39,11 @@ import type { Association } from "#lib/cams";
 export abstract class PreviewCommand extends LifecycleCommand<
   typeof PreviewCommand
 > {
-  public static override usage = "<%= command.id %> [-i <instance>] [--json]";
+  public static override usage =
+    "<%= command.id %> [-i <instance>] [--workspace <id> | --extension <id>] [--json]";
   public static override flags = {
     ...commerceFlags.json,
+    ...appFlags,
     instance: associatedInstanceFlag,
   };
 
@@ -62,7 +65,9 @@ export abstract class PreviewCommand extends LifecycleCommand<
       | UninstallationPreviewOutcome
       | UpgradePreviewOutcome,
   ) {
-    const { command, noun } = OPERATIONS[operation];
+    const { noun } = OPERATIONS[operation];
+    const { appArgs } = association;
+    const command = formatCommand(operationCommand(operation, [], appArgs));
     const { log } = this.output;
 
     switch (outcome.kind) {
@@ -83,7 +88,7 @@ export abstract class PreviewCommand extends LifecycleCommand<
           `The app keeps this plan as its pending ${noun} plan, in place of any earlier one.`,
         );
         this.output.next({
-          command: [...command.split(" "), "--plan", plan.id],
+          command: operationCommand(operation, ["--plan", plan.id], appArgs),
           label: "To start it, run",
         });
 
@@ -114,7 +119,7 @@ export abstract class PreviewCommand extends LifecycleCommand<
       }
 
       default: {
-        throw toRefusalError(operation, outcome);
+        throw toRefusalError(operation, outcome, appArgs);
       }
     }
   }

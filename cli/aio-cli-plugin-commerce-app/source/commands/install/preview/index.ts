@@ -23,7 +23,7 @@ export default class InstallPreview extends PreviewCommand {
   ];
 
   public async run() {
-    const association = await this.requireAssociation(this.flags.instance);
+    const association = await this.requireAssociation(this.flags);
     const { client, extensionId } = association;
     return await this.reportPreview(
       association,

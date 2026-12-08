@@ -48,6 +48,8 @@ export default class PostAppDeploy extends LifecycleCommand<
 
   public static override flags = { "extension-point": hookExtensionPointFlag };
 
+  protected override readonly project = "required";
+
   public async run() {
     const { log } = this.output;
 
@@ -130,6 +132,7 @@ export default class PostAppDeploy extends LifecycleCommand<
     extensionId,
     instance,
     instanceName,
+    appArgs,
   }: Association & { instanceName?: string }) {
     const { log } = this.output;
     const preview = await client.previewUpgrade({ extensionId });
@@ -175,7 +178,7 @@ export default class PostAppDeploy extends LifecycleCommand<
       }
 
       default: {
-        throw toRefusalError("upgrade", preview);
+        throw toRefusalError("upgrade", preview, appArgs);
       }
     }
   }
@@ -191,18 +194,21 @@ export default class PostAppDeploy extends LifecycleCommand<
     const started = await client.startUpgrade({ extensionId, planId: plan.id });
 
     if (started.kind !== "started") {
-      throw toRefusalError("upgrade", started);
+      throw toRefusalError("upgrade", started, association.appArgs);
     }
 
     log.info.tight(`App upgrade started (run ${started.run.id}).`);
-    const watcherLog = this.startWatcher("upgrade", started.run);
+    const watcherLog = this.startWatcher(association, "upgrade", started.run);
 
     const { state, timedOut } = await this.followRun(
       association,
       "upgrade",
       started.run,
       {
-        resume: [...statusCommand("upgrade", started.run.id), "--follow"],
+        resume: [
+          ...statusCommand("upgrade", started.run.id, association.appArgs),
+          "--follow",
+        ],
         // In CI no watcher can take the run over, so the hook follows it to the end there.
         timeoutMs:
           watcherLog === undefined ? undefined : DEFAULT_FOLLOW_TIMEOUT_MS,

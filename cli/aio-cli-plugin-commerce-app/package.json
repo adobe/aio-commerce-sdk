@@ -60,7 +60,7 @@
         "description": "Manage Commerce instances and the apps that extend them"
       },
       "commerce:app": {
-        "description": "Create, check, associate and install App Management apps from their app project"
+        "description": "Create, check, associate and install App Management apps"
       },
       "commerce:app:config": {
         "description": "Manage the app's business configuration"

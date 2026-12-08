@@ -10,16 +10,14 @@
  * governing permissions and limitations under the License.
  */
 
+import { formatCommand } from "@adobe/aio-cli-lib-commerce/output";
 import { Flags } from "@oclif/core";
 
-import { OPERATIONS } from "#lib/lifecycle/run";
+import { OPERATIONS, operationCommand } from "#lib/lifecycle/run";
 
 import type { Row } from "@adobe/aio-cli-lib-commerce/output";
-import type {
-  CommerceInstance,
-  LifecycleOperation,
-  Plan,
-} from "@aio-commerce-sdk/cams-client";
+import type { LifecycleOperation, Plan } from "@aio-commerce-sdk/cams-client";
+import type { Association } from "#lib/cams";
 
 /**
  * `--plan` of a command that starts a plan its `preview` printed.
@@ -90,19 +88,23 @@ export function describePlan(plan: Plan) {
  * first the command that starts a plan reviewed with the operation's `preview`.
  *
  * @param operation - The operation to start.
- * @param instance - The instance of the app.
+ * @param association - The association of the app.
  */
 export function createStartStep(
   operation: LifecycleOperation,
-  instance: CommerceInstance,
+  association: Association,
 ) {
-  const { command } = OPERATIONS[operation];
+  const { appArgs, instance } = association;
+  const preview = formatCommand(
+    operationCommand(operation, ["preview"], appArgs),
+  );
+
   return {
     action: operation,
     next: [
       {
-        command: [...command.split(" "), "--plan", "<PLAN_ID>"],
-        label: `Review a plan with \`${command} preview\`, then start it`,
+        command: operationCommand(operation, ["--plan", "<PLAN_ID>"], appArgs),
+        label: `Review a plan with \`${preview}\`, then start it`,
       },
     ],
     target: `the app on ${instance.baseUrl}`,

@@ -6,7 +6,7 @@ This plugin adds the `aio commerce app` commands to the `aio` CLI. They create, 
 
 ## The app project
 
-Every command except `init` runs in an app project: the folder of the `app.commerce.config` file that the project's `@adobe/aio-commerce-lib-app` finds from the working directory up. The commands read that folder's `.aio` and `.env` files, so they work from any subfolder of the project.
+Every command except `init` and the ones in [Associate and install](#associate-and-install) runs in an app project: the folder of the `app.commerce.config` file that the project's `@adobe/aio-commerce-lib-app` finds from the working directory up. The commands read that folder's `.aio` and `.env` files, so they work from any subfolder of the project.
 
 The commands that read or write the project use the project's own `@adobe/aio-commerce-lib-app`, so the files they write match the library version the app runs with. When the project's lib-app is too old for them, they say so and point to `migrate`, which installs the version they need. The `config encryption` commands work with any version.
 
@@ -45,6 +45,8 @@ The app's App Builder workspace is associated with a Commerce instance, and the 
 - Each of them has `preview`, which makes the plan without starting it and prints its changes, or only its id when stdout is not a terminal, and the command that starts it with `--plan`, and `status`, which shows the newest run, or a given one, and follows it with `--follow`.
 
 A start leaves a background process that follows the run after the command ends, so the app's state is recorded even when you don't wait. In CI, use `--follow` instead.
+
+These commands also run outside an app project, for an app deployed from elsewhere. There they act on the app that `--extension <id>` names on the instance `--instance` or the saved default selects, else on the app of the workspace `--workspace <id>` names, else on the app of the workspace `aio console workspace select` selects. `associate` uses that console selection only. Outside a project nothing reads or writes `.aio`, and the commands they print name the workspace with `--workspace`. Without a terminal, `install`, `upgrade` and `unassociate` don't act on the console selection: pass `--workspace` or `--extension`.
 
 ## App Builder hooks
 

@@ -11,13 +11,18 @@
  */
 
 import { CommandError } from "@adobe/aio-cli-lib-commerce";
-import { formatList } from "@adobe/aio-cli-lib-commerce/output";
+import { formatCommand, formatList } from "@adobe/aio-cli-lib-commerce/output";
 import { HTTP_NOT_FOUND } from "@adobe/aio-commerce-lib-core/responses";
 import { CamsClientError, isRunFinished } from "@aio-commerce-sdk/cams-client";
 
 import { ASSOCIATE_HINT, CAMS_NAME, NOT_ASSOCIATED_MESSAGE } from "#lib/cams";
 import { findLatestRun } from "#lib/lifecycle/read-run";
-import { describeRun, OPERATIONS, statusCommand } from "#lib/lifecycle/run";
+import {
+  describeRun,
+  OPERATIONS,
+  operationCommand,
+  statusCommand,
+} from "#lib/lifecycle/run";
 
 import type {
   InProgressRefusal,
@@ -29,8 +34,14 @@ import type {
 } from "@aio-commerce-sdk/cams-client";
 import type { Association } from "#lib/cams";
 
-/** What to do when the app needs to be installed. */
-export const INSTALL_HINT = `Run \`${OPERATIONS.install.command}\`.`;
+/**
+ * What to do when the app needs to be installed.
+ *
+ * @param appArgs - The association's `appArgs`.
+ */
+export function createInstallHint(appArgs: readonly string[]) {
+  return `Run \`${formatCommand(operationCommand("install", [], appArgs))}\`.`;
+}
 
 /** The message of an operation that needs the app installed. */
 export const NOT_INSTALLED =
@@ -81,12 +92,15 @@ export function createPlanBlockedError(
  *
  * @param operation - The operation that CAMS refused.
  * @param refusal - What CAMS answered instead of doing the operation.
+ * @param appArgs - The association's `appArgs`.
  */
 export function toRefusalError(
   operation: LifecycleOperation,
   refusal: LifecycleRefusal,
+  appArgs: readonly string[],
 ) {
-  const { command, noun } = OPERATIONS[operation];
+  const { noun } = OPERATIONS[operation];
+  const command = formatCommand(operationCommand(operation, [], appArgs));
   const refused = (
     message: string,
     hint?: string,
@@ -120,7 +134,10 @@ export function toRefusalError(
           ? []
           : [
               {
-                command: [...statusCommand(run.operation, run.id), "--follow"],
+                command: [
+                  ...statusCommand(run.operation, run.id, appArgs),
+                  "--follow",
+                ],
                 label: "To follow it, run",
               },
             ];
@@ -149,7 +166,7 @@ export function toRefusalError(
     }
 
     case "not-installed": {
-      return refused(NOT_INSTALLED, INSTALL_HINT);
+      return refused(NOT_INSTALLED, createInstallHint(appArgs));
     }
 
     case "plan-blocked": {
@@ -159,14 +176,14 @@ export function toRefusalError(
     case "stale-plan": {
       return refused(
         fallback,
-        `Run \`${command} preview\` again and start the new plan.`,
+        `Run \`${formatCommand(operationCommand(operation, ["preview"], appArgs))}\` again and start the new plan.`,
       );
     }
 
     case "upgrade-conflict": {
       return refused(
         UPGRADE_CONFLICT,
-        `Follow it with \`${OPERATIONS.upgrade.command} status --follow\`.`,
+        `Follow it with \`${formatCommand(operationCommand("upgrade", ["status", "--follow"], appArgs))}\`.`,
       );
     }
 
@@ -199,7 +216,7 @@ export async function adoptRunInProgress(
   } catch (error) {
     // CAMS answers 404 for a status history run that an older app version no longer reports.
     if (error instanceof CamsClientError && error.status === HTTP_NOT_FOUND) {
-      throw toRefusalError(operation, refusal);
+      throw toRefusalError(operation, refusal, association.appArgs);
     }
 
     throw error;
@@ -210,7 +227,7 @@ export async function adoptRunInProgress(
     isRunFinished(run) ||
     (run.operation !== undefined && run.operation !== operation)
   ) {
-    throw toRefusalError(operation, refusal);
+    throw toRefusalError(operation, refusal, association.appArgs);
   }
 
   return run;

@@ -115,7 +115,7 @@ export default class Init extends BaseCommand<typeof Init> {
     }),
   };
 
-  protected override readonly requiresProject = false;
+  protected override readonly project = "none";
 
   public async run() {
     const { name } = this.flags;

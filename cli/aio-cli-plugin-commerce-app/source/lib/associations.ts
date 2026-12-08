@@ -13,21 +13,29 @@
 import { CommandError, createRequestHooks } from "@adobe/aio-cli-lib-commerce";
 import { createCamsWorkspaceApiClient } from "@aio-commerce-sdk/cams-client";
 
-import { readCamsBaseUrl, readWorkspace } from "#lib/aio/config";
+import { readCamsBaseUrl } from "#lib/aio/config";
 import { createInstanceClient } from "#lib/cams";
 
 import type { Diagnostics } from "@adobe/aio-cli-lib-commerce";
+import type {
+  CommerceInstance,
+  Extension,
+} from "@aio-commerce-sdk/cams-client";
 import type { Workspace } from "#lib/aio/config";
+import type { Association } from "#lib/cams";
+
+/** A workspace as CAMS looks its extensions up: its id and its organization. */
+type WorkspaceRef = Pick<Workspace, "orgId" | "workspaceId">;
 
 /**
- * Creates the CAMS client for the selected workspace's extensions.
+ * Creates the CAMS client for a workspace's extensions.
  *
- * @param workspace - The selected workspace.
+ * @param workspace - The workspace.
  * @param getToken - Reads the user's access token.
  * @param diagnostics - The command's diagnostics, which log each request.
  */
 function createWorkspaceClient(
-  workspace: Workspace,
+  workspace: WorkspaceRef,
   getToken: () => Promise<string>,
   diagnostics: Diagnostics,
 ) {
@@ -39,32 +47,63 @@ function createWorkspaceClient(
 }
 
 /**
- * Reads the association of the selected workspace from CAMS.
+ * The instance an extension names, or `null` when it names none.
  *
+ * @param extension - The extension.
+ */
+function findInstance({ scope }: Pick<Extension, "scope">) {
+  const { commerceBaseUrl, commerceEnv } = scope;
+  return commerceBaseUrl === null ||
+    commerceBaseUrl === "" ||
+    commerceEnv === null
+    ? null
+    : ({
+        baseUrl: commerceBaseUrl,
+        env: commerceEnv,
+      } satisfies CommerceInstance);
+}
+
+/**
+ * The association an extension records, with the client for its instance. Its `appArgs` are empty.
+ *
+ * @param extension - The extension.
+ * @param instance - The instance the extension names.
+ * @param orgId - The organization the requests are made for.
  * @param getToken - Reads the user's access token.
  * @param diagnostics - The command's diagnostics, which log each request.
- *
- * @returns The association, or `null` when the workspace is not associated.
- * @throws A {@link CommandError} If the association names no Commerce instance.
  */
-export async function readAssociation(
+function toAssociation(
+  { id, scope }: Pick<Extension, "id" | "scope">,
+  instance: CommerceInstance,
+  orgId: string,
   getToken: () => Promise<string>,
   diagnostics: Diagnostics,
 ) {
-  const workspace = readWorkspace();
-  const extension = await createWorkspaceClient(
-    workspace,
-    getToken,
-    diagnostics,
-  ).getWorkspaceExtension({ workspaceId: workspace.workspaceId });
+  return {
+    appArgs: [],
+    client: createInstanceClient({ orgId }, instance, getToken, diagnostics),
+    extensionId: id,
+    instance,
+    orgId,
+    workspaceId: scope.workspaceId,
+    workspaceName: scope.workspaceName,
+  } satisfies Association;
+}
 
-  if (!extension) {
-    return null;
-  }
+/**
+ * The association an extension records, for a command that acts on it.
+ *
+ * @throws A {@link CommandError} If the extension names no Commerce instance.
+ */
+function requireAssociation(
+  extension: Pick<Extension, "id" | "scope">,
+  orgId: string,
+  getToken: () => Promise<string>,
+  diagnostics: Diagnostics,
+) {
+  const instance = findInstance(extension);
 
-  const { commerceBaseUrl, commerceEnv } = extension.scope;
-
-  if (!commerceBaseUrl || commerceEnv === null) {
+  if (!instance) {
     throw new CommandError({
       code: "association-incomplete",
       hint: "Unassociate the app and associate it again.",
@@ -72,58 +111,95 @@ export async function readAssociation(
     });
   }
 
-  const associated = { baseUrl: commerceBaseUrl, env: commerceEnv };
-  return {
-    client: createInstanceClient(workspace, associated, getToken, diagnostics),
-    extensionId: extension.id,
-    instance: associated,
-    orgId: workspace.orgId,
-  };
+  return toAssociation(extension, instance, orgId, getToken, diagnostics);
 }
 
 /**
- * Reads the removed associations of the selected workspace that CAMS still keeps, each with the
- * client for the instance it named.
+ * Reads the association of a workspace from CAMS.
  *
+ * @param workspace - The workspace and its organization.
+ * @param getToken - Reads the user's access token.
+ * @param diagnostics - The command's diagnostics, which log each request.
+ *
+ * @returns The association, or `null` when the workspace is not associated.
+ * @throws A {@link CommandError} If the association names no Commerce instance.
+ */
+export async function readAssociation(
+  workspace: WorkspaceRef,
+  getToken: () => Promise<string>,
+  diagnostics: Diagnostics,
+) {
+  const extension = await createWorkspaceClient(
+    workspace,
+    getToken,
+    diagnostics,
+  ).getWorkspaceExtension({ workspaceId: workspace.workspaceId });
+
+  return extension
+    ? requireAssociation(extension, workspace.orgId, getToken, diagnostics)
+    : null;
+}
+
+/**
+ * Reads an association from CAMS by its extension id. The extension routes need its instance.
+ *
+ * @param extensionId - The CAMS extension of the association.
+ * @param orgId - The organization the request is made for.
+ * @param instance - The instance the extension is associated with.
+ * @param getToken - Reads the user's access token.
+ * @param diagnostics - The command's diagnostics, which log each request.
+ *
+ * @throws A {@link CommandError} If the association names no Commerce instance.
+ * @throws A CAMS client error with a 404 If the extension doesn't exist.
+ */
+export async function readAssociationById(
+  extensionId: string,
+  orgId: string,
+  instance: CommerceInstance,
+  getToken: () => Promise<string>,
+  diagnostics: Diagnostics,
+) {
+  const extension = await createInstanceClient(
+    { orgId },
+    instance,
+    getToken,
+    diagnostics,
+  ).getExtensionById({ extensionId });
+
+  return requireAssociation(extension, orgId, getToken, diagnostics);
+}
+
+/**
+ * Reads the removed associations of a workspace that CAMS still keeps, each with the client for the
+ * instance it named.
+ *
+ * @param workspace - The workspace and its organization.
  * @param getToken - Reads the user's access token.
  * @param diagnostics - The command's diagnostics, which log each request.
  */
 export async function readRemovedAssociations(
+  workspace: WorkspaceRef,
   getToken: () => Promise<string>,
   diagnostics: Diagnostics,
 ) {
-  const workspace = readWorkspace();
   const extensions = await createWorkspaceClient(
     workspace,
     getToken,
     diagnostics,
   ).listWorkspaceExtensions({ workspaceId: workspace.workspaceId });
 
-  return extensions.flatMap(({ currentStatus, id, scope }) => {
-    const { commerceBaseUrl, commerceEnv } = scope;
-
-    if (
-      currentStatus !== "UNASSOCIATED" ||
-      commerceBaseUrl === null ||
-      commerceBaseUrl === "" ||
-      commerceEnv === null
-    ) {
-      return [];
-    }
-
-    const instance = { baseUrl: commerceBaseUrl, env: commerceEnv };
-    return [
-      {
-        client: createInstanceClient(
-          workspace,
-          instance,
-          getToken,
-          diagnostics,
-        ),
-        extensionId: id,
-        instance,
-        orgId: workspace.orgId,
-      },
-    ];
+  return extensions.flatMap((extension) => {
+    const instance = findInstance(extension);
+    return extension.currentStatus === "UNASSOCIATED" && instance
+      ? [
+          toAssociation(
+            extension,
+            instance,
+            workspace.orgId,
+            getToken,
+            diagnostics,
+          ),
+        ]
+      : [];
   });
 }

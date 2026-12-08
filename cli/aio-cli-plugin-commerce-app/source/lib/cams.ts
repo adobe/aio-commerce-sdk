@@ -33,25 +33,30 @@ export const NOT_ASSOCIATED_MESSAGE =
   "The workspace is not associated with a Commerce instance.";
 
 /**
- * The association of the workspace with a Commerce instance, and the CAMS client for that instance.
+ * The association of a workspace with a Commerce instance, and the CAMS client for that instance.
+ * `appArgs` are the flags that name the app in a command printed as a next step: empty in the app
+ * project, `--workspace` outside one.
  */
 export type Association = {
+  appArgs: string[];
   client: CamsInstanceApiClient;
   extensionId: string;
   instance: CommerceInstance;
   orgId: string;
+  workspaceId: string;
+  workspaceName: string;
 };
 
 /**
  * Creates the CAMS client for the extensions of the workspace's org on a Commerce instance.
  *
- * @param workspace - The workspace whose org the requests are made for.
+ * @param workspace - The workspace, or only the org, the requests are made for.
  * @param commerceInstance - The Commerce instance the requests are about.
  * @param getToken - Reads the user's access token.
  * @param diagnostics - The command's diagnostics, which log each request.
  */
 export function createInstanceClient(
-  workspace: Workspace,
+  workspace: Pick<Workspace, "orgId">,
   commerceInstance: CommerceInstance,
   getToken: () => Promise<string>,
   diagnostics: Diagnostics,

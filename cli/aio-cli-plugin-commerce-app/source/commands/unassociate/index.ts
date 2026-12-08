@@ -14,10 +14,9 @@ import { CommandError, commerceFlags } from "@adobe/aio-cli-lib-commerce";
 import { formatCommand } from "@adobe/aio-cli-lib-commerce/output";
 import { isRunFinished } from "@aio-commerce-sdk/cams-client";
 
-import { readWorkspace } from "#lib/aio/config";
 import { NOT_ASSOCIATED_MESSAGE } from "#lib/cams";
 import { toCommandError } from "#lib/command";
-import { associatedInstanceFlag } from "#lib/flags";
+import { appFlags, associatedInstanceFlag } from "#lib/flags";
 import {
   LifecycleCommand,
   OUTCOMES,
@@ -25,13 +24,19 @@ import {
 } from "#lib/lifecycle/command";
 import { createPlanFlag, createStartStep } from "#lib/lifecycle/plan";
 import { adoptRunInProgress, toRefusalError } from "#lib/lifecycle/refusals";
-import { statusCommand } from "#lib/lifecycle/run";
+import { operationCommand, statusCommand } from "#lib/lifecycle/run";
 
 import type { RunStatus } from "@aio-commerce-sdk/cams-client";
 import type { Association } from "#lib/cams";
 
-/** The command that finishes an unassociation that stopped halfway, as its words. */
-const AGAIN = ["aio", "commerce", "app", "unassociate", "--yes"];
+/**
+ * The command that finishes an unassociation that stopped halfway, as its words.
+ *
+ * @param association - The association to remove.
+ */
+function againCommand({ appArgs }: Association) {
+  return operationCommand("uninstall", ["--yes"], appArgs);
+}
 
 export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
   public static override summary =
@@ -47,7 +52,7 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
   ];
 
   public static override usage =
-    "<%= command.id %> [--plan <id>] [-y] [-i <instance>] [--json] [--no-follow] [--timeout <duration>]";
+    "<%= command.id %> [--plan <id>] [-y] [-i <instance>] [--workspace <id> | --extension <id>] [--json] [--no-follow] [--timeout <duration>]";
 
   public static override flags = {
     ...commerceFlags.json,
@@ -57,6 +62,7 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
       description:
         "On by default. Follow the run and remove the association when it succeeds. With --no-follow, a background process does it.",
     },
+    ...appFlags,
     instance: associatedInstanceFlag,
     plan: createPlanFlag("uninstall"),
     ...commerceFlags.yes,
@@ -65,24 +71,29 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
   public async run() {
     const { log } = this.output;
     const association = await this.findAssociation({
+      ...this.flags,
       clearsAio: true,
-      instance: this.flags.instance,
     });
 
     if (!association) {
-      const { orgId, workspaceId, workspaceName } = readWorkspace();
+      const workspace = await this.findWorkspace(this.flags);
 
-      await this.bindInstance(null);
+      await this.clearAio();
       log.info(NOT_ASSOCIATED_MESSAGE);
       return {
         outcome: OUTCOMES["already-unassociated"],
         target: {
           instance: null,
-          org: orgId,
-          workspace: { id: workspaceId, name: workspaceName },
+          org: workspace?.orgId,
+          workspace: workspace && {
+            id: workspace.workspaceId,
+            name: workspace.workspaceName,
+          },
         },
       };
     }
+
+    this.requireNamedApp(this.flags);
 
     return {
       ...(await this.unassociate(association)),
@@ -106,12 +117,16 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
     let run: RunStatus | undefined;
 
     if (started) {
-      const watcherLog = this.startWatcher("uninstall", started.run);
+      const watcherLog = this.startWatcher(
+        association,
+        "uninstall",
+        started.run,
+      );
 
       if (!(isRunFinished(started.run) || this.flags.follow)) {
         log.info(
           watcherLog === undefined
-            ? `Nothing removes the association in the background. Run \`${formatCommand(AGAIN)}\` again to keep following the run and remove the association.`
+            ? `Nothing removes the association in the background. Run \`${formatCommand(againCommand(association))}\` again to keep following the run and remove the association.`
             : `A background process removes the association once the run succeeds. Its log is ${watcherLog}.`,
         );
         this.output.receipt(started.run.id, [
@@ -134,8 +149,15 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
           // The watcher removes the association, so only a command without one runs again.
           resume:
             watcherLog === undefined
-              ? AGAIN
-              : [...statusCommand("uninstall", started.run.id), "--follow"],
+              ? againCommand(association)
+              : [
+                  ...statusCommand(
+                    "uninstall",
+                    started.run.id,
+                    association.appArgs,
+                  ),
+                  "--follow",
+                ],
           watcherLog,
         },
       );
@@ -164,7 +186,10 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
           },
           message: `The app is uninstalled from ${instance.baseUrl}, but the association ${extensionId} is still there.`,
           next: [
-            { command: AGAIN, label: "Remove it, which is safe to run again" },
+            {
+              command: againCommand(association),
+              label: "Remove it, which is safe to run again",
+            },
           ],
           rows: [["Reason", cause.message]],
         },
@@ -172,7 +197,7 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
       );
     });
 
-    await this.bindInstance(null);
+    await this.clearAio();
     log.success(
       removed.kind === "unassociated"
         ? `Uninstalled the app from ${instance.baseUrl} and removed the association ${extensionId}.`
@@ -217,7 +242,7 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
       }
 
       default: {
-        throw toRefusalError("uninstall", outcome);
+        throw toRefusalError("uninstall", outcome, association.appArgs);
       }
     }
   }
@@ -232,12 +257,13 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
    * @throws A {@link CommandError} If there is no terminal to confirm in and neither `--yes` nor
    * `--plan` is given, before the preview stores a plan, or the user declines.
    */
-  private async start({ client, extensionId, instance }: Association) {
+  private async start(association: Association) {
+    const { client, extensionId } = association;
     let planId = this.flags.plan;
 
     if (planId === undefined) {
       const step = {
-        ...createStartStep("uninstall", instance),
+        ...createStartStep("uninstall", association),
         effects: [`It then removes the association ${extensionId}.`],
       };
 
@@ -267,5 +293,12 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
     }
 
     return outcome;
+  }
+
+  /** Clears the instance from the app project's `.aio`, which only a project has. */
+  private async clearAio() {
+    if (this.inProject) {
+      await this.bindInstance(null);
+    }
   }
 }

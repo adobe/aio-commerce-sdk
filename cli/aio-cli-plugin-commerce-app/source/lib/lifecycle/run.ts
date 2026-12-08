@@ -11,6 +11,7 @@
  */
 
 import { CommandError } from "@adobe/aio-cli-lib-commerce";
+import { formatCommand } from "@adobe/aio-cli-lib-commerce/output";
 import { isRunFinished } from "@aio-commerce-sdk/cams-client";
 
 import type { Row } from "@adobe/aio-cli-lib-commerce/output";
@@ -45,13 +46,34 @@ export const OPERATIONS = {
 } as const;
 
 /**
+ * The words of the operation's command: its own, then `words`, then the flags that name the app
+ * outside its project.
+ *
+ * @param operation - The operation.
+ * @param words - The subcommand, arguments and flags that follow the command, such as `["preview"]`.
+ * @param appArgs - The association's `appArgs`.
+ */
+export function operationCommand(
+  operation: LifecycleOperation,
+  words: readonly string[],
+  appArgs: readonly string[],
+) {
+  return [...OPERATIONS[operation].command.split(" "), ...words, ...appArgs];
+}
+
+/**
  * The command that shows a run of the operation, as its words.
  *
  * @param operation - The operation of the run.
  * @param runId - The run.
+ * @param appArgs - The association's `appArgs`.
  */
-export function statusCommand(operation: LifecycleOperation, runId: string) {
-  return [...OPERATIONS[operation].command.split(" "), "status", runId];
+export function statusCommand(
+  operation: LifecycleOperation,
+  runId: string,
+  appArgs: readonly string[],
+) {
+  return operationCommand(operation, ["status", runId], appArgs);
 }
 
 /**
@@ -178,14 +200,16 @@ export function describeFailure(run: RunStatus) {
  *
  * @param operation - The operation of the run.
  * @param run - The failed run, with its error and activations when CAMS sent them.
+ * @param appArgs - The association's `appArgs`.
  */
 export function createRunFailedError(
   operation: LifecycleOperation,
   run: RunStatus,
+  appArgs: readonly string[],
 ) {
   const { activations, error } = run;
   const { next, rows, step } = describeFailure(run);
-  const again = `Fix the cause, then run \`${OPERATIONS[operation].command}\` again.`;
+  const again = `Fix the cause, then run \`${formatCommand(operationCommand(operation, [], appArgs))}\` again.`;
 
   return new CommandError({
     code: "run-failed",

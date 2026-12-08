@@ -20,7 +20,7 @@ import * as v from "valibot";
 import { ResolvedInstanceSchema, SOURCES } from "#lib/aio/instance";
 import { CAMS_NAME } from "#lib/cams";
 import { ENCRYPTION_KEY_ENV_VAR } from "#lib/encryption";
-import { enterProject } from "#lib/project";
+import { enterProject, isInProject } from "#lib/project";
 
 import type { CommerceEnv } from "@adobe/aio-commerce-lib-core/commerce";
 import type { CommerceInstance } from "@aio-commerce-sdk/cams-client";
@@ -164,8 +164,11 @@ export abstract class BaseCommand<
 
   protected override readonly secretKeys = [ENCRYPTION_KEY_ENV_VAR];
 
-  /** Whether the command runs in an app project, whose root becomes the working directory. */
-  protected readonly requiresProject: boolean = true;
+  /**
+   * Whether the command runs in an app project, whose root becomes the working directory: always,
+   * when the working directory is in one, or never.
+   */
+  protected readonly project: "required" | "optional" | "none" = "required";
 
   /**
    * Whether the command needs the project's lib-app to start. A command that reports a missing
@@ -173,8 +176,14 @@ export abstract class BaseCommand<
    */
   protected readonly requiresLibApp: boolean = true;
 
-  /** The root of the app project the command runs in, which is also the working directory. */
+  /**
+   * The folder the command works in, which is also the working directory: the root of the app
+   * project, or the working directory it started in when it runs outside one.
+   */
   protected projectRoot!: string;
+
+  /** Whether the command runs in an app project. */
+  protected inProject!: boolean;
 
   /**
    * The Commerce instance the command acts on, set where the command reads its association or
@@ -187,18 +196,25 @@ export abstract class BaseCommand<
     toCamsCommandError(error, this.instance?.env);
 
   /**
-   * Parses the flags and arguments and, for a command that requires a project, enters it.
+   * Parses the flags and arguments and enters the app project, when the command requires one or
+   * the working directory is in one.
    *
-   * @throws A {@link CommandError} If the flags or arguments are invalid, or the command runs
-   * outside an app project.
+   * @throws A {@link CommandError} If the flags or arguments are invalid, or a command that
+   * requires a project runs outside one.
    */
   public override async init() {
     await super.init();
+    this.projectRoot = process.cwd();
+    this.inProject = false;
 
-    if (this.requiresProject) {
+    if (
+      this.project === "required" ||
+      (this.project === "optional" && (await isInProject(this.projectRoot)))
+    ) {
       this.projectRoot = await enterProject({
         withoutLibApp: !this.requiresLibApp,
       });
+      this.inProject = true;
     }
   }
 
@@ -266,23 +282,31 @@ export abstract class BaseCommand<
 
   /**
    * Prints the instance the command acts on as context rows, with its name when the instance
-   * plugin saved one and where it came from. It prints nothing when `--instance` named it.
+   * plugin saved one and where it came from, unless `--instance` named it. A workspace row comes
+   * first when the command names one.
    *
-   * @param target - The instance, its name and where it came from.
+   * @param target - The instance, its name and where it came from, and the workspace row's value.
    */
   protected printContext({
     baseUrl,
     name,
     source,
+    workspace,
   }: {
     baseUrl: string;
     name?: string;
     source: keyof typeof SOURCES | "selector";
+    workspace?: string;
   }) {
-    if (source !== "selector") {
-      this.output.context(
-        instanceContext({ baseUrl, name, source: SOURCES[source] }),
-      );
+    const rows = [
+      ...(workspace === undefined ? [] : [["Workspace", workspace] as const]),
+      ...(source === "selector"
+        ? []
+        : instanceContext({ baseUrl, name, source: SOURCES[source] })),
+    ];
+
+    if (rows.length > 0) {
+      this.output.context(rows);
     }
   }
 

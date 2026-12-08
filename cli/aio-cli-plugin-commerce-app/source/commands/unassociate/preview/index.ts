@@ -27,7 +27,7 @@ export default class UnassociatePreview extends PreviewCommand {
 
   public async run() {
     const association = await this.findAssociation({
-      instance: this.flags.instance,
+      ...this.flags,
     });
 
     if (!association) {

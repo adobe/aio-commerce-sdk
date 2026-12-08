@@ -84,7 +84,12 @@ describe("aio commerce app watch", () => {
         createCamsHandler("delete", "/v1/extensions/ext-1", answer),
       );
 
-      const { exitCode } = await runCommand(Watch, ["uninstall", "run-1"]);
+      const { exitCode } = await runCommand(Watch, [
+        "uninstall",
+        "run-1",
+        "--workspace",
+        "ws-1",
+      ]);
 
       expect(exitCode).toBe(0);
       expect(camsRequests.at(-1)).toBe(DELETE);
@@ -101,7 +106,12 @@ describe("aio commerce app watch", () => {
       serveUninstallRun("succeeded");
       serveNewestStatus(status, attemptId);
 
-      const { exitCode } = await runCommand(Watch, ["uninstall", "run-1"]);
+      const { exitCode } = await runCommand(Watch, [
+        "uninstall",
+        "run-1",
+        "--workspace",
+        "ws-1",
+      ]);
 
       expect(exitCode).toBe(0);
       expect(camsRequests).not.toContain(DELETE);
@@ -112,7 +122,12 @@ describe("aio commerce app watch", () => {
     serveAssociation();
     serveUninstallRun("failed");
 
-    const { exitCode } = await runCommand(Watch, ["uninstall", "run-1"]);
+    const { exitCode } = await runCommand(Watch, [
+      "uninstall",
+      "run-1",
+      "--workspace",
+      "ws-1",
+    ]);
 
     expect(exitCode).toBe(1);
     expect(camsRequests).not.toContain(DELETE);
@@ -144,7 +159,9 @@ describe("aio commerce app watch", () => {
       ),
     );
 
-    const { exitCode } = await settle(runCommand(Watch, ["install", "run-1"]));
+    const { exitCode } = await settle(
+      runCommand(Watch, ["install", "run-1", "--workspace", "ws-1"]),
+    );
 
     expect(exitCode).toBe(0);
     expect(syncs).toBe(11);
@@ -153,7 +170,12 @@ describe("aio commerce app watch", () => {
   test("exits with 0 when the association is already gone", async () => {
     serveNoAssociation();
 
-    const { exitCode } = await runCommand(Watch, ["uninstall", "run-1"]);
+    const { exitCode } = await runCommand(Watch, [
+      "uninstall",
+      "run-1",
+      "--workspace",
+      "ws-1",
+    ]);
 
     expect(exitCode).toBe(0);
     expect(camsRequests).toEqual(["GET /v1/workspaces/ws-1/extensions"]);

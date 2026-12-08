@@ -17,9 +17,8 @@ import { readRemovedAssociations } from "#lib/associations";
 import {
   createNotAssociatedError,
   describeTarget,
-  LifecycleCommand,
-  runFlags,
-} from "#lib/lifecycle/command";
+} from "#lib/lifecycle/app-command";
+import { LifecycleCommand, runFlags } from "#lib/lifecycle/command";
 import {
   createRunNotFoundError,
   readRun,
@@ -99,9 +98,9 @@ export abstract class RunStatusCommand extends LifecycleCommand<
    * or it failed while the command followed it.
    */
   protected async showRun(operation: LifecycleOperation) {
-    const { follow, instance } = this.flags;
+    const { follow } = this.flags;
     const runId = this.args["run-id"];
-    const association = await this.findAssociation({ instance });
+    const association = await this.findAssociation(this.flags);
     let state: RunStatus | undefined;
     let notFound: CommandError | undefined;
 
@@ -126,17 +125,23 @@ export abstract class RunStatusCommand extends LifecycleCommand<
       };
     }
 
-    const removed = await readRemovedAssociations(
-      async () => await this.readToken(),
-      this.diagnostics,
-    );
-    const found = await findRemovedRun(removed, operation, runId);
+    // Removed associations are found by their workspace, which `--extension` doesn't name.
+    const workspace = await this.findWorkspace(this.flags);
+    const removed = workspace
+      ? await readRemovedAssociations(
+          workspace,
+          async () => await this.readToken(),
+          this.diagnostics,
+        )
+      : [];
+    const named = removed.map((entry) => this.nameApp(entry));
+    const found = await findRemovedRun(named, operation, runId);
 
     if (found === undefined) {
       throw (
         notFound ??
-        (removed.length > 0
-          ? createRunNotFoundError(operation, runId)
+        (named.length > 0
+          ? createRunNotFoundError(operation, runId, named[0].appArgs)
           : createNotAssociatedError())
       );
     }
@@ -144,6 +149,7 @@ export abstract class RunStatusCommand extends LifecycleCommand<
     this.printContext({
       baseUrl: found.association.instance.baseUrl,
       source: "association",
+      workspace: this.describeWorkspace(found.association, this.flags),
     });
 
     return {

@@ -11,11 +11,12 @@
  */
 
 import { CommandError } from "@adobe/aio-cli-lib-commerce";
+import { formatCommand } from "@adobe/aio-cli-lib-commerce/output";
 import { HTTP_NOT_FOUND } from "@adobe/aio-commerce-lib-core/responses";
 import { CamsClientError, isRunFinished } from "@aio-commerce-sdk/cams-client";
 
 import { CAMS_NAME } from "#lib/cams";
-import { getRunCalls, OPERATIONS } from "#lib/lifecycle/run";
+import { getRunCalls, OPERATIONS, operationCommand } from "#lib/lifecycle/run";
 
 import type {
   Extension,
@@ -79,15 +80,19 @@ export async function findLatestRun(
  *
  * @param operation - The operation of the run.
  * @param runId - The run that was asked for, or `undefined` when the newest one was.
+ * @param appArgs - The association's `appArgs`.
  * @param cause - CAMS's answer that it has no such run, whose code and message go in
  * `details.service`.
  */
 export function createRunNotFoundError(
   operation: LifecycleOperation,
   runId: string | undefined,
+  appArgs: readonly string[],
   cause?: CamsClientError,
 ) {
-  const { command, noun } = OPERATIONS[operation];
+  const { noun } = OPERATIONS[operation];
+  const command = (...words: string[]) =>
+    formatCommand(operationCommand(operation, words, appArgs));
   return new CommandError(
     {
       code: "run-not-found",
@@ -97,8 +102,8 @@ export function createRunNotFoundError(
       exit: "not-found",
       hint:
         runId === undefined
-          ? `Start one with \`${command}\`.`
-          : `Run \`${command} status\` without a run id to see the newest ${noun} run.`,
+          ? `Start one with \`${command()}\`.`
+          : `Run \`${command("status")}\` without a run id to see the newest ${noun} run.`,
       message:
         runId === undefined
           ? `The app has no ${noun} run.`
@@ -113,6 +118,7 @@ export function createRunNotFoundError(
  *
  * @param operation - The operation of the run.
  * @param runId - The run.
+ * @param appArgs - The association's `appArgs`.
  * @param read - Reads the run from CAMS.
  *
  * @throws A {@link CommandError} `run-not-found` If CAMS has no such run of the operation.
@@ -120,13 +126,14 @@ export function createRunNotFoundError(
 async function readNamedRun(
   operation: LifecycleOperation,
   runId: string,
+  appArgs: readonly string[],
   read: () => Promise<RunStatus>,
 ) {
   try {
     return await read();
   } catch (error) {
     if (error instanceof CamsClientError && error.status === HTTP_NOT_FOUND) {
-      throw createRunNotFoundError(operation, runId, error);
+      throw createRunNotFoundError(operation, runId, appArgs, error);
     }
 
     throw error;
@@ -151,11 +158,13 @@ export async function readRun(
   const { extensionId } = association;
   const { getRun } = getRunCalls(association, operation);
   const run = runId
-    ? await readNamedRun(operation, runId, () => getRun({ extensionId, runId }))
+    ? await readNamedRun(operation, runId, association.appArgs, () =>
+        getRun({ extensionId, runId }),
+      )
     : await findLatestRun(association, operation);
 
   if (!run) {
-    throw createRunNotFoundError(operation, undefined);
+    throw createRunNotFoundError(operation, undefined, association.appArgs);
   }
 
   return run;
@@ -181,7 +190,7 @@ export async function syncRunOnce(
   const { syncRun } = getRunCalls(association, operation);
 
   if (runId) {
-    return await readNamedRun(operation, runId, () =>
+    return await readNamedRun(operation, runId, association.appArgs, () =>
       syncRun({ extensionId, runId }),
     );
   }

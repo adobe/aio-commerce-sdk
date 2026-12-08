@@ -306,7 +306,15 @@ describe("aio commerce app unassociate", () => {
     const { args, env } = JSON.parse(
       await vi.waitFor(() => readFile(record, "utf8"), { timeout: 5000 }),
     );
-    expect(args).toEqual(["commerce", "app", "watch", "uninstall", "run-1"]);
+    expect(args).toEqual([
+      "commerce",
+      "app",
+      "watch",
+      "uninstall",
+      "run-1",
+      "--workspace",
+      "ws-1",
+    ]);
     expect(env).toMatchObject({ CI: "true" });
     expect(env).not.toHaveProperty("AIO_LOG_LEVEL");
     expect(env).not.toHaveProperty("DEBUG");

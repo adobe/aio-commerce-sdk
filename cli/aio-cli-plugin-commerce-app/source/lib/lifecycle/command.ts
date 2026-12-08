@@ -15,12 +15,9 @@ import { formatList } from "@adobe/aio-cli-lib-commerce/output";
 import { spawnDetached } from "@adobe/aio-cli-lib-commerce/process";
 import { isRunFinished } from "@aio-commerce-sdk/cams-client";
 
-import { readWorkspace } from "#lib/aio/config";
-import { assertSameInstance, isSameInstance } from "#lib/aio/instance";
-import { readAssociation } from "#lib/associations";
-import { ASSOCIATE_HINT, CAMS_NAME, NOT_ASSOCIATED_MESSAGE } from "#lib/cams";
-import { BaseCommand } from "#lib/command";
-import { associatedInstanceFlag } from "#lib/flags";
+import { CAMS_NAME } from "#lib/cams";
+import { appFlags, associatedInstanceFlag } from "#lib/flags";
+import { AppCommand } from "#lib/lifecycle/app-command";
 import { describePlanVersions, listPlanOperations } from "#lib/lifecycle/plan";
 import {
   adoptRunInProgress,
@@ -66,42 +63,18 @@ export const OUTCOMES = {
   "upgrade-conflict": "unchanged",
 } as const;
 
-/** `--follow`, `--timeout` and `--instance` of a command that starts or shows a run. */
+/**
+ * `--follow`, `--timeout`, `--instance`, `--workspace` and `--extension` of a command that starts
+ * or shows a run.
+ */
 export const runFlags = {
   ...commerceFlags.follow,
+  ...appFlags,
   instance: associatedInstanceFlag,
 };
 
 /** The punctuation that ends a sentence. */
 const SENTENCE_END = /[.!?]$/u;
-
-/** Creates the `not-associated` error of a command that needs an association the workspace lacks. */
-export function createNotAssociatedError() {
-  return new CommandError({
-    code: "not-associated",
-    hint: ASSOCIATE_HINT,
-    message: NOT_ASSOCIATED_MESSAGE,
-  });
-}
-
-/**
- * The target of a command that acts on an association: the workspace, the instance and its org.
- *
- * @param association - The association.
- * @param source - Where the instance came from: `--instance`, or the association.
- */
-export function describeTarget(
-  { instance, orgId }: Association,
-  source: "association" | "selector",
-) {
-  const { workspaceId, workspaceName } = readWorkspace();
-  return {
-    instance: { baseUrl: instance.baseUrl, type: instance.env },
-    org: orgId,
-    source,
-    workspace: { id: workspaceId, name: workspaceName },
-  };
-}
 
 /** How long a follow waits between two syncs of a run. */
 const SYNC_INTERVAL_MS = 2000;
@@ -169,7 +142,7 @@ export async function removeAssociation(association: Association) {
     }
 
     default: {
-      throw toRefusalError("uninstall", deletion);
+      throw toRefusalError("uninstall", deletion, association.appArgs);
     }
   }
 }
@@ -177,135 +150,39 @@ export async function removeAssociation(association: Association) {
 /** Base of the commands that start, read or follow lifecycle runs. */
 export abstract class LifecycleCommand<
   T extends typeof Command,
-> extends BaseCommand<T> {
+> extends AppCommand<T> {
   // Also keeps oclif's help inheriting `baseFlags`, which stops at the first class without statics.
   public static override enableJsonFlag = true;
-
-  /**
-   * Reads the association the command acts on and prints its instance and where it came from. It
-   * warns when `.aio` or the saved default selects another instance, when `.aio` selects one and
-   * the workspace has no association, or when the saved instance can't be resolved without
-   * `--instance`, and keeps the instance for the hint of a CAMS error about access to it.
-   *
-   * @param options - `instance` is what `--instance` names, `tokenTimeoutMs` how long reading the
-   * access token may take, for a process that can't answer a login, `clearsAio` whether the
-   * command clears `.aio` itself when the workspace has no association, so it doesn't warn, and
-   * `printContext` whether to print the instance, `false` for a command that prints it itself.
-   *
-   * @returns The association with its target, and in `instanceName` the name the instance plugin
-   * saved for the associated instance, if any, or `null` when the workspace is not associated.
-   * @throws A {@link CommandError} If the association names no instance, or `--instance` names
-   * another one or can't be resolved.
-   */
-  protected async findAssociation(
-    options: {
-      clearsAio?: boolean;
-      instance?: string;
-      printContext?: boolean;
-      tokenTimeoutMs?: number;
-    } = {},
-  ) {
-    const resolved =
-      options.instance === undefined
-        ? await this.resolveInstanceOrWarn()
-        : await this.resolveInstance(options.instance);
-    const association = await readAssociation(
-      async () => await this.readToken({ timeoutMs: options.tokenTimeoutMs }),
-      this.diagnostics,
-    );
-
-    if (!association) {
-      if (resolved?.source === "local" && !options.clearsAio) {
-        this.output.log.warn(
-          `This workspace is not associated with a Commerce instance, but .aio records ${resolved.baseUrl}. Run \`aio commerce app sync\` to clear it from .aio.`,
-        );
-      }
-
-      return null;
-    }
-
-    const { instance } = association;
-
-    if (resolved?.source === "selector") {
-      assertSameInstance(instance, resolved);
-    }
-
-    if (
-      resolved?.source === "local" &&
-      !isSameInstance(instance, resolved.baseUrl)
-    ) {
-      this.output.log.warn(
-        `This workspace is associated with ${instance.baseUrl}, but .aio records ${resolved.baseUrl}. Run \`aio commerce app sync\` to record the associated instance in .aio.`,
-      );
-    } else if (
-      resolved?.source === "global" &&
-      !isSameInstance(instance, resolved.baseUrl)
-    ) {
-      this.output.log.warn(
-        `This workspace is associated with ${instance.baseUrl}, but .aio records no instance and the saved default instance is ${resolved.baseUrl}. Run \`aio commerce app sync\` to record the associated instance in .aio.`,
-      );
-    } else if (
-      resolved?.global &&
-      resolved.global.baseUrl !== resolved.baseUrl
-    ) {
-      this.output.log.warn(
-        `This workspace is associated with ${instance.baseUrl}, but the saved default instance is ${resolved.global.baseUrl}.`,
-      );
-    }
-
-    const source = resolved?.source === "selector" ? "selector" : "association";
-    const name =
-      resolved && isSameInstance(instance, resolved.baseUrl)
-        ? resolved.name
-        : undefined;
-
-    if (options.printContext ?? true) {
-      this.printContext({ baseUrl: instance.baseUrl, name, source });
-    }
-
-    this.instance = instance;
-    return {
-      ...association,
-      instanceName: name,
-      target: describeTarget(association, source),
-    };
-  }
-
-  /**
-   * Reads the association the command acts on, as {@link findAssociation} does, for a command that
-   * needs one.
-   *
-   * @param instance - What `--instance` names, when given.
-   *
-   * @throws A {@link CommandError} If the workspace is not associated, the association names no
-   * instance, or `--instance` names another one.
-   */
-  protected async requireAssociation(instance?: string) {
-    const association = await this.findAssociation({ instance });
-
-    if (!association) {
-      throw createNotAssociatedError();
-    }
-
-    return association;
-  }
 
   /**
    * Starts the detached watcher that follows the run after the command ends, and for an
    * uninstallation then removes the association. It is not started for a run that ended, nor in CI.
    *
+   * @param association - The association whose app runs the operation.
    * @param operation - The operation of the run.
    * @param run - The run to follow.
    *
    * @returns The path of the watcher's log, or `undefined` when no watcher started.
    */
-  protected startWatcher(operation: LifecycleOperation, run: RunStatus) {
+  protected startWatcher(
+    association: Association,
+    operation: LifecycleOperation,
+    run: RunStatus,
+  ) {
     if (isRunFinished(run) || process.env.CI) {
       return;
     }
 
     const watcher = spawnDetached({
-      args: ["commerce", "app", "watch", operation, run.id],
+      args: [
+        "commerce",
+        "app",
+        "watch",
+        operation,
+        run.id,
+        "--workspace",
+        association.workspaceId,
+      ],
       diagnostics: this.diagnostics,
       logName: `aio-commerce-app-${operation}-${run.id}`,
     });
@@ -343,7 +220,7 @@ export abstract class LifecycleCommand<
   ) {
     const isDone = (state: RunStatus) => {
       if (state.status === "failed") {
-        throw createRunFailedError(operation, state);
+        throw createRunFailedError(operation, state, association.appArgs);
       }
 
       return state.status === "succeeded";
@@ -394,7 +271,7 @@ export abstract class LifecycleCommand<
     run: RunStatus,
     options: { follow: boolean; watcherLog?: string },
   ) {
-    const resume = statusCommand(operation, run.id);
+    const resume = statusCommand(operation, run.id, association.appArgs);
     const { output } = this;
 
     if (options.follow) {
@@ -461,7 +338,7 @@ export abstract class LifecycleCommand<
       : outcome.run;
 
     if (started.status === "failed") {
-      throw createRunFailedError(operation, started);
+      throw createRunFailedError(operation, started, association.appArgs);
     }
 
     if (adopted) {
@@ -470,7 +347,7 @@ export abstract class LifecycleCommand<
       );
     }
 
-    const watcherLog = this.startWatcher(operation, started);
+    const watcherLog = this.startWatcher(association, operation, started);
 
     if (!(follow || isRunFinished(started))) {
       if (watcherLog) {
@@ -488,7 +365,10 @@ export abstract class LifecycleCommand<
         ["Status", started.status],
       ]);
       this.output.next({
-        command: [...statusCommand(operation, started.id), "--follow"],
+        command: [
+          ...statusCommand(operation, started.id, association.appArgs),
+          "--follow",
+        ],
         label: "To follow it, run",
       });
 

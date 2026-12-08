@@ -89,6 +89,16 @@ function findLibApp(dir: string) {
 }
 
 /**
+ * Whether the `package.json` at `root` lists lib-app in its dependencies or devDependencies.
+ *
+ * @param root - The folder of the `package.json`.
+ */
+async function declaresLibApp(root: string) {
+  const pkg = await new ProjectDraft(root).readPackageJson();
+  return LIB_APP in { ...pkg?.dependencies, ...pkg?.devDependencies };
+}
+
+/**
  * The error of a project without lib-app. When `package.json` declares lib-app, its next command is
  * the project's install command.
  *
@@ -96,10 +106,8 @@ function findLibApp(dir: string) {
  */
 async function createLibAppNotInstalledError(dir: string) {
   const root = ProjectDraft.findRoot(dir) ?? dir;
-  const pkg = await new ProjectDraft(root).readPackageJson();
-  const declared = { ...pkg?.dependencies, ...pkg?.devDependencies };
 
-  if (!(LIB_APP in declared)) {
+  if (!(await declaresLibApp(root))) {
     return new CommandError({
       code: "lib-app-not-installed",
       hint: `Run \`aio commerce app init\`, or add ${LIB_APP}@${LIB_APP_INSTALL_RANGE} with the project's package manager.`,
@@ -235,6 +243,25 @@ export async function requireAppConfigFile(dir: string) {
   }
 
   return file;
+}
+
+/**
+ * Whether `dir` is in an app project, for a command that also runs outside one: lib-app finds an
+ * app config from `dir`, or the nearest `package.json` declares lib-app without its dependencies
+ * installed, which the command then reports instead of acting outside the project.
+ *
+ * @param dir - The folder to look from.
+ */
+export async function isInProject(dir: string) {
+  const root = ProjectDraft.findRoot(dir);
+
+  if (root === undefined) {
+    return false;
+  }
+
+  return (
+    (await findAppConfigFile(dir)) !== null || (await declaresLibApp(root))
+  );
 }
 
 /**

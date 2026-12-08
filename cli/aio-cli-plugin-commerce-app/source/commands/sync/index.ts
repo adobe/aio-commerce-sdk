@@ -16,6 +16,7 @@ import {
   ProjectDraft,
 } from "@adobe/aio-cli-lib-commerce/project";
 
+import { readWorkspace } from "#lib/aio/config";
 import { isSameInstance } from "#lib/aio/instance";
 import { readAssociation } from "#lib/associations";
 import { BaseCommand, toCommandError } from "#lib/command";
@@ -220,6 +221,7 @@ export default class Sync extends BaseCommand<typeof Sync> {
     let association: Awaited<ReturnType<typeof readAssociation>>;
     try {
       association = await readAssociation(
+        readWorkspace(),
         async () => await this.readToken({ login: false }),
         this.diagnostics,
       );
