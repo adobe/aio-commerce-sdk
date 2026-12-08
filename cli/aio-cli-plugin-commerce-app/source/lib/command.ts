@@ -35,12 +35,12 @@ const COMMERCE_PLUGIN = "@adobe/aio-cli-plugin-commerce";
  */
 const COMMERCE_ACCESS = {
   paas: {
-    fix: "create the technical account as an admin user in the Commerce instance, with the permissions the app needs.",
+    fix: "make it one, with those permissions.",
     question:
       "Is the workspace credential's technical account an admin user in the Commerce instance, with the permissions the app needs?",
   },
   saas: {
-    fix: "add the API to the credential and assign it a profile for the Commerce instance.",
+    fix: "add them.",
     question:
       "Does the workspace credential have the Adobe Commerce as a Cloud Service API, with a profile for the Commerce instance?",
   },
@@ -62,7 +62,7 @@ function camsGuidance(
     case "commerce-access-denied": {
       if (commerceEnv === undefined) {
         return {
-          hint: `If not, on PaaS, ${COMMERCE_ACCESS.paas.fix} On SaaS, ${COMMERCE_ACCESS.saas.fix}`,
+          hint: "If not, on PaaS make the account an admin user with those permissions, and on SaaS add the API and the profile.",
           possibleCauses: [
             `On PaaS: ${COMMERCE_ACCESS.paas.question}`,
             `On SaaS: ${COMMERCE_ACCESS.saas.question}`,
@@ -82,7 +82,7 @@ function camsGuidance(
 
     case "project-access-denied": {
       return {
-        hint: "If not, add the I/O Management API to the workspace credential.",
+        hint: "If not, add it.",
         possibleCauses: [
           "Does the workspace credential have the I/O Management API?",
         ],
