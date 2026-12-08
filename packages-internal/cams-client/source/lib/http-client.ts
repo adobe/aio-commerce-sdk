@@ -18,7 +18,12 @@ import { CAMS_REQUEST_TIMEOUT_MS, PROD_CAMS_URL } from "#lib/config";
 import { CamsClientError } from "#lib/errors";
 
 import type { CommerceEnv } from "@adobe/aio-commerce-lib-core/commerce";
-import type { KyInstance, KyRequest, Options } from "ky";
+import type {
+  BeforeRequestState,
+  KyInstance,
+  Options,
+  ShouldRetryState,
+} from "ky";
 
 /** Defines the authentication of a CAMS request: the user token and the organization. */
 export type CamsAuth = {
@@ -73,7 +78,7 @@ export type CamsHttpClientParams = {
  * @throws A {@link CamsClientError} If the token cannot be read.
  */
 function buildAuthHook(auth: CamsAuth, commerceInstance?: CommerceInstance) {
-  return async (request: KyRequest) => {
+  return async ({ request }: BeforeRequestState) => {
     let token: string;
     try {
       token = await auth.getToken();
@@ -98,22 +103,17 @@ function buildAuthHook(auth: CamsAuth, commerceInstance?: CommerceInstance) {
  *
  * @param state - The failure of the last attempt.
  */
-async function shouldRetry({
-  error,
-}: {
-  error: Error;
-}): Promise<boolean | undefined> {
+function shouldRetry({ error }: ShouldRetryState) {
   if (error instanceof CamsClientError) {
     return error.retryable;
   }
 
   if (!(error instanceof HTTPError)) {
-    return undefined;
+    return;
   }
 
-  // ky decides on a retry before the answer is read.
-  const { body } = await readErrorAnswer(error.response);
-  return body.retryable === false ? false : undefined;
+  // ky decides on a retry before `send` turns the answer into a CamsClientError.
+  return readErrorAnswer(error).body.retryable === false ? false : undefined;
 }
 
 /**
@@ -141,7 +141,7 @@ export class CamsHttpClient {
         hooks: {
           beforeRequest: [buildAuthHook(auth, config?.commerceInstance)],
         },
-        prefixUrl: config?.baseUrl ?? PROD_CAMS_URL,
+        prefix: config?.baseUrl ?? PROD_CAMS_URL,
         retry: { shouldRetry, statusCodes: RETRYABLE_STATUSES },
         timeout: CAMS_REQUEST_TIMEOUT_MS,
       })

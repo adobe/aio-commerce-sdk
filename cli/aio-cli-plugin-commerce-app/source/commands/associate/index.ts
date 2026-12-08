@@ -54,6 +54,7 @@ export default class Associate extends BaseCommand<typeof Associate> {
       workspace,
       instance,
       async () => await this.readToken(),
+      this.diagnostics,
     );
     this.instance = instance;
 

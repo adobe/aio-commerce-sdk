@@ -74,6 +74,7 @@ export default class Doctor extends BaseCommand<typeof Doctor> {
           const live = await runLiveChecks(
             async () => await reads.token,
             async () => await reads.saved,
+            this.diagnostics,
             instance,
           );
           result.push(...live.checks);

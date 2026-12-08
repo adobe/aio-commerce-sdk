@@ -48,6 +48,7 @@ export default class Info extends BaseCommand<typeof Info> {
           this.config,
           async () => await token,
           async () => await saved,
+          this.diagnostics,
         ),
     );
     const { appConfigFile } = facts.project;

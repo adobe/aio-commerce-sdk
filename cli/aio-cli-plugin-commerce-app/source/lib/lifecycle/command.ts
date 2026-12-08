@@ -198,6 +198,7 @@ export abstract class LifecycleCommand<
     const resolved = await this.resolveInstance(options.instance);
     const association = await readAssociation(
       async () => await this.readToken({ timeoutMs: options.tokenTimeoutMs }),
+      this.diagnostics,
     );
 
     if (!association) {

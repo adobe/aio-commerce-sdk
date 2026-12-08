@@ -23,6 +23,7 @@ import {
 import { NOT_INSTALLED } from "#lib/lifecycle/refusals";
 import { OPERATIONS } from "#lib/lifecycle/run";
 
+import type { Diagnostics } from "@adobe/aio-cli-lib-commerce";
 import type { Extension, ExtensionStatus } from "@aio-commerce-sdk/cams-client";
 import type { Workspace } from "#lib/aio/config";
 import type { ResolvedInstance } from "#lib/aio/instance";
@@ -206,14 +207,16 @@ async function savedInstanceCheck(
  *
  * @param getToken - Reads the user's access token.
  * @param readSaved - Reads the instance the project's `.aio` or the saved default selects.
+ * @param diagnostics - The command's diagnostics, which log each request to CAMS.
  * @param instance - The instance that `--instance` names, which the association must match.
  */
 export async function runLiveChecks(
   getToken: () => Promise<string>,
   readSaved: () => Promise<ResolvedInstance | null>,
+  diagnostics: Diagnostics,
   instance?: ResolvedInstance | null,
 ) {
-  const diagnosis = await diagnose(getToken, readSaved, instance);
+  const diagnosis = await diagnose(getToken, readSaved, diagnostics, instance);
   return {
     ...diagnosis,
     checks: labelChecks(GROUPS.live, diagnosis.checks),
@@ -224,6 +227,7 @@ export async function runLiveChecks(
 async function diagnose(
   getToken: () => Promise<string>,
   readSaved: () => Promise<ResolvedInstance | null>,
+  diagnostics: Diagnostics,
   instance?: ResolvedInstance | null,
 ) {
   const checks: Check[] = [];
@@ -281,7 +285,7 @@ async function diagnose(
   started = performance.now();
   let association: Association | null;
   try {
-    association = await readAssociation(getToken);
+    association = await readAssociation(getToken, diagnostics);
   } catch (error) {
     checks.push(
       {

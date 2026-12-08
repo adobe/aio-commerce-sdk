@@ -10,7 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
-import { CommandError } from "@adobe/aio-cli-lib-commerce";
+import { CommandError, createRequestHooks } from "@adobe/aio-cli-lib-commerce";
 import {
   createCamsInstanceApiClient,
   createCamsWorkspaceApiClient,
@@ -18,6 +18,7 @@ import {
 
 import { readCamsBaseUrl, readWorkspace } from "#lib/aio/config";
 
+import type { Diagnostics } from "@adobe/aio-cli-lib-commerce";
 import type {
   CamsInstanceApiClient,
   CommerceInstance,
@@ -47,15 +48,18 @@ export type Association = {
  * @param workspace - The workspace whose org the requests are made for.
  * @param commerceInstance - The Commerce instance the requests are about.
  * @param getToken - Reads the user's access token.
+ * @param diagnostics - The command's diagnostics, which log each request.
  */
 export function createInstanceClient(
   workspace: Workspace,
   commerceInstance: CommerceInstance,
   getToken: () => Promise<string>,
+  diagnostics: Diagnostics,
 ) {
   return createCamsInstanceApiClient({
     auth: { getToken, orgId: workspace.orgId },
     config: { baseUrl: readCamsBaseUrl(), commerceInstance },
+    fetchOptions: { hooks: createRequestHooks(diagnostics) },
   });
 }
 
@@ -63,15 +67,20 @@ export function createInstanceClient(
  * Reads the association of the selected workspace from CAMS.
  *
  * @param getToken - Reads the user's access token.
+ * @param diagnostics - The command's diagnostics, which log each request.
  *
  * @returns The association, or `null` when the workspace is not associated.
  * @throws A {@link CommandError} If the association names no Commerce instance.
  */
-export async function readAssociation(getToken: () => Promise<string>) {
+export async function readAssociation(
+  getToken: () => Promise<string>,
+  diagnostics: Diagnostics,
+) {
   const workspace = readWorkspace();
   const workspaceClient = createCamsWorkspaceApiClient({
     auth: { getToken, orgId: workspace.orgId },
     config: { baseUrl: readCamsBaseUrl() },
+    fetchOptions: { hooks: createRequestHooks(diagnostics) },
   });
 
   const extension = await workspaceClient.getWorkspaceExtension({
@@ -94,7 +103,7 @@ export async function readAssociation(getToken: () => Promise<string>) {
 
   const associated = { baseUrl: commerceBaseUrl, env: commerceEnv };
   return {
-    client: createInstanceClient(workspace, associated, getToken),
+    client: createInstanceClient(workspace, associated, getToken, diagnostics),
     extensionId: extension.id,
     instance: associated,
     orgId: workspace.orgId,

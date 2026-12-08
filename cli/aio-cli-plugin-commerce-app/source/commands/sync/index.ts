@@ -58,6 +58,7 @@ export default class Sync extends BaseCommand<typeof Sync> {
     try {
       association = await readAssociation(
         async () => await this.readToken({ login: false }),
+        this.diagnostics,
       );
     } catch (error) {
       if (

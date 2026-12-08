@@ -11,7 +11,7 @@
  */
 
 import { parseOrThrow } from "@aio-commerce-sdk/runtime-utils/valibot";
-import { HTTPError, TimeoutError } from "ky";
+import { HTTPError, NetworkError, TimeoutError } from "ky";
 
 import { readErrorAnswer } from "#lib/answer";
 import { CAMS_REQUEST_TIMEOUT_MS } from "#lib/config";
@@ -100,7 +100,7 @@ export async function send<TAnswer, TOutcome = never>(
       );
     }
 
-    if (error instanceof TypeError) {
+    if (error instanceof NetworkError) {
       throw new CamsClientError(
         "The Commerce App Management Service could not be reached",
         { cause: error, retryable: true },
@@ -111,7 +111,7 @@ export async function send<TAnswer, TOutcome = never>(
       throw error;
     }
 
-    const answer = await readErrorAnswer(error.response);
+    const answer = readErrorAnswer(error);
     const outcome = readError?.(answer);
 
     if (outcome !== undefined) {

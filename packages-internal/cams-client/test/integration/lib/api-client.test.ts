@@ -16,7 +16,7 @@ import {
   createCamsProblem,
   SAMPLE_PLAN_PREVIEW,
 } from "@aio-commerce-sdk/cams-client/testing";
-import { TimeoutError } from "ky";
+import { NetworkError, TimeoutError } from "ky";
 import { delay, HttpResponse } from "msw";
 import { describe, expect, test, vi } from "vitest";
 
@@ -188,7 +188,7 @@ describe("a call of the API client", () => {
 
     await expect(call).rejects.toBeInstanceOf(CamsClientError);
     await expect(call).rejects.toMatchObject({
-      cause: expect.any(TypeError),
+      cause: expect.any(NetworkError),
       retryable: true,
     });
   });

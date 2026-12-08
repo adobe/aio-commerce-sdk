@@ -417,6 +417,36 @@ describe("--follow", () => {
     expect(stderr).not.toContain(SYNC);
   });
 
+  test("logs each request to CAMS and each retry with --verbose", async () => {
+    let syncs = 0;
+    camsServer.use(
+      createCamsHandler("post", SYNC, () => {
+        syncs += 1;
+        return syncs === 1
+          ? createCamsProblem("upstream-app", {}, 503)
+          : HttpResponse.json(run("run-1", "succeeded"));
+      }),
+    );
+
+    const { exitCode, stderr } = await settle(
+      runCommand(InstallStatus, ["run-1", "--follow", "--verbose"]),
+    );
+
+    const syncLog = stderr
+      .split("\n")
+      .filter((line) => line.startsWith("{"))
+      .map((line) => JSON.parse(line))
+      .filter(({ url }) => url !== undefined && new URL(url).pathname === SYNC)
+      .map(({ attempt, method, status }) => ({ attempt, method, status }));
+
+    expect(exitCode).toBe(0);
+    expect(syncLog).toEqual([
+      { method: "POST", status: 503 },
+      { attempt: 1, method: "POST" },
+      { method: "POST", status: 200 },
+    ]);
+  });
+
   test("stops following at once when CAMS marks a failure as not retryable", async () => {
     camsServer.use(
       createCamsHandler("post", SYNC, () =>

@@ -39,9 +39,6 @@ const ErrorBodySchema = v.looseObject({
   retryable: v.fallback(v.optional(v.boolean()), undefined),
 });
 
-/** The text of an error answer, read as the JSON object of {@link ErrorBodySchema}. */
-const ErrorBodyTextSchema = v.pipe(v.string(), v.parseJson(), ErrorBodySchema);
-
 /** What CAMS answered to a request that failed with an error status. */
 export type ErrorAnswer = {
   status: number;
@@ -64,19 +61,19 @@ export type ErrorAnswer = {
 /**
  * Reads the error answer of a response with an error status.
  *
- * @param response - The response, which stays readable: its body is read from a clone.
+ * @param answer - The response, and its body as ky's `HTTPError` has it in `data`: the parsed
+ * JSON for a JSON content type, else the text.
  */
-export async function readErrorAnswer(
-  response: Response,
-): Promise<ErrorAnswer> {
-  const text = await response
-    .clone()
-    .text()
-    .then((body) => body.trim())
-    .catch(() => "");
-
-  const parsed = v.safeParse(ErrorBodyTextSchema, text);
+export function readErrorAnswer({
+  data,
+  response,
+}: {
+  data: unknown;
+  response: Response;
+}): ErrorAnswer {
+  const parsed = v.safeParse(ErrorBodySchema, data);
   const json = parsed.success ? parsed.output : undefined;
+  const text = typeof data === "string" ? data.trim() : "";
   const { code, detail, message, retryable } = json ?? {};
   const contentType = response.headers.get("content-type") ?? "";
   const isProblem = contentType.includes(PROBLEM_CONTENT_TYPE);

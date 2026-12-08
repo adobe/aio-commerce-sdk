@@ -34,6 +34,8 @@ catalog:
   yaml: ^2.8.1
 
 catalogs:
+  ky2:
+    ky: ^2.2.0
   react:
     "@react-spectrum/s2": ^1.5.1
     "@types/react": ^19.2.17

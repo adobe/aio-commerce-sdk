@@ -23,7 +23,11 @@ describe(readErrorAnswer, () => {
       "a problem of CAMS",
       409,
       PROBLEM,
-      '{"code":"in-progress","detail":"The app is being installed.","retryable":true}',
+      {
+        code: "in-progress",
+        detail: "The app is being installed.",
+        retryable: true,
+      },
       {
         body: {
           code: "in-progress",
@@ -41,7 +45,7 @@ describe(readErrorAnswer, () => {
       "an error of the app",
       400,
       JSON_TYPE,
-      '{"code":"validation-error","message":"Bad attempt id"}',
+      { code: "validation-error", message: "Bad attempt id" },
       {
         body: { code: "validation-error", message: "Bad attempt id" },
         code: "validation-error",
@@ -55,7 +59,7 @@ describe(readErrorAnswer, () => {
       "JSON with a message and no code",
       503,
       JSON_TYPE,
-      '{"message":"Try again later"}',
+      { message: "Try again later" },
       {
         body: { message: "Try again later" },
         code: undefined,
@@ -69,7 +73,7 @@ describe(readErrorAnswer, () => {
       "JSON without a message",
       500,
       JSON_TYPE,
-      "{}",
+      {},
       {
         body: {},
         code: undefined,
@@ -83,7 +87,7 @@ describe(readErrorAnswer, () => {
       "JSON whose fields have other types",
       503,
       PROBLEM,
-      '{"code":7,"detail":"Busy","retryable":"false"}',
+      { code: 7, detail: "Busy", retryable: "false" },
       {
         body: { detail: "Busy" },
         code: undefined,
@@ -107,13 +111,13 @@ describe(readErrorAnswer, () => {
         status: 504,
       },
     ],
-  ])("reads %s", async (_, status, contentType, text, expected) => {
-    const response = new Response(text, {
+  ])("reads %s", (_, status, contentType, data, expected) => {
+    const response = new Response(null, {
       headers: { "Content-Type": contentType },
       status,
     });
 
-    await expect(readErrorAnswer(response)).resolves.toEqual(expected);
+    expect(readErrorAnswer({ data, response })).toEqual(expected);
   });
 
   // The statuses come from `ApiException.RETRYABLE_APP_STATUSES` of the CAMS service.
@@ -125,9 +129,11 @@ describe(readErrorAnswer, () => {
     [503, false, false],
   ])(
     "reads a %i answer with the flag %o as retryable: %s",
-    async (status, flag, expected) => {
-      const response = Response.json({ retryable: flag }, { status });
-      expect((await readErrorAnswer(response)).retryable).toBe(expected);
+    (status, flag, expected) => {
+      const response = new Response(null, { status });
+      expect(
+        readErrorAnswer({ data: { retryable: flag }, response }).retryable,
+      ).toBe(expected);
     },
   );
 });

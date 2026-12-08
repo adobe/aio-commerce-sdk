@@ -87,7 +87,8 @@ export async function getExtensionById(
  *
  * @param httpClient - The client the request goes through, with the user's token and organization.
  * @param params - The extension, the fields to change and, optionally, the version to change.
- * @param fetchOptions - The ky options of this request only, such as a `signal`.
+ * @param fetchOptions - The ky options of this request only, such as a `signal`, with `headers` in
+ * a form that `Headers` takes.
  *
  * @returns The updated extension, or `stale-config` when the version to change is not the current
  * one.
@@ -97,7 +98,9 @@ export async function getExtensionById(
 export async function updateExtension(
   httpClient: CamsHttpClient,
   params: UpdateExtensionParams,
-  fetchOptions?: Options,
+  fetchOptions?: Omit<Options, "headers"> & {
+    headers?: ConstructorParameters<typeof Headers>[0];
+  },
 ): Promise<ExtensionUpdateOutcome> {
   const { extensionId, ifMatch, ...fields } = parseOrThrow(
     UpdateExtensionParamsSchema,
