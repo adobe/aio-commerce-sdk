@@ -11,26 +11,13 @@
  */
 
 import { formatList } from "@adobe/aio-cli-lib-commerce/output";
-import {
-  ProjectDraft,
-  readDotEnv,
-  writeDotEnv,
-} from "@adobe/aio-cli-lib-commerce/project";
+import { ProjectDraft } from "@adobe/aio-cli-lib-commerce/project";
 
 import { runLocalChecks } from "#lib/checks/local";
 import { syncProject } from "#lib/sync/reconcile";
 
 import type { Diagnostics } from "@adobe/aio-cli-lib-commerce";
 import type { Output } from "@adobe/aio-cli-lib-commerce/output";
-
-/**
- * The variables that make aio reload the config after pre-app-build and fail the build when the
- * hook fails.
- */
-const HOOK_VARIABLES = {
-  AIO_FAIL_ON_HOOK_ERROR: "pre-app-build",
-  AIO_RELOAD_CONFIG_ON_PRE_HOOKS: "pre-app-build",
-};
 
 /** The `package.json` that `init` creates in a folder without one. */
 const NEW_PACKAGE_JSON = {
@@ -40,26 +27,8 @@ const NEW_PACKAGE_JSON = {
 };
 
 /**
- * Writes the {@link HOOK_VARIABLES} that the project's dot-env file doesn't set yet.
- *
- * @returns The names it added.
- */
-async function setHookVariables(root: string) {
-  const current = await readDotEnv(root);
-
-  return await writeDotEnv(
-    root,
-    Object.fromEntries(
-      Object.entries(HOOK_VARIABLES).filter(
-        ([name]) => current[name] === undefined,
-      ),
-    ),
-  );
-}
-
-/**
- * Sets the package's name, description and version from the app's metadata, sets the hook variables
- * and runs sync, then runs the local checks of `doctor` and warns about the ones that don't pass.
+ * Sets the package's name, description and version from the app's metadata and runs sync, then
+ * runs the local checks of `doctor` and warns about the ones that don't pass.
  *
  * @param root - The project root.
  * @param metadata - The app's metadata, from its config.
@@ -86,12 +55,6 @@ export async function finishInit(
   });
 
   await files.commit();
-  const added = await setHookVariables(root);
-
-  if (added.length > 0) {
-    log.success(`Added ${added.join(" and ")} to .env.`);
-  }
-
   await syncProject(root, { diagnostics, log });
   const checks = await runLocalChecks(root);
   const failing = checks.filter(

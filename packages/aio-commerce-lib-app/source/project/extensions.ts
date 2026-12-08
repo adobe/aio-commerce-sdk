@@ -32,20 +32,17 @@ import {
 
 import type { AdminUi } from "#config/schema/admin-ui";
 import type { CommerceAppConfigOutputModel } from "#config/schema/app";
-import type { ActionNeeds, ExtensionNeeds, ObsoleteInput } from "./types";
+import type { ActionNeeds, ExtensionNeeds } from "./types";
 
-/** The hook commands of the deprecated `aio-commerce-lib-app` binary. */
-export const OBSOLETE_HOOK_COMMANDS = ["aio-commerce-lib-app hooks"];
-
-/** Inputs superseded by the `include-ims-credentials` action annotation. */
-const LEGACY_IMS_CREDENTIAL_INPUTS = [
-  "AIO_COMMERCE_AUTH_IMS_CLIENT_ID",
-  "AIO_COMMERCE_AUTH_IMS_CLIENT_SECRETS",
-  "AIO_COMMERCE_AUTH_IMS_TECHNICAL_ACCOUNT_ID",
-  "AIO_COMMERCE_AUTH_IMS_TECHNICAL_ACCOUNT_EMAIL",
-  "AIO_COMMERCE_AUTH_IMS_ORG_ID",
-  "AIO_COMMERCE_AUTH_IMS_SCOPES",
-];
+/**
+ * The variables that make aio fail the build when the `pre-app-build` hook fails, and reload the app
+ * config and the environment after it, so the build uses what the hook wrote.
+ */
+export const HOOK_VARIABLES = {
+  AIO_FAIL_ON_HOOK_ERROR: "pre-app-build",
+  AIO_RELOAD_CONFIG_ON_PRE_HOOKS: "pre-app-build",
+  AIO_RELOAD_ENV_ON_PRE_HOOKS: "pre-app-build",
+};
 
 /** The input that gives an action its log level. */
 const LOG_LEVEL_INPUT = "LOG_LEVEL";
@@ -120,25 +117,6 @@ function action(
 }
 
 /**
- * Action inputs that the package inputs and the `include-ims-credentials` annotation replaced.
- *
- * @param actions - The generated actions by name.
- */
-function obsoleteInputs(actions: Record<string, ActionNeeds>) {
-  return Object.entries(actions).flatMap(([name, { annotations }]) => {
-    const id = `${PACKAGE_NAME}/${name}`;
-    const imsInputs = annotations["include-ims-credentials"]
-      ? LEGACY_IMS_CREDENTIAL_INPUTS.map((input) => ({ action: id, input }))
-      : [];
-
-    return [
-      ...imsInputs,
-      { action: id, input: LOG_LEVEL_INPUT, value: LOG_LEVEL_VALUE },
-    ] satisfies ObsoleteInput[];
-  });
-}
-
-/**
  * An extension point that holds generated actions, and the files of those actions by path.
  *
  * @param id - The extension point id, such as `commerce/extensibility/1`.
@@ -162,7 +140,6 @@ function actionsExtension(
     extConfigPath: getExtConfigPath(id),
     extensionPointId: id,
     hooks: hookCommands(id, hooks),
-    obsoleteInputs: obsoleteInputs(actions),
     packages: {
       [PACKAGE_NAME]: {
         actions,
@@ -226,7 +203,6 @@ export function describeBackendUiExtension(adminUi: AdminUi) {
     extConfigPath: getExtConfigPath(id),
     extensionPointId: id,
     hooks: hookCommands(id, ["pre-app-build", "pre-app-dev", "pre-app-run"]),
-    obsoleteInputs: [],
     packages: {},
     view: [],
     workerProcess: [

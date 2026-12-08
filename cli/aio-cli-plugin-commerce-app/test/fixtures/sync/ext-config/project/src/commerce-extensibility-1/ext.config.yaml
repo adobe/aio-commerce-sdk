@@ -1,6 +1,6 @@
 # My extension
 hooks:
-  pre-app-build: EXTENSION=extensibility/1 npx aio-commerce-lib-app hooks pre-app-build
+  pre-app-build: aio commerce app hooks pre-app-build --extension commerce/extensibility/1
   post-app-deploy: echo deployed
 operations:
   workerProcess:
@@ -15,8 +15,6 @@ runtimeManifest:
           function: old.js
           runtime: nodejs:22
           inputs:
-            LOG_LEVEL: $LOG_LEVEL
-            OLD_INPUT: x
             MINE: mine
         removed:
           function: removed.js

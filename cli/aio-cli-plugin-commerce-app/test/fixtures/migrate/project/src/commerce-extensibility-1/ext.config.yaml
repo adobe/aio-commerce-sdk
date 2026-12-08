@@ -1,0 +1,27 @@
+hooks:
+  pre-app-build: npx aio-commerce-lib-app hooks pre-app-build
+  post-app-deploy: npx aio-commerce-lib-app hooks post-app-deploy
+operations:
+  workerProcess:
+    - type: action
+      impl: app-management/installation
+runtimeManifest:
+  packages:
+    app-management:
+      license: Apache-2.0
+      actions:
+        installation:
+          function: .generated/actions/app-management/installation.js
+          web: "yes"
+          runtime: nodejs:22
+          inputs:
+            AIO_COMMERCE_AUTH_IMS_CLIENT_ID: $AIO_COMMERCE_AUTH_IMS_CLIENT_ID
+            AIO_COMMERCE_AUTH_IMS_CLIENT_SECRETS: $AIO_COMMERCE_AUTH_IMS_CLIENT_SECRETS
+            AIO_COMMERCE_AUTH_IMS_TECHNICAL_ACCOUNT_ID: $AIO_COMMERCE_AUTH_IMS_TECHNICAL_ACCOUNT_ID
+            AIO_COMMERCE_AUTH_IMS_TECHNICAL_ACCOUNT_EMAIL: $AIO_COMMERCE_AUTH_IMS_TECHNICAL_ACCOUNT_EMAIL
+            AIO_COMMERCE_AUTH_IMS_ORG_ID: $AIO_COMMERCE_AUTH_IMS_ORG_ID
+            AIO_COMMERCE_AUTH_IMS_SCOPES: $AIO_COMMERCE_AUTH_IMS_SCOPES
+            LOG_LEVEL: $LOG_LEVEL
+          annotations:
+            require-adobe-auth: true
+            final: true

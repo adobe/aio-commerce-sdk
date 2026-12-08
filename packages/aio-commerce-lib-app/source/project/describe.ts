@@ -21,7 +21,7 @@ import {
   describeBackendUiExtension,
   describeConfigurationExtension,
   describeExtensibilityExtension,
-  OBSOLETE_HOOK_COMMANDS,
+  HOOK_VARIABLES,
 } from "./extensions";
 import { APP_CONFIG_IMPORT_ALIAS, RUNTIME_APP_CONFIG_PATH } from "./paths";
 import { findActionReferences } from "./references";
@@ -33,8 +33,8 @@ import type { ConfigSource, PackageNeeds, ProjectDescription } from "./types";
 
 /**
  * Describes what a project needs to work with this version of lib-app: the files lib-app owns, the
- * extension points and their `ext.config.yaml` entries, and what `package.json` needs. The result
- * depends only on the arguments.
+ * extension points and their `ext.config.yaml` entries, what `package.json` needs, and the
+ * variables its hooks need. The result depends only on the arguments.
  *
  * @param config - The validated app config.
  * @param source - Where the app config comes from.
@@ -99,9 +99,9 @@ export function describeProject(
   return {
     actionReferences: findActionReferences(config),
     after: { bundleAppConfig: appConfig.bundleAppConfig, encryptionKey },
+    env: HOOK_VARIABLES,
     extensions,
     files: { generated, obsolete: appConfig.obsolete, scaffolds },
-    obsoleteHookCommands: OBSOLETE_HOOK_COMMANDS,
     package: packageNeeds,
     typeScriptActions: typeScript,
   };

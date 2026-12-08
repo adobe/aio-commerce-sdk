@@ -12,19 +12,13 @@
 
 import { CommandError } from "@adobe/aio-cli-lib-commerce";
 import { ensureYamlNode } from "@adobe/aio-cli-lib-commerce/project";
-import * as v from "valibot";
 import { isMap, isScalar, YAMLMap, YAMLSeq } from "yaml";
 
-import {
-  appendCommand,
-  COMMAND_SEPARATOR,
-  splitCommands,
-} from "#lib/sync/command-chain";
+import { appendCommand } from "#lib/sync/command-chain";
 
 import type {
   ActionNeeds,
   ExtensionNeeds,
-  ObsoleteInput,
   RuntimePackageNeeds,
 } from "@adobe/aio-commerce-lib-app/project";
 import type { Document, Pair } from "yaml";
@@ -71,59 +65,6 @@ function getExistingString(key: string, existing?: YAMLMap) {
  */
 export function getPairKey(pair: Pair) {
   return String(isScalar(pair.key) ? pair.key.value : pair.key);
-}
-
-/**
- * Removes the commands that contain one of `obsolete` from every hook in the `hooks` map of
- * `owner`. A hook left without commands is removed unless it is in `keep`, and an empty `hooks` map
- * is removed too.
- *
- * @param owner - An `ext.config.yaml`, or an extension point's entry in `app.config.yaml`.
- * @param obsolete - The texts that mark a command as obsolete.
- * @param keep - The hooks to keep, even without commands.
- */
-export function removeObsoleteHookCommands(
-  owner: Document | YAMLMap,
-  obsolete: string[],
-  keep: string[] = [],
-) {
-  const hooks = owner.get("hooks");
-
-  if (!isMap(hooks) || obsolete.length === 0) {
-    return;
-  }
-
-  let changed = false;
-
-  for (const pair of [...hooks.items]) {
-    const value = isScalar(pair.value) ? pair.value.value : pair.value;
-
-    if (!v.is(v.string(), value)) {
-      continue;
-    }
-
-    const commands = splitCommands(value);
-    const kept = commands.filter(
-      (command) => !obsolete.some((text) => command.includes(text)),
-    );
-
-    if (kept.length === commands.length) {
-      continue;
-    }
-
-    changed = true;
-    const name = getPairKey(pair);
-
-    if (kept.length === 0 && !keep.includes(name)) {
-      hooks.delete(pair.key);
-    } else {
-      hooks.set(pair.key, kept.join(COMMAND_SEPARATOR));
-    }
-  }
-
-  if (changed && hooks.items.length === 0) {
-    owner.delete("hooks");
-  }
 }
 
 /**
@@ -284,59 +225,26 @@ function setPackages(
   }
 }
 
-/** Removes the action inputs that must no longer exist. */
-function removeObsoleteInputs(doc: Document, inputs: ObsoleteInput[]) {
-  for (const { action, input, value } of inputs) {
-    const [packageName, actionName] = action.split("/");
-    const path = [
-      "runtimeManifest",
-      "packages",
-      packageName,
-      "actions",
-      actionName,
-      "inputs",
-      input,
-    ];
-
-    if (doc.hasIn(path) && (value === undefined || doc.getIn(path) === value)) {
-      doc.deleteIn(path);
-    }
-  }
-}
-
 /**
  * Updates an extension point's `ext.config.yaml` with what the extension point needs, keeping
- * what the user added, and removes the obsolete hook commands.
+ * what the user added.
  *
  * @param doc - The `ext.config.yaml` document.
  * @param path - The path of the file, for errors.
- * @param needs - What the extension point needs, or `undefined` when the sync doesn't update it.
- * @param obsoleteHookCommands - The commands to remove from its hooks.
+ * @param needs - What the extension point needs.
  *
  * @throws A {@link CommandError} If a hook runs a script file.
  */
 export function reconcileExtConfig(
   doc: Document,
   path: string,
-  needs: ExtensionNeeds | undefined,
-  obsoleteHookCommands: string[],
+  needs: ExtensionNeeds,
 ) {
-  removeObsoleteHookCommands(
-    doc,
-    obsoleteHookCommands,
-    Object.keys(needs?.hooks ?? {}),
-  );
-
-  if (!needs) {
-    return;
-  }
-
   if (needs.web !== undefined && !doc.has("web")) {
     doc.add(doc.createPair("web", needs.web));
   }
 
   setHooks(doc, path, needs.hooks);
   setOperations(doc, needs);
-  removeObsoleteInputs(doc, needs.obsoleteInputs);
   setPackages(doc, needs.packages);
 }

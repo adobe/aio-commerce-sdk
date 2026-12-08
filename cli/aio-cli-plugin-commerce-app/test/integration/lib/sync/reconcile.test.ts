@@ -41,14 +41,6 @@ const EXTENSIBILITY: ExtensionNeeds = {
   extConfigPath: EXT_CONFIG,
   extensionPointId: "commerce/extensibility/1",
   hooks: { "pre-app-build": HOOK },
-  obsoleteInputs: [
-    {
-      action: "app-management/installation",
-      input: "LOG_LEVEL",
-      value: "$LOG_LEVEL",
-    },
-    { action: "app-management/installation", input: "OLD_INPUT" },
-  ],
   packages: {
     "app-management": {
       actions: {
@@ -73,7 +65,6 @@ const BACKEND_UI: ExtensionNeeds = {
   extConfigPath: "src/commerce-backend-ui-2/ext.config.yaml",
   extensionPointId: "commerce/backend-ui/2",
   hooks: {},
-  obsoleteInputs: [],
   packages: {},
   view: ["index.html"],
   web: "web-src",
@@ -149,10 +140,7 @@ describe("reconcileProject", () => {
   test("updates an ext.config.yaml and keeps what the user added", async () => {
     await reconcile(
       await fixtureFiles("sync/ext-config/project"),
-      {
-        extensions: [EXTENSIBILITY],
-        obsoleteHookCommands: ["aio-commerce-lib-app hooks"],
-      },
+      { extensions: [EXTENSIBILITY] },
       async (projectDir) => {
         await expectProjectFiles(
           projectDir,
@@ -296,7 +284,7 @@ describe("reconcileProject", () => {
           "  dx/excshell/1:",
           "    $include: src/dx-excshell-1/ext.config.yaml",
           "    hooks:",
-          "      pre-app-build: echo hi && EXTENSION=extensibility/1 npx aio-commerce-lib-app hooks pre-app-build",
+          "      pre-app-build: echo hi",
           "",
         ].join("\n"),
         "install.yaml": [
@@ -310,10 +298,7 @@ describe("reconcileProject", () => {
           "",
         ].join("\n"),
       },
-      {
-        extensions: [BACKEND_UI, EXTENSIBILITY],
-        obsoleteHookCommands: ["aio-commerce-lib-app hooks"],
-      },
+      { extensions: [BACKEND_UI, EXTENSIBILITY] },
       async (projectDir) => {
         await expectProjectFiles(projectDir, {
           ...(await fixtureFiles("sync/extension-order/expected")),
@@ -325,65 +310,6 @@ describe("reconcileProject", () => {
             "",
           ].join("\n"),
         });
-      },
-    );
-  });
-
-  test.each<{
-    case: string;
-    expected: Record<string, string>;
-    files: Record<string, string>;
-  }>([
-    {
-      case: "removes obsolete hook commands from an extension point the project no longer needs",
-      expected: {
-        "src/commerce-configuration-1/ext.config.yaml": [
-          "hooks:",
-          "  post-app-deploy: echo hi",
-          "",
-        ].join("\n"),
-      },
-      files: {
-        "app.config.yaml": [
-          "extensions:",
-          "  commerce/configuration/1:",
-          "    $include: src/commerce-configuration-1/ext.config.yaml",
-          "",
-        ].join("\n"),
-        "src/commerce-configuration-1/ext.config.yaml": [
-          "hooks:",
-          "  pre-app-build: EXTENSION=extensibility/1 npx aio-commerce-lib-app hooks pre-app-build",
-          "  post-app-deploy: echo hi",
-          "",
-        ].join("\n"),
-      },
-    },
-    {
-      case: "removes a hooks map that has no hook left",
-      expected: {
-        "src/dx-excshell-1/ext.config.yaml": "web: web-src\n",
-      },
-      files: {
-        "app.config.yaml": [
-          "extensions:",
-          "  dx/excshell/1:",
-          "    $include: src/dx-excshell-1/ext.config.yaml",
-          "",
-        ].join("\n"),
-        "src/dx-excshell-1/ext.config.yaml": [
-          "hooks:",
-          "  pre-app-build: EXTENSION=extensibility/1 npx aio-commerce-lib-app hooks pre-app-build",
-          "web: web-src",
-          "",
-        ].join("\n"),
-      },
-    },
-  ])("$case", async ({ expected, files }) => {
-    await reconcile(
-      files,
-      { obsoleteHookCommands: ["aio-commerce-lib-app hooks"] },
-      async (projectDir) => {
-        await expectProjectFiles(projectDir, expected);
       },
     );
   });

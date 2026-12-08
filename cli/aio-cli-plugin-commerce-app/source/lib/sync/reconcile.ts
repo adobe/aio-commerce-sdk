@@ -18,6 +18,8 @@ import {
   findMissingPackages,
   getPackageManager,
   ProjectDraft,
+  readDotEnv,
+  writeDotEnv,
 } from "@adobe/aio-cli-lib-commerce/project";
 import { stringifyError } from "@adobe/aio-commerce-lib-core/error";
 import { build } from "esbuild";
@@ -124,10 +126,10 @@ export async function reconcileProject(
     }
   }
 
-  const { extensions, obsoleteHookCommands } = description;
+  const { extensions } = description;
   const { added, includes, reordered } = await files.editYaml(
     APP_CONFIG_PATH,
-    (doc) => reconcileAppConfig(doc, extensions, obsoleteHookCommands),
+    (doc) => reconcileAppConfig(doc, extensions),
   );
 
   await files.editYaml(INSTALL_YAML_PATH, (doc) => {
@@ -135,17 +137,17 @@ export async function reconcileProject(
   });
 
   for (const { id, include } of includes) {
-    if (include === undefined) {
-      continue;
-    }
-
     const needs =
       options.scope === undefined || id === options.scope || added.includes(id)
         ? extensions.find((extension) => extension.extensionPointId === id)
         : undefined;
 
+    if (include === undefined || needs === undefined) {
+      continue;
+    }
+
     await files.editYaml(include, (doc) => {
-      reconcileExtConfig(doc, include, needs, obsoleteHookCommands);
+      reconcileExtConfig(doc, include, needs);
     });
   }
 
@@ -243,8 +245,36 @@ function reportChanges(
 }
 
 /**
+ * Sets each variable the hooks need that the project's dot-env file doesn't set yet, and says so.
+ *
+ * @param root - The project root.
+ * @param env - The variables and their values.
+ * @param log - Where it prints the variables it added.
+ */
+async function addHookVariables(
+  root: string,
+  env: Record<string, string>,
+  log: Output["log"],
+) {
+  const current = await readDotEnv(root);
+  const added = await writeDotEnv(
+    root,
+    Object.fromEntries(
+      Object.entries(env).filter(([name]) => current[name] === undefined),
+    ),
+  );
+
+  if (added.length > 0) {
+    log.success(
+      `Added ${added.length} variable${added.length === 1 ? "" : "s"} the hooks need\n${formatList(added)}`,
+    );
+  }
+}
+
+/**
  * Updates the project with what its app config needs, with the project's own lib-app: writes the
- * files, installs the packages they declare and runs the work that follows.
+ * files and, unless `scope` names an extension point, the variables the hooks need, installs the
+ * packages the files declare and runs the work that follows.
  *
  * @param root - The project root.
  * @param options - `log` is where it prints each step for people, `scope` the extension point a
@@ -266,6 +296,11 @@ export async function syncProject(
 
   await reconciliation.files.commit();
   reportChanges(reconciliation, description.files.generated, log);
+
+  // A hook runs inside a build, which read the hook variables before it started.
+  if (scope === undefined) {
+    await addHookVariables(root, description.env, log);
+  }
 
   const missing = await findMissingPackages(
     root,

@@ -23,7 +23,7 @@ export default class Sync extends BaseCommand<typeof Sync> {
     "Update the app project's files to what its app.commerce.config needs";
 
   public static override description =
-    "Reads app.commerce.config with the app project's @adobe/aio-commerce-lib-app and updates the generated files, the ext.config.yaml files, app.config.yaml, install.yaml and package.json, keeping what you added to them. Then it installs the packages the config needs, builds a TypeScript app config, and creates the encryption key when a config field is a password and the key is missing. When the workspace is associated with a Commerce instance, it also records that instance in the project's .aio, and when it isn't, it clears the instance from .aio. It is safe to run at any time, and the pre-app-build hook runs it on every build, without the .aio step.";
+    "Reads app.commerce.config with the app project's @adobe/aio-commerce-lib-app and updates the generated files, the ext.config.yaml files, app.config.yaml, install.yaml and package.json, keeping what you added to them. Then it installs the packages the config needs, builds a TypeScript app config, creates the encryption key when a config field is a password and the key is missing, and sets the variables that make aio app build run the hooks as they need, unless the app project sets them already. When the workspace is associated with a Commerce instance, it also records that instance in the project's .aio, and when it isn't, it clears the instance from .aio. It is safe to run at any time, and the pre-app-build hook runs it on every build, without the .aio step.";
 
   public static override examples = ["<%= config.bin %> <%= command.id %>"];
 

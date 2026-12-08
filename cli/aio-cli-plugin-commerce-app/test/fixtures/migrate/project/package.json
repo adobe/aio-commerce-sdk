@@ -1,0 +1,10 @@
+{
+  "name": "my-app",
+  "scripts": {
+    "generate": "aio-commerce-lib-app generate all",
+    "postinstall": "aio-commerce-lib-app hooks postinstall"
+  },
+  "dependencies": {
+    "@adobe/aio-commerce-lib-app": "^1.0.0"
+  }
+}

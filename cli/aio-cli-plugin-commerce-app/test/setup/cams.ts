@@ -28,6 +28,9 @@ import { afterAll, afterEach, beforeAll, beforeEach, vi } from "vitest";
 import { extension, INSTANCE_URL, ORG_ID, TOKEN } from "#test/fixtures/cams";
 import { APP_PROJECT, createProject } from "#test/fixtures/project";
 
+/** The environment `vi.stubEnv` changes. */
+const STUBBED_ENV = process.env;
+
 /** The msw server that answers CAMS for every test of the file. */
 export const camsServer = setupServer();
 
@@ -99,6 +102,9 @@ export function setupCamsTest() {
 export function stubAioConfigEnv(
   variables: Record<string, string | undefined>,
 ) {
+  // aio's config replaces process.env with a copy when it loads an app project's dot-env file.
+  process.env = STUBBED_ENV;
+
   for (const [name, value] of Object.entries(variables)) {
     vi.stubEnv(name, value);
   }

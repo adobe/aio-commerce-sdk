@@ -50,42 +50,6 @@ describe(describeProject, () => {
           "pre-app-build":
             "aio commerce app hooks pre-app-build --extension commerce/extensibility/1",
         },
-        obsoleteInputs: [
-          {
-            action: "app-management/app-config",
-            input: "LOG_LEVEL",
-            value: "$LOG_LEVEL",
-          },
-          ...[
-            "AIO_COMMERCE_AUTH_IMS_CLIENT_ID",
-            "AIO_COMMERCE_AUTH_IMS_CLIENT_SECRETS",
-            "AIO_COMMERCE_AUTH_IMS_TECHNICAL_ACCOUNT_ID",
-            "AIO_COMMERCE_AUTH_IMS_TECHNICAL_ACCOUNT_EMAIL",
-            "AIO_COMMERCE_AUTH_IMS_ORG_ID",
-            "AIO_COMMERCE_AUTH_IMS_SCOPES",
-          ].map((input) => ({ action: "app-management/association", input })),
-          {
-            action: "app-management/association",
-            input: "LOG_LEVEL",
-            value: "$LOG_LEVEL",
-          },
-          ...[
-            "AIO_COMMERCE_AUTH_IMS_CLIENT_ID",
-            "AIO_COMMERCE_AUTH_IMS_CLIENT_SECRETS",
-            "AIO_COMMERCE_AUTH_IMS_TECHNICAL_ACCOUNT_ID",
-            "AIO_COMMERCE_AUTH_IMS_TECHNICAL_ACCOUNT_EMAIL",
-            "AIO_COMMERCE_AUTH_IMS_ORG_ID",
-            "AIO_COMMERCE_AUTH_IMS_SCOPES",
-          ].map((input) => ({
-            action: "app-management/installation",
-            input,
-          })),
-          {
-            action: "app-management/installation",
-            input: "LOG_LEVEL",
-            value: "$LOG_LEVEL",
-          },
-        ],
         packages: {
           "app-management": {
             actions: {
@@ -131,18 +95,6 @@ describe(describeProject, () => {
           "app-management/installation",
         ],
       },
-    ]);
-  });
-
-  test("declares the old hook commands obsolete for every extension point, not only the declared ones", () => {
-    const { extensions, obsoleteHookCommands } = describeProject(
-      minimalValidConfig,
-      JS_SOURCE,
-    );
-
-    expect(obsoleteHookCommands).toEqual(["aio-commerce-lib-app hooks"]);
-    expect(extensions.map(({ extensionPointId }) => extensionPointId)).toEqual([
-      "commerce/extensibility/1",
     ]);
   });
 

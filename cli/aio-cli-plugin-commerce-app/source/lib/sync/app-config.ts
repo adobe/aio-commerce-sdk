@@ -18,7 +18,7 @@ import * as v from "valibot";
 import { isMap, isNode, YAMLMap, YAMLSeq } from "yaml";
 
 import { APP_CONFIG_PATH } from "#lib/files";
-import { getPairKey, removeObsoleteHookCommands } from "#lib/sync/ext-config";
+import { getPairKey } from "#lib/sync/ext-config";
 
 import type { ExtensionNeeds } from "@adobe/aio-commerce-lib-app/project";
 import type { Document, Pair } from "yaml";
@@ -74,8 +74,12 @@ function includePath(entry: YAMLMap) {
   return v.is(v.string(), include) ? posix.normalize(include) : undefined;
 }
 
-/** The `$include` path of each extension point in `app.config.yaml`. */
-function extensionIncludes(doc: Document) {
+/**
+ * The `$include` path of each extension point in `app.config.yaml`.
+ *
+ * @param doc - The `app.config.yaml` document.
+ */
+export function extensionIncludes(doc: Document) {
   const extensions = doc.get("extensions");
 
   if (!isMap(extensions)) {
@@ -114,12 +118,10 @@ function assertIncludeEntry(
 }
 
 /**
- * Includes each extension point's `ext.config.yaml` in `app.config.yaml`, in the required order,
- * and removes obsolete commands from the hooks declared inline.
+ * Includes each extension point's `ext.config.yaml` in `app.config.yaml`, in the required order.
  *
  * @param doc - The `app.config.yaml` document, edited in place.
  * @param extensions - What each extension point needs.
- * @param obsoleteHookCommands - The commands to remove from the hooks.
  *
  * @returns The ids of the extension points it added, whether it changed their order, and the
  * `$include` path of each extension point.
@@ -129,7 +131,6 @@ function assertIncludeEntry(
 export function reconcileAppConfig(
   doc: Document,
   extensions: ExtensionNeeds[],
-  obsoleteHookCommands: string[],
 ) {
   if (extensions.length === 0 && !doc.has("extensions")) {
     return { added: [], includes: [], reordered: false };
@@ -158,12 +159,6 @@ export function reconcileAppConfig(
     map,
     extensions.map(({ extensionPointId }) => extensionPointId),
   );
-
-  for (const pair of map.items) {
-    if (isMap(pair.value)) {
-      removeObsoleteHookCommands(pair.value, obsoleteHookCommands);
-    }
-  }
 
   return { added, includes: extensionIncludes(doc), reordered };
 }

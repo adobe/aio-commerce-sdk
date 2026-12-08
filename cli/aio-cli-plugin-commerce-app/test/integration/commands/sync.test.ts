@@ -14,6 +14,7 @@ import { realpathSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
+import { readDotEnv, writeDotEnv } from "@adobe/aio-cli-lib-commerce/project";
 import {
   withChdir,
   withTempFiles,
@@ -40,7 +41,7 @@ import { useFakePackageManager } from "#test/setup/package-manager";
 const packageManager = useFakePackageManager();
 
 const VALID_KEY = "0123456789abcdef".repeat(4);
-const NEW_KEY_FILE = /^AIO_COMMERCE_CONFIG_ENCRYPTION_KEY="[\da-f]{64}"\n$/u;
+const NEW_KEY_LINE = /^AIO_COMMERCE_CONFIG_ENCRYPTION_KEY="[\da-f]{64}"$/mu;
 
 /** An ES module project with an app config whose business config needs lib-config. */
 const INSTALL_PROJECT = {
@@ -131,6 +132,8 @@ describe("aio commerce app sync", () => {
         await fixtureFiles("sync/app/expected"),
       );
       expect(Object.keys(await readFileTree(projectDir))).toEqual([
+        // The dot-env file with the hook variables, which a test of its own covers.
+        expect.any(String),
         "app.commerce.config.ts",
         "app.config.yaml",
         "install.yaml",
@@ -145,6 +148,25 @@ describe("aio commerce app sync", () => {
         "tsconfig.json",
         "webpack-config.cjs",
       ]);
+    });
+  });
+
+  test("adds the hook variables the project lacks and keeps the values it sets", async () => {
+    await withProject(APP_PROJECT, async (projectDir) => {
+      await writeDotEnv(projectDir, {
+        AIO_FAIL_ON_HOOK_ERROR: "pre-app-build,post-app-deploy",
+        FOO: "bar",
+      });
+
+      const { exitCode } = await runCommand(Sync);
+
+      expect(exitCode).toBe(0);
+      await expect(readDotEnv(projectDir)).resolves.toEqual({
+        AIO_FAIL_ON_HOOK_ERROR: "pre-app-build,post-app-deploy",
+        AIO_RELOAD_CONFIG_ON_PRE_HOOKS: "pre-app-build",
+        AIO_RELOAD_ENV_ON_PRE_HOOKS: "pre-app-build",
+        FOO: "bar",
+      });
     });
   });
 
@@ -281,7 +303,7 @@ describe("aio commerce app sync", () => {
         await runCommand(Sync);
 
         await expect(readProjectFile(projectDir, ".env")).resolves.toMatch(
-          NEW_KEY_FILE,
+          NEW_KEY_LINE,
         );
       },
     );
@@ -301,7 +323,7 @@ describe("aio commerce app sync", () => {
         expect(result.exitCode).toBe(exitCode);
         await expect(
           readProjectFile(projectDir, ".env"),
-        ).resolves.toBeUndefined();
+        ).resolves.not.toContain("AIO_COMMERCE_CONFIG_ENCRYPTION_KEY");
       },
     );
   });

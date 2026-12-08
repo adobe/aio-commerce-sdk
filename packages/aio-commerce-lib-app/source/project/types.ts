@@ -40,10 +40,10 @@ export type ProjectDescription = {
   actionReferences: ActionReference[];
 
   /**
-   * Commands containing one of these strings are removed from every hook of every extension point
-   * in `app.config.yaml`, including those the project no longer needs.
+   * Variables the project's dot-env file must set, so that aio runs the hooks as they need. A
+   * variable the file already sets keeps its value.
    */
-  obsoleteHookCommands: string[];
+  env: Record<string, string>;
 
   /**
    * Whether the project's actions are TypeScript, so App Builder's webpack build must compile `.ts`
@@ -101,12 +101,6 @@ export type ExtensionNeeds = {
 
   /** Runtime packages lib-app owns. A sync replaces each package's `actions` map. */
   packages: Record<string, RuntimePackageNeeds>;
-
-  /**
-   * Action inputs to remove from the `ext.config.yaml`. With a `value`, only an input with that
-   * value is removed.
-   */
-  obsoleteInputs: ObsoleteInput[];
 };
 
 /** A runtime package in an `ext.config.yaml`. */
@@ -140,18 +134,6 @@ export type ActionNeeds = {
 
   /** Values used only when the action has none. */
   defaults: { runtime: string };
-};
-
-/** An action input that must no longer exist. */
-export type ObsoleteInput = {
-  /** The action, as `<package>/<action>`. */
-  action: string;
-
-  /** The input's name. */
-  input: string;
-
-  /** Remove the input only when it has this value. */
-  value?: string;
 };
 
 /** What the project's `package.json` needs. */

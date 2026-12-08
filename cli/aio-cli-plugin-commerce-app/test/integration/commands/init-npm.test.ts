@@ -93,6 +93,7 @@ describe("aio commerce app init with npm", { timeout: 180_000 }, () => {
         ".env": [
           "AIO_FAIL_ON_HOOK_ERROR=pre-app-build",
           "AIO_RELOAD_CONFIG_ON_PRE_HOOKS=pre-app-build",
+          "AIO_RELOAD_ENV_ON_PRE_HOOKS=pre-app-build",
           "",
         ].join("\n"),
       });
