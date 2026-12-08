@@ -11,6 +11,7 @@
  */
 
 import { CommandError, CommerceCommand } from "@adobe/aio-cli-lib-commerce";
+import { instanceContext } from "@adobe/aio-cli-lib-commerce/output";
 import { HTTP_NOT_FOUND } from "@adobe/aio-commerce-lib-core/responses";
 import { CamsClientError } from "@aio-commerce-sdk/cams-client";
 import { parseOrThrow } from "@aio-commerce-sdk/runtime-utils/valibot";
@@ -237,7 +238,8 @@ export abstract class BaseCommand<
   }
 
   /**
-   * Prints the instance the command acts on and where it came from as a context line.
+   * Prints the instance the command acts on as context rows, with where it came from unless
+   * `--instance` named it.
    *
    * @param target - The instance, and where it came from.
    */
@@ -246,9 +248,14 @@ export abstract class BaseCommand<
     source,
   }: {
     baseUrl: string;
-    source: keyof typeof SOURCES;
+    source: keyof typeof SOURCES | "selector";
   }) {
-    this.output.context([["Instance", `${baseUrl} (${SOURCES[source]})`]]);
+    this.output.context(
+      instanceContext({
+        baseUrl,
+        source: source === "selector" ? undefined : SOURCES[source],
+      }),
+    );
   }
 
   /**
