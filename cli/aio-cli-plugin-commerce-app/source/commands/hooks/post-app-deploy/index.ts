@@ -56,7 +56,7 @@ export default class PostAppDeploy extends LifecycleCommand<
 
     const config = await readAppConfig(this.projectRoot);
 
-    const association = await this.findAssociation();
+    const association = await this.findAssociation({ printsContext: true });
 
     if (!association) {
       this.reportNotAssociated();
@@ -107,19 +107,26 @@ export default class PostAppDeploy extends LifecycleCommand<
     this.output.log.info.tight(NOT_ASSOCIATED_MESSAGE);
     this.output.next({
       command: ["aio", "commerce", "app", "associate"],
-      label: "To associate it with a Commerce instance, run",
+      label:
+        "To associate it with a Commerce instance, use the App Management UI or run",
     });
   }
 
   /**
-   * Asks the app for an upgrade plan, and prints why there is none, except when the app is already
-   * at the deployed version.
+   * Asks the app for an upgrade plan, and prints the instance and why there is none. It prints
+   * nothing when the app is already at the deployed version.
    *
    * @returns The plan, or `undefined` when the upgrade doesn't apply.
    */
-  private async planUpgrade({ client, extensionId }: Association) {
+  private async planUpgrade({ client, extensionId, instance }: Association) {
     const { log } = this.output;
     const preview = await client.previewUpgrade({ extensionId });
+
+    if (preview.kind === "already-current") {
+      return;
+    }
+
+    this.printContext({ instance, source: "association" });
 
     switch (preview.kind) {
       case "planned": {
@@ -132,10 +139,6 @@ export default class PostAppDeploy extends LifecycleCommand<
         return;
       }
 
-      case "already-current": {
-        return;
-      }
-
       case "not-associated": {
         this.reportNotAssociated();
         return;
@@ -143,6 +146,10 @@ export default class PostAppDeploy extends LifecycleCommand<
 
       case "not-installed": {
         log.info.tight(NOT_INSTALLED);
+        this.output.next({
+          command: ["aio", "commerce", "app", "install"],
+          label: "To install it, use the App Management UI or run",
+        });
         return;
       }
 

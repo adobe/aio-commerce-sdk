@@ -127,6 +127,9 @@ const STEP_STATUSES: Record<RunStatus["step"]["status"], FollowStep["status"]> =
     succeeded: "succeeded",
   };
 
+/** Where the instance of an association came from: `--instance`, or the association itself. */
+type AssociationSource = "association" | "selector";
+
 /** The statuses of an extension whose app is installed. */
 const INSTALLED_STATUSES = new Set<ExtensionStatus>([
   "INSTALLED",
@@ -200,8 +203,9 @@ export abstract class LifecycleCommand<
    * `--instance`, and keeps the instance for the hint of a CAMS error about access to it.
    *
    * @param options - `instance` is what `--instance` names, `tokenTimeoutMs` how long reading the
-   * access token may take, for a process that can't answer a login, and `clearsAio` whether the
-   * command clears `.aio` itself when the workspace has no association, so it doesn't warn.
+   * access token may take, for a process that can't answer a login, `clearsAio` whether the
+   * command clears `.aio` itself when the workspace has no association, so it doesn't warn, and
+   * `printsContext` whether the command prints the instance itself with {@link printContext}.
    *
    * @returns The association with its target, or `null` when the workspace is not associated.
    * @throws A {@link CommandError} If the association names no instance, or `--instance` names
@@ -211,6 +215,7 @@ export abstract class LifecycleCommand<
     options: {
       clearsAio?: boolean;
       instance?: string;
+      printsContext?: boolean;
       tokenTimeoutMs?: number;
     } = {},
   ) {
@@ -262,10 +267,12 @@ export abstract class LifecycleCommand<
       );
     }
 
-    const source = resolved?.source === "selector" ? "selector" : "association";
-    this.output.context([
-      ["Instance", `${instance.baseUrl} (${SOURCES[source]})`],
-    ]);
+    const source: AssociationSource =
+      resolved?.source === "selector" ? "selector" : "association";
+
+    if (!options.printsContext) {
+      this.printContext({ instance, source });
+    }
 
     this.instance = instance;
     return {
@@ -281,6 +288,23 @@ export abstract class LifecycleCommand<
         source,
       },
     };
+  }
+
+  /**
+   * Prints the instance the command acts on and where it came from as a context line.
+   *
+   * @param target - The instance, and where it came from.
+   */
+  protected printContext({
+    instance,
+    source,
+  }: {
+    instance: { baseUrl: string };
+    source: AssociationSource;
+  }) {
+    this.output.context([
+      ["Instance", `${instance.baseUrl} (${SOURCES[source]})`],
+    ]);
   }
 
   /**

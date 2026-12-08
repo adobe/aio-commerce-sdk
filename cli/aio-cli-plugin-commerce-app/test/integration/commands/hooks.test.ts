@@ -424,28 +424,43 @@ describe("aio commerce app hooks post-app-deploy", () => {
     expect(stderr).toContain("aio commerce app upgrade\n");
   });
 
+  test("exits with 0 and prints nothing when the app is up to date", async () => {
+    serveAssociation();
+    camsServer.use(
+      createCamsHandler("post", "/v1/extensions/ext-1/upgrades/preview", () =>
+        createCamsProblem("already-current"),
+      ),
+    );
+
+    const { exitCode, stderr } = await deploy();
+
+    expect(exitCode).toBe(0);
+    expect(stderr).toBe("");
+    expect(camsRequests).not.toContain(START);
+  });
+
   test.each([
     {
-      name: "the app is up to date",
-      next: [],
+      name: "the workspace is not associated",
+      next: "aio commerce app associate",
+      serveCase: () => serveNoAssociation(),
+    },
+    {
+      name: "the app is not installed",
+      next: "aio commerce app install",
       serveCase: () => {
         serveAssociation();
         camsServer.use(
           createCamsHandler(
             "post",
             "/v1/extensions/ext-1/upgrades/preview",
-            () => createCamsProblem("already-current"),
+            () => createCamsProblem("not-installed"),
           ),
         );
       },
     },
-    {
-      name: "the workspace is not associated",
-      next: ["aio commerce app associate"],
-      serveCase: () => serveNoAssociation(),
-    },
   ])(
-    "exits with 0 without starting an upgrade when $name",
+    "exits with 0 without starting an upgrade and names $next when $name",
     async ({ next, serveCase }) => {
       serveCase();
 
@@ -453,9 +468,7 @@ describe("aio commerce app hooks post-app-deploy", () => {
 
       expect(exitCode).toBe(0);
       expect(camsRequests).not.toContain(START);
-      for (const command of next) {
-        expect(stderr).toContain(command);
-      }
+      expect(stderr).toContain(next);
     },
   );
 
