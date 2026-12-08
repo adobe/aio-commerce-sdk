@@ -35,7 +35,7 @@ Errors print as [section 2 of the conventions](https://github.com/adobe-commerce
 | `invalid-usage` | 2 | Besides a wrong or missing flag or argument: a `github:` template of `app init` that names no `<owner>/<repo>`. |
 | `not-in-project` | 1 | No folder from the working directory up has a `package.json`, or the project's `@adobe/aio-commerce-lib-app` finds no `app.commerce.config` file from the working directory up to the nearest one. |
 | `lib-app-not-installed` | 1 | The working directory resolves no `@adobe/aio-commerce-lib-app`. When `package.json` declares it, the error's next command is the project's install command. |
-| `lib-app-too-old` | 1 | The project's `@adobe/aio-commerce-lib-app` has no `./project` entry point. Update lib-app; the hint names the minimum version. |
+| `lib-app-too-old` | 1 | The project's `@adobe/aio-commerce-lib-app` has no `./project` entry point. Its next command is `aio commerce app migrate`, which installs the minimum version. |
 | `invalid-app-config` | 1 | lib-app can't read or validate `app.commerce.config`. The hint lists the issues. |
 | `invalid-project-file` | 1 | A file that `sync` edits is not valid YAML or JSON, `app.config.yaml` or a file it includes can't be read, or the `.env` file can't be read. In a fact of `app info`, `app.config.yaml` is invalid, and `app info` still exits with 0. |
 | `invalid-extension-point-entry` | 1 | `app.config.yaml` has an entry for an extension point the app needs that is not only `$include` of its `ext.config.yaml`, such as settings declared inline or an include of another file. `sync` changes nothing. |

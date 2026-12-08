@@ -40,7 +40,7 @@ export const SDK = "@adobe/aio-commerce-sdk";
 const LIB_CONFIG = "@adobe/aio-commerce-lib-config";
 
 /** The first lib-app release with what the plugin needs from it. */
-export const MINIMUM_LIB_APP_VERSION = "2.4.0";
+export const MINIMUM_LIB_APP_VERSION = "3.0.0";
 
 /** The lib-app versions `init` installs. */
 export const LIB_APP_INSTALL_RANGE = `^${MINIMUM_LIB_APP_VERSION}`;
@@ -75,9 +75,6 @@ const PackagePathNotExportedSchema = v.object({
   code: v.literal("ERR_PACKAGE_PATH_NOT_EXPORTED"),
 });
 
-/** How to add a lib-app the plugin can read to a project. */
-const ADD_LIB_APP = `add ${LIB_APP}@${LIB_APP_INSTALL_RANGE} with the project's package manager`;
-
 /**
  * Finds the lib-app that `dir` resolves.
  *
@@ -111,7 +108,7 @@ async function createLibAppNotInstalledError(dir: string) {
   if (!(LIB_APP in declared)) {
     return new CommandError({
       code: "lib-app-not-installed",
-      hint: `Run \`aio commerce app init\`, or ${ADD_LIB_APP}.`,
+      hint: `Run \`aio commerce app init\`, or add ${LIB_APP}@${LIB_APP_INSTALL_RANGE} with the project's package manager.`,
       message: `The project has no ${LIB_APP} installed.`,
     });
   }
@@ -190,8 +187,13 @@ export async function loadLibApp(root: string) {
       throw new CommandError(
         {
           code: "lib-app-too-old",
-          hint: `Update ${LIB_APP} to ${MINIMUM_LIB_APP_VERSION} or later: ${ADD_LIB_APP}.`,
           message: `The project's ${LIB_APP} ${libApp.version} is too old for this command.`,
+          next: [
+            {
+              command: ["aio", "commerce", "app", "migrate"],
+              label: `Upgrade it to ${MINIMUM_LIB_APP_VERSION} or later`,
+            },
+          ],
         },
         { cause: error },
       );

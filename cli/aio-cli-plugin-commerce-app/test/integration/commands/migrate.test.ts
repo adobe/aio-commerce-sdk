@@ -231,7 +231,7 @@ describe("aio commerce app migrate", () => {
       expect(stderr).toContain("lib-app");
       await expect(packageManager.runs()).resolves.toEqual([
         {
-          args: ["i", "@adobe/aio-commerce-lib-app@^2.4.0"],
+          args: ["i", "@adobe/aio-commerce-lib-app@^3.0.0"],
           command: "npm",
           cwd: realpathSync(projectDir),
         },
