@@ -25,7 +25,7 @@ export const TOKEN = "user-token";
 export const ASSOCIATED_TARGET = {
   instance: { baseUrl: INSTANCE_URL, id: null, name: null, type: "paas" },
   org: ORG_ID,
-  source: "local",
+  source: "association",
 };
 
 /** A run as the app reports it through CAMS, without child steps. */

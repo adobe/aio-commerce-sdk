@@ -71,6 +71,7 @@ export type ResolvedInstance = NonNullable<
 
 /** How people read where the instance a command acts on came from. */
 export const SOURCES = {
+  association: "associated with this workspace",
   global: "saved default",
   local: "associated with this workspace",
   selector: "--instance",

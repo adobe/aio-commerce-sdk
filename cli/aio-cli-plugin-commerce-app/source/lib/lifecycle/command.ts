@@ -238,7 +238,7 @@ export abstract class LifecycleCommand<
       );
     }
 
-    const source = resolved?.source === "selector" ? "selector" : "local";
+    const source = resolved?.source === "selector" ? "selector" : "association";
     this.output.context([
       ["Instance", `${instance.baseUrl} (${SOURCES[source]})`],
     ]);
