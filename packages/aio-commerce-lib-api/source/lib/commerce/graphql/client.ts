@@ -15,11 +15,10 @@ import { createKy, optionallyExtendKy } from "#utils/http/ky";
 import { buildAuthBeforeRequestHook } from "../helpers";
 import { CommerceGraphQLError } from "./error";
 
-import type { BeforeRequestHook } from "ky";
+import type { BeforeRequestHook, KyInstance } from "ky";
 import type { JsonObject, JsonValue } from "type-fest";
 import type { CommerceGraphQLErrorCode } from "./error";
 import type {
-  CommerceGraphQLClient,
   CommerceGraphQLConfig,
   CommerceGraphQLResult,
   GraphQLRequest,
@@ -47,48 +46,6 @@ function getGraphQLUrl(config: CommerceGraphQLConfig) {
 
   url.pathname += config.endpoint === "admin" ? "admin/graphql" : "graphql";
   return url.toString();
-}
-
-/**
- * Creates a client for one GraphQL API of a Commerce instance. The client is a value that
- * {@link execute} sends requests with.
- *
- * - SaaS, `endpoint: "storefront"` (the default): the storefront API, without credentials, which it rejects.
- * - SaaS, `endpoint: "admin"`: the Admin GraphQL API, with an IMS token.
- * - PaaS: the instance's GraphQL API, with IMS or integration credentials, or without.
- *
- * @param config - The instance, the API, the credentials, the store view and the Ky options.
- * @example
- * ```ts
- * import { commerceGraphQL, execute } from "@adobe/aio-commerce-lib-api/graphql";
- *
- * const commerce = commerceGraphQL({ flavor: "saas", baseUrl, store: "default" });
- * const result = await execute(commerce, { query: "{ storeConfig { store_code } }" });
- * ```
- */
-export function commerceGraphQL(
-  config: CommerceGraphQLConfig,
-): CommerceGraphQLClient {
-  const beforeRequest: BeforeRequestHook[] = [];
-
-  if (config.auth !== undefined) {
-    beforeRequest.push(buildAuthBeforeRequestHook(config.flavor, config.auth));
-  }
-
-  const { store } = config;
-
-  if (store !== undefined) {
-    beforeRequest.push((request) => {
-      request.headers.set("Store", store);
-    });
-  }
-
-  const http = optionallyExtendKy(
-    createKy({ hooks: { beforeRequest } }),
-    config.fetchOptions,
-  );
-
-  return Object.freeze({ http, url: getGraphQLUrl(config) });
 }
 
 /**
@@ -147,35 +104,101 @@ function readResponse(body: JsonValue) {
 }
 
 /**
- * Sends a GraphQL request as a POST and reads its response. Ky's own errors, such as a network
- * failure or a timeout, are thrown as they are.
+ * A Ky-based client for one GraphQL API of a Commerce instance.
  *
- * @param client - The client from {@link commerceGraphQL}.
- * @param request - The document, its variables and the operation to run.
- * @param options - `signal` aborts the request.
+ * - SaaS, `endpoint: "storefront"` (the default): the storefront API, without credentials, which it rejects.
+ * - SaaS, `endpoint: "admin"`: the Admin GraphQL API, with an IMS token.
+ * - PaaS: the instance's GraphQL API, with IMS or integration credentials, or without.
  *
- * @returns `{ ok: true }` with the response's `data` and `extensions`, or `{ ok: false }` with a
- * {@link CommerceGraphQLError} when the response has errors, is an HTTP error, or isn't a GraphQL
- * response.
+ * @example
+ * ```ts
+ * import { AdobeCommerceGraphQLClient } from "@adobe/aio-commerce-lib-api";
+ *
+ * const commerce = new AdobeCommerceGraphQLClient({ flavor: "saas", baseUrl, store: "default" });
+ * const result = await commerce.execute({ query: "{ storeConfig { store_code } }" });
+ * ```
  */
-export async function execute(
-  client: CommerceGraphQLClient,
-  request: GraphQLRequest,
-  options: { signal?: AbortSignal } = {},
-): Promise<CommerceGraphQLResult> {
-  const response = await client.http.post(client.url, {
-    json: request,
-    signal: options.signal,
-    throwHttpErrors: false,
-  });
+export class AdobeCommerceGraphQLClient {
+  /** The configuration the client was created with. */
+  public readonly config: Readonly<CommerceGraphQLConfig>;
 
-  const { status } = response;
-  const body = parseBody(await response.text());
+  /** The URL the client sends its requests to. */
+  public readonly url: string;
+
+  /** The Ky instance that sends the requests, with the credentials and the `Store` header. */
+  protected readonly httpClient: KyInstance;
+
+  /**
+   * Creates a client for one GraphQL API of a Commerce instance.
+   * @param config - The instance, the API, the credentials, the store view and the Ky options.
+   */
+  public constructor(config: CommerceGraphQLConfig) {
+    const beforeRequest: BeforeRequestHook[] = [];
+
+    if (config.auth !== undefined) {
+      beforeRequest.push(
+        buildAuthBeforeRequestHook(config.flavor, config.auth),
+      );
+    }
+
+    const { store } = config;
+
+    if (store !== undefined) {
+      beforeRequest.push((request) => {
+        request.headers.set("Store", store);
+      });
+    }
+
+    this.config = Object.freeze(config);
+    this.url = getGraphQLUrl(config);
+    this.httpClient = optionallyExtendKy(
+      createKy({ hooks: { beforeRequest } }),
+      config.fetchOptions,
+    );
+  }
+
+  /**
+   * Sends a GraphQL request as a POST and reads its response. Ky's own errors, such as a network
+   * failure or a timeout, are thrown as they are.
+   *
+   * @param request - The document, its variables and the operation to run.
+   * @param options - `signal` aborts the request.
+   *
+   * @returns `{ ok: true }` with the response's `data` and `extensions`, or `{ ok: false }` with a
+   * {@link CommerceGraphQLError} when the response has errors, is an HTTP error, or isn't a GraphQL
+   * response.
+   */
+  public async execute(
+    request: GraphQLRequest,
+    options: { signal?: AbortSignal } = {},
+  ): Promise<CommerceGraphQLResult> {
+    const response = await this.httpClient.post(this.url, {
+      json: request,
+      signal: options.signal,
+      throwHttpErrors: false,
+    });
+
+    return readResult(response.status, response.ok, await response.text());
+  }
+}
+
+/**
+ * Turns a response into the result of a GraphQL request.
+ * @param status - The HTTP status of the response.
+ * @param ok - Whether the status is a success.
+ * @param text - The response's body.
+ */
+function readResult(
+  status: number,
+  ok: boolean,
+  text: string,
+): CommerceGraphQLResult {
+  const body = parseBody(text);
   const graphql = readResponse(body);
 
-  if (graphql === undefined || (!response.ok && graphql.errors.length === 0)) {
-    const code = response.ok ? "INVALID_RESPONSE" : "HTTP";
-    const message = response.ok
+  if (graphql === undefined || (!ok && graphql.errors.length === 0)) {
+    const code = ok ? "INVALID_RESPONSE" : "HTTP";
+    const message = ok
       ? "Commerce answered with something that isn't a GraphQL response."
       : `Commerce answered with HTTP ${status}.`;
 

@@ -11,7 +11,7 @@
  */
 
 import type { ImsAuthProvider } from "@adobe/aio-commerce-lib-auth";
-import type { KyInstance, Options } from "ky";
+import type { Options } from "ky";
 import type { JsonObject } from "type-fest";
 import type { ImsAuthParamsWithOptionalScopes } from "#utils/auth/ims-scopes";
 import type { PaaSClientParams } from "../types";
@@ -55,15 +55,6 @@ export type CommerceGraphQLConfig =
   | CommerceGraphQLConfigSaaSStorefront
   | CommerceGraphQLConfigSaaSAdmin
   | CommerceGraphQLConfigPaaS;
-
-/** Defines a client for one GraphQL API of a Commerce instance. */
-export type CommerceGraphQLClient = {
-  /** The URL the client sends its requests to. */
-  readonly url: string;
-
-  /** The Ky instance that sends the requests, with the credentials and the `Store` header. */
-  readonly http: KyInstance;
-};
 
 /** Defines a GraphQL request, as the body of a GraphQL POST. */
 export type GraphQLRequest = {

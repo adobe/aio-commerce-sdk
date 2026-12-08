@@ -15,7 +15,6 @@ import { defineConfig, mergeConfig } from "vitest/config";
 
 const BARREL_FILES = [
   "./source/index.ts",
-  "./source/graphql/index.ts",
   "./source/utils/http/index.ts",
   "./source/utils/transformations/index.ts",
 ];

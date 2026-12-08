@@ -15,9 +15,9 @@ import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
 
-import { CommerceGraphQLError, commerceGraphQL, execute } from "#graphql/index";
+import { AdobeCommerceGraphQLClient, CommerceGraphQLError } from "#index";
 
-import type { CommerceGraphQLConfig } from "#graphql/index";
+import type { CommerceGraphQLConfig } from "#index";
 
 const SAAS_URL = "https://na1.api.commerce.adobe.com/tenant1";
 const PAAS_URL = "https://shop.example.com";
@@ -48,7 +48,7 @@ function answer(url: string, response: () => Response) {
   return requests;
 }
 
-describe("commerceGraphQL and execute", () => {
+describe("AdobeCommerceGraphQLClient", () => {
   test.each<{
     name: string;
     config: CommerceGraphQLConfig;
@@ -84,12 +84,12 @@ describe("commerceGraphQL and execute", () => {
       name: "a PaaS instance with the IMS token",
       url: `${PAAS_URL}/graphql`,
     },
-  ])("sends to ", async ({ config, url, authorization }) => {
+  ])("sends to $url", async ({ config, url, authorization }) => {
     const requests = answer(url, () =>
       HttpResponse.json({ data: { storeConfig: { store_code: "default" } } }),
     );
 
-    const result = await execute(commerceGraphQL(config), {
+    const result = await new AdobeCommerceGraphQLClient(config).execute({
       query: QUERY,
       variables: { id: 1 },
     });
@@ -123,10 +123,10 @@ describe("commerceGraphQL and execute", () => {
 
     answer(`${PAAS_URL}/graphql`, () => HttpResponse.json(body));
 
-    const result = await execute(
-      commerceGraphQL({ baseUrl: PAAS_URL, flavor: "paas" }),
-      { query: QUERY },
-    );
+    const result = await new AdobeCommerceGraphQLClient({
+      baseUrl: PAAS_URL,
+      flavor: "paas",
+    }).execute({ query: QUERY });
 
     expect(result).toMatchObject({ ok: false, status: 200 });
     expect(!result.ok && result.error).toMatchObject({
@@ -156,10 +156,10 @@ describe("commerceGraphQL and execute", () => {
     async ({ code, response, status, body }) => {
       answer(`${PAAS_URL}/graphql`, response);
 
-      const result = await execute(
-        commerceGraphQL({ baseUrl: PAAS_URL, flavor: "paas" }),
-        { query: QUERY },
-      );
+      const result = await new AdobeCommerceGraphQLClient({
+        baseUrl: PAAS_URL,
+        flavor: "paas",
+      }).execute({ query: QUERY });
 
       expect(result.ok).toBe(false);
       expect(!result.ok && result.error).toBeInstanceOf(CommerceGraphQLError);

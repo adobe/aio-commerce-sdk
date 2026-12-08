@@ -13,6 +13,8 @@
 /** biome-ignore-all lint/performance/noBarrelFile: This is the entrypoint of the package API */
 
 export { ApiClient } from "./lib/api-client";
+export { AdobeCommerceGraphQLClient } from "./lib/commerce/graphql/client";
+export { CommerceGraphQLError } from "./lib/commerce/graphql/error";
 export { resolveCommerceHttpClientParams } from "./lib/commerce/helpers";
 export { AdobeCommerceHttpClient } from "./lib/commerce/http-client";
 export {
@@ -23,6 +25,11 @@ export { resolveIoEventsHttpClientParams } from "./lib/io-events/helpers";
 export { AdobeIoEventsHttpClient } from "./lib/io-events/http-client";
 
 export type { ApiClientRecord, ApiFunction } from "./lib/api-client";
+export type {
+  CommerceGraphQLErrorCode,
+  CommerceGraphQLErrorOptions,
+} from "./lib/commerce/graphql/error";
+export type * from "./lib/commerce/graphql/types";
 export type * from "./lib/commerce/search-criteria/types";
 export type * from "./lib/commerce/types";
 export type * from "./lib/io-events/types";

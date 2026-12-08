@@ -11,7 +11,7 @@
  */
 
 import { CommandError, commerceFlags } from "@adobe/aio-cli-lib-commerce";
-import { commerceGraphQL, execute } from "@adobe/aio-commerce-lib-api/graphql";
+import { AdobeCommerceGraphQLClient } from "@adobe/aio-commerce-lib-api";
 import { Args, Flags } from "@oclif/core";
 import * as v from "valibot";
 
@@ -23,7 +23,8 @@ import { readInput, requestFailed, unreachable } from "#lib/request";
 import type {
   CommerceGraphQLConfig,
   CommerceGraphQLError,
-} from "@adobe/aio-commerce-lib-api/graphql";
+  CommerceGraphQLResult,
+} from "@adobe/aio-commerce-lib-api";
 
 /** How long a request may take before the command gives up on it. */
 const TIMEOUT_MS = 15_000;
@@ -114,7 +115,7 @@ export default class GraphQL extends BaseCommand<typeof GraphQL> {
       };
     }
 
-    const client = commerceGraphQL(config);
+    const client = new AdobeCommerceGraphQLClient(config);
 
     this.diagnostics.debug("Built the request", {
       operationName: request.operationName,
@@ -147,10 +148,10 @@ export default class GraphQL extends BaseCommand<typeof GraphQL> {
       });
     }
 
-    let result: Awaited<ReturnType<typeof execute>>;
+    let result: CommerceGraphQLResult;
 
     try {
-      result = await execute(client, request);
+      result = await client.execute(request);
     } catch (error) {
       throw unreachable(error, {
         mayHaveChanged: MUTATION.test(request.query),
