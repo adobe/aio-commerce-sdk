@@ -84,7 +84,7 @@
   },
   "dependencies": {
     "@adobe/aio-cli-lib-app-config": "catalog:",
-    "@adobe/aio-cli-lib-commerce": "file:/private/tmp/claude-503/-Users-iporto-Development-workspaces-aio-commerce-cli/f186d017-d177-4167-92aa-3b64b9646f98/scratchpad/sdk-finish.pC6V/facade/core/adobe-aio-cli-lib-commerce-0.0.0.tgz",
+    "@adobe/aio-cli-lib-commerce": "file:/private/tmp/claude-503/-Users-iporto-Development-workspaces-aio-commerce-cli/f186d017-d177-4167-92aa-3b64b9646f98/scratchpad/install-spinner-core/adobe-aio-cli-lib-commerce-0.0.0.tgz",
     "@adobe/aio-commerce-lib-core": "workspace:*",
     "@adobe/aio-lib-core-config": "catalog:",
     "@adobe/aio-lib-ims": "catalog:",
