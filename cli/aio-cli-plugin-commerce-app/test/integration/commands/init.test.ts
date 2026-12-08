@@ -222,7 +222,7 @@ describe("aio commerce app init", () => {
     );
   });
 
-  test("exits with 2 when a feature is not one the project's lib-app offers", async () => {
+  test("exits with 2 when a domain is not one the project's lib-app offers", async () => {
     await withTempFiles(NPM_LOCK, async (projectDir) => {
       const { exitCode, stderr } = await withChdir(projectDir, () =>
         runCommand(Init, [

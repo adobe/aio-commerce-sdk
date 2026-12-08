@@ -242,7 +242,7 @@ export default class Init extends BaseCommand<typeof Init> {
         message: "How do you want to start?",
         options: [
           {
-            hint: "Pick the config file's format and features",
+            hint: "Pick the config file's format and domains",
             label: "From scratch",
             value: "scratch",
           },
@@ -353,9 +353,9 @@ export default class Init extends BaseCommand<typeof Init> {
   }
 
   /**
-   * The features to start the app config with, from `--domain`, else from a prompt.
+   * The domains to start the app config with, from `--domain`, else from a prompt.
    *
-   * @param options - The features the project's lib-app offers.
+   * @param options - The domains the project's lib-app offers.
    */
   private async askDomains(options: { label: string; value: string }[]) {
     return (
@@ -364,7 +364,7 @@ export default class Init extends BaseCommand<typeof Init> {
         multiselect({
           ...io,
           message:
-            "What features do you want to add to your app? Press Space to select or deselect one, and Enter to submit.",
+            "What domains do you want to add to your app? Press Space to select or deselect one, and Enter to submit.",
           options,
           required: true,
         }),
