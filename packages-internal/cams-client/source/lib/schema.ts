@@ -93,10 +93,7 @@ const PlanOperationRefSchema = v.looseObject({
   path: v.array(v.string()),
 });
 
-/**
- * How the plan of a run differs from the reviewed plan the run was started from, which the app plans
- * again as the run starts.
- */
+/** How the plan of a run differs from the reviewed plan the run was started from. */
 const PlanDiffSchema = v.looseObject({
   added: v.array(PlanOperationRefSchema),
   changed: v.array(PlanOperationRefSchema),

@@ -28,7 +28,7 @@ import type {
  */
 export function createPlanFlag(operation: LifecycleOperation) {
   return Flags.string({
-    description: `Start from this plan of ${OPERATIONS[operation].command} preview without asking. The app plans the run again from it as the run starts, so the run's plan has an id of its own.`,
+    description: `Start from this plan of ${OPERATIONS[operation].command} preview without asking.`,
     helpValue: "<id>",
   });
 }
