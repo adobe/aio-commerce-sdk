@@ -48,6 +48,8 @@ A start leaves a background process that follows the run after the command ends,
 
 These commands also run outside an app project, for an app deployed from elsewhere. There they act on the app that `--extension <id>` names on the instance `--instance` or the saved default selects, else on the app of the workspace `--workspace <id>` names, else on the app of the workspace `aio console workspace select` selects. `associate` takes the workspace from `--project <id>` and `--workspace <id>` together, else from that console selection. Outside a project nothing reads or writes `.aio`, and the commands they print name the workspace with `--workspace`. Without a terminal, none of them acts on the console selection: pass `--workspace` or `--extension`, and to `associate` `--project` and `--workspace`.
 
+`aio commerce instance apps [INSTANCE]` lists every app associated with an instance, with its status, version, workspace and workspace id, sorted by name. The instance is the argument, else the one the instance plugin selects for the folder. `--status` keeps the apps with the given statuses, such as `installed,upgrade-available`. The plugin adds this command to the instance plugin's `aio commerce instance` topic, since it lists what the Commerce App Management Service knows about the instance.
+
 ## App Builder hooks
 
 `sync` adds the plugin's hooks to the `ext.config.yaml` of each extension point, next to any command the hook already runs. They are hidden commands that only App Builder runs, for one extension point or for all of them.

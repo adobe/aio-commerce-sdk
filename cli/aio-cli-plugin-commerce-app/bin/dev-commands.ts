@@ -14,20 +14,27 @@ import { readdir } from "node:fs/promises";
 import { basename, dirname, join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const COMMANDS_DIR = fileURLToPath(
-  new URL("../source/commands", import.meta.url),
-);
+import { COMMAND_FOLDERS } from "../source/lib/command-folders";
 
-const files = (await readdir(COMMANDS_DIR, { recursive: true })).filter(
-  (file) => basename(file) === "index.ts",
+/** Every command's id and source file, from each folder of commands. */
+const sources = await Promise.all(
+  Object.entries(COMMAND_FOLDERS).map(async ([folder, topic]) => {
+    const dir = fileURLToPath(new URL(`../source/${folder}`, import.meta.url));
+    const files = await readdir(dir, { recursive: true });
+    return files
+      .filter((file) => basename(file) === "index.ts")
+      .map((file) => ({
+        id: [...topic, ...dirname(file).split(sep)].join(":"),
+        path: join(dir, file),
+      }));
+  }),
 );
 
 /** The plugin's commands by id, loaded from their source, for the development entry. */
 export default Object.fromEntries(
   await Promise.all(
-    files.map(async (file) => [
-      ["commerce", "app", ...dirname(file).split(sep)].join(":"),
-      (await import(join(COMMANDS_DIR, file))).default,
-    ]),
+    sources
+      .flat()
+      .map(async ({ id, path }) => [id, (await import(path)).default]),
   ),
 );

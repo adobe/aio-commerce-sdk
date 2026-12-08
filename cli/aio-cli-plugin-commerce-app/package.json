@@ -22,6 +22,7 @@
   "imports": {
     "#*": "./source/*.ts",
     "#commands/*": "./source/commands/*/index.ts",
+    "#instance-commands/*": "./source/instance-commands/*/index.ts",
     "#templates.json": "./templates.json",
     "#test/*": "./test/*.ts"
   },
@@ -79,6 +80,9 @@
       "commerce:app:upgrade": {
         "description": "Upgrade the app on its associated instance to the deployed version",
         "hidden": true
+      },
+      "commerce:instance": {
+        "description": "Select and manage Commerce instances"
       }
     }
   },

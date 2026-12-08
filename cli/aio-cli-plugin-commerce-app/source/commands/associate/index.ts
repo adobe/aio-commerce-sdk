@@ -13,7 +13,11 @@
 import { CommandError, commerceFlags } from "@adobe/aio-cli-lib-commerce";
 import { Flags } from "@oclif/core";
 
-import { readConsoleWorkspace, readWorkspace } from "#lib/aio/config";
+import {
+  formatWorkspace,
+  readConsoleWorkspace,
+  readWorkspace,
+} from "#lib/aio/config";
 import { createInstanceClient } from "#lib/cams";
 import { BaseCommand, toCommandError } from "#lib/command";
 import { instanceFlag } from "#lib/flags";
@@ -120,16 +124,13 @@ export default class Associate extends BaseCommand<typeof Associate> {
       source: resolved.source,
       workspace: { id: workspace.workspaceId, name: workspace.workspaceName },
     };
-    const name = workspace.workspaceName
-      ? `${workspace.workspaceName} (${workspace.workspaceId})`
-      : workspace.workspaceId;
 
     this.printContext({
       ...resolved,
       workspace:
         this.inProject || this.flags.workspace !== undefined
           ? undefined
-          : `${name} from the console selection`,
+          : `${formatWorkspace(workspace.workspaceId, workspace.workspaceName)} from the console selection`,
     });
 
     if (this.flags["dry-run"]) {

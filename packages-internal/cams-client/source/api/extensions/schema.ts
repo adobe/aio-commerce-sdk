@@ -17,7 +17,7 @@ import { InProgressRefusalSchema } from "#lib/refusals";
 import { ExtensionParamsSchema } from "#lib/schema";
 
 /** The statuses an extension can have. */
-const EXTENSION_STATUSES = [
+export const EXTENSION_STATUSES = [
   "ASSOCIATED",
   "INSTALLING",
   "PARTIALLY_INSTALLED",

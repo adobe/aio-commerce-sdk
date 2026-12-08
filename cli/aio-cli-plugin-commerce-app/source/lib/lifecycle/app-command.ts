@@ -12,7 +12,11 @@
 
 import { CommandError } from "@adobe/aio-cli-lib-commerce";
 
-import { readConsoleWorkspace, readWorkspace } from "#lib/aio/config";
+import {
+  formatWorkspace,
+  readConsoleWorkspace,
+  readWorkspace,
+} from "#lib/aio/config";
 import { assertSameInstance, isSameInstance } from "#lib/aio/instance";
 import { readAssociation, readAssociationById } from "#lib/associations";
 import { ASSOCIATE_HINT, NOT_ASSOCIATED_MESSAGE } from "#lib/cams";
@@ -286,7 +290,7 @@ export abstract class AppCommand<
       : "";
     return this.inProject || options.workspace !== undefined
       ? undefined
-      : `${workspaceName} (${workspaceId})${origin}`;
+      : `${formatWorkspace(workspaceId, workspaceName)}${origin}`;
   }
 
   /**

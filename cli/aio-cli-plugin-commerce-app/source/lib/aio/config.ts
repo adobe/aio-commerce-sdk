@@ -104,6 +104,17 @@ export function readConsoleWorkspace(): Workspace {
   };
 }
 
+/**
+ * A workspace as people read it: its name and id, such as `Stage (4566206088345611234)`, or its id
+ * alone when its name is unknown.
+ *
+ * @param id - The workspace's id.
+ * @param name - The workspace's name, when known.
+ */
+export function formatWorkspace(id: string, name: string | undefined) {
+  return name ? `${name} (${id})` : id;
+}
+
 /** The CAMS host: the override variable, else stage or prod as aio's CLI environment says. */
 export function readCamsBaseUrl() {
   return (

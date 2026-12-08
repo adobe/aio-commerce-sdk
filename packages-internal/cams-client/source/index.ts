@@ -20,6 +20,7 @@
 
 export * from "./api/association/endpoints";
 export * from "./api/extensions/endpoints";
+export { EXTENSION_STATUSES } from "./api/extensions/schema";
 export * from "./api/installation/endpoints";
 export * from "./api/uninstallation/endpoints";
 export * from "./api/upgrades/endpoints";

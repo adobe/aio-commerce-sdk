@@ -1,0 +1,140 @@
+/*
+ * Copyright 2026 Adobe. All rights reserved.
+ * This file is licensed to you under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License. You may obtain a copy
+ * of the License at http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software distributed under
+ * the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR REPRESENTATIONS
+ * OF ANY KIND, either express or implied. See the License for the specific language
+ * governing permissions and limitations under the License.
+ */
+
+import { createCamsHandler } from "@aio-commerce-sdk/cams-client/testing";
+import { HttpResponse } from "msw";
+import { describe, expect, test } from "vitest";
+
+import Apps from "#instance-commands/apps";
+import { extension, INSTANCE_URL, ORG_ID } from "#test/fixtures/cams";
+import { runJson } from "#test/fixtures/run-command";
+import { camsRequests, camsServer, setupCamsTest } from "#test/setup/cams";
+
+import type { ExtensionStatus } from "@aio-commerce-sdk/cams-client";
+
+setupCamsTest();
+
+/** An extension on `INSTANCE_URL` with the app's title, status and workspace. */
+function app(
+  id: string,
+  title: string,
+  status: ExtensionStatus,
+  workspace = { id: "ws-1", name: "Stage" },
+) {
+  const base = extension(status);
+  return {
+    ...base,
+    id,
+    scope: {
+      ...base.scope,
+      workspaceId: workspace.id,
+      workspaceName: workspace.name,
+    },
+    title,
+  };
+}
+
+/** Answers the instance's extensions. */
+function serveExtensions(extensions: unknown[]) {
+  let request: Request | undefined;
+  camsServer.use(
+    createCamsHandler("get", "/v1/extensions", ({ request: received }) => {
+      request = received;
+      return HttpResponse.json(extensions);
+    }),
+  );
+
+  return () => request;
+}
+
+describe("aio commerce instance apps", () => {
+  test("lists every app of the instance, sorted by name", async () => {
+    const received = serveExtensions([
+      app("ext-2", "Tax sync", "UPGRADE_AVAILABLE", {
+        id: "ws-2",
+        name: "Prod",
+      }),
+      app("ext-1", "Purchase rules", "INSTALLED", {
+        id: "ws-1",
+        name: "Stage",
+      }),
+      app("ext-3", "Loyalty", "ASSOCIATED", { id: "ws-3", name: "QA" }),
+    ]);
+
+    const { exitCode, json } = await runJson(Apps, [INSTANCE_URL]);
+
+    expect(exitCode).toBe(0);
+    expect(json).toEqual({
+      apps: [
+        {
+          extensionId: "ext-3",
+          name: "Loyalty",
+          status: "ASSOCIATED",
+          version: extension("ASSOCIATED").currentVersion,
+          workspace: { id: "ws-3", name: "QA" },
+        },
+        {
+          extensionId: "ext-1",
+          name: "Purchase rules",
+          status: "INSTALLED",
+          version: extension("INSTALLED").currentVersion,
+          workspace: { id: "ws-1", name: "Stage" },
+        },
+        {
+          extensionId: "ext-2",
+          name: "Tax sync",
+          status: "UPGRADE_AVAILABLE",
+          version: extension("UPGRADE_AVAILABLE").currentVersion,
+          workspace: { id: "ws-2", name: "Prod" },
+        },
+      ],
+      instance: { baseUrl: INSTANCE_URL, type: "paas" },
+    });
+    expect(received()?.headers.get("x-ac-url")).toBe(INSTANCE_URL);
+    expect(received()?.headers.get("x-org-id")).toBe(ORG_ID);
+  });
+
+  test("--status keeps the apps with those statuses, also as the output writes them", async () => {
+    serveExtensions([
+      app("ext-1", "Purchase rules", "INSTALLED"),
+      app("ext-2", "Tax sync", "UPGRADE_AVAILABLE"),
+      app("ext-3", "Loyalty", "UNASSOCIATED"),
+    ]);
+
+    const { json } = await runJson(Apps, [
+      INSTANCE_URL,
+      "--status",
+      "installed,UPGRADE_AVAILABLE",
+    ]);
+
+    expect(
+      json.apps.map(({ extensionId }: { extensionId: string }) => extensionId),
+    ).toEqual(["ext-1", "ext-2"]);
+  });
+
+  test("exits with 0 and no app when none is associated", async () => {
+    serveExtensions([]);
+
+    const { exitCode, json } = await runJson(Apps, [INSTANCE_URL]);
+
+    expect(exitCode).toBe(0);
+    expect(json.apps).toEqual([]);
+  });
+
+  test("exits with 2 when no instance is given or saved", async () => {
+    const { exitCode, json } = await runJson(Apps);
+
+    expect(exitCode).toBe(2);
+    expect(json.error.code).toBe("missing-input");
+    expect(camsRequests).toEqual([]);
+  });
+});
