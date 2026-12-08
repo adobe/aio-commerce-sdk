@@ -11,65 +11,25 @@
  */
 
 import { formatList } from "@adobe/aio-cli-lib-commerce/output";
-import { ProjectDraft, writeDotEnv } from "@adobe/aio-cli-lib-commerce/project";
-import { isMap } from "yaml";
+import { writeDotEnv } from "@adobe/aio-cli-lib-commerce/project";
 
-import { syncImsCredentials } from "#lib/aio/ims-credentials";
+import {
+  findImsInputActions,
+  IMS_INPUT_PREFIX,
+  syncImsCredentials,
+} from "#lib/aio/ims-credentials";
 import { GROUPS, labelChecks } from "#lib/checks/common";
 import { checkActionReferences } from "#lib/checks/references";
 import { BaseCommand } from "#lib/command";
 import { APP_CONFIG_PATH } from "#lib/files";
 import { hookExtensionFlag } from "#lib/flags";
 import { describeProject } from "#lib/project";
-import { getPairKey } from "#lib/sync/ext-config";
 import { describeSync, syncProject } from "#lib/sync/reconcile";
 
 import type { ExtensionNeeds } from "@adobe/aio-commerce-lib-app/project";
-import type { Document } from "yaml";
 
 /** The extension point whose actions read the IMS credentials from legacy inputs. */
 const EXTENSIBILITY_EXTENSION_POINT_ID = "commerce/extensibility/1";
-
-/** The start of the names of the legacy IMS credential inputs. */
-const IMS_INPUT_PREFIX = "AIO_COMMERCE_AUTH_IMS_";
-
-/**
- * Lists the actions of an `ext.config.yaml` that have a legacy IMS credential input.
- *
- * @param doc - The `ext.config.yaml`.
- *
- * @returns The runtime package and the name of each action.
- */
-function findImsInputActions(doc: Document) {
-  const packages = doc.getIn(["runtimeManifest", "packages"]);
-
-  if (!isMap(packages)) {
-    return [];
-  }
-
-  return packages.items.flatMap((pkg) => {
-    const actions = isMap(pkg.value) ? pkg.value.get("actions") : undefined;
-
-    if (!isMap(actions)) {
-      return [];
-    }
-
-    return actions.items
-      .filter(({ value }) => {
-        const inputs = isMap(value) ? value.get("inputs") : undefined;
-        return (
-          isMap(inputs) &&
-          inputs.items.some((input) =>
-            getPairKey(input).startsWith(IMS_INPUT_PREFIX),
-          )
-        );
-      })
-      .map((action) => ({
-        action: getPairKey(action),
-        package: getPairKey(pkg),
-      }));
-  });
-}
 
 export default class PreAppBuild extends BaseCommand<typeof PreAppBuild> {
   public static override hidden = true;
@@ -138,23 +98,10 @@ export default class PreAppBuild extends BaseCommand<typeof PreAppBuild> {
   private async syncLegacyImsCredentials(extensions: ExtensionNeeds[]) {
     await syncImsCredentials(this.projectRoot);
 
-    const files = new ProjectDraft(this.projectRoot);
-    const generated: string[] = [];
-    const own: string[] = [];
-
-    for (const { extConfigPath, packages } of extensions) {
-      // biome-ignore lint/performance/noAwaitInLoops: The edits share one draft, which reads each file once.
-      const found = await files.editYaml(extConfigPath, findImsInputActions);
-
-      for (const { action, package: name } of found) {
-        if (Object.hasOwn(packages, name)) {
-          generated.push(`${name}/${action}`);
-        } else {
-          own.push(`${name}/${action}`);
-        }
-      }
-    }
-
+    const { generated, own } = await findImsInputActions(
+      this.projectRoot,
+      extensions,
+    );
     const actions = [...generated, ...own];
 
     if (actions.length === 0) {

@@ -10,13 +10,59 @@
  * governing permissions and limitations under the License.
  */
 
-import { writeDotEnv } from "@adobe/aio-cli-lib-commerce/project";
+import { ProjectDraft, writeDotEnv } from "@adobe/aio-cli-lib-commerce/project";
 import aioConfig from "@adobe/aio-lib-core-config";
 import aioIms from "@adobe/aio-lib-ims";
 import { parseOrThrow } from "@aio-commerce-sdk/runtime-utils/valibot";
 import * as v from "valibot";
+import { isMap } from "yaml";
 
+import { getPairKey } from "#lib/sync/ext-config";
+
+import type { ExtensionNeeds } from "@adobe/aio-commerce-lib-app/project";
 import type { CommerceSdkValidationError } from "@adobe/aio-commerce-lib-core/error";
+import type { Document } from "yaml";
+
+/** The start of the names of the legacy IMS credential inputs. */
+export const IMS_INPUT_PREFIX = "AIO_COMMERCE_AUTH_IMS_";
+
+/**
+ * Lists the actions of an `ext.config.yaml` that have a legacy IMS credential input.
+ *
+ * @param doc - The `ext.config.yaml`.
+ *
+ * @returns The runtime package and the name of each action.
+ */
+function listImsInputActions(doc: Document) {
+  const packages = doc.getIn(["runtimeManifest", "packages"]);
+
+  if (!isMap(packages)) {
+    return [];
+  }
+
+  return packages.items.flatMap((pkg) => {
+    const actions = isMap(pkg.value) ? pkg.value.get("actions") : undefined;
+
+    if (!isMap(actions)) {
+      return [];
+    }
+
+    return actions.items
+      .filter(({ value }) => {
+        const inputs = isMap(value) ? value.get("inputs") : undefined;
+        return (
+          isMap(inputs) &&
+          inputs.items.some((input) =>
+            getPairKey(input).startsWith(IMS_INPUT_PREFIX),
+          )
+        );
+      })
+      .map((action) => ({
+        action: getPairKey(action),
+        package: getPairKey(pkg),
+      }));
+  });
+}
 
 /** The credentials of the workspace in aio's config, as `aio app use` wrote them. */
 const WorkspaceCredentialsSchema = v.nullish(
@@ -99,4 +145,37 @@ export async function syncImsCredentials(root: string) {
     AIO_COMMERCE_AUTH_IMS_TECHNICAL_ACCOUNT_EMAIL: data.technical_account_email,
     AIO_COMMERCE_AUTH_IMS_TECHNICAL_ACCOUNT_ID: data.technical_account_id,
   });
+}
+
+/**
+ * Finds the actions of the extension points whose `ext.config.yaml` still has a legacy IMS
+ * credential input, as `package/action`.
+ *
+ * @param root - The project root.
+ * @param extensions - The extension points whose `ext.config.yaml` to read.
+ *
+ * @returns The actions of the runtime packages lib-app generates, and the developer's own.
+ */
+export async function findImsInputActions(
+  root: string,
+  extensions: ExtensionNeeds[],
+) {
+  const files = new ProjectDraft(root);
+  const generated: string[] = [];
+  const own: string[] = [];
+
+  for (const { extConfigPath, packages } of extensions) {
+    // biome-ignore lint/performance/noAwaitInLoops: The edits share one draft, which reads each file once.
+    const found = await files.editYaml(extConfigPath, listImsInputActions);
+
+    for (const { action, package: name } of found) {
+      if (Object.hasOwn(packages, name)) {
+        generated.push(`${name}/${action}`);
+      } else {
+        own.push(`${name}/${action}`);
+      }
+    }
+  }
+
+  return { generated, own };
 }
