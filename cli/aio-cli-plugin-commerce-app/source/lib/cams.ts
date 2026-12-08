@@ -44,7 +44,7 @@ export type Association = {
   instance: CommerceInstance;
   orgId: string;
   workspaceId: string;
-  workspaceName: string | undefined;
+  workspaceName: string;
 };
 
 /**
