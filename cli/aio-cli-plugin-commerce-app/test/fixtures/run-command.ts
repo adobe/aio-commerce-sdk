@@ -14,8 +14,8 @@ import { createCommandRunner } from "@adobe/aio-cli-lib-commerce/testing";
 import { settings } from "@oclif/core";
 import { vi } from "vitest";
 
-// oclif doesn't expand the `${configDir}` paths of the SDK's tsconfig, so it warns that it can't
-// find the hook files' source. Node loads them as they are.
+// oclif can't read the `${configDir}` paths of the SDK's tsconfig and warns on the hook files,
+// which Node loads as they are.
 settings.enableAutoTranspile = false;
 
 /** Runs a command of the plugin with the instance plugin's hooks, as when the facade is installed. */
