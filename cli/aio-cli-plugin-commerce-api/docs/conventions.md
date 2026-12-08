@@ -22,7 +22,9 @@ The `aio commerce` plugins share one set of conventions for flags, exit codes, e
 These add to section 9 of the conventions.
 
 - Verbs: the commands are named for the protocol they speak, `http` and `graphql`, as tools that send what the user writes.
-- Flags: `--data`, `-H, --header` (repeatable), `--store` and, on `graphql`, `--admin`. `-H` is the plugin's only short option besides `-i`.
+- Flags: `--data`, `-H, --header` (repeatable), `--store`, `--paginate` and `--timeout`, and on `graphql`, `--admin`, `-F, --field` (repeatable), `--variables` and `--operation`. `-H` and `-F` are the plugin's only short options besides `-i`, named after `gh api`'s, as the commands copy it.
+- `--timeout <duration>` takes no `--follow`: these commands wait for one answer, which section 4 of the conventions allows. Running out of time is `commerce-unreachable`, exit 1.
+- `--paginate` keeps `gh api`'s name, not `--all`. It is opt-in: without it, a command sends one request.
 
 ## Topic
 
