@@ -18,7 +18,7 @@ import {
   writeAioConfig,
 } from "@adobe/aio-cli-lib-commerce/project";
 import { createCamsHandler } from "@aio-commerce-sdk/cams-client/testing";
-import { HttpResponse } from "msw";
+import { HttpResponse, http } from "msw";
 import { beforeEach, describe, expect, test } from "vitest";
 
 import Doctor from "#commands/doctor";
@@ -48,9 +48,25 @@ const LIVE_CHECKS = [
   "lifecycle",
 ];
 
+/** The aio CLI and plugin-app the tests run doctor in. */
+const AIO_PLUGINS = {
+  "@adobe/aio-cli": "11.2.0",
+  "@adobe/aio-cli-plugin-app": "14.11.0",
+};
+
+/** Answers the npm registry's requests for the latest versions with `versions`, by package name. */
+function serveLatestVersions(versions: Record<string, string>) {
+  camsServer.use(
+    http.get("https://registry.npmjs.org/@adobe/:name/latest", ({ params }) =>
+      HttpResponse.json({ version: versions[`@adobe/${params.name}`] }),
+    ),
+  );
+}
+
 describe("aio commerce app doctor", () => {
   beforeEach(async () => {
     serveAssociation();
+    serveLatestVersions(AIO_PLUGINS);
     await runCommand(Sync);
   });
 
@@ -67,20 +83,75 @@ describe("aio commerce app doctor", () => {
         ),
       );
 
-      const { exitCode, json } = await runJson(Doctor);
+      const { exitCode, json } = await runJson(Doctor, [], {
+        plugins: AIO_PLUGINS,
+      });
 
       expect(exitCode).toBe(0);
       expect(
         json.checks.filter((check: { name: string }) =>
-          LIVE_CHECKS.includes(check.name),
+          [...LIVE_CHECKS, "plugin-app", "aio-updates"].includes(check.name),
         ),
       ).toMatchObject([
+        { name: "plugin-app", status: "passed" },
         { name: "workspace", status: "passed" },
         { name: "login", status: "passed" },
         { name: "association", status: "passed" },
         { name: "aio-instance", status: "passed" },
         { name: "lifecycle", status: lifecycle },
+        { name: "aio-updates", status: "passed" },
       ]);
+    },
+  );
+
+  test.each([
+    {
+      arrange: () =>
+        serveLatestVersions({
+          ...AIO_PLUGINS,
+          "@adobe/aio-cli-plugin-app": "15.0.0",
+        }),
+      case: "plugin-app is behind its latest version",
+      check: {
+        next: [
+          expect.objectContaining({
+            command: ["npm", "install", "-g", "@adobe/aio-cli"],
+          }),
+        ],
+      },
+    },
+    {
+      arrange: () =>
+        camsServer.use(
+          http.get("https://registry.npmjs.org/@adobe/:name/latest", () =>
+            HttpResponse.error(),
+          ),
+        ),
+      case: "the npm registry can't be reached",
+      check: {},
+    },
+  ])(
+    "warns in the aio-updates check and exits with 0 when $case",
+    async ({ arrange, check }) => {
+      arrange();
+      camsServer.use(
+        createCamsHandler("get", "/v1/extensions/ext-1", () =>
+          HttpResponse.json(extension("INSTALLED")),
+        ),
+      );
+
+      const { exitCode, json } = await runJson(Doctor, [], {
+        plugins: AIO_PLUGINS,
+      });
+
+      expect(exitCode).toBe(0);
+      expect(json.checks).toContainEqual(
+        expect.objectContaining({
+          ...check,
+          name: "aio-updates",
+          status: "warning",
+        }),
+      );
     },
   );
 

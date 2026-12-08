@@ -69,7 +69,9 @@ describe("aio commerce app doctor --local", () => {
         JSON.stringify(JSON.parse(await readFile(manifest, "utf8"))),
       );
 
-      const { exitCode, json } = await runJson(Doctor, ["--local"]);
+      const { exitCode, json } = await runJson(Doctor, ["--local"], {
+        plugins: { "@adobe/aio-cli-plugin-app": "14.11.0" },
+      });
 
       expect(exitCode).toBe(0);
       expect(json.checks).toMatchObject([
@@ -77,9 +79,34 @@ describe("aio commerce app doctor --local", () => {
         { name: "action-references", status: "passed" },
         { name: "encryption-key", status: "passed" },
         { name: "webpack", status: "passed" },
+        { name: "plugin-app", status: "passed" },
       ]);
     });
   });
+
+  test.each<{ case: string; plugins: Record<string, string> }>([
+    {
+      case: "is below 14.11.0",
+      plugins: { "@adobe/aio-cli-plugin-app": "14.10.0" },
+    },
+    { case: "is missing", plugins: {} },
+  ])(
+    "fails the plugin-app check when aio's plugin-app $case",
+    async ({ plugins }) => {
+      await withProject({ ...APP_PROJECT, ...NPM_LOCK }, async () => {
+        await runCommand(Sync);
+
+        const { exitCode, json } = await runJson(Doctor, ["--local"], {
+          plugins,
+        });
+
+        expect(exitCode).toBe(1);
+        expect(json.checks).toContainEqual(
+          expect.objectContaining({ name: "plugin-app", status: "failed" }),
+        );
+      });
+    },
+  );
 
   test("fails the action-references check with each referenced runtime action that doesn't work", async () => {
     await withProject(
@@ -235,11 +262,13 @@ describe("aio commerce app doctor --local", () => {
     );
   });
 
-  test("fails the lib-app check and skips the others when the project's lib-app has no ./project entry point", async () => {
+  test("fails the lib-app check and skips the checks of the project's files when the project's lib-app has no ./project entry point", async () => {
     await withTempFiles(APP_PROJECT, async (projectDir) => {
       await installLibAppWithoutProject(projectDir);
       const { exitCode, json } = await withChdir(projectDir, () =>
-        runJson(Doctor, ["--local"]),
+        runJson(Doctor, ["--local"], {
+          plugins: { "@adobe/aio-cli-plugin-app": "14.11.0" },
+        }),
       );
 
       expect(exitCode).toBe(1);
@@ -249,6 +278,7 @@ describe("aio commerce app doctor --local", () => {
         { name: "action-references", status: "skipped" },
         { name: "encryption-key", status: "skipped" },
         { name: "webpack", status: "skipped" },
+        { name: "plugin-app", status: "passed" },
       ]);
     });
   });
@@ -269,7 +299,9 @@ describe("aio commerce app doctor --local", () => {
       },
       async (projectDir) => {
         const { exitCode, json } = await withChdir(projectDir, () =>
-          runJson(Doctor, ["--local"]),
+          runJson(Doctor, ["--local"], {
+            plugins: { "@adobe/aio-cli-plugin-app": "14.11.0" },
+          }),
         );
 
         expect(exitCode).toBe(1);
@@ -283,6 +315,7 @@ describe("aio commerce app doctor --local", () => {
           { name: "action-references", status: "skipped" },
           { name: "encryption-key", status: "skipped" },
           { name: "webpack", status: "skipped" },
+          { name: "plugin-app", status: "passed" },
         ]);
       },
     );

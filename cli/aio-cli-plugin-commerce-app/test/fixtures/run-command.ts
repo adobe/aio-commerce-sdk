@@ -14,7 +14,7 @@ import { PassThrough, Writable } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { format, stripVTControlCharacters } from "node:util";
 
-import { Config, Errors, settings } from "@oclif/core";
+import { Config, Errors, Plugin, settings } from "@oclif/core";
 import { expect, vi } from "vitest";
 
 import type { CommandStreams } from "@adobe/aio-cli-lib-commerce";
@@ -41,6 +41,9 @@ const INSTANCE_PLUGIN_HOOKS = {
 type RunOptions = {
   /** Whether the instance plugin's hooks answer, as when the facade is installed. On by default. */
   instancePlugin?: boolean;
+
+  /** Other plugins oclif lists, by name and version, such as the aio CLI's own. None by default. */
+  plugins?: Record<string, string>;
 };
 
 /**
@@ -75,7 +78,7 @@ export function collect() {
 export async function runCommand(
   command: CommandClass,
   argv: string[] = [],
-  { instancePlugin = true }: RunOptions = {},
+  { instancePlugin = true, plugins = {} }: RunOptions = {},
 ) {
   const stdout = collect();
   const stderr = collect();
@@ -90,6 +93,20 @@ export async function runCommand(
     },
     root: PLUGIN_ROOT,
   });
+
+  await Promise.all(
+    Object.entries(plugins).map(async ([name, version]) => {
+      // A linked plugin takes its root as given, so it needs no package on disk. This folder has
+      // no oclif manifest, so the plugin loads no commands.
+      const plugin = new Plugin({
+        pjson: { name, oclif: {}, version },
+        root: fileURLToPath(new URL(".", import.meta.url)),
+        type: "link",
+      });
+      await plugin.load();
+      config.plugins.set(name, plugin);
+    }),
+  );
 
   // `_run`, which runs `init`, `run`, `catch` and `finally` as oclif does, is protected.
   class TestCommand extends command {

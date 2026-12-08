@@ -14,9 +14,12 @@ import { commerceFlags } from "@adobe/aio-cli-lib-commerce";
 import { Flags } from "@oclif/core";
 
 import { associatedInstanceFlag } from "#lib/aio/instance";
+import { GROUPS, labelChecks } from "#lib/checks/common";
 import { runLiveChecks } from "#lib/checks/live";
 import { runLocalChecks } from "#lib/checks/local";
 import { BaseCommand } from "#lib/command";
+
+import { checkLatestVersions, checkPluginAppVersion } from "./versions";
 
 import type { Check } from "#lib/checks/common";
 
@@ -25,7 +28,7 @@ export default class Doctor extends BaseCommand<typeof Doctor> {
     "Diagnose the app project's files, workspace, association and installation";
 
   public static override description =
-    "First it checks, without changing anything, that sync would change none of the app project's files, that the runtime actions app.commerce.config references exist, that the encryption key is valid when a config field is a password, and that webpack compiles TypeScript actions. Then it checks that a workspace is selected, aio is logged in, the workspace is associated with a Commerce instance and the app is installed there. An explicit --instance is compared with the association, never used instead of it. It never opens a browser to log in, and runs without the app project's dependencies installed. Exits with 1 when a check fails.";
+    "First it checks, without changing anything, that sync would change none of the app project's files, that the runtime actions app.commerce.config references exist, that the encryption key is valid when a config field is a password, that webpack compiles TypeScript actions, and that aio's @adobe/aio-cli-plugin-app is 14.11.0 or later, which the hooks need. Then it checks that a workspace is selected, aio is logged in, the workspace is associated with a Commerce instance and the app is installed there, and warns when aio or @adobe/aio-cli-plugin-app is behind its latest version. An explicit --instance is compared with the association, never used instead of it. It never opens a browser to log in, and runs without the app project's dependencies installed. Exits with 1 when a check fails.";
 
   public static override examples = [
     "<%= config.bin %> <%= command.id %>",
@@ -67,17 +70,25 @@ export default class Doctor extends BaseCommand<typeof Doctor> {
     const checks = await this.output.spinner(
       "Checking the project's files",
       async (phase) => {
-        const result: Check[] = await runLocalChecks(this.projectRoot);
+        const result: Check[] = [
+          ...(await runLocalChecks(this.projectRoot)),
+          ...labelChecks(GROUPS.local, [checkPluginAppVersion(this.config)]),
+        ];
 
         if (reads) {
-          phase("Checking the workspace, the login and the association");
-          const live = await runLiveChecks(
-            async () => await reads.token,
-            async () => await reads.saved,
-            this.diagnostics,
-            instance,
+          phase(
+            "Checking the workspace, the login, the association and the latest aio versions",
           );
-          result.push(...live.checks);
+          const [live, latest] = await Promise.all([
+            runLiveChecks(
+              async () => await reads.token,
+              async () => await reads.saved,
+              this.diagnostics,
+              instance,
+            ),
+            checkLatestVersions(this.config, this.diagnostics),
+          ]);
+          result.push(...live.checks, ...labelChecks(GROUPS.live, [latest]));
         }
 
         return result;

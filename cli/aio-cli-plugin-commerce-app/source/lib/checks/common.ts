@@ -19,12 +19,14 @@ import type { CommerceEnv } from "@adobe/aio-commerce-lib-core/commerce";
 const LABELS = {
   "action-references": "Action references",
   "aio-instance": "Instance in .aio",
+  "aio-updates": "aio updates",
   association: "Association",
   drift: "Generated files",
   "encryption-key": "Encryption key",
   "lib-app": "lib-app",
   lifecycle: "Installation",
   login: "Login",
+  "plugin-app": "aio app plugin",
   webpack: "Webpack config",
   workspace: "Workspace",
 };
