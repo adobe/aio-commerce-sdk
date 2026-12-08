@@ -11,9 +11,9 @@
  */
 
 /**
- * The `outcome` of the `--json` result of `install`, `upgrade` and `unassociate`, for each way the
- * command ends: a new run is `started`, a run in progress that the command joins and an app that
- * is already where the command would take it are `unchanged`.
+ * The `outcome` of the `--json` result of the lifecycle commands, for each way the command ends: a
+ * new run is `started`, a run in progress that the command joins and an app that is already where
+ * the command would take it are `unchanged`.
  */
 export const OUTCOMES = {
   "already-current": "unchanged",

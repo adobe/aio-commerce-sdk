@@ -53,7 +53,7 @@ describe("the commands that call CAMS", () => {
 
     expect(exitCode).toBe(0);
     expect(json).toEqual({
-      kind: "in-progress",
+      outcome: "unchanged",
       run: run("run-1", "in-progress"),
     });
     expect(request?.headers.get("authorization")).toBe(`Bearer ${TOKEN}`);
@@ -163,7 +163,10 @@ describe("the commands that call CAMS", () => {
     ]);
 
     expect(exitCode).toBe(0);
-    expect(json).toEqual({ kind: "succeeded", run: run("run-1", "succeeded") });
+    expect(json).toEqual({
+      outcome: "unchanged",
+      run: run("run-1", "succeeded"),
+    });
   });
 
   test.each([
@@ -311,7 +314,7 @@ describe("--follow", () => {
 
     expect(exitCode).toBe(0);
     expect(json).toEqual({
-      kind: "succeeded",
+      outcome: "unchanged",
       run: run("run-1", "succeeded"),
       timedOut: false,
     });
@@ -488,7 +491,7 @@ describe("--follow", () => {
 
     expect(exitCode).toBe(4);
     expect(json).toEqual({
-      kind: "in-progress",
+      outcome: "unchanged",
       run: run("run-1", "in-progress"),
       timedOut: true,
     });

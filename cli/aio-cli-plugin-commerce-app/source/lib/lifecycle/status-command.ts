@@ -42,7 +42,7 @@ export abstract class RunStatusCommand extends LifecycleCommand<
    * @param association - The association whose app runs the operation.
    * @param operation - The operation of the run.
    *
-   * @returns The run's status as `kind`, the run, and with `--follow` whether the timeout passed
+   * @returns `unchanged` as `outcome`, the run, and with `--follow` whether the timeout passed
    * first.
    * @throws A {@link CommandError} If there is no such run, or it failed while the command followed
    * it.
@@ -61,6 +61,6 @@ export abstract class RunStatusCommand extends LifecycleCommand<
       follow,
     });
 
-    return { kind: settled.run.status, ...settled };
+    return { outcome: "unchanged" as const, ...settled };
   }
 }
