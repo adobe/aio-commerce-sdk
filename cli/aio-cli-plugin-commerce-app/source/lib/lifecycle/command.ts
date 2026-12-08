@@ -50,6 +50,7 @@ import type {
   InProgressRefusal,
   LifecycleOperation,
   NotInstallableRefusal,
+  Plan,
   PlanPreview,
   RunStatus,
   UpgradeConflictRefusal,
@@ -73,6 +74,18 @@ export function createPlanFlag(operation: LifecycleOperation) {
     description: `Start this plan from ${OPERATIONS[operation].command} preview, without making a new one or asking.`,
     helpValue: "<id>",
   });
+}
+
+/**
+ * The versions a plan moves the app between, such as `1.0.0 to 1.1.0`, as far as the plan knows
+ * them, or an empty string when it knows neither.
+ *
+ * @param plan - The plan.
+ */
+export function describePlanVersions({ sourceVersion, targetVersion }: Plan) {
+  return [sourceVersion, targetVersion]
+    .filter((version) => version !== null)
+    .join(" to ");
 }
 
 /**
@@ -507,9 +520,7 @@ export abstract class LifecycleCommand<
       throw createPlanBlockedError(operation, plan.issues);
     }
 
-    const versions = [plan.sourceVersion, plan.targetVersion]
-      .filter((version) => version !== null)
-      .join(" to ");
+    const versions = describePlanVersions(plan);
 
     this.output.log.info(
       `Plan ${plan.id} ${operation}s the app${versions ? `, version ${versions}` : ""}.`,

@@ -415,16 +415,19 @@ describe("aio commerce app hooks post-app-deploy", () => {
   test("leaves the plan for the user when metadata.upgradeMode is manual", async () => {
     serveUpgrade(run("run-1", "succeeded"));
 
-    const { exitCode } = await deploy("manual");
+    const { exitCode, stderr } = await deploy("manual");
 
     expect(exitCode).toBe(0);
     expect(camsRequests).toContain(PREVIEW);
     expect(camsRequests).not.toContain(START);
+    expect(stderr).toContain("aio commerce app upgrade preview");
+    expect(stderr).toContain("aio commerce app upgrade\n");
   });
 
   test.each([
     {
       name: "the app is up to date",
+      next: [],
       serveCase: () => {
         serveAssociation();
         camsServer.use(
@@ -438,17 +441,21 @@ describe("aio commerce app hooks post-app-deploy", () => {
     },
     {
       name: "the workspace is not associated",
+      next: ["aio commerce app associate"],
       serveCase: () => serveNoAssociation(),
     },
   ])(
     "exits with 0 without starting an upgrade when $name",
-    async ({ serveCase }) => {
+    async ({ next, serveCase }) => {
       serveCase();
 
-      const { exitCode } = await deploy();
+      const { exitCode, stderr } = await deploy();
 
       expect(exitCode).toBe(0);
       expect(camsRequests).not.toContain(START);
+      for (const command of next) {
+        expect(stderr).toContain(command);
+      }
     },
   );
 

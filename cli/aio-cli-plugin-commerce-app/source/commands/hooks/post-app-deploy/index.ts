@@ -13,14 +13,14 @@
 import { isStageCli } from "#lib/aio/config";
 import { NOT_ASSOCIATED_MESSAGE } from "#lib/cams";
 import { hookExtensionFlag } from "#lib/flags";
-import { LifecycleCommand } from "#lib/lifecycle/command";
+import { describePlanVersions, LifecycleCommand } from "#lib/lifecycle/command";
 import {
   describeRunInProgress,
   NOT_INSTALLED,
   toRefusalError,
   UPGRADE_CONFLICT,
 } from "#lib/lifecycle/refusals";
-import { describeRunEnd, OPERATIONS, statusCommand } from "#lib/lifecycle/run";
+import { describeRunEnd, statusCommand } from "#lib/lifecycle/run";
 import { readAppConfig } from "#lib/project";
 
 import type { CommandError } from "@adobe/aio-cli-lib-commerce";
@@ -47,7 +47,7 @@ export default class PostAppDeploy extends LifecycleCommand<
     const { log } = this.output;
 
     if (isStageCli() && process.env[SKIP_VARIABLE]) {
-      log.warn(
+      log.warn.tight(
         `The post-app-deploy hook was skipped because ${SKIP_VARIABLE} is set.`,
       );
 
@@ -56,35 +56,45 @@ export default class PostAppDeploy extends LifecycleCommand<
 
     const config = await readAppConfig(this.projectRoot);
 
-    log.step("Checking the status of the app...");
     const association = await this.findAssociation();
 
     if (!association) {
-      log.info(NOT_ASSOCIATED_MESSAGE);
+      this.reportNotAssociated();
       return;
     }
 
-    log.step.tight("Checking if the app needs an upgrade...");
     const plan = await this.planUpgrade(association);
 
     if (!plan) {
       return;
     }
 
+    const versions = describePlanVersions(plan);
+    const upgrade = `The app needs an upgrade to the deployed version${versions ? ` (${versions})` : ""}.`;
+
     if (config.metadata.upgradeMode === "manual") {
-      log.info(
-        `The app needs an upgrade to the deployed version. metadata.upgradeMode is manual, so the hook leaves plan ${plan.id} for you to start with \`aio commerce app upgrade --plan ${plan.id}\`.`,
+      log.info.tight(
+        `${upgrade} metadata.upgradeMode is manual, so the hook doesn't start it.`,
       );
+
+      this.output.next({
+        command: ["aio", "commerce", "app", "upgrade", "preview"],
+        label: "Review the upgrade",
+      });
+      this.output.next({
+        command: ["aio", "commerce", "app", "upgrade"],
+        label: "Then start it",
+      });
 
       return;
     }
 
-    log.info(
-      `The app needs an upgrade to the deployed version. metadata.upgradeMode is auto, so the hook starts plan ${plan.id} now.`,
+    log.info.tight(
+      `${upgrade} metadata.upgradeMode is auto, so the hook starts plan ${plan.id} now.`,
     );
 
     if (plan.issues.some((issue) => !issue.blocking)) {
-      log.warn(
+      log.warn.tight(
         "In auto mode, all the non-blocking issues of the plan are acknowledged automatically.",
       );
     }
@@ -92,8 +102,18 @@ export default class PostAppDeploy extends LifecycleCommand<
     await this.upgrade(association, plan);
   }
 
+  /** Says that the workspace is not associated, and how to associate it. */
+  private reportNotAssociated() {
+    this.output.log.info.tight(NOT_ASSOCIATED_MESSAGE);
+    this.output.next({
+      command: ["aio", "commerce", "app", "associate"],
+      label: "To associate it with a Commerce instance, run",
+    });
+  }
+
   /**
-   * Asks the app for an upgrade plan, and prints why there is none.
+   * Asks the app for an upgrade plan, and prints why there is none, except when the app is already
+   * at the deployed version.
    *
    * @returns The plan, or `undefined` when the upgrade doesn't apply.
    */
@@ -108,27 +128,26 @@ export default class PostAppDeploy extends LifecycleCommand<
       }
 
       case "in-progress": {
-        log.info(describeRunInProgress(preview));
+        log.info.tight(describeRunInProgress(preview));
         return;
       }
 
       case "already-current": {
-        log.info(OPERATIONS.upgrade.alreadyCurrent);
         return;
       }
 
       case "not-associated": {
-        log.info(NOT_ASSOCIATED_MESSAGE);
+        this.reportNotAssociated();
         return;
       }
 
       case "not-installed": {
-        log.info(NOT_INSTALLED);
+        log.info.tight(NOT_INSTALLED);
         return;
       }
 
       case "upgrade-conflict": {
-        log.info(UPGRADE_CONFLICT);
+        log.info.tight(UPGRADE_CONFLICT);
         return;
       }
 
@@ -152,7 +171,7 @@ export default class PostAppDeploy extends LifecycleCommand<
       throw toRefusalError("upgrade", started);
     }
 
-    log.info(`App upgrade started (run ${started.run.id}).`);
+    log.info.tight(`App upgrade started (run ${started.run.id}).`);
     const watcherLog = this.startWatcher("upgrade", started.run);
 
     const { state } = await this.followRun(
@@ -165,6 +184,6 @@ export default class PostAppDeploy extends LifecycleCommand<
       },
     );
 
-    log.success(describeRunEnd("upgrade", state));
+    log.success.tight(describeRunEnd("upgrade", state));
   }
 }
