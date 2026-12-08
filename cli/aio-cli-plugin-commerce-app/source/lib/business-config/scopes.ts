@@ -96,9 +96,9 @@ export function findScopes(scopes: readonly Scope[], selector: string) {
   return found;
 }
 
-/** How a scope shows to people: its label, and the `--scope` value that names it. */
+/** How a scope shows to people: the `--scope` value that names it, then its label. */
 export function describeScope(scope: Scope) {
-  return `${scope.label} (${scopeSelector(scope)})`;
+  return `${scopeSelector(scope)} (${scope.label})`;
 }
 
 /**

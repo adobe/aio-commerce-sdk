@@ -78,8 +78,8 @@ function describeField(field: SchemaField) {
         ? DYNAMIC_OPTIONS
         : field.options?.map(({ value }) => value).join(", "),
     ],
-    ["Required for", field.requiredFor?.join(", ")],
-    ["Instance types", field.env?.join(", ")],
+    ["Required For", field.requiredFor?.join(", ")],
+    ["Instance Types", field.env?.join(", ")],
     ["Description", field.description],
   ];
 

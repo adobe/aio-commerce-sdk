@@ -66,7 +66,7 @@ export default class ConfigSet extends BusinessConfigCommand<typeof ConfigSet> {
     this.input.require({ value: words.length > 0 ? words : undefined });
 
     const config = await this.readBusinessConfig(this.flags);
-    const { scope, workspace } = config;
+    const { scope } = config;
     const { key } = this.args;
     const { field, value: current } = this.findField(config, key);
     const value =
@@ -95,7 +95,7 @@ export default class ConfigSet extends BusinessConfigCommand<typeof ConfigSet> {
       };
     }
 
-    const { rows, target } = previewTarget(workspace, scope);
+    const { rows, target } = previewTarget(config);
     const valueRows =
       shown === undefined ? [] : [["Value", formatValue(shown)] as const];
 

@@ -14,6 +14,7 @@ import { HttpResponse, http } from "msw";
 import { describe, expect, test, vi } from "vitest";
 
 import ConfigSet from "#commands/config/set";
+import { INSTANCE_URL, ORG_ID } from "#test/fixtures/cams";
 import { runCommand, runJson } from "#test/fixtures/run-command";
 import {
   CONFIG_PATH,
@@ -183,6 +184,8 @@ describe("aio commerce app config set", () => {
       changes: [{ action: "set", id: "enabled", resource: "config-value" }],
       dryRun: true,
       target: {
+        instance: { baseUrl: INSTANCE_URL, type: "paas" },
+        org: ORG_ID,
         scope: { id: WEBSITE_ID },
         workspace: { id: "ws-1", name: "Stage" },
       },

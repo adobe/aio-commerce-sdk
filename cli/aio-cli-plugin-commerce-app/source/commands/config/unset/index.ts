@@ -48,10 +48,10 @@ export default class ConfigUnset extends BusinessConfigCommand<
 
   public async run() {
     const config = await this.readBusinessConfig(this.flags);
-    const { scope, workspace } = config;
+    const { scope } = config;
     const { key } = this.args;
     const { value } = this.findField(config, key);
-    const { rows, target } = previewTarget(workspace, scope);
+    const { rows, target } = previewTarget(config);
     const result = { name: key, scope: scopeResult(scope) };
 
     if (

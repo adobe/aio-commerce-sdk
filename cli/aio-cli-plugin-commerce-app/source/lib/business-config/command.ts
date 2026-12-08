@@ -30,6 +30,7 @@ import { BaseCommand } from "#lib/command";
 
 import type { Command } from "@oclif/core";
 import type { Workspace } from "#lib/aio/config";
+import type { ResolvedInstance } from "#lib/aio/instance";
 import type { Field } from "#lib/business-config/fields";
 import type { Scope } from "#lib/business-config/scopes";
 
@@ -53,20 +54,33 @@ export const businessConfigFlags = {
 };
 
 /**
- * What a `--dry-run` of a change names as its target: the workspace's organization, with the
- * workspace and the scope for scripts, and the rows people read under the change.
+ * What a `--dry-run` of a change names as its target: the workspace's organization and the
+ * instance whose fields the change is checked against, with the workspace and the scope for
+ * scripts, and the rows people read under the change.
  *
- * @param workspace - The project's workspace, where the app is deployed.
- * @param scope - The scope the change is at.
+ * @param target - The project's workspace, where the app is deployed, the instance, and the scope
+ * the change is at.
  */
-export function previewTarget(workspace: Workspace, scope: Scope) {
+export function previewTarget({
+  instance,
+  scope,
+  workspace,
+}: {
+  instance: ResolvedInstance;
+  scope: Scope;
+  workspace: Workspace;
+}) {
   return {
     rows: [
       ["Workspace", workspace.workspaceName ?? workspace.workspaceId],
       ["Scope", describeScope(scope)],
     ] as const,
     target: {
-      instance: null,
+      instance: {
+        baseUrl: instance.baseUrl,
+        name: instance.name,
+        type: instance.type,
+      },
       org: workspace.orgId,
       scope: scopeResult(scope),
       workspace: { id: workspace.workspaceId, name: workspace.workspaceName },
