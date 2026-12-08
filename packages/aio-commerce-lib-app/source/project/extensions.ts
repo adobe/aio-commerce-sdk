@@ -72,7 +72,7 @@ function hookCommands(id: string, hooks: string[]) {
   return Object.fromEntries(
     hooks.map((hook) => [
       hook,
-      `aio commerce app hooks ${hook} --extension ${id}`,
+      `aio commerce app hooks ${hook} --extension-point ${id}`,
     ]),
   );
 }

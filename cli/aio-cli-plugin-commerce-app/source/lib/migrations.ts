@@ -104,7 +104,7 @@ function moveHooks(owner: Document | YAMLMap, extensionPointId: string) {
     const moved = replaceCommands(
       chain,
       BIN_HOOKS,
-      `aio commerce app hooks ${hook} --extension ${extensionPointId}`,
+      `aio commerce app hooks ${hook} --extension-point ${extensionPointId}`,
     );
 
     if (moved !== chain) {

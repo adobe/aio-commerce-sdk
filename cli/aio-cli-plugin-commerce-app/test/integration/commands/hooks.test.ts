@@ -83,7 +83,7 @@ describe("aio commerce app hooks pre-app-build", () => {
       { ...APP_PROJECT, ...ADMIN_UI_CONFIG },
       async (projectDir) => {
         const { exitCode } = await runCommand(PreAppBuild, [
-          "--extension",
+          "--extension-point",
           "commerce/backend-ui/2",
         ]);
 
@@ -164,7 +164,7 @@ describe("aio commerce app hooks pre-app-build", () => {
       },
       async () => {
         const { exitCode, stdout } = await runCommand(PreAppBuild, [
-          "--extension",
+          "--extension-point",
           "commerce/extensibility/1",
         ]);
 
@@ -185,7 +185,7 @@ describe("aio commerce app hooks pre-app-build", () => {
       },
       async () => {
         const { exitCode, stderr } = await runCommand(PreAppBuild, [
-          "--extension",
+          "--extension-point",
           "commerce/extensibility/1",
         ]);
 
@@ -220,7 +220,7 @@ describe("aio commerce app hooks pre-app-build", () => {
         vi.stubEnv("AIO_IMS_CONTEXTS_S2S_IMS__ORG__ID", "org-1@AdobeOrg");
 
         const { exitCode } = await runCommand(PreAppBuild, [
-          "--extension",
+          "--extension-point",
           "commerce/extensibility/1",
         ]);
 
@@ -280,7 +280,7 @@ describe("aio commerce app hooks pre-app-build", () => {
         },
         async () => {
           const { exitCode, stderr } = await runCommand(PreAppBuild, [
-            "--extension",
+            "--extension-point",
             "commerce/extensibility/1",
           ]);
 
@@ -295,7 +295,7 @@ describe("aio commerce app hooks pre-app-build", () => {
   test("warns when app.commerce.config no longer needs the extension point", async () => {
     await withProject(APP_PROJECT, async () => {
       const { exitCode, stderr } = await runCommand(PreAppBuild, [
-        "--extension",
+        "--extension-point",
         "commerce/configuration/1",
       ]);
 
@@ -317,7 +317,7 @@ describe.each([
       },
       async (projectDir) => {
         const { exitCode } = await runCommand(command, [
-          "--extension",
+          "--extension-point",
           "commerce/backend-ui/2",
         ]);
 
@@ -356,7 +356,7 @@ describe("aio commerce app hooks post-app-deploy", () => {
       });
     }
     return await runCommand(PostAppDeploy, [
-      "--extension",
+      "--extension-point",
       "commerce/extensibility/1",
     ]);
   }

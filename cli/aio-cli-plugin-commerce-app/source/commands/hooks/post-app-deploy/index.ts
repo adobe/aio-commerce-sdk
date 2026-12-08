@@ -16,7 +16,7 @@ import {
 } from "@adobe/aio-cli-lib-commerce";
 
 import { NOT_ASSOCIATED_MESSAGE } from "#lib/cams";
-import { hookExtensionFlag } from "#lib/flags";
+import { hookExtensionPointFlag } from "#lib/flags";
 import { LifecycleCommand } from "#lib/lifecycle/command";
 import { describePlanVersions } from "#lib/lifecycle/plan";
 import {
@@ -46,7 +46,7 @@ export default class PostAppDeploy extends LifecycleCommand<
   public static override description =
     `Plans an upgrade of the installed app to the deployed version. When metadata.upgradeMode is auto, it starts the upgrade and follows it until it ends; when it is manual, the plan waits for aio commerce app upgrade. It does nothing when the app is not associated or installed, or already up to date. On stage, ${SKIP_VARIABLE} skips it.`;
 
-  public static override flags = { extension: hookExtensionFlag };
+  public static override flags = { "extension-point": hookExtensionPointFlag };
 
   public async run() {
     const { log } = this.output;

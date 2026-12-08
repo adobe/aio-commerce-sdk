@@ -46,9 +46,9 @@ describe(describeProject, () => {
         extensionPointId: "commerce/extensibility/1",
         hooks: {
           "post-app-deploy":
-            "aio commerce app hooks post-app-deploy --extension commerce/extensibility/1",
+            "aio commerce app hooks post-app-deploy --extension-point commerce/extensibility/1",
           "pre-app-build":
-            "aio commerce app hooks pre-app-build --extension commerce/extensibility/1",
+            "aio commerce app hooks pre-app-build --extension-point commerce/extensibility/1",
         },
         packages: {
           "app-management": {
@@ -243,11 +243,11 @@ describe(describeProject, () => {
     expect(extensions[0]).toMatchObject({
       hooks: {
         "pre-app-build":
-          "aio commerce app hooks pre-app-build --extension commerce/backend-ui/2",
+          "aio commerce app hooks pre-app-build --extension-point commerce/backend-ui/2",
         "pre-app-dev":
-          "aio commerce app hooks pre-app-dev --extension commerce/backend-ui/2",
+          "aio commerce app hooks pre-app-dev --extension-point commerce/backend-ui/2",
         "pre-app-run":
-          "aio commerce app hooks pre-app-run --extension commerce/backend-ui/2",
+          "aio commerce app hooks pre-app-run --extension-point commerce/backend-ui/2",
       },
       extensionPointId: "commerce/backend-ui/2",
       view: ["index.html"],

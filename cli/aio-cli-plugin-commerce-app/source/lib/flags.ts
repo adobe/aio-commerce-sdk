@@ -12,18 +12,18 @@
 
 import { Flags } from "@oclif/core";
 
-const EXTENSION_DESCRIPTION =
+const EXTENSION_POINT_DESCRIPTION =
   "Update only this extension point, such as commerce/extensibility/1, and the shared files. Every extension point by default.";
 
-/** The `--extension` flag of commands run by hand; hooks use {@link hookExtensionFlag}. */
-export const extensionFlag = Flags.string({
-  description: EXTENSION_DESCRIPTION,
+/** The `--extension-point` flag of commands run by hand; hooks use {@link hookExtensionPointFlag}. */
+export const extensionPointFlag = Flags.string({
+  description: EXTENSION_POINT_DESCRIPTION,
   helpValue: "<id>",
 });
 
-/** `--extension` of a hook, which App Builder sets through `EXTENSION`. */
-export const hookExtensionFlag = Flags.string({
-  description: EXTENSION_DESCRIPTION,
+/** `--extension-point` of a hook, which App Builder sets through `EXTENSION`. */
+export const hookExtensionPointFlag = Flags.string({
+  description: EXTENSION_POINT_DESCRIPTION,
   env: "EXTENSION",
   helpValue: "<id>",
 });

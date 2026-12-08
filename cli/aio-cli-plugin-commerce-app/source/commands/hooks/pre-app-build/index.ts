@@ -22,7 +22,7 @@ import { GROUPS, labelChecks } from "#lib/checks/common";
 import { checkActionReferences } from "#lib/checks/references";
 import { BaseCommand } from "#lib/command";
 import { APP_CONFIG_PATH } from "#lib/files";
-import { hookExtensionFlag } from "#lib/flags";
+import { hookExtensionPointFlag } from "#lib/flags";
 import { describeProject } from "#lib/project";
 import { syncProject } from "#lib/sync/reconcile";
 
@@ -39,11 +39,11 @@ export default class PreAppBuild extends BaseCommand<typeof PreAppBuild> {
   public static override description =
     "Runs sync for the extension point, then checks what sync can't fix and exits with 1 when a check fails. For commerce/extensibility/1 it also copies the workspace's OAuth Server-to-Server credential to the legacy AIO_COMMERCE_AUTH_IMS_* variables and warns about the actions that still have one of those inputs, and when the Admin UI has a view it sets NODE_ENV=production in .env.";
 
-  public static override flags = { extension: hookExtensionFlag };
+  public static override flags = { "extension-point": hookExtensionPointFlag };
 
   public async run() {
     const root = this.projectRoot;
-    const scope = this.flags.extension;
+    const scope = this.flags["extension-point"];
     const { log } = this.output;
     const description = await describeProject(root);
     const synced = await syncProject(root, description, {

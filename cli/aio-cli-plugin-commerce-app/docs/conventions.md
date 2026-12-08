@@ -48,7 +48,7 @@ These add to section 9 of the conventions.
 
 Verbs: `associate` connects the app project's workspace to an instance, and `unassociate` uninstalls the app and removes that connection. `sync` brings the project's files in line with its app config, and `migrate` moves a project from the old library binaries. `preview` makes a plan without starting it. `config schema` shows the fields of the business configuration, `config get` prints one value, `config set` saves a value at a scope, and `config unset` removes a scope's own value, which the scope may still inherit.
 
-Flags: `--plan <id>` on `install`, `upgrade` and `unassociate`, `--scope <scope>` on the `config` commands that read values, `--local` on `doctor` and `config schema`, and `--extension <id>` on `sync` and the hooks, which also read it from the `EXTENSION` variable that App Builder sets. The plugin adds no short option.
+Flags: `--plan <id>` on `install`, `upgrade` and `unassociate`, `--scope <scope>` on the `config` commands that read values, `--local` on `doctor` and `config schema`, and `--extension-point <id>` on `sync` and the hooks, which also read it from the `EXTENSION` variable that App Builder sets. The plugin adds no short option.
 
 ## Topic and environment
 

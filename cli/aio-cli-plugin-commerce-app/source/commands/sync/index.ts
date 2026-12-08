@@ -21,7 +21,7 @@ import { readAssociation } from "#lib/associations";
 import { BaseCommand, toCommandError } from "#lib/command";
 import { ENCRYPTION_KEY_ENV_VAR } from "#lib/encryption";
 import { APP_CONFIG_PATH } from "#lib/files";
-import { extensionFlag } from "#lib/flags";
+import { extensionPointFlag } from "#lib/flags";
 import { describeProject } from "#lib/project";
 import { extensionIncludes } from "#lib/sync/app-config";
 import { describeSync, planSync, syncProject } from "#lib/sync/reconcile";
@@ -68,12 +68,12 @@ export default class Sync extends BaseCommand<typeof Sync> {
     "Update the app project's files to what its app.commerce.config needs";
 
   public static override description =
-    "Reads app.commerce.config with the app project's @adobe/aio-commerce-lib-app and updates the generated files, the ext.config.yaml files, app.config.yaml, install.yaml and package.json, keeping what you added to them. Then it installs the packages the config needs, builds a TypeScript app config, creates the encryption key when a config field is a password and the key is missing, and sets the variables that make aio app build run the hooks as they need, unless the app project sets them already. When the workspace is associated with a Commerce instance, it also records that instance in the project's .aio, and when it isn't, it clears the instance from .aio. --extension takes an extension point that app.config.yaml lists or app.commerce.config needs. It is safe to run at any time, and the pre-app-build hook runs it on every build, without the .aio step.";
+    "Reads app.commerce.config with the app project's @adobe/aio-commerce-lib-app and updates the generated files, the ext.config.yaml files, app.config.yaml, install.yaml and package.json, keeping what you added to them. Then it installs the packages the config needs, builds a TypeScript app config, creates the encryption key when a config field is a password and the key is missing, and sets the variables that make aio app build run the hooks as they need, unless the app project sets them already. When the workspace is associated with a Commerce instance, it also records that instance in the project's .aio, and when it isn't, it clears the instance from .aio. --extension-point takes an extension point that app.config.yaml lists or app.commerce.config needs. It is safe to run at any time, and the pre-app-build hook runs it on every build, without the .aio step.";
 
   public static override examples = [
     "<%= config.bin %> <%= command.id %>",
     "<%= config.bin %> <%= command.id %> --dry-run",
-    "<%= config.bin %> <%= command.id %> --extension commerce/extensibility/1",
+    "<%= config.bin %> <%= command.id %> --extension-point commerce/extensibility/1",
   ];
 
   public static override enableJsonFlag = true;
@@ -81,12 +81,12 @@ export default class Sync extends BaseCommand<typeof Sync> {
   public static override flags = {
     ...commerceFlags.json,
     ...commerceFlags.dryRun,
-    extension: extensionFlag,
+    "extension-point": extensionPointFlag,
   };
 
   public async run() {
     const root = this.projectRoot;
-    const scope = this.flags.extension;
+    const scope = this.flags["extension-point"];
     const description = await describeProject(root);
 
     if (scope !== undefined) {
@@ -103,7 +103,7 @@ export default class Sync extends BaseCommand<typeof Sync> {
 
       if (!declared.has(scope)) {
         this.input.require({}, [
-          { allowed: [...declared], input: "extension", value: scope },
+          { allowed: [...declared], input: "extension-point", value: scope },
         ]);
       }
     }
@@ -165,7 +165,7 @@ export default class Sync extends BaseCommand<typeof Sync> {
     const { diagnostics } = this;
     const plan = await planSync(root, description, {
       diagnostics,
-      scope: this.flags.extension,
+      scope: this.flags["extension-point"],
     });
     const packageManager = await getPackageManager(root, { diagnostics });
 

@@ -50,8 +50,8 @@ describe("aio commerce app migrate", () => {
       expected: {
         "src/commerce-extensibility-1/ext.config.yaml": [
           "hooks:",
-          "  pre-app-build: npm run build && aio commerce app hooks pre-app-build --extension commerce/extensibility/1",
-          "  post-app-deploy: aio commerce app hooks post-app-deploy --extension commerce/extensibility/1",
+          "  pre-app-build: npm run build && aio commerce app hooks pre-app-build --extension-point commerce/extensibility/1",
+          "  post-app-deploy: aio commerce app hooks post-app-deploy --extension-point commerce/extensibility/1",
           "",
         ].join("\n"),
       },
@@ -77,7 +77,7 @@ describe("aio commerce app migrate", () => {
           "extensions:",
           "  commerce/backend-ui/1:",
           "    hooks:",
-          "      pre-app-build: aio commerce app hooks pre-app-build --extension commerce/backend-ui/1",
+          "      pre-app-build: aio commerce app hooks pre-app-build --extension-point commerce/backend-ui/1",
           "",
         ].join("\n"),
       },

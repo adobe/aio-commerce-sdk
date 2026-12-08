@@ -268,10 +268,10 @@ describe("aio commerce app sync", () => {
     });
   });
 
-  test("exits with 2 and invalid-input when --extension names an extension point the project doesn't have", async () => {
+  test("exits with 2 and invalid-input when --extension-point names an extension point the project doesn't have", async () => {
     await withProject(APP_PROJECT, async (projectDir) => {
       const { exitCode, json } = await runJson(Sync, [
-        "--extension",
+        "--extension-point",
         "commerce/extensibilty/1",
       ]);
 
@@ -282,7 +282,7 @@ describe("aio commerce app sync", () => {
           invalid: [
             {
               allowed: ["commerce/extensibility/1"],
-              input: "extension",
+              input: "extension-point",
               value: "commerce/extensibilty/1",
             },
           ],

@@ -32,7 +32,7 @@ import type { WebpackTypeScript } from "#lib/sync/webpack";
 
 const EXT_CONFIG = "src/commerce-extensibility-1/ext.config.yaml";
 const HOOK =
-  "aio commerce app hooks pre-app-build --extension commerce/extensibility/1";
+  "aio commerce app hooks pre-app-build --extension-point commerce/extensibility/1";
 
 const { "webpack-config.cjs": NEW_WEBPACK_CONFIG } =
   await fixtureFiles("sync/app/expected");
@@ -294,7 +294,7 @@ describe("reconcileProject", () => {
         ].join("\n"),
         "src/commerce-extensibility-1/ext.config.yaml": [
           "hooks:",
-          "  pre-app-build: aio commerce app hooks pre-app-build --extension commerce/extensibility/1",
+          "  pre-app-build: aio commerce app hooks pre-app-build --extension-point commerce/extensibility/1",
           "",
         ].join("\n"),
       },
