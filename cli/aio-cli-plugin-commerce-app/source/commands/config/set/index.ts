@@ -1,0 +1,235 @@
+/*
+ * Copyright 2026 Adobe. All rights reserved.
+ * This file is licensed to you under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License. You may obtain a copy
+ * of the License at http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software distributed under
+ * the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR REPRESENTATIONS
+ * OF ANY KIND, either express or implied. See the License for the specific language
+ * governing permissions and limitations under the License.
+ */
+
+import { isDeepStrictEqual } from "node:util";
+
+import { CommandError, commerceFlags } from "@adobe/aio-cli-lib-commerce";
+import { multiselect, password, select, text } from "@clack/prompts";
+import { Args } from "@oclif/core";
+
+import {
+  BusinessConfigCommand,
+  businessConfigFlags,
+  previewTarget,
+} from "#lib/business-config/command";
+import { formatValue } from "#lib/business-config/fields";
+import { describeScope, scopeResult } from "#lib/business-config/scopes";
+
+import type { Field, Value } from "#lib/business-config/fields";
+
+const BOOLEAN_VALUES = ["true", "false"];
+
+export default class ConfigSet extends BusinessConfigCommand<typeof ConfigSet> {
+  public static override summary =
+    "Set a value of the app's business configuration at a scope";
+
+  public static override description =
+    "Saves the value in the app deployed in the project's App Builder workspace, at the scope, global by default. Scopes below it inherit the value unless they have their own. The value is typed by the field: true or false for a boolean, an option's value for a list, and one VALUE per option for a multiple list. Without VALUE, a terminal asks for it, masked for a password. The app checks the value before it saves it. Exits with 0 and changes nothing when the scope already has that value. The instance's type, saas or paas, picks the fields; the instance is --instance, else the one the app project is associated with, else the saved default.";
+
+  public static override examples = [
+    "<%= config.bin %> <%= command.id %> <KEY> <VALUE>",
+    "<%= config.bin %> <%= command.id %> <KEY> <VALUE> --scope <SCOPE> --dry-run",
+  ];
+
+  public static override args = {
+    key: Args.string({ description: "The field's name.", required: true }),
+    value: Args.string({
+      description: "The value. Repeat it for each option of a multiple list.",
+    }),
+  };
+
+  // Every word after KEY is a value of a multiple list. oclif's usage would mark KEY as repeated.
+  public static override strict = false;
+  public static override usage =
+    "<%= command.id %> KEY [VALUE...] [--json] [--verbose] [--dry-run] [-i <instance>] [--scope <scope>]";
+
+  public static override enableJsonFlag = true;
+  public static override flags = {
+    ...commerceFlags.json,
+    ...commerceFlags.dryRun,
+    ...businessConfigFlags,
+  };
+
+  public async run() {
+    // Core keeps only the declared arguments, so the repeated values come from oclif's argv.
+    const { argv } = await this.parse(ConfigSet);
+    const [, ...words] = argv.map(String);
+    this.input.require({ value: words.length > 0 ? words : undefined });
+
+    const config = await this.readBusinessConfig(this.flags);
+    const { scope, workspace } = config;
+    const { key } = this.args;
+    const { field, value: current } = this.findField(config, key);
+    const value =
+      words.length > 0
+        ? this.parseValue(field, words)
+        : await this.askValue(field, current?.value);
+    const shown = field.type === "password" ? undefined : value;
+    const isOwn =
+      current?.origin.code === scope.code &&
+      current.origin.level === scope.level;
+
+    if (
+      isOwn &&
+      field.type !== "password" &&
+      isDeepStrictEqual(current.value, value)
+    ) {
+      this.output.log.info(
+        `${key} already has this value at ${describeScope(scope)}.`,
+      );
+
+      return {
+        name: key,
+        outcome: "unchanged" as const,
+        scope: scopeResult(scope),
+        value: shown,
+      };
+    }
+
+    const { rows, target } = previewTarget(workspace, scope);
+    const valueRows =
+      shown === undefined ? [] : [["Value", formatValue(shown)] as const];
+
+    if (this.flags["dry-run"]) {
+      return this.preview({
+        changes: [
+          {
+            action: "set",
+            id: key,
+            resource: "config-value",
+            rows: [...rows, ...valueRows],
+            summary: `Would set ${key} at ${describeScope(scope)}.`,
+          },
+        ],
+        note: "The value was only checked against the field's type. The app checks the rest when it saves it.",
+        target,
+      });
+    }
+
+    await this.output.spinner(`Setting ${key}`, async () => {
+      await config.client.writeConfig(scope.id, [{ name: key, value }]);
+    });
+    this.output.log.success(`Set ${key} at ${describeScope(scope)}.`);
+    this.output.receipt(key, [["Field", key], ...rows, ...valueRows]);
+
+    return {
+      name: key,
+      outcome: "set" as const,
+      scope: scopeResult(scope),
+      value: shown,
+    };
+  }
+
+  /**
+   * Turns the words given as VALUE into the value of the field's type.
+   *
+   * @param field - The field.
+   * @param words - The words after KEY.
+   *
+   * @throws A {@link CommandError} `invalid-input` If a word is not a value of the field, or a
+   * field that takes one value got several.
+   */
+  private parseValue(field: Field, words: string[]) {
+    const allowed =
+      field.type === "boolean"
+        ? BOOLEAN_VALUES
+        : field.options?.map((option) => option.value);
+    const invalid = words
+      .filter((word) => allowed !== undefined && !allowed.includes(word))
+      .map((word) => ({ allowed, input: "value", value: word }));
+
+    if (invalid.length > 0) {
+      throw this.input.invalid(invalid);
+    }
+
+    if (field.selectionMode === "multiple") {
+      return words;
+    }
+
+    const [single] = words;
+
+    if (words.length > 1 || single === undefined) {
+      throw new CommandError({
+        code: "invalid-input",
+        exit: "usage",
+        hint: "Quote a value that has spaces.",
+        message: `${field.name} takes one value, not ${words.length}.`,
+      });
+    }
+
+    return field.type === "boolean" ? single === "true" : single;
+  }
+
+  /**
+   * Asks for the value with a prompt that fits the field: a choice for a boolean or a list, a
+   * masked input for a password, and text otherwise.
+   *
+   * @param field - The field.
+   * @param current - The value at the scope, which the prompt starts from.
+   */
+  private async askValue(field: Field, current: Value | undefined) {
+    const message = `What is the value of ${field.label ?? field.name}?`;
+    const options = field.options ?? [];
+
+    if (field.type === "boolean") {
+      return await this.input.ask("value", (io) =>
+        select({
+          ...io,
+          initialValue: current === true,
+          message,
+          options: [
+            { label: "true", value: true },
+            { label: "false", value: false },
+          ],
+        }),
+      );
+    }
+
+    if (field.selectionMode === "multiple") {
+      return await this.input.ask("value", (io) =>
+        multiselect({
+          ...io,
+          initialValues: Array.isArray(current) ? current : [],
+          message,
+          options,
+          required: false,
+        }),
+      );
+    }
+
+    if (options.length > 0) {
+      return await this.input.ask("value", (io) =>
+        select({
+          ...io,
+          initialValue:
+            current === undefined ? undefined : formatValue(current),
+          message,
+          options,
+        }),
+      );
+    }
+
+    if (field.type === "password") {
+      return await this.input.ask("value", (io) =>
+        password({ ...io, message }),
+      );
+    }
+
+    return await this.input.ask("value", (io) =>
+      text({
+        ...io,
+        initialValue: current === undefined ? undefined : formatValue(current),
+        message,
+      }),
+    );
+  }
+}

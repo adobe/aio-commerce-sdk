@@ -25,6 +25,17 @@ The commands that read or write the project use the project's own `@adobe/aio-co
 
 Password fields of the app's config are saved encrypted with a key in the project's `.env`. `aio commerce app config encryption setup` writes a new key when none is set, and `aio commerce app config encryption doctor` checks the key that is set. When no config field is a password, no key is needed, and both doctor commands pass without one. The key decrypts the passwords saved with it, so every place that deploys the app needs the same value.
 
+## Business configuration
+
+The app's business configuration is the values of the fields `businessConfig.schema` declares in `app.commerce.config`, saved at a scope of the app's scope tree. A scope inherits each value it has none of its own for from its parent scope, and the global scope from the field's default. The `config` commands read and change the values in the app deployed in the project's App Builder workspace, through the actions lib-app generates for it, so the app must be deployed.
+
+- `aio commerce app config schema` shows the fields with their labels, types, defaults, options and descriptions. `--local` reads them from `app.commerce.config` instead, where a dynamic list has no options yet.
+- `aio commerce app config list` shows the values at a scope, each with where it comes from. `aio commerce app config get <KEY>` prints one value alone, for scripts.
+- `aio commerce app config set <KEY> <VALUE>` saves a value at a scope. A boolean takes `true` or `false`, a list one of its options' values, and a multiple list one VALUE per option. Without VALUE, a terminal asks for it, masked for a password.
+- `aio commerce app config unset <KEY>` removes the scope's own value, so that the scope inherits it again. It asks first.
+
+`--scope` takes a scope's id, its code, or `<level>:<code>` when several scopes share the code, and is `global` by default. The fields depend on the instance's type, saas or paas, so the commands need an instance: `--instance`, else the one the app project is associated with, else the saved default. Password values never print: the app returns them masked.
+
 ## Associate and install
 
 The app's App Builder workspace is associated with a Commerce instance, and the app is then installed on it. These commands call the Commerce App Management Service.
