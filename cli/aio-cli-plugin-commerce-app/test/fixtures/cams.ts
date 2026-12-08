@@ -26,6 +26,7 @@ export const ASSOCIATED_TARGET = {
   instance: { baseUrl: INSTANCE_URL, type: "paas" },
   org: ORG_ID,
   source: "association",
+  workspace: { id: "ws-1", name: "Stage" },
 };
 
 /** A run as the app reports it through CAMS, without child steps. */

@@ -27,6 +27,7 @@ import {
   ASSOCIATED_TARGET,
   extension,
   INSTANCE_URL,
+  ORG_ID,
   run,
 } from "#test/fixtures/cams";
 import { FIXTURES_DIR } from "#test/fixtures/project";
@@ -250,7 +251,14 @@ describe("aio commerce app unassociate", () => {
     const { exitCode, json } = await runJson(Unassociate);
 
     expect(exitCode).toBe(0);
-    expect(json).toEqual({ outcome: "unchanged" });
+    expect(json).toEqual({
+      outcome: "unchanged",
+      target: {
+        instance: null,
+        org: ORG_ID,
+        workspace: { id: "ws-1", name: "Stage" },
+      },
+    });
     expect(camsRequests).toEqual([WORKSPACE]);
   });
 

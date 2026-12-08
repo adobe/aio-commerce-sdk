@@ -100,6 +100,7 @@ export default class Associate extends BaseCommand<typeof Associate> {
       instance: { baseUrl: resolved.baseUrl, type: resolved.type },
       org: workspace.orgId,
       source: resolved.source,
+      workspace: { id: workspace.workspaceId, name: workspace.workspaceName },
     };
 
     this.printContext(resolved);

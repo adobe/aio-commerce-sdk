@@ -285,6 +285,7 @@ describe("aio commerce app associate", () => {
         instance: { baseUrl: SAAS_URL, type: "saas" },
         org: ORG_ID,
         source: "global",
+        workspace: { id: "ws-1", name: "Stage" },
       },
     });
     expect(camsRequests).toEqual(["POST /v1/extensions/association/preview"]);
@@ -313,6 +314,7 @@ describe("aio commerce app associate", () => {
         instance: { baseUrl: INSTANCE_URL, type: "paas" },
         org: ORG_ID,
         source: "global",
+        workspace: { id: "ws-1", name: "Stage" },
       },
     });
   });

@@ -14,6 +14,7 @@ import { CommandError, commerceFlags } from "@adobe/aio-cli-lib-commerce";
 import { formatCommand } from "@adobe/aio-cli-lib-commerce/output";
 import { isRunFinished } from "@aio-commerce-sdk/cams-client";
 
+import { readWorkspace } from "#lib/aio/config";
 import { NOT_ASSOCIATED_MESSAGE } from "#lib/cams";
 import { toCommandError } from "#lib/command";
 import { associatedInstanceFlag } from "#lib/flags";
@@ -70,9 +71,18 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
     });
 
     if (!association) {
+      const { orgId, workspaceId, workspaceName } = readWorkspace();
+
       await this.bindInstance(null);
       log.info(NOT_ASSOCIATED_MESSAGE);
-      return { outcome: OUTCOMES["already-unassociated"] };
+      return {
+        outcome: OUTCOMES["already-unassociated"],
+        target: {
+          instance: null,
+          org: orgId,
+          workspace: { id: workspaceId, name: workspaceName },
+        },
+      };
     }
 
     return {

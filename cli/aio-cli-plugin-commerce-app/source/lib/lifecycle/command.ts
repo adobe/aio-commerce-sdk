@@ -15,6 +15,7 @@ import { spawnDetached } from "@adobe/aio-cli-lib-commerce/process";
 import { isRunFinished } from "@aio-commerce-sdk/cams-client";
 import { Flags } from "@oclif/core";
 
+import { readWorkspace } from "#lib/aio/config";
 import { assertSameInstance, isSameInstance } from "#lib/aio/instance";
 import {
   ASSOCIATE_HINT,
@@ -287,6 +288,8 @@ export abstract class LifecycleCommand<
       this.printContext({ baseUrl: instance.baseUrl, name, source });
     }
 
+    const { workspaceId, workspaceName } = readWorkspace();
+
     this.instance = instance;
     return {
       ...association,
@@ -295,6 +298,7 @@ export abstract class LifecycleCommand<
         instance: { baseUrl: instance.baseUrl, type: instance.env },
         org: orgId,
         source,
+        workspace: { id: workspaceId, name: workspaceName },
       },
     };
   }
