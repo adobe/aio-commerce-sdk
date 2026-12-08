@@ -173,6 +173,27 @@ describe("aio commerce app init", () => {
     });
   });
 
+  test("exits with 2 and writes nothing in an empty folder inside an app project, without a terminal and without --yes", async () => {
+    await withProject(EXISTING_CONFIG, async (projectDir) => {
+      const { exitCode, stderr } = await runCommand(Init, [
+        "apps/new",
+        "--name",
+        "My App",
+        "--format",
+        "ts",
+        "--domain",
+        "webhooks",
+      ]);
+
+      expect(exitCode).toBe(2);
+      expect(stderr).toContain("--yes");
+      await expectProjectFiles(projectDir, {
+        "apps/new/package.json": undefined,
+      });
+      await expect(packageManager.runs()).resolves.toEqual([]);
+    });
+  });
+
   test("sets up a folder that isn't empty with --yes", async () => {
     await withTempFiles(NPM_LOCK, async (projectDir) => {
       const { exitCode } = await withChdir(projectDir, () =>

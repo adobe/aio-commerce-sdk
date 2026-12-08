@@ -68,9 +68,9 @@ export default class Init extends BaseCommand<typeof Init> {
   public static override summary = "Set up an App Management app in a folder";
 
   public static override description = [
-    `Sets up the app in PATH. Without PATH, a terminal asks which folder, the current one by default, and without a terminal it is the current folder. It shows the folder before it writes anything, creates it when it doesn't exist, and asks before it changes a folder that isn't empty. It creates package.json when there is none, installs ${SDK} and ${LIB_APP}, and writes app.commerce.config from your answers when the folder has none.`,
+    `Sets up the app in PATH. Without PATH, a terminal asks which folder, the current one by default, and without a terminal it is the current folder. It shows the folder before it writes anything, creates it when it doesn't exist, and asks before it changes a folder that isn't empty or is inside another app project. It creates package.json when there is none, installs ${SDK} and ${LIB_APP}, and writes app.commerce.config from your answers when the folder has none.`,
     "With --template, it starts from an App Management starter kit, sample or reference app instead. It downloads the template into the folder, which must not be in an app project or hold any of the template's files, installs its dependencies and sets the app's name in its config.",
-    "Then it sets the package's name, description and version from the config, adds the hook variables to .env and runs sync. It ends with the checks of aio commerce app doctor --local that don't pass yet and the next steps. Without a terminal, pass every answer as a flag, and --yes for a folder that isn't empty.",
+    "Then it sets the package's name, description and version from the config, adds the hook variables to .env and runs sync. It ends with the checks of aio commerce app doctor --local that don't pass yet and the next steps. Without a terminal, pass every answer as a flag, and --yes for a folder that isn't empty or is inside another app project.",
     `The templates this plugin ships with\n${shippedCatalog.templates.map(({ name }) => name).join("\n")}`,
   ].join("\n\n");
 
@@ -134,12 +134,29 @@ export default class Init extends BaseCommand<typeof Init> {
     );
 
     this.output.context([["Folder", root]]);
+    const effects: string[] = [];
+    // --template refuses a folder inside an app project later, before it writes anything.
+    const nearestConfig =
+      this.flags.template === undefined ? await findAppConfigFile(root) : null;
+    const projectRoot = nearestConfig === null ? root : dirname(nearestConfig);
+
+    if (projectRoot !== root) {
+      this.output.log.warn(
+        `${root} is inside the app project at ${projectRoot}, so init would set up a second app project in it.`,
+      );
+      effects.push(`The folder becomes an app project inside ${projectRoot}.`);
+    }
+
     const entries = existsSync(root) ? await readdir(root) : [];
 
     if (entries.length > 0) {
+      effects.push("The folder isn't empty, and init may change files in it.");
+    }
+
+    if (effects.length > 0) {
       await this.confirm({
         action: "set up the app in",
-        effects: ["The folder isn't empty, and init may change files in it."],
+        effects,
         target: root,
       });
     }
