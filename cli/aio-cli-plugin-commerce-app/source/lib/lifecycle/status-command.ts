@@ -13,7 +13,7 @@
 import { CommandError, commerceFlags } from "@adobe/aio-cli-lib-commerce";
 import { Args } from "@oclif/core";
 
-import { readRemovedAssociations } from "#lib/cams";
+import { readRemovedAssociations } from "#lib/associations";
 import {
   createNotAssociatedError,
   describeTarget,
@@ -24,7 +24,7 @@ import {
   createRunNotFoundError,
   readRun,
   syncRunOnce,
-} from "#lib/lifecycle/run";
+} from "#lib/lifecycle/read-run";
 
 import type {
   LifecycleOperation,

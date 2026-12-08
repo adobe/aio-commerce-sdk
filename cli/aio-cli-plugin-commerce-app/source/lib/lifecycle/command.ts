@@ -17,12 +17,8 @@ import { isRunFinished } from "@aio-commerce-sdk/cams-client";
 
 import { readWorkspace } from "#lib/aio/config";
 import { assertSameInstance, isSameInstance } from "#lib/aio/instance";
-import {
-  ASSOCIATE_HINT,
-  CAMS_NAME,
-  NOT_ASSOCIATED_MESSAGE,
-  readAssociation,
-} from "#lib/cams";
+import { readAssociation } from "#lib/associations";
+import { ASSOCIATE_HINT, CAMS_NAME, NOT_ASSOCIATED_MESSAGE } from "#lib/cams";
 import { BaseCommand } from "#lib/command";
 import { associatedInstanceFlag } from "#lib/flags";
 import { describePlanVersions, listPlanOperations } from "#lib/lifecycle/plan";

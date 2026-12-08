@@ -12,7 +12,8 @@
 
 import { readWorkspace } from "#lib/aio/config";
 import { assertSameInstance, isSameInstance } from "#lib/aio/instance";
-import { CAMS_NAME, NOT_ASSOCIATED_MESSAGE, readAssociation } from "#lib/cams";
+import { readAssociation } from "#lib/associations";
+import { CAMS_NAME, NOT_ASSOCIATED_MESSAGE } from "#lib/cams";
 import {
   createFailedCheck,
   createSkippedChecks,

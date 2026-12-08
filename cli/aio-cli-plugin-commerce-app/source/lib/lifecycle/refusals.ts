@@ -16,12 +16,8 @@ import { HTTP_NOT_FOUND } from "@adobe/aio-commerce-lib-core/responses";
 import { CamsClientError, isRunFinished } from "@aio-commerce-sdk/cams-client";
 
 import { ASSOCIATE_HINT, CAMS_NAME, NOT_ASSOCIATED_MESSAGE } from "#lib/cams";
-import {
-  describeRun,
-  findLatestRun,
-  OPERATIONS,
-  statusCommand,
-} from "#lib/lifecycle/run";
+import { findLatestRun } from "#lib/lifecycle/read-run";
+import { describeRun, OPERATIONS, statusCommand } from "#lib/lifecycle/run";
 
 import type {
   InProgressRefusal,

@@ -17,7 +17,7 @@ import {
 } from "@adobe/aio-cli-lib-commerce/project";
 
 import { isSameInstance } from "#lib/aio/instance";
-import { readAssociation } from "#lib/cams";
+import { readAssociation } from "#lib/associations";
 import { BaseCommand, toCommandError } from "#lib/command";
 import { ENCRYPTION_KEY_ENV_VAR } from "#lib/encryption";
 import { APP_CONFIG_PATH } from "#lib/files";

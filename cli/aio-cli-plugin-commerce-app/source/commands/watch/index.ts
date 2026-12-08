@@ -20,7 +20,8 @@ import * as v from "valibot";
 
 import { NOT_ASSOCIATED_MESSAGE } from "#lib/cams";
 import { LifecycleCommand, removeAssociation } from "#lib/lifecycle/command";
-import { describeRunEnd, readRun, statusCommand } from "#lib/lifecycle/run";
+import { readRun } from "#lib/lifecycle/read-run";
+import { describeRunEnd, statusCommand } from "#lib/lifecycle/run";
 
 /** How long the watcher waits for a token. */
 const TOKEN_TIMEOUT_MS = 30_000;

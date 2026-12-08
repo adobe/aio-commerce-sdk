@@ -25,7 +25,7 @@ import { readAppActions } from "#lib/aio/app-config";
 import { readWorkspace } from "#lib/aio/config";
 import { diagnoseProject } from "#lib/checks/diagnose";
 import { toCommandError } from "#lib/command";
-import { findHistoryRunId } from "#lib/lifecycle/run";
+import { findHistoryRunId } from "#lib/lifecycle/read-run";
 import { readAppConfig, requireAppConfigFile } from "#lib/project";
 
 import type { CommandError, Diagnostics } from "@adobe/aio-cli-lib-commerce";
