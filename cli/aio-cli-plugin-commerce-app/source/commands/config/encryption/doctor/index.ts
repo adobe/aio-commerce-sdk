@@ -12,11 +12,16 @@
 
 import { join } from "node:path";
 
+import { commerceFlags } from "@adobe/aio-cli-lib-commerce";
+
+import { createFailedCheck, GROUPS, labelChecks } from "#lib/checks/common";
 import { BaseCommand } from "#lib/command";
 import {
   ENCRYPTION_KEY_ENV_VAR,
   requireValidEncryptionKey,
 } from "#lib/encryption";
+
+import type { Check } from "#lib/checks/common";
 
 export default class EncryptionDoctor extends BaseCommand<
   typeof EncryptionDoctor
@@ -27,15 +32,34 @@ export default class EncryptionDoctor extends BaseCommand<
   public static override description =
     `Reads ${ENCRYPTION_KEY_ENV_VAR} from the environment, else from the .env file at the app project's root, and checks it with the app project's @adobe/aio-commerce-lib-config. Exits with 1 when the key is missing or invalid.`;
 
-  public static override examples = ["<%= config.bin %> <%= command.id %>"];
+  public static override examples = [
+    "<%= config.bin %> <%= command.id %>",
+    "<%= config.bin %> <%= command.id %> --json",
+  ];
+
+  public static override enableJsonFlag = true;
+  public static override flags = commerceFlags.json;
 
   public async run() {
     this.diagnostics.debug(
       `Using the env file ${join(this.projectRoot, ".env")}`,
     );
 
-    await requireValidEncryptionKey(this.projectRoot);
+    let check: Check;
+    try {
+      await requireValidEncryptionKey(this.projectRoot);
+      check = {
+        message: `${ENCRYPTION_KEY_ENV_VAR} is valid.`,
+        name: "encryption-key",
+        status: "passed",
+      };
+    } catch (error) {
+      check = createFailedCheck("encryption-key", error);
+    }
 
-    this.output.print(`${ENCRYPTION_KEY_ENV_VAR} is valid.`);
+    const checks = labelChecks(GROUPS.local, [check]);
+    this.output.checks(checks);
+
+    return check.status === "failed" ? this.failWith({ checks }) : { checks };
   }
 }

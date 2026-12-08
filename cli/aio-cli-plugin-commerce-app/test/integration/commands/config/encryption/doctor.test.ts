@@ -17,9 +17,17 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 
 import EncryptionDoctor from "#commands/config/encryption/doctor";
 import { APP_PROJECT, withProject } from "#test/fixtures/project";
-import { runCommand } from "#test/fixtures/run-command";
+import { runJson } from "#test/fixtures/run-command";
 
 const STACK_FRAME = /^\s+at /mu;
+const SETUP_COMMAND = [
+  "aio",
+  "commerce",
+  "app",
+  "config",
+  "encryption",
+  "setup",
+];
 
 describe("aio commerce app config encryption doctor", () => {
   beforeEach(() => {
@@ -34,9 +42,12 @@ describe("aio commerce app config encryption doctor", () => {
           "AIO_COMMERCE_CONFIG_ENCRYPTION_KEY=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n",
       },
       async () => {
-        const result = await runCommand(EncryptionDoctor);
+        const { exitCode, json } = await runJson(EncryptionDoctor);
 
-        expect(result).toMatchObject({ exitCode: 0, stderr: "" });
+        expect(exitCode).toBe(0);
+        expect(json.checks).toEqual([
+          expect.objectContaining({ name: "encryption-key", status: "passed" }),
+        ]);
       },
     );
   });
@@ -45,45 +56,43 @@ describe("aio commerce app config encryption doctor", () => {
     case: string;
     files: Record<string, string>;
     namesEnvFile: boolean;
-    stderr: string[];
+    check: object;
   }>([
     {
       case: "the key is not set",
+      check: { next: [expect.objectContaining({ command: SETUP_COMMAND })] },
       files: { ".env": "FOO=bar\n" },
       namesEnvFile: true,
-      stderr: [
-        "AIO_COMMERCE_CONFIG_ENCRYPTION_KEY",
-        "aio commerce app config encryption setup",
-      ],
     },
     {
       case: "the key is not 64 hex characters",
+      check: { next: [expect.objectContaining({ command: SETUP_COMMAND })] },
       files: { ".env": "AIO_COMMERCE_CONFIG_ENCRYPTION_KEY=abc123\n" },
       namesEnvFile: false,
-      stderr: [
-        "AIO_COMMERCE_CONFIG_ENCRYPTION_KEY",
-        "aio commerce app config encryption setup",
-      ],
     },
     {
       case: "the .env file can't be read",
+      check: { message: expect.stringContaining(".env") },
       files: { ".env/.keep": "" },
       namesEnvFile: false,
-      stderr: [".env"],
     },
-  ])("exits with 1 when $case", async ({ files, namesEnvFile, stderr }) => {
+  ])("exits with 1 when $case", async ({ check, files, namesEnvFile }) => {
     await withProject({ ...APP_PROJECT, ...files }, async (projectDir) => {
-      const result = await runCommand(EncryptionDoctor);
+      const { exitCode, json } = await runJson(EncryptionDoctor);
+      const [{ message }] = json.checks;
 
-      expect(result.exitCode).toBe(1);
-      expect(result.stdout).toBe("");
-      for (const line of stderr) {
-        expect(result.stderr).toContain(line);
-      }
-      expect(
-        result.stderr.includes(join(realpathSync(projectDir), ".env")),
-      ).toBe(namesEnvFile);
-      expect(result.stderr).not.toMatch(STACK_FRAME);
+      expect(exitCode).toBe(1);
+      expect(json.checks).toEqual([
+        expect.objectContaining({
+          name: "encryption-key",
+          status: "failed",
+          ...check,
+        }),
+      ]);
+      expect(message.includes(join(realpathSync(projectDir), ".env"))).toBe(
+        namesEnvFile,
+      );
+      expect(message).not.toMatch(STACK_FRAME);
     });
   });
 });
