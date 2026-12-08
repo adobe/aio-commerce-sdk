@@ -79,6 +79,7 @@ export default class Sync extends BaseCommand<typeof Sync> {
   public static override enableJsonFlag = true;
   public static override hiddenAliases = ["commerce:app:generate"];
   public static override flags = {
+    ...commerceFlags.json,
     ...commerceFlags.dryRun,
     extension: extensionFlag,
   };
