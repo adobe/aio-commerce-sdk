@@ -15,11 +15,7 @@ import { readAioConfig } from "@adobe/aio-cli-lib-commerce/project";
 import aioConfig from "@adobe/aio-lib-core-config";
 import * as v from "valibot";
 
-import {
-  describeInstance,
-  KEY,
-  readHookOrg,
-} from "#test/fixtures/instance-plugin/bind";
+import { describeInstance, KEY, readHookOrg } from "#instance-plugin/bind";
 
 /** The saved default, or `null` when there is none or it is not an instance. */
 function readGlobalEntry() {

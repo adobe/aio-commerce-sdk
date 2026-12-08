@@ -11,6 +11,7 @@
  */
 
 import { createCommandRunner } from "@adobe/aio-cli-lib-commerce/testing";
+import { instancePluginHooks } from "@aio-commerce-sdk/test-utils/instance-plugin";
 import { settings } from "@oclif/core";
 import { vi } from "vitest";
 
@@ -18,13 +19,12 @@ import { vi } from "vitest";
 // which Node loads as they are.
 settings.enableAutoTranspile = false;
 
+const root = new URL("../..", import.meta.url);
+
 /** Runs a command of the plugin with the instance plugin's hooks, as when the facade is installed. */
 export const runCommand = createCommandRunner({
-  root: new URL("../..", import.meta.url),
-  hooks: {
-    "commerce:instance:bind": "./test/fixtures/instance-plugin/bind.ts",
-    "commerce:instance:resolve": "./test/fixtures/instance-plugin/resolve.ts",
-  },
+  hooks: instancePluginHooks(root),
+  root,
 });
 
 /** Runs a command as {@link runCommand} does, with `--json`, and parses the document it printed. */
