@@ -97,12 +97,14 @@ export async function finishInit(
  *
  * @param root - The project root.
  * @param log - Where it prints what it created.
+ *
+ * @returns Whether it created the file.
  */
 export async function ensurePackageJson(root: string, log: Output["log"]) {
   const files = new ProjectDraft(root);
 
   if ((await files.readPackageJson()) !== undefined) {
-    return;
+    return false;
   }
 
   await files.editPackageJson((pkg) => {
@@ -110,4 +112,5 @@ export async function ensurePackageJson(root: string, log: Output["log"]) {
   });
   await files.commit();
   log.success.tight("Created package.json.");
+  return true;
 }

@@ -14,7 +14,7 @@ import {
   withChdir,
   withTempFiles,
 } from "@aio-commerce-sdk/test-utils/filesystem";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 
 import Init from "#commands/init";
 import {
@@ -191,6 +191,26 @@ describe("aio commerce app init", () => {
         "apps/new/package.json": undefined,
       });
       await expect(packageManager.runs()).resolves.toEqual([]);
+    });
+  });
+
+  test("removes the package.json it created when the install fails", async () => {
+    vi.stubEnv("PACKAGE_MANAGER_EXIT_CODE", "1");
+
+    await withTempFiles({}, async (projectDir) => {
+      const { exitCode } = await withChdir(projectDir, () =>
+        runCommand(Init, [
+          "--name",
+          "My App",
+          "--format",
+          "ts",
+          "--domain",
+          "webhooks",
+        ]),
+      );
+
+      expect(exitCode).toBe(1);
+      await expectProjectFiles(projectDir, { "package.json": undefined });
     });
   });
 

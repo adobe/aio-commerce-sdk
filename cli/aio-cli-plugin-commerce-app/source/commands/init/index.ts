@@ -11,7 +11,7 @@
  */
 
 import { existsSync } from "node:fs";
-import { mkdir, readdir } from "node:fs/promises";
+import { mkdir, readdir, rm } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 
 import { CommandError, commerceFlags } from "@adobe/aio-cli-lib-commerce";
@@ -177,8 +177,19 @@ export default class Init extends BaseCommand<typeof Init> {
       : undefined;
 
     const { log } = this.output;
-    await ensurePackageJson(root, log);
-    await installLibraries(root, this.output, this.diagnostics);
+    const createdPackageJson = await ensurePackageJson(root, log);
+
+    try {
+      await installLibraries(root, this.output, this.diagnostics);
+    } catch (error) {
+      if (createdPackageJson) {
+        await rm(join(root, "package.json"));
+        log.info("Removed the package.json that init created.");
+      }
+
+      throw error;
+    }
+
     const configFile = await findAppConfigFile(root);
 
     if (configFile === null) {
