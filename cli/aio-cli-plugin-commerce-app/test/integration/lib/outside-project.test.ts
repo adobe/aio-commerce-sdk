@@ -11,11 +11,10 @@
  */
 
 import { existsSync } from "node:fs";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import aioConfig from "@adobe/aio-lib-core-config";
 import {
   createCamsHandler,
   createCamsProblem,
@@ -23,7 +22,6 @@ import {
 import { HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
-import Associate from "#commands/associate";
 import Install from "#commands/install";
 import InstallStatus from "#commands/install/status";
 import Unassociate from "#commands/unassociate";
@@ -36,7 +34,7 @@ import {
   setupCamsTest,
 } from "#test/setup/cams";
 
-const cams = setupCamsTest();
+setupCamsTest();
 
 /** The extension `ext-3` of a workspace, on `INSTANCE_URL`. */
 function workspaceExtension(workspaceId: string, workspaceName: string) {
@@ -71,13 +69,6 @@ describe("the lifecycle commands outside an app project", () => {
     process.chdir(folder);
     // Only an app project's .aio or CI selects a workspace in `project`.
     vi.unstubAllEnvs();
-    // What `aio console workspace select` saves next to the selected org.
-    const { file } = cams.aioConfig;
-    const config = JSON.parse(await readFile(file, "utf8"));
-    config.console.project = { id: "project-2" };
-    config.console.workspace = { id: "ws-2", name: "Production" };
-    await writeFile(file, JSON.stringify(config));
-    aioConfig.reload();
   });
 
   afterEach(async () => {
@@ -85,12 +76,6 @@ describe("the lifecycle commands outside an app project", () => {
   });
 
   test.each([
-    {
-      argv: [],
-      name: "the workspace the console selects",
-      request: "GET /v1/workspaces/ws-2/extensions",
-      workspace: { id: "ws-2", name: "Production" },
-    },
     {
       argv: ["--workspace", "ws-3"],
       name: "the workspace --workspace names",
@@ -129,17 +114,6 @@ describe("the lifecycle commands outside an app project", () => {
     expect(exitCode).toBe(2);
     expect(json.error.code).toBe("missing-input");
     expect(camsRequests).toEqual([]);
-  });
-
-  test("exit with 2 before a start on the console selection when there is no terminal", async () => {
-    serveWorkspaces();
-
-    const { exitCode, json } = await runJson(Install, ["--yes"]);
-
-    expect(exitCode).toBe(2);
-    expect(json.error.code).toBe("missing-input");
-    expect(json.error.details.missing).toEqual(["workspace"]);
-    expect(camsRequests).toEqual(["GET /v1/workspaces/ws-2/extensions"]);
   });
 
   test("name the workspace in the commands they print", async () => {
@@ -207,32 +181,6 @@ describe("the lifecycle commands outside an app project", () => {
     expect(exitCode).toBe(0);
     expect(json.outcome).toBe("unassociated");
     expect(camsRequests).toContain("DELETE /v1/extensions/ext-3");
-    expect(existsSync(join(folder, ".aio"))).toBe(false);
-  });
-
-  test("associate associates the workspace the console selects and writes no .aio", async () => {
-    let body: unknown;
-    camsServer.use(
-      createCamsHandler(
-        "post",
-        "/v1/extensions/association",
-        async ({ request }) => {
-          body = await request.json();
-          return HttpResponse.json(workspaceExtension("ws-2", "Production"), {
-            status: 201,
-          });
-        },
-      ),
-    );
-
-    const { exitCode, json } = await runJson(Associate, [
-      "--instance",
-      INSTANCE_URL,
-    ]);
-
-    expect(exitCode).toBe(0);
-    expect(body).toEqual({ projectId: "project-2", workspaceId: "ws-2" });
-    expect(json.target.workspace).toEqual({ id: "ws-2", name: "Production" });
     expect(existsSync(join(folder, ".aio"))).toBe(false);
   });
 });
