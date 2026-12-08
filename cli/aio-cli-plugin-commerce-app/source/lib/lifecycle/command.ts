@@ -546,8 +546,6 @@ export abstract class LifecycleCommand<
       log.info(
         `An ${OPERATIONS[operation].noun} was already running, so the command takes it over instead of starting another.`,
       );
-    } else {
-      this.reportPlanDiff(started);
     }
 
     const watcherLog = this.startWatcher(operation, started);
@@ -581,40 +579,6 @@ export abstract class LifecycleCommand<
     });
 
     return { outcome: OUTCOMES[outcome.kind], ...settled, watcherLog };
-  }
-
-  /**
-   * Warns when the plan of a run differs from the reviewed plan it was started from, which the app
-   * planned again as the run started, naming the operations it added, changed and dropped.
-   *
-   * @param run - The run that started.
-   */
-  protected reportPlanDiff({ planDiff }: RunStatus) {
-    if (!planDiff) {
-      return;
-    }
-
-    const { added, changed, dropped, reviewedPlanId } = planDiff;
-    const groups = [
-      ["It adds", added],
-      ["It changes", changed],
-      ["It drops", dropped],
-    ] as const;
-    const lines = groups
-      .filter(([, operations]) => operations.length > 0)
-      .map(
-        ([verb, operations]) =>
-          `${verb}:\n${formatList(operations.map(({ label }) => label))}`,
-      );
-
-    if (lines.length > 0) {
-      this.output.log.warn(
-        [
-          `The app planned the run again as it started, and its plan differs from the reviewed plan ${reviewedPlanId}.`,
-          ...lines,
-        ].join("\n"),
-      );
-    }
   }
 
   /**
