@@ -160,10 +160,10 @@ function associationCheck(
 
 /**
  * The `aio-instance` check: the project's `.aio` records the instance the workspace is associated
- * with. `aio commerce app sync` fixes it.
+ * with, and none when the workspace is not associated. `aio commerce app sync` fixes it.
  */
 async function savedInstanceCheck(
-  association: Association,
+  association: Association | null,
   readSaved: () => Promise<ResolvedInstance | null>,
 ) {
   let saved: ResolvedInstance | null;
@@ -171,6 +171,20 @@ async function savedInstanceCheck(
     saved = await readSaved();
   } catch (error) {
     return createFailedCheck("aio-instance", error);
+  }
+
+  if (!association) {
+    if (saved?.source !== "local") {
+      const [skipped] = createSkippedChecks(["aio-instance"]);
+      return skipped;
+    }
+
+    return {
+      fix: SYNC_FIX,
+      message: `.aio records ${saved.baseUrl}, but the workspace is not associated with a Commerce instance.`,
+      name: "aio-instance",
+      status: "failed",
+    } satisfies Check;
   }
 
   const { baseUrl } = association.instance;
@@ -202,8 +216,9 @@ async function savedInstanceCheck(
 /**
  * Runs the live checks in order: a workspace is selected, aio is logged in, the workspace is
  * associated, with `instance` when given, the project's `.aio` records the associated instance,
- * and the app is installed. A check that fails skips the ones after it, but a mismatched
- * `instance` or `.aio` still reads the lifecycle. Never throws.
+ * or none without an association, and the app is installed. A check that fails skips the ones
+ * after it, but a missing association still checks `.aio`, and a mismatched `instance` or `.aio`
+ * still reads the lifecycle. Never throws.
  *
  * @param getToken - Reads the user's access token.
  * @param readSaved - Reads the instance the project's `.aio` or the saved default selects.
@@ -310,7 +325,8 @@ async function diagnose(
         next: [ASSOCIATE],
         status: "failed",
       },
-      ...createSkippedChecks(["aio-instance", "lifecycle"]),
+      await savedInstanceCheck(null, readSaved),
+      ...createSkippedChecks(["lifecycle"]),
     );
 
     return { cams: { kind: "not-associated" }, checks } satisfies LiveDiagnosis;

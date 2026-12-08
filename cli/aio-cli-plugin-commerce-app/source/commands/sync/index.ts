@@ -23,7 +23,7 @@ export default class Sync extends BaseCommand<typeof Sync> {
     "Update the app project's files to what its app.commerce.config needs";
 
   public static override description =
-    "Reads app.commerce.config with the app project's @adobe/aio-commerce-lib-app and updates the generated files, the ext.config.yaml files, app.config.yaml, install.yaml and package.json, keeping what you added to them. Then it installs the packages the config needs, builds a TypeScript app config, and creates the encryption key when a config field is a password and the key is missing. When the workspace is associated with a Commerce instance, it also records that instance in the project's .aio. It is safe to run at any time, and the pre-app-build hook runs it on every build, without the .aio step.";
+    "Reads app.commerce.config with the app project's @adobe/aio-commerce-lib-app and updates the generated files, the ext.config.yaml files, app.config.yaml, install.yaml and package.json, keeping what you added to them. Then it installs the packages the config needs, builds a TypeScript app config, and creates the encryption key when a config field is a password and the key is missing. When the workspace is associated with a Commerce instance, it also records that instance in the project's .aio, and when it isn't, it clears the instance from .aio. It is safe to run at any time, and the pre-app-build hook runs it on every build, without the .aio step.";
 
   public static override examples = ["<%= config.bin %> <%= command.id %>"];
 
@@ -48,9 +48,9 @@ export default class Sync extends BaseCommand<typeof Sync> {
   }
 
   /**
-   * Records the instance the workspace is associated with in the project's `.aio`, when `.aio`
-   * records none or another one. Warns when it can't read the association, and does nothing when
-   * no workspace is selected or the workspace has no association.
+   * Makes the project's `.aio` record the instance the workspace is associated with, or no instance
+   * when the workspace has no association. Warns when it can't read the association or change
+   * `.aio`, and does nothing when no workspace is selected.
    */
   private async recordAssociatedInstance() {
     const { log } = this.output;
@@ -75,23 +75,55 @@ export default class Sync extends BaseCommand<typeof Sync> {
       return;
     }
 
+    const saved = await this.resolveInstanceOrWarn();
+    const recorded = saved?.source === "local" ? saved.baseUrl : null;
+
     if (!association) {
+      if (recorded !== null) {
+        await this.bindAndReport(null, {
+          done: `.aio no longer records ${recorded}, since this workspace is not associated with a Commerce instance.`,
+          failed: `.aio still records ${recorded}, though this workspace is not associated with a Commerce instance.`,
+        });
+      }
+
       return;
     }
 
     const { baseUrl } = association.instance;
-    const saved = await this.resolveInstanceOrWarn();
 
-    if (
-      saved?.source === "local" &&
-      isSameInstance(association.instance, saved.baseUrl)
-    ) {
+    if (recorded === null || !isSameInstance(association.instance, recorded)) {
+      await this.bindAndReport(baseUrl, {
+        done: `.aio now records ${baseUrl}, the instance this workspace is associated with.`,
+        failed: `.aio doesn't record ${baseUrl}, the instance this workspace is associated with.`,
+      });
+    }
+  }
+
+  /**
+   * Binds an instance in `.aio`, or clears it, and says so. When the bind hook fails, it warns with
+   * `failed`, the error's message and its next steps instead.
+   *
+   * @param baseUrl - The instance's base URL, or `null` to clear it.
+   * @param messages - What to say when `.aio` changed, `done`, or when it couldn't, `failed`.
+   */
+  private async bindAndReport(
+    baseUrl: string | null,
+    messages: { done: string; failed: string },
+  ) {
+    const { log } = this.output;
+    try {
+      await this.bindInstance(baseUrl);
+    } catch (error) {
+      const { message, next } = toCommandError(error);
+      log.warn(`${messages.failed} ${message}`);
+
+      for (const step of next) {
+        this.output.next(step);
+      }
+
       return;
     }
 
-    await this.bindInstance(baseUrl);
-    log.success(
-      `.aio now records ${baseUrl}, the instance this workspace is associated with.`,
-    );
+    log.success(messages.done);
   }
 }

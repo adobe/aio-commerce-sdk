@@ -65,6 +65,7 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
   public async run() {
     const { log } = this.output;
     const association = await this.findAssociation({
+      clearsAio: true,
       instance: this.flags.instance,
     });
 

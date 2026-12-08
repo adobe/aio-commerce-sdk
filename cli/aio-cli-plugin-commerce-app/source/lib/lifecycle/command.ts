@@ -182,19 +182,24 @@ export abstract class LifecycleCommand<
 
   /**
    * Reads the association the command acts on and prints its instance and where it came from. It
-   * warns when `.aio` or the saved default selects another instance, or when the saved instance
-   * can't be resolved without `--instance`, and keeps the instance for the hint of a CAMS error
-   * about access to it.
+   * warns when `.aio` or the saved default selects another instance, when `.aio` selects one and
+   * the workspace has no association, or when the saved instance can't be resolved without
+   * `--instance`, and keeps the instance for the hint of a CAMS error about access to it.
    *
-   * @param options - `instance` is what `--instance` names, and `tokenTimeoutMs` how long reading
-   * the access token may take, for a process that can't answer a login.
+   * @param options - `instance` is what `--instance` names, `tokenTimeoutMs` how long reading the
+   * access token may take, for a process that can't answer a login, and `clearsAio` whether the
+   * command clears `.aio` itself when the workspace has no association, so it doesn't warn.
    *
    * @returns The association with its target, or `null` when the workspace is not associated.
    * @throws A {@link CommandError} If the association names no instance, or `--instance` names
    * another one or can't be resolved.
    */
   protected async findAssociation(
-    options: { instance?: string; tokenTimeoutMs?: number } = {},
+    options: {
+      clearsAio?: boolean;
+      instance?: string;
+      tokenTimeoutMs?: number;
+    } = {},
   ) {
     const resolved =
       options.instance === undefined
@@ -206,6 +211,12 @@ export abstract class LifecycleCommand<
     );
 
     if (!association) {
+      if (resolved?.source === "local" && !options.clearsAio) {
+        this.output.log.warn(
+          `This workspace is not associated with a Commerce instance, but .aio records ${resolved.baseUrl}. Run \`aio commerce app sync\` to clear it from .aio.`,
+        );
+      }
+
       return null;
     }
 

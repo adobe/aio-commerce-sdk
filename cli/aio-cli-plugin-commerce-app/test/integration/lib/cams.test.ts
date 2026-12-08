@@ -214,6 +214,17 @@ describe("the commands that call CAMS", () => {
     expect(stderr).toContain("aio commerce app sync");
   });
 
+  test("warn and name sync when .aio selects an instance and the workspace has no association", async () => {
+    await bindProject(cams.projectDir);
+    serveNoAssociation();
+
+    const { exitCode, stderr } = await runCommand(InstallStatus, ["run-1"]);
+
+    expect(exitCode).toBe(1);
+    expect(stderr).toContain(INSTANCE_URL);
+    expect(stderr).toContain("aio commerce app sync");
+  });
+
   test("warn once when the saved default is another instance than the associated one", async () => {
     await bindProject(cams.projectDir);
     await writeGlobalConfig({

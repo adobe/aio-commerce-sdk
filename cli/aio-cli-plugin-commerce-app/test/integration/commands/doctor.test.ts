@@ -10,6 +10,9 @@
  * governing permissions and limitations under the License.
  */
 
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+
 import {
   deleteAioConfig,
   writeAioConfig,
@@ -83,7 +86,10 @@ describe("aio commerce app doctor", () => {
 
   test.each([
     {
-      arrange: serveNoAssociation,
+      arrange: () => {
+        serveNoAssociation();
+        deleteAioConfig(cams.projectDir, "commerce.instance");
+      },
       case: "the workspace has no association",
       checks: [
         { name: "workspace", status: "passed" },
@@ -164,15 +170,22 @@ describe("aio commerce app doctor", () => {
   test.each([
     {
       arrange: () => bindProject(cams.projectDir, "https://other.example.com"),
+      binding: INSTANCE_URL,
       case: "another instance",
     },
     {
       arrange: () => deleteAioConfig(cams.projectDir, "commerce.instance"),
+      binding: INSTANCE_URL,
       case: "no instance",
+    },
+    {
+      arrange: serveNoAssociation,
+      binding: undefined,
+      case: "an instance and the workspace has no association",
     },
   ])(
     "fails the aio-instance check, which sync fixes, when .aio records $case",
-    async ({ arrange }) => {
+    async ({ arrange, binding }) => {
       await arrange();
       camsServer.use(
         createCamsHandler("get", "/v1/extensions/ext-1", () =>
@@ -193,7 +206,7 @@ describe("aio commerce app doctor", () => {
 
       await runCommand(Sync);
 
-      expect(readBinding(cams.projectDir)).toBe(INSTANCE_URL);
+      expect(readBinding(cams.projectDir)).toBe(binding);
     },
   );
 });
@@ -208,5 +221,19 @@ describe("aio commerce app sync", () => {
     expect(exitCode).toBe(0);
     expect(stderr).toContain("aio config delete commerce.instance --local");
     expect(readBinding(cams.projectDir)).toBe(INSTANCE_URL);
+  });
+
+  test("warns and exits with 0 when .aio can't record the associated instance", async () => {
+    const content = ["project: [", ""].join("\n");
+    await writeFile(join(cams.projectDir, ".aio"), content);
+    serveAssociation();
+
+    const { exitCode, stderr } = await runCommand(Sync);
+
+    expect(exitCode).toBe(0);
+    expect(stderr).toContain(INSTANCE_URL);
+    await expect(readFile(join(cams.projectDir, ".aio"), "utf8")).resolves.toBe(
+      content,
+    );
   });
 });
