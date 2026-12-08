@@ -302,6 +302,7 @@ describe("the commands that call CAMS", () => {
         hint: expect.any(String),
         message: "No access.",
         next: [],
+        possibleCauses: [expect.any(String)],
         retryable: false,
       },
       exitCode: 1,

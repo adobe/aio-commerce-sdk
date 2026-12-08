@@ -29,39 +29,68 @@ import type { Command } from "@oclif/core";
 /** The plugin that brings the instance plugin, whose hooks resolve and bind instances. */
 const COMMERCE_PLUGIN = "@adobe/aio-cli-plugin-commerce";
 
-/** How to give the credential access to a Commerce instance of each deployment type. */
-const COMMERCE_ACCESS_HINTS: Record<CommerceEnv, string> = {
-  paas: "Create the credential's technical account as an admin user in the Commerce instance, with the permissions the app needs.",
-  saas: "Add the Adobe Commerce as a Cloud Service API to the credential and assign it a profile for the Commerce instance.",
-};
+/**
+ * Whether the credential has access to a Commerce instance of each deployment type, as a question,
+ * and what to do when it doesn't.
+ */
+const COMMERCE_ACCESS = {
+  paas: {
+    fix: "create the technical account as an admin user in the Commerce instance, with the permissions the app needs.",
+    question:
+      "Is the workspace credential's technical account an admin user in the Commerce instance, with the permissions the app needs?",
+  },
+  saas: {
+    fix: "add the API to the credential and assign it a profile for the Commerce instance.",
+    question:
+      "Does the workspace credential have the Adobe Commerce as a Cloud Service API, with a profile for the Commerce instance?",
+  },
+} as const;
 
 /**
- * What the user can do about a failed call to CAMS.
+ * What the user can do about a failed call to CAMS: a hint, and the possible causes of a refusal
+ * whose cause CAMS doesn't say, as questions.
  *
  * @param error - The failed call's error.
  * @param commerceEnv - The deployment type of the instance the call was about, when known.
  */
-function camsHint(
+function camsGuidance(
   error: CamsClientError,
   commerceEnv: CommerceEnv | undefined,
 ) {
   switch (error.code) {
+    // CAMS's access refusals don't say which access is missing, so each is only a guess.
     case "commerce-access-denied": {
-      return commerceEnv
-        ? COMMERCE_ACCESS_HINTS[commerceEnv]
-        : `On PaaS: ${COMMERCE_ACCESS_HINTS.paas} On SaaS: ${COMMERCE_ACCESS_HINTS.saas}`;
+      if (commerceEnv === undefined) {
+        return {
+          hint: `If not, on PaaS, ${COMMERCE_ACCESS.paas.fix} On SaaS, ${COMMERCE_ACCESS.saas.fix}`,
+          possibleCauses: [
+            `On PaaS: ${COMMERCE_ACCESS.paas.question}`,
+            `On SaaS: ${COMMERCE_ACCESS.saas.question}`,
+          ],
+        };
+      }
+
+      const { fix, question } = COMMERCE_ACCESS[commerceEnv];
+      return { hint: `If not, ${fix}`, possibleCauses: [question] };
     }
 
     case "invalid-token": {
-      return "Log in again with `aio login`, then run the command again.";
+      return {
+        hint: "Log in again with `aio login`, then run the command again.",
+      };
     }
 
     case "project-access-denied": {
-      return "Add the I/O Management API to the workspace credential.";
+      return {
+        hint: "If not, add the I/O Management API to the workspace credential.",
+        possibleCauses: [
+          "Does the workspace credential have the I/O Management API?",
+        ],
+      };
     }
 
     default: {
-      return error.retryable ? "Try again in a moment." : undefined;
+      return { hint: error.retryable ? "Try again in a moment." : undefined };
     }
   }
 }
@@ -101,7 +130,7 @@ function toCamsCommandError(error: Error, commerceEnv?: CommerceEnv) {
         service: { code: error.code, message: error.message, name: CAMS_NAME },
       },
       exit: error.status === HTTP_NOT_FOUND ? "not-found" : "failed",
-      hint: camsHint(error, commerceEnv),
+      ...camsGuidance(error, commerceEnv),
       message: error.message,
       retryable: error.retryable,
     },
