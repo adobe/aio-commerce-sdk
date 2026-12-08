@@ -41,7 +41,7 @@
 
     "packages-private/test-utils": {
       // Core's command runner loads the fake hooks by path.
-      "entry": ["source/instance-plugin/{bind,resolve}.ts"]
+      "entry": ["source/cli/instance-hooks/{bind,resolve}.ts"]
     },
 
     "packages/aio-commerce-lib-app": {

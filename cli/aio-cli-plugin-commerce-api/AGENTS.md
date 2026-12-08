@@ -25,7 +25,7 @@ The `aio commerce` plugins follow one written contract for flags, exit codes, er
 
 ## Tests
 
-- Integration tests at the mocking boundary: msw for Commerce, a temporary aio config from the core package's `/testing` for the login, and the fakes of the instance plugin's hooks from `@aio-commerce-sdk/test-utils/instance-plugin`. Our own code and its libraries run for real.
+- Integration tests at the mocking boundary: msw for Commerce, a temporary aio config from the core package's `/testing` for the login, and the fakes of the instance plugin's hooks from `@aio-commerce-sdk/test-utils/cli`. Our own code and its libraries run for real.
 - Unit tests only for code worth testing on its own without any mock.
 - No tautological tests, one test per distinct behavior, expected values from literals, and assertions on behavior (the exit code, the error code, the `--json` document, the requests sent), never on a sentence.
 

@@ -11,7 +11,7 @@
  */
 
 import { createCommandRunner } from "@adobe/aio-cli-lib-commerce/testing";
-import { instancePluginHooks } from "@aio-commerce-sdk/test-utils/instance-plugin";
+import { instancePluginHooks } from "@aio-commerce-sdk/test-utils/cli";
 import { settings } from "@oclif/core";
 
 // oclif can't read the `${configDir}` paths of the SDK's tsconfig and warns on the hook files,

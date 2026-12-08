@@ -25,7 +25,7 @@ import { fileURLToPath } from "node:url";
 export function instancePluginHooks(root: string | URL) {
   const from = root instanceof URL ? fileURLToPath(root) : root;
   const hook = (name: string) =>
-    relative(from, `${import.meta.dirname}/${name}.ts`);
+    relative(from, `${import.meta.dirname}/instance-hooks/${name}.ts`);
 
   return {
     "commerce:instance:bind": hook("bind"),

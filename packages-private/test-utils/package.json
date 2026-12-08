@@ -11,7 +11,7 @@
   },
   "exports": {
     "./filesystem": "./source/filesystem.ts",
-    "./instance-plugin": "./source/instance-plugin/index.ts",
+    "./cli": "./source/cli/index.ts",
     "./package.json": "./package.json"
   },
   "scripts": {

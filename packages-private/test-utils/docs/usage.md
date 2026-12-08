@@ -22,7 +22,7 @@ The aio commerce plugins in `cli/` select an instance through the instance plugi
 
 ```typescript
 import { createCommandRunner } from "@adobe/aio-cli-lib-commerce/testing";
-import { instancePluginHooks } from "@aio-commerce-sdk/test-utils/instance-plugin";
+import { instancePluginHooks } from "@aio-commerce-sdk/test-utils/cli";
 
 const root = new URL("../..", import.meta.url);
 const runCommand = createCommandRunner({ hooks: instancePluginHooks(root), root });
