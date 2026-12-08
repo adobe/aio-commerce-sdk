@@ -74,6 +74,23 @@ describe("aio commerce app install preview", () => {
     expect(result.exitCode).toBe(exitCode);
     expect(result.json).toEqual(json);
   });
+
+  test("prints only the plan id on stdout off a terminal, and the command that starts the plan", async () => {
+    serveAssociation();
+    camsServer.use(
+      createCamsHandler(
+        "post",
+        "/v1/extensions/ext-1/installation/preview",
+        () => HttpResponse.json(SAMPLE_PLAN_PREVIEW),
+      ),
+    );
+
+    const { exitCode, stderr, stdout } = await runCommand(InstallPreview);
+
+    expect(exitCode).toBe(0);
+    expect(stdout).toBe("plan-1\n");
+    expect(stderr).toContain("aio commerce app install --plan plan-1");
+  });
 });
 
 describe("aio commerce app install", () => {
@@ -126,7 +143,7 @@ describe("aio commerce app install", () => {
 
     expect(exitCode).toBe(0);
     expect(stderr).toContain("plan-1");
-    expect(stdout).toContain("run-1");
+    expect(stdout).toBe("run-1\n");
     expect(stderr).toContain("aio commerce app install status run-1 --follow");
   });
 

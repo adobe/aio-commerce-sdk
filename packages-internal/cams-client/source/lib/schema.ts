@@ -74,8 +74,21 @@ export const PlanningIssueSchema = v.looseObject({
   severity: v.optional(v.picklist(ISSUE_SEVERITIES)),
 });
 
+/** An operation a plan runs: a change the app config asks for, or the cleanup of what drifted from it. */
+const PlanOperationSchema = v.looseObject({
+  label: v.string(),
+  reason: v.picklist(["change", "drift"]),
+});
+
+/** The operations a plan runs in one domain of the app, such as its webhooks. */
+const PlanDomainSchema = v.looseObject({
+  operations: v.array(PlanOperationSchema),
+  path: v.array(v.string()),
+});
+
 /** The schema of {@link Plan}. */
 export const PlanSchema = v.looseObject({
+  domains: v.array(PlanDomainSchema),
   id: v.string(),
   issues: v.array(PlanningIssueSchema),
   operation: v.picklist(LIFECYCLE_OPERATIONS),

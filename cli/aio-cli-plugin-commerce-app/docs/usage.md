@@ -31,7 +31,7 @@ The app's App Builder workspace is associated with a Commerce instance, and the 
 
 - `aio commerce app associate` associates the workspace with an instance: the one `--instance` names, else the one the app project or the instance plugin selects. It records the instance in the project's `.aio`, so the `aio commerce` commands use it in the project.
 - `aio commerce app install`, `upgrade` and `unassociate` make a plan, show it and ask before they start it. `upgrade` moves the installed app to the deployed version. `unassociate` uninstalls the app, then removes the association and clears the instance from `.aio`; running it again finishes an unassociation that stopped halfway.
-- Each of them has `preview`, which makes the plan without starting it and prints the command that starts it with `--plan`, and `status`, which shows the newest run, or a given one, and follows it with `--follow`.
+- Each of them has `preview`, which makes the plan without starting it and prints its changes, or only its id when stdout is not a terminal, and the command that starts it with `--plan`, and `status`, which shows the newest run, or a given one, and follows it with `--follow`.
 
 A start leaves a background process that follows the run after the command ends, so the app's state is recorded even when you don't wait. In CI, use `--follow` instead.
 

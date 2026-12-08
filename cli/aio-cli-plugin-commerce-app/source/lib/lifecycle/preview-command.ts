@@ -11,11 +11,14 @@
  */
 
 import { commerceFlags } from "@adobe/aio-cli-lib-commerce";
-import { formatCommand } from "@adobe/aio-cli-lib-commerce/output";
 
 import { associatedInstanceFlag } from "#lib/flags";
-import { LifecycleCommand } from "#lib/lifecycle/command";
-import { describeRunInProgress, toRefusalError } from "#lib/lifecycle/refusals";
+import { describePlan, LifecycleCommand } from "#lib/lifecycle/command";
+import {
+  createPlanBlockedError,
+  describeRunInProgress,
+  toRefusalError,
+} from "#lib/lifecycle/refusals";
 import { OPERATIONS } from "#lib/lifecycle/run";
 
 import type { CommandError } from "@adobe/aio-cli-lib-commerce";
@@ -42,7 +45,7 @@ export abstract class PreviewCommand extends LifecycleCommand<
 
   /**
    * Prints what the app answered to a preview of the operation, and returns it as the command's
-   * result.
+   * result. A plan is the result on stdout: its rows on a terminal, its id elsewhere.
    *
    * @param association - The association whose app previewed the operation.
    * @param operation - The operation previewed, whose command and noun the messages name.
@@ -63,11 +66,25 @@ export abstract class PreviewCommand extends LifecycleCommand<
 
     switch (outcome.kind) {
       case "planned": {
-        const planId = this.reportPlan(operation, outcome.preview);
-        const start = [...command.split(" "), "--plan", planId];
+        const { plan } = outcome.preview;
+
+        if (plan.issues.some((issue) => issue.blocking)) {
+          throw createPlanBlockedError(operation, plan.issues);
+        }
+
+        this.output.receipt(plan.id, describePlan(plan));
+
+        for (const issue of plan.issues) {
+          log.warn.tight(issue.message);
+        }
+
         log.info(
-          `The app keeps this plan as its pending ${noun} plan, in place of any earlier one. Start it with \`${formatCommand(start)}\`.`,
+          `The app keeps this plan as its pending ${noun} plan, in place of any earlier one.`,
         );
+        this.output.next({
+          command: [...command.split(" "), "--plan", plan.id],
+          label: "To start it, run",
+        });
 
         return outcome;
       }

@@ -26,7 +26,7 @@ import {
   removeAssociation,
 } from "#lib/lifecycle/command";
 import { adoptRunInProgress, toRefusalError } from "#lib/lifecycle/refusals";
-import { describeRun, statusCommand } from "#lib/lifecycle/run";
+import { statusCommand } from "#lib/lifecycle/run";
 
 import type { RunStatus } from "@aio-commerce-sdk/cams-client";
 import type { Association } from "#lib/cams";
@@ -110,12 +110,15 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
       const watcherLog = this.startWatcher("uninstall", started.run);
 
       if (!(isRunFinished(started.run) || this.flags.follow)) {
-        const state = describeRun("uninstall", started.run);
         log.info(
           watcherLog === undefined
-            ? `${state}\nNothing removes the association in the background. Run \`${formatCommand(AGAIN)}\` again to keep following the run and remove the association.`
-            : `${state}\nA background process removes the association once it succeeds. Its log is ${watcherLog}.`,
+            ? `Nothing removes the association in the background. Run \`${formatCommand(AGAIN)}\` again to keep following the run and remove the association.`
+            : `A background process removes the association once the run succeeds. Its log is ${watcherLog}.`,
         );
+        this.output.receipt(started.run.id, [
+          ["Run", started.run.id],
+          ["Status", started.run.status],
+        ]);
 
         return {
           outcome: OUTCOMES[started.kind],

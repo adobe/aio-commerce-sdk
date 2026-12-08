@@ -11,6 +11,7 @@
  */
 
 import { CommandError, commerceFlags } from "@adobe/aio-cli-lib-commerce";
+import { formatList } from "@adobe/aio-cli-lib-commerce/output";
 import { spawnDetached } from "@adobe/aio-cli-lib-commerce/process";
 import { isRunFinished } from "@aio-commerce-sdk/cams-client";
 import { Flags } from "@oclif/core";
@@ -41,6 +42,7 @@ import {
 } from "#lib/lifecycle/run";
 
 import type { FollowOperation, FollowStep } from "@adobe/aio-cli-lib-commerce";
+import type { Row } from "@adobe/aio-cli-lib-commerce/output";
 import type {
   CommerceInstance,
   ExtensionStatus,
@@ -99,6 +101,46 @@ export function describePlanVersions({ sourceVersion, targetVersion }: Plan) {
   return [sourceVersion, targetVersion]
     .filter((version) => version !== null)
     .join(" to ");
+}
+
+/**
+ * The labels of the operations a plan runs: the changes the app config asks for, and the cleanup
+ * of what drifted from it.
+ *
+ * @param plan - The plan.
+ */
+function listPlanOperations({ domains }: Plan) {
+  const operations = domains.flatMap((domain) => domain.operations);
+  const labelsOf = (reason: "change" | "drift") =>
+    operations
+      .filter((operation) => operation.reason === reason)
+      .map(({ label }) => label);
+
+  return { changes: labelsOf("change"), cleanup: labelsOf("drift") };
+}
+
+/**
+ * The rows that show a plan for review: its id, the versions it moves the app between, and the
+ * operations it runs, one per line.
+ *
+ * @param plan - The plan.
+ */
+export function describePlan(plan: Plan) {
+  const versions = describePlanVersions(plan);
+  const { changes, cleanup } = listPlanOperations(plan);
+  const rows: Row[] = [["Plan", plan.id]];
+
+  if (versions) {
+    rows.push(["Version", versions]);
+  }
+
+  rows.push(["Changes", changes.length > 0 ? changes.join("\n") : "none"]);
+
+  if (cleanup.length > 0) {
+    rows.push(["Cleanup", cleanup.join("\n")]);
+  }
+
+  return rows;
 }
 
 /**
@@ -518,6 +560,17 @@ export abstract class LifecycleCommand<
           `Nothing follows the run in the background, so the ${CAMS_NAME} records how it ends only once a status command syncs it.`,
         );
       }
+
+      this.output.receipt(started.id, [
+        ["Run", started.id],
+        ["Status", started.status],
+      ]);
+      this.output.next({
+        command: [...statusCommand(operation, started.id), "--follow"],
+        label: "To follow it, run",
+      });
+
+      return { outcome: OUTCOMES[outcome.kind], run: started, watcherLog };
     }
 
     const settled = await this.settleRun(association, operation, started, {
@@ -543,10 +596,22 @@ export abstract class LifecycleCommand<
     }
 
     const versions = describePlanVersions(plan);
-
-    this.output.log.info(
+    const { changes, cleanup } = listPlanOperations(plan);
+    const lines = [
       `Plan ${plan.id} ${operation}s the app${versions ? `, version ${versions}` : ""}.`,
-    );
+    ];
+
+    if (changes.length > 0) {
+      lines.push(`It runs these changes:\n${formatList(changes)}`);
+    }
+
+    if (cleanup.length > 0) {
+      lines.push(
+        `It cleans up what drifted from the app's config:\n${formatList(cleanup)}`,
+      );
+    }
+
+    this.output.log.info(lines.join("\n"));
 
     for (const issue of plan.issues) {
       this.output.log.warn.tight(issue.message);
