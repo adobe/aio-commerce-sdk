@@ -36,8 +36,9 @@ export const camsRequests: string[] = [];
  * Runs every test of the file against an msw server for CAMS, in the `src` folder of a new
  * {@link APP_PROJECT} with the packed lib-app linked.
  *
- * aio's config has a valid login and the workspace's org selected in a temporary global config
- * file, and the workspace in environment variables.
+ * aio's config has a valid login, the workspace's org and the console workspace `ws-2`
+ * (Production, of `project-2`) selected in a temporary global config file, and the project's
+ * workspace `ws-1` in environment variables.
  *
  * @returns The folder of the running test's project, in `projectDir`, and its aio config, in
  * `aioConfig`.
@@ -63,6 +64,7 @@ export function setupCamsTest() {
     tempConfig = await createTempAioConfig({
       login: { token: TOKEN },
       org: { code: ORG_ID },
+      workspace: { id: "ws-2", name: "Production", projectId: "project-2" },
     });
     vi.stubEnv("AIO_PROJECT_ID", "project-1");
     vi.stubEnv("AIO_PROJECT_ORG_IMS__ORG__ID", ORG_ID);

@@ -78,6 +78,12 @@ describe("the lifecycle commands outside an app project", () => {
 
   test.each([
     {
+      argv: [],
+      name: "the workspace the console selects",
+      request: "GET /v1/workspaces/ws-2/extensions",
+      workspace: { id: "ws-2", name: "Production" },
+    },
+    {
       argv: ["--workspace", "ws-3"],
       name: "the workspace --workspace names",
       request: "GET /v1/workspaces/ws-3/extensions",
@@ -115,6 +121,17 @@ describe("the lifecycle commands outside an app project", () => {
     expect(exitCode).toBe(2);
     expect(json.error.code).toBe("missing-input");
     expect(camsRequests).toEqual([]);
+  });
+
+  test("exit with 2 before a start on the console selection when there is no terminal", async () => {
+    serveWorkspaces();
+
+    const { exitCode, json } = await runJson(Install, ["--yes"]);
+
+    expect(exitCode).toBe(2);
+    expect(json.error.code).toBe("missing-input");
+    expect(json.error.details.missing).toEqual(["workspace"]);
+    expect(camsRequests).toEqual(["GET /v1/workspaces/ws-2/extensions"]);
   });
 
   test("name the workspace in the commands they print", async () => {
