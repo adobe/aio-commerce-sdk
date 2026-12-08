@@ -1,0 +1,161 @@
+/*
+ * Copyright 2026 Adobe. All rights reserved.
+ * This file is licensed to you under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License. You may obtain a copy
+ * of the License at http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software distributed under
+ * the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR REPRESENTATIONS
+ * OF ANY KIND, either express or implied. See the License for the specific language
+ * governing permissions and limitations under the License.
+ */
+
+import { writeFile } from "node:fs/promises";
+import { join } from "node:path";
+
+import { HttpResponse, http } from "msw";
+import { describe, expect, test } from "vitest";
+
+import GraphQL from "#commands/graphql";
+import { runCommand, runJson } from "#test/fixtures/run-command";
+import {
+  commerce,
+  PAAS_URL,
+  SAAS_URL,
+  setupCommerceTest,
+  TOKEN,
+} from "#test/setup/commerce";
+
+const context = setupCommerceTest();
+const QUERY = "{ storeConfig { store_code } }";
+
+/** Answers every POST to `url` with `response`. */
+function serve(url: string, response: () => Response) {
+  commerce.use(http.post(url, response));
+}
+
+describe("commerce api graphql", () => {
+  test.each([
+    { argv: ["-i", SAAS_URL], authorization: null, url: `${SAAS_URL}/graphql` },
+    {
+      argv: ["-i", SAAS_URL, "--admin"],
+      authorization: `Bearer ${TOKEN}`,
+      url: `${SAAS_URL}/admin/graphql`,
+    },
+    {
+      argv: ["-i", PAAS_URL],
+      authorization: `Bearer ${TOKEN}`,
+      url: `${PAAS_URL}/graphql`,
+    },
+  ])("sends $argv to $url", async ({ argv, authorization, url }) => {
+    serve(url, () =>
+      HttpResponse.json({ data: { storeConfig: { store_code: "default" } } }),
+    );
+
+    const run = await runJson(GraphQL, [QUERY, "--store", "default", ...argv]);
+
+    expect(run.exitCode).toBe(0);
+    expect(run.json).toStrictEqual({
+      body: { data: { storeConfig: { store_code: "default" } } },
+      status: 200,
+    });
+
+    const [request] = context.requests;
+    expect(request?.headers.get("authorization")).toBe(authorization);
+    expect(request?.headers.get("store")).toBe("default");
+    expect(await request?.json()).toStrictEqual({ query: QUERY });
+  });
+
+  test("sends a JSON body from a file as it is", async () => {
+    const body = {
+      operationName: "Product",
+      query: "query Product($sku: String) { x }",
+      variables: { sku: "MB01" },
+    };
+    const file = join(context.folder, "request.json");
+    await writeFile(file, JSON.stringify(body));
+    serve(`${PAAS_URL}/graphql`, () => HttpResponse.json({ data: { x: 1 } }));
+
+    const run = await runJson(GraphQL, [`@${file}`, "-i", PAAS_URL]);
+
+    expect(run.exitCode).toBe(0);
+    expect(await context.requests[0]?.json()).toStrictEqual(body);
+  });
+
+  test("prints a response with GraphQL errors on stdout and exits with 1", async () => {
+    const body = {
+      data: { customer: null },
+      errors: [
+        {
+          extensions: { category: "graphql-authorization" },
+          message: "Not allowed.",
+        },
+      ],
+    };
+    serve(`${PAAS_URL}/graphql`, () => HttpResponse.json(body));
+
+    const run = await runCommand(GraphQL, [QUERY, "-i", PAAS_URL]);
+    const json = await runJson(GraphQL, [QUERY, "-i", PAAS_URL]);
+
+    expect(run.exitCode).toBe(1);
+    expect(JSON.parse(run.stdout)).toStrictEqual(body);
+    expect(json.json).toMatchObject({
+      error: {
+        code: "graphql-error",
+        details: { body, service: { code: "UNAUTHORIZED" } },
+      },
+    });
+  });
+
+  test.each([
+    {
+      code: "commerce-request-failed",
+      exitCode: 3,
+      response: () => new HttpResponse("Not found", { status: 404 }),
+    },
+    {
+      code: "invalid-graphql-response",
+      exitCode: 1,
+      response: () => HttpResponse.html("<html>Sign in</html>"),
+    },
+  ])(
+    "fails with $code when the answer isn't a GraphQL response",
+    async ({ code, exitCode, response }) => {
+      serve(`${PAAS_URL}/graphql`, response);
+
+      const run = await runJson(GraphQL, [QUERY, "-i", PAAS_URL]);
+
+      expect(run.exitCode).toBe(exitCode);
+      expect(run.json).toMatchObject({ error: { code } });
+    },
+  );
+
+  test("refuses --admin on a PaaS instance before any request", async () => {
+    const run = await runJson(GraphQL, [QUERY, "-i", PAAS_URL, "--admin"]);
+
+    expect(run.exitCode).toBe(2);
+    expect(run.json).toMatchObject({ error: { code: "invalid-input" } });
+    expect(context.requests).toStrictEqual([]);
+  });
+
+  test("--dry-run sends nothing and names the endpoint", async () => {
+    const run = await runJson(GraphQL, [
+      QUERY,
+      "-i",
+      SAAS_URL,
+      "--admin",
+      "--dry-run",
+    ]);
+
+    expect(run.exitCode).toBe(0);
+    expect(run.json).toMatchObject({
+      changes: [
+        {
+          rows: expect.arrayContaining([["URL", `${SAAS_URL}/admin/graphql`]]),
+        },
+      ],
+      dryRun: true,
+    });
+    expect(context.requests).toStrictEqual([]);
+  });
+});

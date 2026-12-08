@@ -1,0 +1,93 @@
+{
+  "name": "@adobe/aio-cli-plugin-commerce-api",
+  "version": "0.0.0",
+  "description": "aio CLI plugin for the `aio commerce api` commands.",
+  "keywords": [
+    "adobe-io",
+    "aio",
+    "oclif-plugin"
+  ],
+  "bugs": {
+    "url": "https://github.com/adobe/aio-commerce-sdk/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/adobe/aio-commerce-sdk.git",
+    "directory": "cli/aio-cli-plugin-commerce-api"
+  },
+  "license": "Apache-2.0",
+  "author": "Adobe Inc.",
+  "sideEffects": false,
+  "type": "module",
+  "imports": {
+    "#*": "./source/*.ts",
+    "#commands/*": "./source/commands/*/index.ts",
+    "#test/*": "./test/*.ts"
+  },
+  "files": [
+    "bin/run.js",
+    "dist",
+    "oclif.manifest.json",
+    "package.json",
+    "CHANGELOG.md",
+    "README.md"
+  ],
+  "scripts": {
+    "assist": "biome check --formatter-enabled=false --linter-enabled=false --assist-enabled=true --no-errors-on-unmatched",
+    "assist:apply": "biome check --write --formatter-enabled=false --linter-enabled=false --assist-enabled=true --no-errors-on-unmatched",
+    "build": "tsdown",
+    "check:ci": "biome ci --formatter-enabled=true --linter-enabled=true --assist-enabled=true --no-errors-on-unmatched",
+    "code:fix": "pnpm run lint:fix && pnpm run assist:apply && pnpm run format",
+    "format": "biome format --write --no-errors-on-unmatched",
+    "format:check": "biome format --no-errors-on-unmatched",
+    "lint": "biome lint --no-errors-on-unmatched",
+    "lint:fix": "biome lint --write --no-errors-on-unmatched",
+    "prepack": "sdk-prepack && NODE_OPTIONS=--import=tsx oclif manifest",
+    "pack": "pnpm pack",
+    "postpack": "rm -f oclif.manifest.json && sdk-postpack",
+    "test": "vitest run --coverage",
+    "test:ui": "vitest --ui --coverage",
+    "test:watch": "vitest --coverage",
+    "typecheck": "tsc --noEmit && echo '✅ No type errors found.'"
+  },
+  "oclif": {
+    "bin": "aio",
+    "commands": "./dist/commands",
+    "topicSeparator": " ",
+    "topics": {
+      "commerce": {
+        "description": "Manage Commerce instances and the apps that extend them"
+      },
+      "commerce:api": {
+        "description": "Send requests to a Commerce instance's APIs"
+      }
+    }
+  },
+  "dependencies": {
+    "@adobe/aio-cli-lib-commerce": "^1.0.0-alpha-20261208213143",
+    "@adobe/aio-commerce-lib-api": "workspace:*",
+    "@adobe/aio-commerce-lib-auth": "workspace:*",
+    "@adobe/aio-commerce-lib-core": "workspace:*",
+    "@oclif/core": "^4.14.0",
+    "valibot": "catalog:"
+  },
+  "devDependencies": {
+    "@aio-commerce-sdk/config-tsdown": "workspace:*",
+    "@aio-commerce-sdk/config-typescript": "workspace:*",
+    "@aio-commerce-sdk/config-vitest": "workspace:*",
+    "@aio-commerce-sdk/scripts": "workspace:*",
+    "@aio-commerce-sdk/test-utils": "workspace:*",
+    "msw": "catalog:",
+    "oclif": "^4.22.0",
+    "tsx": "^4.23.13",
+    "type-fest": "catalog:",
+    "typescript": "catalog:"
+  },
+  "engines": {
+    "node": ">=22 <=26"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org"
+  }
+}

@@ -33,6 +33,12 @@
       "ignore": ["test/fixtures/**"]
     },
 
+    "cli/aio-cli-plugin-commerce-api": {
+      // oclif runs bin/run.js, and bin/dev.js names bin/dev-commands.ts as its
+      // command target. The commands come in through tsdown's entries.
+      "entry": ["bin/run.js", "bin/dev.js", "bin/dev-commands.ts"]
+    },
+
     "packages-private/test-utils": {
       // Core's command runner loads the fake hooks by path.
       "entry": ["source/instance-plugin/{bind,resolve}.ts"]

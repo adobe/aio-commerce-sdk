@@ -1,0 +1,35 @@
+/*
+ * Copyright 2026 Adobe. All rights reserved.
+ * This file is licensed to you under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License. You may obtain a copy
+ * of the License at http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software distributed under
+ * the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR REPRESENTATIONS
+ * OF ANY KIND, either express or implied. See the License for the specific language
+ * governing permissions and limitations under the License.
+ */
+
+import { createCommandRunner } from "@adobe/aio-cli-lib-commerce/testing";
+import { instancePluginHooks } from "@aio-commerce-sdk/test-utils/instance-plugin";
+import { settings } from "@oclif/core";
+
+// oclif can't read the `${configDir}` paths of the SDK's tsconfig and warns on the hook files,
+// which Node loads as they are.
+settings.enableAutoTranspile = false;
+
+const root = new URL("../..", import.meta.url);
+
+/** Runs a command of the plugin with the instance plugin's hooks, as when the facade is installed. */
+export const runCommand = createCommandRunner({
+  hooks: instancePluginHooks(root),
+  root,
+});
+
+/** Runs a command as {@link runCommand} does, with `--json`, and parses the document it printed. */
+export async function runJson(
+  ...[command, argv = [], options]: Parameters<typeof runCommand>
+) {
+  const run = await runCommand(command, ["--json", ...argv], options);
+  return { ...run, json: JSON.parse(run.stdout) };
+}

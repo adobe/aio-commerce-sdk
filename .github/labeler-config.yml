@@ -40,6 +40,10 @@
   - changed-files:
       - any-glob-to-any-file: "cli/aio-cli-plugin-commerce-app/**"
 
+"pkg: aio-cli-plugin-commerce-api":
+  - changed-files:
+      - any-glob-to-any-file: "cli/aio-cli-plugin-commerce-api/**"
+
 "private-pkg: runtime-utils":
   - changed-files:
       - any-glob-to-any-file: "packages-private/runtime-utils/**"
