@@ -51,6 +51,18 @@ export default class Upgrade extends LifecycleCommand<typeof Upgrade> {
 
   public async run() {
     const association = await this.requireAssociation(this.flags.instance);
+    return { ...(await this.upgrade(association)), target: association.target };
+  }
+
+  /**
+   * Starts the upgrade and reports how it went.
+   *
+   * @param association - The association whose app to upgrade.
+   *
+   * @throws A {@link CommandError} If CAMS refused it, or the run failed while the command
+   * followed it.
+   */
+  private async upgrade(association: Association) {
     const outcome = await this.start(association);
 
     switch (outcome.kind) {

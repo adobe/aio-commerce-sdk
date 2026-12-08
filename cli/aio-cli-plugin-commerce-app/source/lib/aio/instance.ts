@@ -64,14 +64,39 @@ export type ResolvedInstance = NonNullable<
   v.InferOutput<typeof ResolvedInstanceSchema>
 >;
 
+/** How people read where the instance a command acts on came from. */
+export const SOURCES = {
+  global: "saved default",
+  local: "associated with this workspace",
+  selector: "--instance",
+} as const;
+
+/** Where the instance a command acts on came from. */
+export type InstanceSource = keyof typeof SOURCES;
+
 /** A base URL as the URL standard writes it, without a trailing slash. */
 function normalizeBaseUrl(url: string) {
   return new URL(url).href.replace(TRAILING_SLASHES, "");
 }
 
 /**
- * Checks that `--instance`, when given, names the instance the workspace is associated with,
- * ignoring a trailing slash and the case of the host.
+ * Whether a base URL names the instance the workspace is associated with, ignoring a trailing
+ * slash and the case of the host.
+ *
+ * @param associated - The associated instance, with its URL as CAMS sent it.
+ * @param baseUrl - The base URL, as the instance plugin resolved it.
+ */
+export function isSameInstance(associated: CommerceInstance, baseUrl: string) {
+  // CAMS stores the URL without validating it, so a URL that doesn't parse is compared as it is.
+  const associatedUrl = URL.canParse(associated.baseUrl)
+    ? normalizeBaseUrl(associated.baseUrl)
+    : associated.baseUrl;
+
+  return normalizeBaseUrl(baseUrl) === associatedUrl;
+}
+
+/**
+ * Checks that `--instance` names the instance the workspace is associated with.
  *
  * @param associated - The associated instance, with its URL as CAMS sent it.
  * @param selected - The instance that `--instance` names, as the instance plugin resolved it.
@@ -80,14 +105,9 @@ function normalizeBaseUrl(url: string) {
  */
 export function assertSameInstance(
   associated: CommerceInstance,
-  selected?: ResolvedInstance | null,
+  selected: ResolvedInstance,
 ) {
-  // CAMS stores the URL without validating it, so a URL that doesn't parse is compared as it is.
-  const associatedUrl = URL.canParse(associated.baseUrl)
-    ? normalizeBaseUrl(associated.baseUrl)
-    : associated.baseUrl;
-
-  if (selected && normalizeBaseUrl(selected.baseUrl) !== associatedUrl) {
+  if (!isSameInstance(associated, selected.baseUrl)) {
     throw new CommandError({
       code: "instance-mismatch",
       hint: "Leave out --instance to use the associated instance. To move the app, run `aio commerce app unassociate`, then `aio commerce app associate --instance <instance>`.",

@@ -13,7 +13,7 @@
 import { commerceFlags } from "@adobe/aio-cli-lib-commerce";
 
 import { readWorkspace } from "#lib/aio/config";
-import { instanceFlags } from "#lib/aio/instance";
+import { instanceFlags, SOURCES } from "#lib/aio/instance";
 import { createInstanceClient } from "#lib/cams";
 import { BaseCommand } from "#lib/command";
 
@@ -21,7 +21,7 @@ import { createAssociationRefusedError } from "./errors";
 import { requireInstance } from "./instance";
 
 const ALREADY_ASSOCIATED =
-  "The workspace is already associated with this instance.";
+  "This workspace is already associated with this instance.";
 
 export default class Associate extends BaseCommand<typeof Associate> {
   public static override summary =
@@ -69,7 +69,12 @@ export default class Associate extends BaseCommand<typeof Associate> {
         type: resolved.type,
       },
       org: workspace.orgId,
+      source: resolved.source,
     };
+
+    this.output.context([
+      ["Instance", `${resolved.baseUrl} (${SOURCES[resolved.source]})`],
+    ]);
 
     if (this.flags["dry-run"]) {
       const preview = await client.previewAssociation(params);
@@ -119,9 +124,11 @@ export default class Associate extends BaseCommand<typeof Associate> {
       };
     }
 
-    log.success(
-      `Associated the workspace with ${instance.baseUrl}. The association is ${created.association.id}.`,
-    );
+    log.success(`${instance.baseUrl} is now associated with this workspace.`);
+    this.output.receipt(created.association.id, [
+      ["Instance", instance.baseUrl],
+      ["Association", created.association.id],
+    ]);
 
     return {
       associationId: created.association.id,

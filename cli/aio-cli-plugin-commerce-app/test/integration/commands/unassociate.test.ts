@@ -23,7 +23,12 @@ import { describe, expect, test, vi } from "vitest";
 
 import Unassociate from "#commands/unassociate";
 import UnassociateStatus from "#commands/unassociate/status";
-import { extension, INSTANCE_URL, run } from "#test/fixtures/cams";
+import {
+  ASSOCIATED_TARGET,
+  extension,
+  INSTANCE_URL,
+  run,
+} from "#test/fixtures/cams";
 import { FIXTURES_DIR } from "#test/fixtures/project";
 import { runJson } from "#test/fixtures/run-command";
 import {
@@ -99,6 +104,7 @@ describe("aio commerce app unassociate", () => {
       extensionId: "ext-1",
       kind: "unassociated",
       run: run("run-1", "succeeded"),
+      target: ASSOCIATED_TARGET,
     });
     expect(camsRequests).toEqual([WORKSPACE, PREVIEW, START, SYNC, DELETE]);
     expect(readBinding(cams.projectDir)).toBeUndefined();
@@ -288,6 +294,7 @@ describe("aio commerce app unassociate", () => {
     expect(json).toEqual({
       kind: "started",
       run: run("run-1", "pending"),
+      target: ASSOCIATED_TARGET,
       watcherLog: expect.stringMatching(WATCHER_LOG),
     });
     expect(camsRequests).toEqual([WORKSPACE, PREVIEW, START]);

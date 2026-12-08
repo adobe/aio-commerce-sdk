@@ -51,6 +51,18 @@ export default class Install extends LifecycleCommand<typeof Install> {
 
   public async run() {
     const association = await this.requireAssociation(this.flags.instance);
+    return { ...(await this.install(association)), target: association.target };
+  }
+
+  /**
+   * Starts the installation and reports how it went.
+   *
+   * @param association - The association whose app to install.
+   *
+   * @throws A {@link CommandError} If CAMS refused it, or the run failed while the command
+   * followed it.
+   */
+  private async install(association: Association) {
     const outcome = await this.start(association);
 
     switch (outcome.kind) {

@@ -21,6 +21,13 @@ export const INSTANCE_URL = "https://commerce.example.com";
 export const ORG_ID = "org-1@AdobeOrg";
 export const TOKEN = "user-token";
 
+/** The `--json` target of a lifecycle command when the workspace is associated with `INSTANCE_URL`. */
+export const ASSOCIATED_TARGET = {
+  instance: { baseUrl: INSTANCE_URL, id: null, name: null, type: "paas" },
+  org: ORG_ID,
+  source: "local",
+};
+
 /** A run as the app reports it through CAMS, without child steps. */
 export function run(
   id: string,

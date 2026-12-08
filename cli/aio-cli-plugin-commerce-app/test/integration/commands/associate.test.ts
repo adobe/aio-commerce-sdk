@@ -24,6 +24,7 @@ import Associate from "#commands/associate";
 import { extension, INSTANCE_URL, ORG_ID } from "#test/fixtures/cams";
 import { runJson } from "#test/fixtures/run-command";
 import {
+  bindProject,
   camsRequests,
   camsServer,
   readBinding,
@@ -116,6 +117,27 @@ describe("aio commerce app associate", () => {
       });
     },
   );
+
+  test("associates the instance bound in .aio over the global default", async () => {
+    await saveDefaultInstance(SAAS_DEFAULT);
+    await bindProject(cams.projectDir);
+    let instanceUrl: string | null | undefined;
+    camsServer.use(
+      createCamsHandler("post", "/v1/extensions/association", ({ request }) => {
+        instanceUrl = request.headers.get("x-ac-url");
+        return HttpResponse.json(ASSOCIATION, { status: 201 });
+      }),
+    );
+
+    const { exitCode, json } = await runJson(Associate);
+
+    expect(exitCode).toBe(0);
+    expect(json.target).toMatchObject({
+      instance: { baseUrl: INSTANCE_URL },
+      source: "local",
+    });
+    expect(instanceUrl).toBe(INSTANCE_URL);
+  });
 
   test.each([
     {
@@ -276,6 +298,7 @@ describe("aio commerce app associate", () => {
           type: "saas",
         },
         org: ORG_ID,
+        source: "global",
       },
     });
     expect(camsRequests).toEqual(["POST /v1/extensions/association/preview"]);

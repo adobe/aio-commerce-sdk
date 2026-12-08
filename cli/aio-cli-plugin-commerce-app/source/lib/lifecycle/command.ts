@@ -16,7 +16,12 @@ import { spawnDetached } from "@adobe/aio-cli-lib-commerce/process";
 import { isRunFinished } from "@aio-commerce-sdk/cams-client";
 import { Flags } from "@oclif/core";
 
-import { assertSameInstance, associatedInstanceFlag } from "#lib/aio/instance";
+import {
+  assertSameInstance,
+  associatedInstanceFlag,
+  isSameInstance,
+  SOURCES,
+} from "#lib/aio/instance";
 import {
   ASSOCIATE_HINT,
   NOT_ASSOCIATED_MESSAGE,
@@ -176,33 +181,61 @@ export abstract class LifecycleCommand<
   public static override enableJsonFlag = true;
 
   /**
-   * Reads the association the command acts on, and keeps its instance for the hint of a CAMS
-   * error about access to it.
+   * Reads the association the command acts on and prints its instance and where it came from. It
+   * warns when the saved default is another instance, and keeps the instance for the hint of a
+   * CAMS error about access to it.
    *
    * @param options - `instance` is what `--instance` names, and `tokenTimeoutMs` how long reading
    * the access token may take, for a process that can't answer a login.
    *
-   * @returns The association, or `null` when the workspace is not associated.
+   * @returns The association with its target, or `null` when the workspace is not associated.
    * @throws A {@link CommandError} If the association names no instance, or `--instance` names
    * another one.
    */
   protected async findAssociation(
     options: { instance?: string; tokenTimeoutMs?: number } = {},
   ) {
-    const selected =
-      options.instance === undefined
-        ? undefined
-        : await this.resolveInstance(options.instance);
+    const resolved = await this.resolveInstance(options.instance);
     const association = await readAssociation(
       async () => await this.readToken({ timeoutMs: options.tokenTimeoutMs }),
     );
 
-    if (association) {
-      assertSameInstance(association.instance, selected);
+    if (!association) {
+      return null;
     }
 
-    this.instance = association?.instance;
-    return association;
+    const { instance, orgId } = association;
+
+    if (resolved?.source === "selector") {
+      assertSameInstance(instance, resolved);
+    } else if (
+      resolved?.source === "global" &&
+      !isSameInstance(instance, resolved.baseUrl)
+    ) {
+      this.output.log.warn(
+        `This workspace is associated with ${instance.baseUrl}, but the saved default instance is ${resolved.baseUrl}. Run \`aio commerce app sync\` to record the associated instance in .aio.`,
+      );
+    }
+
+    const source = resolved?.source === "selector" ? "selector" : "local";
+    this.output.context([
+      ["Instance", `${instance.baseUrl} (${SOURCES[source]})`],
+    ]);
+
+    this.instance = instance;
+    return {
+      ...association,
+      target: {
+        instance: {
+          baseUrl: instance.baseUrl,
+          id: null,
+          name: null,
+          type: instance.env,
+        },
+        org: orgId,
+        source,
+      },
+    };
   }
 
   /**

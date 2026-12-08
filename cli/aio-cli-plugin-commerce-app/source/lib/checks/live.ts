@@ -140,7 +140,9 @@ function associationCheck(
   instance?: ResolvedInstance | null,
 ) {
   try {
-    assertSameInstance(association.instance, instance);
+    if (instance) {
+      assertSameInstance(association.instance, instance);
+    }
   } catch (error) {
     return createFailedCheck("live", "association", error);
   }

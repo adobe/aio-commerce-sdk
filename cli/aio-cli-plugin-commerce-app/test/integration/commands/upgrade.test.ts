@@ -18,7 +18,7 @@ import { HttpResponse } from "msw";
 import { describe, expect, test } from "vitest";
 
 import Upgrade from "#commands/upgrade";
-import { run } from "#test/fixtures/cams";
+import { ASSOCIATED_TARGET, run } from "#test/fixtures/cams";
 import { runJson } from "#test/fixtures/run-command";
 import {
   camsRequests,
@@ -52,6 +52,7 @@ describe("aio commerce app upgrade", () => {
     expect(json).toEqual({
       kind: "succeeded",
       run: run("run-9", "succeeded"),
+      target: ASSOCIATED_TARGET,
       timedOut: false,
     });
   });
@@ -83,6 +84,9 @@ describe("aio commerce app upgrade", () => {
     const { exitCode, json } = await runJson(Upgrade, ["--yes"]);
 
     expect(exitCode).toBe(0);
-    expect(json).toEqual({ kind: "already-current" });
+    expect(json).toEqual({
+      kind: "already-current",
+      target: ASSOCIATED_TARGET,
+    });
   });
 });

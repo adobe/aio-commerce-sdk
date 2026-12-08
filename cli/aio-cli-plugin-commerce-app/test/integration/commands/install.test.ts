@@ -22,7 +22,7 @@ import { describe, expect, test } from "vitest";
 import Install from "#commands/install";
 import InstallPreview from "#commands/install/preview";
 import InstallStatus from "#commands/install/status";
-import { extension, run } from "#test/fixtures/cams";
+import { ASSOCIATED_TARGET, extension, run } from "#test/fixtures/cams";
 import { runCommand, runJson } from "#test/fixtures/run-command";
 import {
   camsRequests,
@@ -101,7 +101,11 @@ describe("aio commerce app install", () => {
     const { exitCode, json } = await runJson(Install, ["--yes"]);
 
     expect(exitCode).toBe(0);
-    expect(json).toEqual({ kind: "started", run: run("run-1", "pending") });
+    expect(json).toEqual({
+      kind: "started",
+      run: run("run-1", "pending"),
+      target: ASSOCIATED_TARGET,
+    });
     expect(body).toEqual({ planId: "plan-1" });
   });
 
@@ -255,6 +259,7 @@ describe("aio commerce app install", () => {
     expect(json).toEqual({
       kind: "adopted",
       run: run("run-2", "in-progress"),
+      target: ASSOCIATED_TARGET,
     });
   });
 
@@ -262,7 +267,11 @@ describe("aio commerce app install", () => {
     {
       currentStatus: "UPGRADE_AVAILABLE",
       exitCode: 0,
-      json: { kind: "already-installed", status: "UPGRADE_AVAILABLE" },
+      json: {
+        kind: "already-installed",
+        status: "UPGRADE_AVAILABLE",
+        target: ASSOCIATED_TARGET,
+      },
     },
     {
       currentStatus: "UPGRADE_FAILED",

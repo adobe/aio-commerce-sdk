@@ -73,6 +73,23 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
       return { kind: "already-unassociated" as const };
     }
 
+    return {
+      ...(await this.unassociate(association)),
+      target: association.target,
+    };
+  }
+
+  /**
+   * Uninstalls the app, follows the run unless `--no-follow`, then removes the association and
+   * clears the instance from `.aio`.
+   *
+   * @param association - The association to remove.
+   *
+   * @throws A {@link CommandError} If CAMS refused the uninstallation, the run failed, or the
+   * association could not be removed.
+   */
+  private async unassociate(association: Association) {
+    const { log } = this.output;
     const { extensionId, instance } = association;
     const started = await this.uninstall(association);
     let run: RunStatus | undefined;
