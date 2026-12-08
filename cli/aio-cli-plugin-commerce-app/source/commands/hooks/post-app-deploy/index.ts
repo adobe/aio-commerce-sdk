@@ -17,7 +17,8 @@ import {
 
 import { NOT_ASSOCIATED_MESSAGE } from "#lib/cams";
 import { hookExtensionFlag } from "#lib/flags";
-import { describePlanVersions, LifecycleCommand } from "#lib/lifecycle/command";
+import { LifecycleCommand } from "#lib/lifecycle/command";
+import { describePlanVersions } from "#lib/lifecycle/plan";
 import {
   describeRunInProgress,
   NOT_INSTALLED,

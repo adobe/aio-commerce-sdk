@@ -279,12 +279,14 @@ export function createRunNotFoundError(
         service: { code: cause.code, message: cause.message, name: CAMS_NAME },
       },
       exit: "not-found",
-      hint: runId
-        ? `Run \`${command} status\` without a run id to see the newest ${noun} run.`
-        : `Start one with \`${command}\`.`,
-      message: runId
-        ? `The app has no ${noun} run ${runId}.`
-        : `The app has no ${noun} run.`,
+      hint:
+        runId === undefined
+          ? `Start one with \`${command}\`.`
+          : `Run \`${command} status\` without a run id to see the newest ${noun} run.`,
+      message:
+        runId === undefined
+          ? `The app has no ${noun} run.`
+          : `The app has no ${noun} run ${runId}.`,
     },
     { cause },
   );
@@ -372,44 +374,4 @@ export async function syncRunOnce(
   return isRunFinished(run)
     ? run
     : await syncRun({ extensionId, runId: run.id });
-}
-
-/**
- * Finds a run among the workspace's removed associations without changing anything: the given
- * one, or the newest run of the operation across them.
- *
- * @param associations - The removed associations.
- * @param operation - The operation of the run.
- * @param runId - The run to find, or `undefined` for the newest one.
- *
- * @returns The run and the association it belongs to, or `undefined` when none of them has it.
- */
-export async function findRemovedRun(
-  associations: Association[],
-  operation: LifecycleOperation,
-  runId: string | undefined,
-) {
-  const found = await Promise.all(
-    associations.map(async (association) => {
-      try {
-        return {
-          association,
-          run: await readRun(association, operation, runId),
-        };
-      } catch (error) {
-        if (error instanceof CommandError && error.code === "run-not-found") {
-          return null;
-        }
-
-        throw error;
-      }
-    }),
-  );
-
-  return found
-    .filter((entry) => entry !== null)
-    .toSorted(
-      (left, right) =>
-        Date.parse(right.run.startedAt) - Date.parse(left.run.startedAt),
-    )[0];
 }

@@ -138,7 +138,7 @@ export async function readAssociation(
 export async function readRemovedAssociations(
   getToken: () => Promise<string>,
   diagnostics: Diagnostics,
-): Promise<Association[]> {
+) {
   const workspace = readWorkspace();
   const extensions = await createWorkspaceClient(
     workspace,
@@ -149,7 +149,12 @@ export async function readRemovedAssociations(
   return extensions.flatMap(({ currentStatus, id, scope }) => {
     const { commerceBaseUrl, commerceEnv } = scope;
 
-    if (currentStatus !== "UNASSOCIATED" || !commerceBaseUrl || !commerceEnv) {
+    if (
+      currentStatus !== "UNASSOCIATED" ||
+      commerceBaseUrl === null ||
+      commerceBaseUrl === "" ||
+      commerceEnv === null
+    ) {
       return [];
     }
 

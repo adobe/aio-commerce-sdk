@@ -13,7 +13,8 @@
 import { commerceFlags } from "@adobe/aio-cli-lib-commerce";
 
 import { associatedInstanceFlag } from "#lib/flags";
-import { describePlan, LifecycleCommand } from "#lib/lifecycle/command";
+import { LifecycleCommand } from "#lib/lifecycle/command";
+import { describePlan } from "#lib/lifecycle/plan";
 import {
   createPlanBlockedError,
   describeRunInProgress,

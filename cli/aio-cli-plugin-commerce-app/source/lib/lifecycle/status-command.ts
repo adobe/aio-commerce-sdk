@@ -22,7 +22,6 @@ import {
 } from "#lib/lifecycle/command";
 import {
   createRunNotFoundError,
-  findRemovedRun,
   readRun,
   syncRunOnce,
 } from "#lib/lifecycle/run";
@@ -31,6 +30,47 @@ import type {
   LifecycleOperation,
   RunStatus,
 } from "@aio-commerce-sdk/cams-client";
+import type { Association } from "#lib/cams";
+
+/**
+ * Finds a run among the workspace's removed associations without changing anything: the given
+ * one, or the newest run of the operation across them.
+ *
+ * @param associations - The removed associations.
+ * @param operation - The operation of the run.
+ * @param runId - The run to find, or `undefined` for the newest one.
+ *
+ * @returns The run and the association it belongs to, or `undefined` when none of them has it.
+ */
+async function findRemovedRun(
+  associations: Association[],
+  operation: LifecycleOperation,
+  runId: string | undefined,
+) {
+  const found = await Promise.all(
+    associations.map(async (association) => {
+      try {
+        return {
+          association,
+          run: await readRun(association, operation, runId),
+        };
+      } catch (error) {
+        if (error instanceof CommandError && error.code === "run-not-found") {
+          return null;
+        }
+
+        throw error;
+      }
+    }),
+  );
+
+  return found
+    .filter((entry) => entry !== null)
+    .toSorted(
+      (left, right) =>
+        Date.parse(right.run.startedAt) - Date.parse(left.run.startedAt),
+    )[0];
+}
 
 /** Base of the `status` commands, which show a run of their operation. */
 export abstract class RunStatusCommand extends LifecycleCommand<
@@ -79,7 +119,7 @@ export abstract class RunStatusCommand extends LifecycleCommand<
       notFound = error;
     }
 
-    if (association && state) {
+    if (association !== null && state !== undefined) {
       return {
         ...(await this.settleRun(association, operation, state, { follow })),
         target: association.target,
@@ -92,7 +132,7 @@ export abstract class RunStatusCommand extends LifecycleCommand<
     );
     const found = await findRemovedRun(removed, operation, runId);
 
-    if (!found) {
+    if (found === undefined) {
       throw (
         notFound ??
         (removed.length > 0

@@ -12,13 +12,8 @@
 
 import { commerceFlags } from "@adobe/aio-cli-lib-commerce";
 
-import {
-  createPlanFlag,
-  createStartStep,
-  LifecycleCommand,
-  OUTCOMES,
-  runFlags,
-} from "#lib/lifecycle/command";
+import { LifecycleCommand, OUTCOMES, runFlags } from "#lib/lifecycle/command";
+import { createPlanFlag, createStartStep } from "#lib/lifecycle/plan";
 import { toRefusalError } from "#lib/lifecycle/refusals";
 import { OPERATIONS } from "#lib/lifecycle/run";
 

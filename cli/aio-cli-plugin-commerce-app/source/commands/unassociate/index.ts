@@ -19,12 +19,11 @@ import { NOT_ASSOCIATED_MESSAGE } from "#lib/cams";
 import { toCommandError } from "#lib/command";
 import { associatedInstanceFlag } from "#lib/flags";
 import {
-  createPlanFlag,
-  createStartStep,
   LifecycleCommand,
   OUTCOMES,
   removeAssociation,
 } from "#lib/lifecycle/command";
+import { createPlanFlag, createStartStep } from "#lib/lifecycle/plan";
 import { adoptRunInProgress, toRefusalError } from "#lib/lifecycle/refusals";
 import { statusCommand } from "#lib/lifecycle/run";
 
