@@ -162,15 +162,6 @@ describe("aio commerce app associate", () => {
 
   test.each([
     {
-      code: "invalid-context",
-      config: {
-        commerce: { instance: { baseUrl: INSTANCE_URL, orgId: ORG_ID } },
-        console: { org: { code: ORG_ID } },
-      },
-      exitCode: 1,
-      name: "the global default has no deployment type",
-    },
-    {
       code: "org-mismatch",
       config: {
         commerce: { instance: PAAS_DEFAULT },
@@ -195,22 +186,22 @@ describe("aio commerce app associate", () => {
     expect(camsRequests).toEqual([]);
   });
 
-  test.each([
-    { code: "invalid-saas-host", url: "https://api.commerce.adobe.com/t-1" },
-    {
-      code: "invalid-saas-host",
-      url: "https://na1-dev.api.commerce.adobe.com/t-1",
-    },
-    { code: "invalid-saas-tenant", url: "https://na1.api.commerce.adobe.com" },
-    {
-      code: "invalid-saas-tenant",
-      url: "https://na1.api.commerce.adobe.com/t-1/graphql",
-    },
-  ])("exits with 2 and $code for --instance $url", async ({ code, url }) => {
-    const { exitCode, json } = await runJson(Associate, ["--instance", url]);
+  test("exits with 1 and names the plugin to install when no plugin resolves instances", async () => {
+    await saveDefaultInstance(PAAS_DEFAULT);
 
-    expect(exitCode).toBe(2);
-    expect(json.error.code).toBe(code);
+    const { exitCode, json } = await runJson(Associate, [], {
+      instancePlugin: false,
+    });
+
+    expect(exitCode).toBe(1);
+    expect(json.error).toMatchObject({
+      code: "instance-plugin-missing",
+      next: [
+        {
+          argv: ["aio", "plugins", "install", "@adobe/aio-cli-plugin-commerce"],
+        },
+      ],
+    });
     expect(camsRequests).toEqual([]);
   });
 

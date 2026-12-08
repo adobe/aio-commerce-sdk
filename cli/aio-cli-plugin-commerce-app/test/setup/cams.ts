@@ -34,8 +34,8 @@ export const camsRequests: string[] = [];
  * Runs every test of the file against an msw server for CAMS, in the `src` folder of a new
  * {@link APP_PROJECT} with the packed lib-app linked.
  *
- * aio's config comes from environment variables: a workspace, a valid login and no global default
- * instance.
+ * aio's config comes from environment variables, a workspace and a valid login, and from a global
+ * config file with the workspace's org selected and no default instance.
  *
  * @returns The folder of the running test's project, in `projectDir`.
  */
@@ -69,6 +69,7 @@ export function setupCamsTest() {
       AIO_PROJECT_WORKSPACE_ID: "ws-1",
       AIO_PROJECT_WORKSPACE_NAME: "Stage",
     });
+    await writeGlobalConfig({ console: { org: { code: ORG_ID } } });
   });
 
   afterEach(async () => {

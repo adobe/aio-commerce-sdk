@@ -37,7 +37,7 @@ export default class Install extends LifecycleCommand<typeof Install> {
   ];
 
   public static override usage =
-    "<%= command.id %> [--plan <id>] [--follow [--timeout <duration>]] [--json] [-y] [-i <base-url>]";
+    "<%= command.id %> [--plan <id>] [--follow [--timeout <duration>]] [--json] [-y] [-i <instance>]";
 
   public static override flags = {
     ...commerceFlags.json,

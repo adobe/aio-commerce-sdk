@@ -25,6 +25,24 @@ const PLUGIN_ROOT = fileURLToPath(new URL("../..", import.meta.url));
 // The command classes come from source, so oclif has nothing to transpile.
 settings.enableAutoTranspile = false;
 
+/** The hooks of the instance plugin, which the tests give the plugin, as oclif declares them. */
+const INSTANCE_PLUGIN_HOOKS = {
+  "commerce:instance:bind": {
+    identifier: "bind",
+    target: "./test/fixtures/instance-plugin.ts",
+  },
+  "commerce:instance:resolve": {
+    identifier: "resolve",
+    target: "./test/fixtures/instance-plugin.ts",
+  },
+};
+
+/** How {@link runCommand} runs a command. */
+type RunOptions = {
+  /** Whether the instance plugin's hooks answer, as when the facade is installed. On by default. */
+  instancePlugin?: boolean;
+};
+
 /**
  * A command of the plugin, built with the streams it writes to, whose `run` {@link runCommand}
  * calls through a subclass.
@@ -54,10 +72,24 @@ export function collect() {
  * stderr without ANSI codes. Fails the test when the plugin writes to the process's streams or the
  * console instead; child processes, such as npm, aren't checked.
  */
-export async function runCommand(command: CommandClass, argv: string[] = []) {
+export async function runCommand(
+  command: CommandClass,
+  argv: string[] = [],
+  { instancePlugin = true }: RunOptions = {},
+) {
   const stdout = collect();
   const stderr = collect();
-  const config = await Config.load(PLUGIN_ROOT);
+  const { pjson } = await Config.load(PLUGIN_ROOT);
+  const config = await Config.load({
+    pjson: {
+      ...pjson,
+      oclif: {
+        ...pjson.oclif,
+        hooks: instancePlugin ? INSTANCE_PLUGIN_HOOKS : {},
+      },
+    },
+    root: PLUGIN_ROOT,
+  });
 
   // `_run`, which runs `init`, `run`, `catch` and `finally` as oclif does, is protected.
   class TestCommand extends command {
@@ -106,8 +138,12 @@ export async function runCommand(command: CommandClass, argv: string[] = []) {
 }
 
 /** Runs `command` as {@link runCommand} does, with `--json`, and parses the document it printed. */
-export async function runJson(command: CommandClass, argv: string[] = []) {
-  const result = await runCommand(command, ["--json", ...argv]);
+export async function runJson(
+  command: CommandClass,
+  argv: string[] = [],
+  options: RunOptions = {},
+) {
+  const result = await runCommand(command, ["--json", ...argv], options);
   return { ...result, json: JSON.parse(result.stdout) };
 }
 

@@ -13,24 +13,25 @@
 import { commerceFlags } from "@adobe/aio-cli-lib-commerce";
 
 import { readWorkspace } from "#lib/aio/config";
-import { instanceFlags, selectInstance } from "#lib/aio/instance";
+import { instanceFlags } from "#lib/aio/instance";
 import { createInstanceClient } from "#lib/cams";
 import { BaseCommand } from "#lib/command";
 
 import { createAssociationRefusedError } from "./errors";
+import { requireInstance } from "./instance";
 
-import type { SelectedInstance } from "#lib/aio/instance";
+import type { ResolvedInstance } from "#lib/aio/instance";
 
 export default class Associate extends BaseCommand<typeof Associate> {
   public static override summary =
     "Associate the app project's App Builder workspace with a Commerce instance";
 
   public static override description =
-    "Links the App Builder workspace of this folder to a Commerce instance through the Commerce App Management Service. The instance is --instance, else the global default that aio commerce instance use selects. Exits with 0 when the workspace is already associated with that instance.";
+    "Links the App Builder workspace of this folder to a Commerce instance through the Commerce App Management Service. The instance is --instance, else the one the app project is associated with, else the default that aio commerce instance use selects. Exits with 0 when the workspace is already associated with that instance.";
 
   public static override examples = [
-    "<%= config.bin %> <%= command.id %> --instance <BASE_URL>",
-    "<%= config.bin %> <%= command.id %> --instance <BASE_URL> --dry-run",
+    "<%= config.bin %> <%= command.id %> --instance <INSTANCE>",
+    "<%= config.bin %> <%= command.id %> --instance <INSTANCE> --dry-run",
     "<%= config.bin %> <%= command.id %>",
   ];
 
@@ -43,7 +44,10 @@ export default class Associate extends BaseCommand<typeof Associate> {
 
   public async run() {
     const workspace = readWorkspace();
-    const instance = selectInstance(this.flags);
+    const resolved = requireInstance(
+      await this.resolveInstance(this.flags.instance),
+    );
+    const instance = { baseUrl: resolved.baseUrl, env: resolved.type };
     const client = createInstanceClient(
       workspace,
       instance,
@@ -60,7 +64,7 @@ export default class Associate extends BaseCommand<typeof Associate> {
       const preview = await client.previewAssociation(params);
 
       if (preview.canAssociate) {
-        return this.reportDryRun(workspace.orgId, instance);
+        return this.reportDryRun(workspace.orgId, resolved);
       }
 
       if (preview.reasonCode === "duplicate-association") {
@@ -88,7 +92,7 @@ export default class Associate extends BaseCommand<typeof Associate> {
   }
 
   /** Prints what the association would change and returns the `--json` document of a dry-run. */
-  private reportDryRun(orgId: string, instance: SelectedInstance) {
+  private reportDryRun(orgId: string, instance: ResolvedInstance) {
     return this.preview({
       changes: [
         {
@@ -100,9 +104,9 @@ export default class Associate extends BaseCommand<typeof Associate> {
       target: {
         instance: {
           baseUrl: instance.baseUrl,
-          id: instance.env === "saas" ? instance.tenantId : null,
+          id: instance.type === "saas" ? instance.tenantId : null,
           name: null,
-          type: instance.env,
+          type: instance.type,
         },
         org: orgId,
       },

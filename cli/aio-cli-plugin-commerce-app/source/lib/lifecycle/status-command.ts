@@ -29,7 +29,7 @@ export abstract class RunStatusCommand extends LifecycleCommand<
   };
 
   public static override usage = [
-    "<%= command.id %> [RUN-ID] [-i <base-url>] [--json]",
+    "<%= command.id %> [RUN-ID] [-i <instance>] [--json]",
     "<%= command.id %> [RUN-ID] --follow [--timeout <duration>]",
   ];
 

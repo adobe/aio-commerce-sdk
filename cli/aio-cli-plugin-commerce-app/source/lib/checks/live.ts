@@ -19,6 +19,7 @@ import { OPERATIONS } from "#lib/lifecycle/run";
 
 import type { Extension, ExtensionStatus } from "@aio-commerce-sdk/cams-client";
 import type { Workspace } from "#lib/aio/config";
+import type { ResolvedInstance } from "#lib/aio/instance";
 import type { Association } from "#lib/cams";
 import type { Check } from "#lib/checks/common";
 
@@ -134,7 +135,10 @@ function lifecycleCheck({ currentStatus, currentVersion }: Extension) {
  * The `association` check: the workspace is associated with the instance `--instance` names, when
  * given.
  */
-function associationCheck(association: Association, instance?: URL) {
+function associationCheck(
+  association: Association,
+  instance?: ResolvedInstance | null,
+) {
   try {
     assertSameInstance(association.instance, instance);
   } catch (error) {
@@ -161,7 +165,7 @@ function associationCheck(association: Association, instance?: URL) {
  */
 export async function runLiveChecks(
   getToken: () => Promise<string>,
-  instance?: URL,
+  instance?: ResolvedInstance | null,
 ) {
   const checks: Check[] = [];
   let workspace: Workspace;

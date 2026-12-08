@@ -169,7 +169,7 @@ describe("the commands that call CAMS", () => {
       exitCode: 1,
       instance: "https://other.example.com",
     },
-    { code: "invalid-usage", exitCode: 2, instance: "commerce.example.com" },
+    { code: "invalid-instance", exitCode: 2, instance: "commerce.example.com" },
   ])(
     "refuse --instance for another instance ($instance)",
     async ({ code, exitCode, instance }) => {

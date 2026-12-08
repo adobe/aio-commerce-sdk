@@ -46,7 +46,7 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
   ];
 
   public static override usage =
-    "<%= command.id %> [--plan <id>] [-y] [-i <base-url>] [--json] [--no-follow] [--timeout <duration>]";
+    "<%= command.id %> [--plan <id>] [-y] [-i <instance>] [--json] [--no-follow] [--timeout <duration>]";
 
   public static override flags = {
     ...commerceFlags.json,

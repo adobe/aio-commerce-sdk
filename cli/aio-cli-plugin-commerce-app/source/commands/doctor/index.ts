@@ -35,7 +35,7 @@ export default class Doctor extends BaseCommand<typeof Doctor> {
   ];
 
   public static override usage =
-    "<%= command.id %> [--local] [-i <base-url>] [--json]";
+    "<%= command.id %> [--local] [-i <instance>] [--json]";
 
   public static override enableJsonFlag = true;
   public static override flags = {
@@ -50,6 +50,10 @@ export default class Doctor extends BaseCommand<typeof Doctor> {
   protected override readonly requiresLibApp = false;
 
   public async run() {
+    const instance =
+      this.flags.instance === undefined
+        ? undefined
+        : await this.resolveInstance(this.flags.instance);
     const token = this.flags.local
       ? undefined
       : this.readToken({ login: false });
@@ -63,10 +67,7 @@ export default class Doctor extends BaseCommand<typeof Doctor> {
 
         if (token) {
           phase("Checking the workspace, the login and the association");
-          const live = await runLiveChecks(
-            async () => await token,
-            this.flags.instance,
-          );
+          const live = await runLiveChecks(async () => await token, instance);
           result.push(...live.checks);
         }
 

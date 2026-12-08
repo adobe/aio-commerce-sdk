@@ -34,7 +34,7 @@ import type { Association } from "#lib/cams";
 export abstract class PreviewCommand extends LifecycleCommand<
   typeof PreviewCommand
 > {
-  public static override usage = "<%= command.id %> [-i <base-url>] [--json]";
+  public static override usage = "<%= command.id %> [-i <instance>] [--json]";
   public static override flags = {
     ...commerceFlags.json,
     instance: associatedInstanceFlag,

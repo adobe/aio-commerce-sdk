@@ -17,7 +17,6 @@ import {
 } from "@aio-commerce-sdk/cams-client";
 
 import { readCamsBaseUrl, readWorkspace } from "#lib/aio/config";
-import { assertSameInstance } from "#lib/aio/instance";
 
 import type {
   CamsInstanceApiClient,
@@ -61,20 +60,14 @@ export function createInstanceClient(
 }
 
 /**
- * Reads the association of the selected workspace from CAMS, and checks that `--instance`, when
- * given, names its instance.
+ * Reads the association of the selected workspace from CAMS.
  *
  * @param getToken - Reads the user's access token.
- * @param instance - The instance that `--instance` names, when given.
  *
  * @returns The association, or `null` when the workspace is not associated.
- * @throws A {@link CommandError} If the association names no Commerce instance, or `--instance`
- * names another one.
+ * @throws A {@link CommandError} If the association names no Commerce instance.
  */
-export async function readAssociation(
-  getToken: () => Promise<string>,
-  instance?: URL,
-) {
+export async function readAssociation(getToken: () => Promise<string>) {
   const workspace = readWorkspace();
   const workspaceClient = createCamsWorkspaceApiClient({
     auth: { getToken, orgId: workspace.orgId },
@@ -100,7 +93,6 @@ export async function readAssociation(
   }
 
   const associated = { baseUrl: commerceBaseUrl, env: commerceEnv };
-  assertSameInstance(associated, instance);
   return {
     client: createInstanceClient(workspace, associated, getToken),
     extensionId: extension.id,

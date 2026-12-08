@@ -11,71 +11,58 @@
  */
 
 import { CommandError } from "@adobe/aio-cli-lib-commerce";
-import aioConfig from "@adobe/aio-lib-core-config";
 import { Flags } from "@oclif/core";
 import * as v from "valibot";
 
 import type { CommerceInstance } from "@aio-commerce-sdk/cams-client";
 
 /** `--instance` of a command that acts on the associated instance, which the flag only checks. */
-export const associatedInstanceFlag = Flags.url({
+export const associatedInstanceFlag = Flags.string({
   char: "i",
   description:
-    "Fail unless the app is associated with this instance, given by its base URL.",
-  helpValue: "<base-url>",
+    "Fail unless the app is associated with this instance, given by its base URL, tenant id or alias.",
+  helpValue: "<instance>",
 });
 
 /** `--instance` of a command that picks the instance to associate. */
 export const instanceFlags = {
-  instance: Flags.url({
+  instance: Flags.string({
     char: "i",
-    description:
-      "Base URL of the Commerce instance. A SaaS URL ends with the tenant id.",
-    helpValue: "<base-url>",
+    description: "The instance's base URL, tenant id or alias.",
+    helpValue: "<instance>",
   }),
 };
 
-/** The instance to associate with: its base URL, its deployment type and, for SaaS, its tenant. */
-export type SelectedInstance =
-  | { baseUrl: string; env: "paas" }
-  | { baseUrl: string; env: "saas"; tenantId: string };
-
-/** The key of the global default instance in aio's config. */
-const DEFAULT_INSTANCE_KEY = "commerce.instance";
-
-/** The key of the IMS org selected in aio, which is the org aio is logged in to. */
-const SELECTED_ORG_KEY = "console.org.code";
-
-const SAAS_DOMAIN = "api.commerce.adobe.com";
-
-// A region is two letters and a number, such as `na1`, so the domain's other hosts don't match.
-// Production has no suffix.
-const SAAS_HOST =
-  /^[a-z]{2}\d+(?:-(?:qa|stage|sandbox))?\.api\.commerce\.adobe\.com$/u;
-
-const TENANT_PATH = /^\/(?<tenantId>[\dA-Za-z-]+)$/u;
-const SAAS_URL_EXAMPLE = "https://<region>.api.commerce.adobe.com/<tenant-id>";
 const TRAILING_SLASHES = /\/+$/u;
-
 const OrgIdSchema = v.pipe(v.string(), v.trim(), v.nonEmpty());
-const BaseUrlSchema = v.pipe(v.string(), v.url());
+const SourceSchema = v.picklist(["selector", "local", "global"]);
 
-/** The global default instance, as `aio commerce instance use` saves it. */
-const DefaultInstanceSchema = v.variant("type", [
-  v.object({
-    baseUrl: BaseUrlSchema,
-    environment: v.picklist(["prod", "qa", "stage", "sandbox"]),
-    orgId: OrgIdSchema,
-    region: v.string(),
-    tenantId: v.string(),
-    type: v.literal("saas"),
-  }),
-  v.object({
-    baseUrl: BaseUrlSchema,
-    orgId: OrgIdSchema,
-    type: v.literal("paas"),
-  }),
-]);
+/**
+ * The answer of the instance plugin's `commerce:instance:resolve` hook: the instance as
+ * `aio commerce instance use` saves it, and where it came from, or `null` when none is saved.
+ */
+export const ResolvedInstanceSchema = v.nullable(
+  v.variant("type", [
+    v.object({
+      baseUrl: v.string(),
+      orgId: OrgIdSchema,
+      source: SourceSchema,
+      tenantId: v.string(),
+      type: v.literal("saas"),
+    }),
+    v.object({
+      baseUrl: v.string(),
+      orgId: OrgIdSchema,
+      source: SourceSchema,
+      type: v.literal("paas"),
+    }),
+  ]),
+);
+
+/** An instance the instance plugin resolved, and where it came from. */
+export type ResolvedInstance = NonNullable<
+  v.InferOutput<typeof ResolvedInstanceSchema>
+>;
 
 /** A base URL as the URL standard writes it, without a trailing slash. */
 function normalizeBaseUrl(url: string) {
@@ -83,158 +70,28 @@ function normalizeBaseUrl(url: string) {
 }
 
 /**
- * Reads the instance a base URL names. A host under `api.commerce.adobe.com` is SaaS, and the
- * path of its base URL is the tenant id; any other host is PaaS.
- *
- * @param url - The base URL.
- *
- * @throws A {@link CommandError} If a SaaS host names no region, or the path is not a tenant id.
- */
-function readInstanceUrl(url: URL): SelectedInstance {
-  const baseUrl = normalizeBaseUrl(url.href);
-  const { hostname, pathname } = new URL(baseUrl);
-
-  if (hostname !== SAAS_DOMAIN && !hostname.endsWith(`.${SAAS_DOMAIN}`)) {
-    return { baseUrl, env: "paas" };
-  }
-
-  if (!SAAS_HOST.test(hostname)) {
-    throw new CommandError({
-      code: "invalid-saas-host",
-      exit: "usage",
-      hint: `Use ${SAAS_URL_EXAMPLE}, or <region>-qa, <region>-stage or <region>-sandbox in place of <region> outside production.`,
-      message: `${hostname} is not a Commerce SaaS API host.`,
-    });
-  }
-
-  const tenantId = TENANT_PATH.exec(pathname)?.groups?.tenantId;
-
-  if (tenantId === undefined) {
-    throw new CommandError({
-      code: "invalid-saas-tenant",
-      exit: "usage",
-      hint: `Use ${SAAS_URL_EXAMPLE}.`,
-      message: "A SaaS base URL ends with the tenant id and nothing after it.",
-    });
-  }
-
-  return { baseUrl, env: "saas", tenantId };
-}
-
-/**
- * Reads the IMS org selected in aio's global config.
- *
- * @throws A {@link CommandError} If no org is selected.
- */
-function readSelectedOrg() {
-  const org = v.safeParse(
-    OrgIdSchema,
-    aioConfig.get(SELECTED_ORG_KEY, "global"),
-  );
-
-  if (!org.success) {
-    throw new CommandError({
-      code: "org-required",
-      exit: "usage",
-      hint: "Run `aio console org select` first.",
-      message: "No IMS org is selected in aio.",
-    });
-  }
-
-  return org.output;
-}
-
-/**
- * Reads the global default instance from aio's config.
- *
- * @returns The instance, or `undefined` when no default is set.
- * @throws A {@link CommandError} If the default is invalid, no org is selected, or the default was
- * selected for another org.
- */
-function readDefaultInstance(): SelectedInstance | undefined {
-  const stored = aioConfig.get(DEFAULT_INSTANCE_KEY, "global");
-
-  if (stored === undefined || stored === null) {
-    return;
-  }
-
-  const parsed = v.safeParse(DefaultInstanceSchema, stored);
-
-  if (!parsed.success) {
-    throw new CommandError({
-      code: "invalid-context",
-      hint: "Select it again with `aio commerce instance use <base-url>`.",
-      message: "The default instance in aio's config is invalid.",
-    });
-  }
-
-  const saved = parsed.output;
-  const orgId = readSelectedOrg();
-
-  if (saved.orgId !== orgId) {
-    throw new CommandError({
-      code: "org-mismatch",
-      hint: "Pass --instance, or select an instance for the current org with `aio commerce instance use`.",
-      message: `The default instance was selected for the org ${saved.orgId}, not for the selected org ${orgId}.`,
-    });
-  }
-
-  const baseUrl = normalizeBaseUrl(saved.baseUrl);
-  return saved.type === "saas"
-    ? { baseUrl, env: "saas", tenantId: saved.tenantId }
-    : { baseUrl, env: "paas" };
-}
-
-/**
- * Selects the instance for a new association: `--instance`, else the global default.
- *
- * @param flags - `--instance`, when given.
- *
- * @throws A {@link CommandError} If there is neither, or the one there is can't be used.
- */
-export function selectInstance(flags: { instance?: URL }): SelectedInstance {
-  if (flags.instance) {
-    return readInstanceUrl(flags.instance);
-  }
-
-  const defaultInstance = readDefaultInstance();
-
-  if (!defaultInstance) {
-    throw new CommandError({
-      code: "missing-input",
-      exit: "usage",
-      hint: "Pass --instance, or select a default with `aio commerce instance use`.",
-      message: "No Commerce instance to associate with.",
-    });
-  }
-
-  return defaultInstance;
-}
-
-/**
  * Checks that `--instance`, when given, names the instance the workspace is associated with,
  * ignoring a trailing slash and the case of the host.
  *
  * @param associated - The associated instance, with its URL as CAMS sent it.
- * @param flag - `--instance`, when given.
+ * @param selected - The instance that `--instance` names, as the instance plugin resolved it.
  *
- * @throws A {@link CommandError} If the flag names another instance.
+ * @throws A {@link CommandError} If `--instance` names another instance.
  */
 export function assertSameInstance(
   associated: CommerceInstance,
-  flag: URL | undefined,
+  selected?: ResolvedInstance | null,
 ) {
-  const flagUrl = flag && normalizeBaseUrl(flag.href);
   // CAMS stores the URL without validating it, so a URL that doesn't parse is compared as it is.
   const associatedUrl = URL.canParse(associated.baseUrl)
     ? normalizeBaseUrl(associated.baseUrl)
     : associated.baseUrl;
 
-  if (flagUrl && flagUrl !== associatedUrl) {
+  if (selected && normalizeBaseUrl(selected.baseUrl) !== associatedUrl) {
     throw new CommandError({
       code: "instance-mismatch",
-      hint: "Leave out --instance to use the associated instance. To move the app, run `aio commerce app unassociate`, then `aio commerce app associate --instance <base-url>`.",
-      message: `The workspace is associated with ${associated.baseUrl}, not ${flagUrl}.`,
+      hint: "Leave out --instance to use the associated instance. To move the app, run `aio commerce app unassociate`, then `aio commerce app associate --instance <instance>`.",
+      message: `The workspace is associated with ${associated.baseUrl}, not ${selected.baseUrl}.`,
     });
   }
 }
