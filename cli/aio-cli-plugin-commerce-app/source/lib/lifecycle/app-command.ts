@@ -11,6 +11,8 @@
  */
 
 import { CommandError } from "@adobe/aio-cli-lib-commerce";
+import { HTTP_NOT_FOUND } from "@adobe/aio-commerce-lib-core/responses";
+import { CamsClientError } from "@aio-commerce-sdk/cams-client";
 
 import {
   formatWorkspace,
@@ -19,7 +21,7 @@ import {
 } from "#lib/aio/config";
 import { assertSameInstance, isSameInstance } from "#lib/aio/instance";
 import { readAssociation, readAssociationById } from "#lib/associations";
-import { ASSOCIATE_HINT, NOT_ASSOCIATED_MESSAGE } from "#lib/cams";
+import { ASSOCIATE_HINT, CAMS_NAME, NOT_ASSOCIATED_MESSAGE } from "#lib/cams";
 import { BaseCommand } from "#lib/command";
 
 import type { CommerceInstance } from "@aio-commerce-sdk/cams-client";
@@ -33,6 +35,53 @@ export type AppOptions = {
   instance?: string;
   workspace?: string;
 };
+
+/**
+ * Reads the association that `--extension` names on the instance, as {@link readAssociationById}
+ * does, reporting CAMS's 404 as `extension-not-found`.
+ *
+ * @throws A {@link CommandError} `extension-not-found` If the instance has no such extension.
+ */
+async function readExtension(...args: Parameters<typeof readAssociationById>) {
+  const [extensionId, , instance] = args;
+
+  try {
+    return await readAssociationById(...args);
+  } catch (error) {
+    if (
+      !(error instanceof CamsClientError && error.status === HTTP_NOT_FOUND)
+    ) {
+      throw error;
+    }
+
+    throw new CommandError(
+      {
+        code: "extension-not-found",
+        details: {
+          service: {
+            code: error.code,
+            message: error.message,
+            name: CAMS_NAME,
+          },
+        },
+        exit: "not-found",
+        next: [
+          {
+            command: ["aio", "commerce", "instance", "apps", instance.baseUrl],
+            label: "To see the instance's apps and their extension ids, run",
+          },
+        ],
+        message: `${instance.baseUrl} has no extension ${extensionId}.`,
+        possibleCauses: [
+          `Is ${extensionId} the id of the app's extension?`,
+          `Is the app associated with ${instance.baseUrl}, and not another instance?`,
+          "Is the instance in the organization that aio has selected?",
+        ],
+      },
+      { cause: error },
+    );
+  }
+}
 
 /** Creates the `not-associated` error of a command that needs an association the workspace lacks. */
 export function createNotAssociatedError() {
@@ -314,7 +363,7 @@ export abstract class AppCommand<
         this.diagnostics,
       );
     } else if (resolved) {
-      association = await readAssociationById(
+      association = await readExtension(
         extension,
         await this.readSelectedOrg(),
         { baseUrl: resolved.baseUrl, env: resolved.type },

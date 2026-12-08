@@ -123,6 +123,27 @@ describe("the lifecycle commands outside an app project", () => {
     expect(camsRequests).toEqual([]);
   });
 
+  test("exit with 3 when the instance has no extension --extension names", async () => {
+    camsServer.use(
+      createCamsHandler("get", "/v1/extensions/ext-9", () =>
+        createCamsProblem("not-found", {}, 404),
+      ),
+    );
+
+    const { exitCode, json } = await runJson(InstallStatus, [
+      "--extension",
+      "ext-9",
+      "--instance",
+      INSTANCE_URL,
+    ]);
+
+    expect(exitCode).toBe(3);
+    expect(json.error.code).toBe("extension-not-found");
+    expect(json.error.next.map(({ argv }: { argv: string[] }) => argv)).toEqual(
+      [["aio", "commerce", "instance", "apps", INSTANCE_URL]],
+    );
+  });
+
   test("exit with 2 before a start on the console selection when there is no terminal", async () => {
     serveWorkspaces();
 

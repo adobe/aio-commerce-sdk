@@ -90,8 +90,11 @@ export function readConsoleWorkspace(): Workspace {
   if (!selection.success) {
     throw new CommandError({
       code: "workspace-not-selected",
-      hint: "Run the command in the app project, or select a workspace with `aio console workspace select`.",
+      hint: "If not, name the workspace with --workspace, or select one with `aio console workspace select`.",
       message: "No App Builder workspace is selected.",
+      possibleCauses: [
+        "Did you mean to run the command in the app project's folder?",
+      ],
     });
   }
 
