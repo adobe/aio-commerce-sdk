@@ -197,7 +197,7 @@ export default class Associate extends BaseCommand<typeof Associate> {
    * @throws A {@link CommandError} If the flags name another workspace than the project's, no
    * terminal can confirm the console selection, or no workspace is selected.
    */
-  private async readTargetWorkspace(): Promise<Workspace> {
+  private async readTargetWorkspace() {
     const { project, workspace } = this.flags;
 
     if (this.inProject) {
@@ -224,7 +224,7 @@ export default class Associate extends BaseCommand<typeof Associate> {
         projectId: project,
         workspaceId: workspace,
         workspaceName: undefined,
-      };
+      } satisfies Workspace;
     }
 
     this.input.require({ project, workspace });
