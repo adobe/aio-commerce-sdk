@@ -24,8 +24,10 @@ export default {
   }),
   // mergeConfig appends plugin lists, so this one replaces the base config's bundle plugin.
   plugins: [
+    // The SDK's libraries are bundled until their releases with ky 2 are out, so an alpha of the
+    // plugin installs without them.
     smartBundlePlugin({
-      bundle: ["@aio-commerce-sdk/*"],
+      bundle: ["@aio-commerce-sdk/*", "@adobe/aio-commerce-*"],
     }),
   ],
 };

@@ -375,6 +375,31 @@ importers:
       '@adobe/aio-cli-lib-commerce':
         specifier: ^1.0.0-alpha-20261208233916
         version: 1.0.0-alpha-20261208233916(supports-color@8.1.1)(typescript@6.0.3)
+      '@adobe/aio-lib-core-auth':
+        specifier: ^1.2.0
+        version: 1.2.0
+      '@adobe/aio-lib-ims':
+        specifier: 'catalog:'
+        version: 8.1.2(supports-color@8.1.1)
+      '@oclif/core':
+        specifier: ^4.14.0
+        version: 4.14.0
+      ansis:
+        specifier: 'catalog:'
+        version: 4.5.0
+      camelcase:
+        specifier: 'catalog:'
+        version: 10.0.0
+      ky:
+        specifier: 'catalog:'
+        version: 2.2.0
+      oauth-1.0a:
+        specifier: ^2.2.6
+        version: 2.2.6
+      valibot:
+        specifier: 'catalog:'
+        version: 1.5.0(typescript@6.0.3)
+    devDependencies:
       '@adobe/aio-commerce-lib-api':
         specifier: workspace:*
         version: link:../../packages/aio-commerce-lib-api
@@ -384,13 +409,6 @@ importers:
       '@adobe/aio-commerce-lib-core':
         specifier: workspace:*
         version: link:../../packages/aio-commerce-lib-core
-      '@oclif/core':
-        specifier: ^4.14.0
-        version: 4.14.0
-      valibot:
-        specifier: 'catalog:'
-        version: 1.5.0(typescript@6.0.3)
-    devDependencies:
       '@aio-commerce-sdk/config-tsdown':
         specifier: workspace:*
         version: link:../../configs/tsdown
@@ -400,6 +418,9 @@ importers:
       '@aio-commerce-sdk/config-vitest':
         specifier: workspace:*
         version: link:../../configs/vitest
+      '@aio-commerce-sdk/runtime-utils':
+        specifier: workspace:*
+        version: link:../../packages-private/runtime-utils
       '@aio-commerce-sdk/scripts':
         specifier: workspace:*
         version: link:../../scripts

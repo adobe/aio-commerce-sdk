@@ -36,7 +36,19 @@
     "cli/aio-cli-plugin-commerce-api": {
       // oclif runs bin/run.js, and bin/dev.js names bin/dev-commands.ts as its
       // command target. The commands come in through tsdown's entries.
-      "entry": ["bin/run.js", "bin/dev.js", "bin/dev-commands.ts"]
+      "entry": ["bin/run.js", "bin/dev.js", "bin/dev-commands.ts"],
+
+      // The build bundles the SDK's libraries, so the plugin declares what they import at runtime
+      // and runtime-utils, which lib-auth imports.
+      "ignoreDependencies": [
+        "@adobe/aio-lib-core-auth",
+        "@adobe/aio-lib-ims",
+        "@aio-commerce-sdk/runtime-utils",
+        "ansis",
+        "camelcase",
+        "ky",
+        "oauth-1.0a"
+      ]
     },
 
     "packages-private/test-utils": {
