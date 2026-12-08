@@ -42,8 +42,7 @@ export abstract class RunStatusCommand extends LifecycleCommand<
    * @param association - The association whose app runs the operation.
    * @param operation - The operation of the run.
    *
-   * @returns `unchanged` as `outcome`, the run, and with `--follow` whether the timeout passed
-   * first.
+   * @returns The run, and with `--follow` whether the timeout passed first.
    * @throws A {@link CommandError} If there is no such run, or it failed while the command followed
    * it.
    */
@@ -57,10 +56,6 @@ export abstract class RunStatusCommand extends LifecycleCommand<
       ? await readRun(association, operation, runId)
       : await syncRunOnce(association, operation, runId);
 
-    const settled = await this.settleRun(association, operation, state, {
-      follow,
-    });
-
-    return { outcome: "unchanged" as const, ...settled };
+    return await this.settleRun(association, operation, state, { follow });
   }
 }

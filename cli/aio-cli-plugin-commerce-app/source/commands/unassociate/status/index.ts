@@ -11,7 +11,6 @@
  */
 
 import { NOT_ASSOCIATED_MESSAGE } from "#lib/cams";
-import { OUTCOMES } from "#lib/lifecycle/outcome";
 import { RunStatusCommand } from "#lib/lifecycle/status-command";
 
 export default class UnassociateStatus extends RunStatusCommand {
@@ -33,9 +32,12 @@ export default class UnassociateStatus extends RunStatusCommand {
 
     if (!association) {
       this.output.log.info(NOT_ASSOCIATED_MESSAGE);
-      return { outcome: OUTCOMES["already-unassociated"] };
+      return { run: null };
     }
 
-    return await this.showRun(association, "uninstall");
+    return {
+      ...(await this.showRun(association, "uninstall")),
+      target: association.target,
+    };
   }
 }

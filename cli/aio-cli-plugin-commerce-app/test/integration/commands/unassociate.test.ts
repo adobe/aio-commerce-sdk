@@ -315,6 +315,6 @@ describe("aio commerce app unassociate status", () => {
     const { exitCode, json } = await runJson(UnassociateStatus, ["run-1"]);
 
     expect(exitCode).toBe(0);
-    expect(json).toEqual({ outcome: "unchanged" });
+    expect(json).toEqual({ run: null });
   });
 });

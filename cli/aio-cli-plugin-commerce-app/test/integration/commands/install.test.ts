@@ -453,7 +453,10 @@ describe("aio commerce app install status", () => {
     const { exitCode, json } = await runJson(InstallStatus, ["run-1"]);
 
     expect(exitCode).toBe(0);
-    expect(json).toEqual({ outcome: "unchanged", run: run("run-1", "failed") });
+    expect(json).toEqual({
+      run: run("run-1", "failed"),
+      target: ASSOCIATED_TARGET,
+    });
     expect(camsRequests).toContain(
       "POST /v1/extensions/ext-1/installation/run-1/sync",
     );

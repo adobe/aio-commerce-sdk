@@ -19,7 +19,13 @@ import { HttpResponse, http } from "msw";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import InstallStatus from "#commands/install/status";
-import { INSTANCE_URL, ORG_ID, run, TOKEN } from "#test/fixtures/cams";
+import {
+  ASSOCIATED_TARGET,
+  INSTANCE_URL,
+  ORG_ID,
+  run,
+  TOKEN,
+} from "#test/fixtures/cams";
 import { writeProjectFiles } from "#test/fixtures/project";
 import { runCommand, runJson, settle } from "#test/fixtures/run-command";
 import {
@@ -54,8 +60,8 @@ describe("the commands that call CAMS", () => {
 
     expect(exitCode).toBe(0);
     expect(json).toEqual({
-      outcome: "unchanged",
       run: run("run-1", "in-progress"),
+      target: ASSOCIATED_TARGET,
     });
     expect(request?.headers.get("authorization")).toBe(`Bearer ${TOKEN}`);
     expect(request?.headers.get("x-ac-env")).toBe("paas");
@@ -165,8 +171,8 @@ describe("the commands that call CAMS", () => {
 
     expect(exitCode).toBe(0);
     expect(json).toEqual({
-      outcome: "unchanged",
       run: run("run-1", "succeeded"),
+      target: { ...ASSOCIATED_TARGET, source: "selector" },
     });
   });
 
@@ -355,8 +361,8 @@ describe("--follow", () => {
 
     expect(exitCode).toBe(0);
     expect(json).toEqual({
-      outcome: "unchanged",
       run: run("run-1", "succeeded"),
+      target: ASSOCIATED_TARGET,
       timedOut: false,
     });
     expect(camsRequests).toContain(`POST ${SYNC}`);
@@ -562,8 +568,8 @@ describe("--follow", () => {
 
     expect(exitCode).toBe(4);
     expect(json).toEqual({
-      outcome: "unchanged",
       run: run("run-1", "in-progress"),
+      target: ASSOCIATED_TARGET,
       timedOut: true,
     });
   });
