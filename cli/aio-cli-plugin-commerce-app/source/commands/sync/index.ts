@@ -204,7 +204,6 @@ export default class Sync extends BaseCommand<typeof Sync> {
             ]
           : []),
       ],
-      outcome: "planned" as const,
       target: { file: root, instance: null, org: null },
     });
   }

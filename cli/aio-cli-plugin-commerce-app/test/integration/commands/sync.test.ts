@@ -233,7 +233,7 @@ describe("aio commerce app sync", () => {
       const { exitCode, json } = await runJson(Sync, ["--dry-run"]);
 
       expect(exitCode).toBe(0);
-      expect(json).toMatchObject({ dryRun: true, outcome: "planned" });
+      expect(json).toMatchObject({ dryRun: true });
       expect(
         json.changes.map(
           ({ action, resource }: { action: string; resource: string }) =>
