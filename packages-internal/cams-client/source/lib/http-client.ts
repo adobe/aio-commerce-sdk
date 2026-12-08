@@ -97,17 +97,12 @@ function buildAuthHook(auth: CamsAuth, commerceInstance?: CommerceInstance) {
 }
 
 /**
- * Tells ky not to retry a failure that is not retryable: a token that cannot be read, or an answer
- * whose `retryable` flag is `false`. ky retries the other answers when their status is one of
- * {@link RETRYABLE_STATUSES}.
+ * Tells ky not to retry an answer whose `retryable` flag is `false`. ky retries the other answers
+ * when their status is one of {@link RETRYABLE_STATUSES}.
  *
  * @param state - The failure of the last attempt.
  */
 function shouldRetry({ error }: ShouldRetryState) {
-  if (error instanceof CamsClientError) {
-    return error.retryable;
-  }
-
   if (!(error instanceof HTTPError)) {
     return;
   }
