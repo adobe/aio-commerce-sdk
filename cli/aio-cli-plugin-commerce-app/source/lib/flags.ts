@@ -27,3 +27,18 @@ export const hookExtensionFlag = Flags.string({
   env: "EXTENSION",
   helpValue: "<id>",
 });
+
+/** `--instance` of a command that picks the instance to associate. */
+export const instanceFlag = Flags.string({
+  char: "i",
+  description: "The instance's base URL, tenant id or alias.",
+  helpValue: "<instance>",
+});
+
+/** `--instance` of a command that acts on the associated instance, which the flag only checks. */
+export const associatedInstanceFlag = Flags.string({
+  char: "i",
+  description:
+    "Fail unless the app is associated with this instance, given by its base URL, tenant id or alias.",
+  helpValue: "<instance>",
+});

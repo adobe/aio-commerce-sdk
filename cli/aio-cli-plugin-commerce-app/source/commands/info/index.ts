@@ -35,10 +35,7 @@ export default class Info extends BaseCommand<typeof Info> {
   protected override readonly requiresLibApp = false;
 
   public async run() {
-    const token = this.readToken({ login: false });
-    const saved = this.resolveInstance();
-    // The reads end before the spinner starts, since nothing else may print while it spins.
-    await Promise.allSettled([token, saved]);
+    const { saved, token } = await this.readTokenAndInstance();
 
     const facts = await this.output.spinner(
       "Reading the project, the workspace and the app's state",

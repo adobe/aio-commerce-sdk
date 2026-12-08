@@ -27,7 +27,7 @@ import { runLiveChecks } from "#lib/checks/live";
 import { runLocalChecks } from "#lib/checks/local";
 import { toCommandError } from "#lib/command";
 import { findHistoryRunId } from "#lib/lifecycle/run";
-import { parseAppConfig, requireAppConfigFile } from "#lib/project";
+import { readAppConfig, requireAppConfigFile } from "#lib/project";
 
 import type { CommandError, Diagnostics } from "@adobe/aio-cli-lib-commerce";
 import type { CommerceAppConfig } from "@adobe/aio-commerce-lib-app/config";
@@ -107,22 +107,12 @@ async function readLibraries(root: string, pkg: PackageJson | undefined) {
     .filter((name) => name.startsWith(LIBRARY_PREFIX))
     .toSorted();
 
-  const versions = await Promise.all(
-    names.map(
-      async (name) =>
-        [name, findInstalledPackage(root, name)?.version] as const,
-    ),
+  return Object.fromEntries(
+    names.flatMap((name) => {
+      const version = findInstalledPackage(root, name)?.version;
+      return version ? [[name, version] as const] : [];
+    }),
   );
-
-  const libraries: Record<string, string> = {};
-
-  for (const [name, version] of versions) {
-    if (version) {
-      libraries[name] = version;
-    }
-  }
-
-  return libraries;
 }
 
 /**
@@ -303,7 +293,7 @@ export async function readFacts(
   const extensionPoints = readFact(async () => await readExtensionPoints(root));
   const libraries = readFact(async () => await readLibraries(root, await pkg));
   const appConfig = readFact(async () =>
-    summarizeAppConfig(await parseAppConfig(root)),
+    summarizeAppConfig(await readAppConfig(root)),
   );
   const cams = live.then(readCams);
   const workspace = readFact(() => {

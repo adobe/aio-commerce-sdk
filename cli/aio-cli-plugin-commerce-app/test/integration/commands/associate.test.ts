@@ -215,29 +215,16 @@ describe("aio commerce app associate", () => {
     expect(camsRequests).toEqual([]);
   });
 
-  test.each([
-    {
-      code: "org-mismatch",
-      config: {
-        commerce: { instance: PAAS_DEFAULT },
-        console: { org: { code: "org-2@AdobeOrg" } },
-      },
-      exitCode: 1,
-      name: "aio has selected another org than the global default's",
-    },
-    {
-      code: "org-required",
-      config: { commerce: { instance: PAAS_DEFAULT } },
-      exitCode: 2,
-      name: "aio has selected no org",
-    },
-  ])("exits with $exitCode when $name", async ({ code, config, exitCode }) => {
-    await writeGlobalConfig(config);
+  test("exits with 1 when aio has selected another org than the global default's", async () => {
+    await writeGlobalConfig({
+      commerce: { instance: PAAS_DEFAULT },
+      console: { org: { code: "org-2@AdobeOrg" } },
+    });
 
-    const result = await runJson(Associate);
+    const { exitCode, json } = await runJson(Associate);
 
-    expect(result.exitCode).toBe(exitCode);
-    expect(result.json.error.code).toBe(code);
+    expect(exitCode).toBe(1);
+    expect(json.error.code).toBe("org-mismatch");
     expect(camsRequests).toEqual([]);
   });
 
@@ -293,12 +280,7 @@ describe("aio commerce app associate", () => {
       ],
       dryRun: true,
       target: {
-        instance: {
-          baseUrl: SAAS_URL,
-          id: "tenant-1",
-          name: null,
-          type: "saas",
-        },
+        instance: { baseUrl: SAAS_URL, type: "saas" },
         org: ORG_ID,
         source: "global",
       },
@@ -326,7 +308,7 @@ describe("aio commerce app associate", () => {
       changes: [],
       dryRun: true,
       target: {
-        instance: { baseUrl: INSTANCE_URL, id: null, name: null, type: "paas" },
+        instance: { baseUrl: INSTANCE_URL, type: "paas" },
         org: ORG_ID,
         source: "global",
       },

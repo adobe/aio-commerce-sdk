@@ -25,6 +25,9 @@ import type {
 } from "@aio-commerce-sdk/cams-client";
 import type { Workspace } from "#lib/aio/config";
 
+/** The name of CAMS in messages and in the `details.service` of the errors it caused. */
+export const CAMS_NAME = "Commerce App Management Service";
+
 /** What to do when the workspace needs an association. */
 export const ASSOCIATE_HINT = "Run `aio commerce app associate`.";
 

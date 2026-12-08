@@ -16,7 +16,8 @@ import { CamsClientError } from "@aio-commerce-sdk/cams-client";
 import { parseOrThrow } from "@aio-commerce-sdk/runtime-utils/valibot";
 import { isHTTPError } from "ky";
 
-import { ResolvedInstanceSchema } from "#lib/aio/instance";
+import { ResolvedInstanceSchema, SOURCES } from "#lib/aio/instance";
+import { CAMS_NAME } from "#lib/cams";
 import { ENCRYPTION_KEY_ENV_VAR } from "#lib/encryption";
 import { enterProject } from "#lib/project";
 
@@ -26,9 +27,6 @@ import type { Command } from "@oclif/core";
 
 /** The plugin that brings the instance plugin, whose hooks resolve and bind instances. */
 const COMMERCE_PLUGIN = "@adobe/aio-cli-plugin-commerce";
-
-/** The name of CAMS in the `details.service` of the errors it caused. */
-export const CAMS_NAME = "Commerce App Management Service";
 
 /** How to give the credential access to a Commerce instance of each deployment type. */
 const COMMERCE_ACCESS_HINTS: Record<CommerceEnv, string> = {
@@ -179,18 +177,41 @@ export abstract class BaseCommand<
    * `selector` names, else the one the `.aio` at the project's root names, else the saved default.
    *
    * @param selector - What `--instance` names: a base URL, a tenant id or an alias.
+   * @param options - `checkOrg` whether a saved instance must belong to the organization selected
+   * in aio.
    *
    * @returns The instance and where it came from, or `null` when none is saved.
-   * @throws A {@link CommandError} If no plugin answers the hook, or the error the hook threw.
+   * @throws A {@link CommandError} If no plugin answers the hook, or the error the hook threw, such
+   * as `org-mismatch` with `checkOrg`.
    */
-  protected async resolveInstance(selector?: string) {
+  protected async resolveInstance(
+    selector?: string,
+    options: { checkOrg?: boolean } = {},
+  ) {
     return parseOrThrow(
       ResolvedInstanceSchema,
       await this.runInstanceHook("commerce:instance:resolve", {
+        checkOrg: options.checkOrg,
         root: this.projectRoot,
         selector,
       }),
     );
+  }
+
+  /**
+   * Reads aio's token without starting a login and resolves the saved instance, for a command that
+   * reports what it can't read instead of failing.
+   *
+   * @returns The two reads, both settled.
+   */
+  protected async readTokenAndInstance() {
+    const reads = {
+      saved: this.resolveInstance(),
+      token: this.readToken({ login: false }),
+    };
+    // The reads end before a spinner starts, since nothing else may print while it spins.
+    await Promise.allSettled([reads.saved, reads.token]);
+    return reads;
   }
 
   /**
@@ -213,6 +234,21 @@ export abstract class BaseCommand<
 
       return null;
     }
+  }
+
+  /**
+   * Prints the instance the command acts on and where it came from as a context line.
+   *
+   * @param target - The instance, and where it came from.
+   */
+  protected printContext({
+    baseUrl,
+    source,
+  }: {
+    baseUrl: string;
+    source: keyof typeof SOURCES;
+  }) {
+    this.output.context([["Instance", `${baseUrl} (${SOURCES[source]})`]]);
   }
 
   /**

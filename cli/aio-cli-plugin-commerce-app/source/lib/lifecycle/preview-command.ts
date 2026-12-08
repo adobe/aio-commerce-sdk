@@ -13,7 +13,7 @@
 import { commerceFlags } from "@adobe/aio-cli-lib-commerce";
 import { formatCommand } from "@adobe/aio-cli-lib-commerce/output";
 
-import { associatedInstanceFlag } from "#lib/aio/instance";
+import { associatedInstanceFlag } from "#lib/flags";
 import { LifecycleCommand } from "#lib/lifecycle/command";
 import { describeRunInProgress, toRefusalError } from "#lib/lifecycle/refusals";
 import { OPERATIONS } from "#lib/lifecycle/run";

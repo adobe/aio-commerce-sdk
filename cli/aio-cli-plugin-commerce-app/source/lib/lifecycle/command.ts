@@ -15,19 +15,15 @@ import { spawnDetached } from "@adobe/aio-cli-lib-commerce/process";
 import { isRunFinished } from "@aio-commerce-sdk/cams-client";
 import { Flags } from "@oclif/core";
 
-import {
-  assertSameInstance,
-  associatedInstanceFlag,
-  isSameInstance,
-  SOURCES,
-} from "#lib/aio/instance";
+import { assertSameInstance, isSameInstance } from "#lib/aio/instance";
 import {
   ASSOCIATE_HINT,
+  CAMS_NAME,
   NOT_ASSOCIATED_MESSAGE,
   readAssociation,
 } from "#lib/cams";
 import { BaseCommand } from "#lib/command";
-import { OUTCOMES } from "#lib/lifecycle/outcome";
+import { associatedInstanceFlag } from "#lib/flags";
 import {
   adoptRunInProgress,
   createPlanBlockedError,
@@ -57,6 +53,22 @@ import type {
 } from "@aio-commerce-sdk/cams-client";
 import type { Command } from "@oclif/core";
 import type { Association } from "#lib/cams";
+
+/**
+ * The `outcome` of the `--json` result of the lifecycle commands, for each way the command ends: a
+ * new run is `started`, a run in progress that the command joins and an app that is already where
+ * the command would take it are `unchanged`.
+ */
+export const OUTCOMES = {
+  "already-current": "unchanged",
+  "already-installed": "unchanged",
+  "already-unassociated": "unchanged",
+  "in-progress": "unchanged",
+  installed: "installed",
+  started: "started",
+  unassociated: "unassociated",
+  "upgrade-conflict": "unchanged",
+} as const;
 
 /** `--follow`, `--timeout` and `--instance` of a command that starts or shows a run. */
 export const runFlags = {
@@ -127,9 +139,6 @@ const STEP_STATUSES: Record<RunStatus["step"]["status"], FollowStep["status"]> =
     succeeded: "succeeded",
   };
 
-/** Where the instance of an association came from: `--instance`, or the association itself. */
-type AssociationSource = "association" | "selector";
-
 /** The statuses of an extension whose app is installed. */
 const INSTALLED_STATUSES = new Set<ExtensionStatus>([
   "INSTALLED",
@@ -139,8 +148,8 @@ const INSTALLED_STATUSES = new Set<ExtensionStatus>([
 ]);
 
 /**
- * The steps of a run as the progress of a follow draws them: every step of its tree, indented by
- * its depth.
+ * A step of a run and every step under it, as the progress of a follow draws them, indented by
+ * their depth.
  */
 function describeSteps(step: RunStatus["step"], depth = 0) {
   const steps: FollowStep[] = [
@@ -205,7 +214,7 @@ export abstract class LifecycleCommand<
    * @param options - `instance` is what `--instance` names, `tokenTimeoutMs` how long reading the
    * access token may take, for a process that can't answer a login, `clearsAio` whether the
    * command clears `.aio` itself when the workspace has no association, so it doesn't warn, and
-   * `printsContext` whether the command prints the instance itself with {@link printContext}.
+   * `printContext` whether to print the instance, `false` for a command that prints it itself.
    *
    * @returns The association with its target, or `null` when the workspace is not associated.
    * @throws A {@link CommandError} If the association names no instance, or `--instance` names
@@ -215,7 +224,7 @@ export abstract class LifecycleCommand<
     options: {
       clearsAio?: boolean;
       instance?: string;
-      printsContext?: boolean;
+      printContext?: boolean;
       tokenTimeoutMs?: number;
     } = {},
   ) {
@@ -267,44 +276,21 @@ export abstract class LifecycleCommand<
       );
     }
 
-    const source: AssociationSource =
-      resolved?.source === "selector" ? "selector" : "association";
+    const source = resolved?.source === "selector" ? "selector" : "association";
 
-    if (!options.printsContext) {
-      this.printContext({ instance, source });
+    if (options.printContext ?? true) {
+      this.printContext({ baseUrl: instance.baseUrl, source });
     }
 
     this.instance = instance;
     return {
       ...association,
       target: {
-        instance: {
-          baseUrl: instance.baseUrl,
-          id: null,
-          name: null,
-          type: instance.env,
-        },
+        instance: { baseUrl: instance.baseUrl, type: instance.env },
         org: orgId,
         source,
       },
     };
-  }
-
-  /**
-   * Prints the instance the command acts on and where it came from as a context line.
-   *
-   * @param target - The instance, and where it came from.
-   */
-  protected printContext({
-    instance,
-    source,
-  }: {
-    instance: { baseUrl: string };
-    source: AssociationSource;
-  }) {
-    this.output.context([
-      ["Instance", `${instance.baseUrl} (${SOURCES[source]})`],
-    ]);
   }
 
   /**
@@ -399,7 +385,7 @@ export abstract class LifecycleCommand<
       activity: `waiting for the ${OPERATIONS[operation].noun} run ${run.id}`,
       describe: (state) => [
         describeRun(operation, state),
-        ...describeSteps(state.step),
+        ...state.step.children.flatMap((child) => describeSteps(child)),
       ],
       id: run.id,
       initial: run,
@@ -518,7 +504,7 @@ export abstract class LifecycleCommand<
         );
       } else {
         log.warn.tight(
-          "Nothing follows the run in the background, so the Commerce App Management Service records how it ends only once a status command syncs it.",
+          `Nothing follows the run in the background, so the ${CAMS_NAME} records how it ends only once a status command syncs it.`,
         );
       }
     }

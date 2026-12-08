@@ -13,11 +13,11 @@
 import { commerceFlags } from "@adobe/aio-cli-lib-commerce";
 import { Flags } from "@oclif/core";
 
-import { associatedInstanceFlag } from "#lib/aio/instance";
 import { GROUPS, labelChecks } from "#lib/checks/common";
 import { runLiveChecks } from "#lib/checks/live";
 import { runLocalChecks } from "#lib/checks/local";
 import { BaseCommand } from "#lib/command";
+import { associatedInstanceFlag } from "#lib/flags";
 
 import { checkLatestVersions, checkPluginAppVersion } from "./versions";
 
@@ -58,12 +58,7 @@ export default class Doctor extends BaseCommand<typeof Doctor> {
         : await this.resolveInstance(this.flags.instance);
     const reads = this.flags.local
       ? undefined
-      : {
-          saved: this.resolveInstance(),
-          token: this.readToken({ login: false }),
-        };
-    // The reads end before the spinner starts, since nothing else may print while it spins.
-    await Promise.allSettled([reads?.saved, reads?.token]);
+      : await this.readTokenAndInstance();
 
     this.output.context([["Project", this.projectRoot]]);
 

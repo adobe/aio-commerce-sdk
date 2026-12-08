@@ -23,7 +23,7 @@ export const TOKEN = "user-token";
 
 /** The `--json` target of a lifecycle command when the workspace is associated with `INSTANCE_URL`. */
 export const ASSOCIATED_TARGET = {
-  instance: { baseUrl: INSTANCE_URL, id: null, name: null, type: "paas" },
+  instance: { baseUrl: INSTANCE_URL, type: "paas" },
   org: ORG_ID,
   source: "association",
 };

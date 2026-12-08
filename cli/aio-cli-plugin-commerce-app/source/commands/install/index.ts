@@ -16,9 +16,9 @@ import {
   createPlanFlag,
   createStartStep,
   LifecycleCommand,
+  OUTCOMES,
   runFlags,
 } from "#lib/lifecycle/command";
-import { OUTCOMES } from "#lib/lifecycle/outcome";
 import { toRefusalError } from "#lib/lifecycle/refusals";
 import { OPERATIONS } from "#lib/lifecycle/run";
 

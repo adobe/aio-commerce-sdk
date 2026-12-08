@@ -14,16 +14,16 @@ import { CommandError, commerceFlags } from "@adobe/aio-cli-lib-commerce";
 import { formatCommand } from "@adobe/aio-cli-lib-commerce/output";
 import { isRunFinished } from "@aio-commerce-sdk/cams-client";
 
-import { associatedInstanceFlag } from "#lib/aio/instance";
 import { NOT_ASSOCIATED_MESSAGE } from "#lib/cams";
 import { toCommandError } from "#lib/command";
+import { associatedInstanceFlag } from "#lib/flags";
 import {
   createPlanFlag,
   createStartStep,
   LifecycleCommand,
+  OUTCOMES,
   removeAssociation,
 } from "#lib/lifecycle/command";
-import { OUTCOMES } from "#lib/lifecycle/outcome";
 import { adoptRunInProgress, toRefusalError } from "#lib/lifecycle/refusals";
 import { describeRun, statusCommand } from "#lib/lifecycle/run";
 

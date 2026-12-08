@@ -10,7 +10,11 @@
  * governing permissions and limitations under the License.
  */
 
-import { isStageCli } from "#lib/aio/config";
+import {
+  DEFAULT_FOLLOW_TIMEOUT_MS,
+  getCliEnv,
+} from "@adobe/aio-cli-lib-commerce";
+
 import { NOT_ASSOCIATED_MESSAGE } from "#lib/cams";
 import { hookExtensionFlag } from "#lib/flags";
 import { describePlanVersions, LifecycleCommand } from "#lib/lifecycle/command";
@@ -21,14 +25,11 @@ import {
   UPGRADE_CONFLICT,
 } from "#lib/lifecycle/refusals";
 import { describeRunEnd, statusCommand } from "#lib/lifecycle/run";
-import { readAppConfig } from "#lib/project";
+import { loadLibApp, readAppConfig } from "#lib/project";
 
 import type { CommandError } from "@adobe/aio-cli-lib-commerce";
 import type { Plan } from "@aio-commerce-sdk/cams-client";
 import type { Association } from "#lib/cams";
-
-/** How long the hook follows an upgrade before it leaves the run to the watcher, CONV section 4's default. */
-const UPGRADE_TIMEOUT_MS = 5 * 60 * 1000;
 
 /** The variable that skips the hook on stage. */
 const SKIP_VARIABLE = "AIO_COMMERCE_APP_SKIP_POST_DEPLOY_HOOK";
@@ -49,7 +50,7 @@ export default class PostAppDeploy extends LifecycleCommand<
   public async run() {
     const { log } = this.output;
 
-    if (isStageCli() && process.env[SKIP_VARIABLE]) {
+    if (getCliEnv() === "stage" && process.env[SKIP_VARIABLE]) {
       log.warn.tight(
         `The post-app-deploy hook was skipped because ${SKIP_VARIABLE} is set.`,
       );
@@ -57,9 +58,11 @@ export default class PostAppDeploy extends LifecycleCommand<
       return;
     }
 
+    // An older lib-app leaves metadata.upgradeMode unset, which the hook would read as auto.
+    await loadLibApp(this.projectRoot);
     const config = await readAppConfig(this.projectRoot);
 
-    const association = await this.findAssociation({ printsContext: true });
+    const association = await this.findAssociation({ printContext: false });
 
     if (!association) {
       this.reportNotAssociated();
@@ -129,7 +132,7 @@ export default class PostAppDeploy extends LifecycleCommand<
       return;
     }
 
-    this.printContext({ instance, source: "association" });
+    this.printContext({ baseUrl: instance.baseUrl, source: "association" });
 
     switch (preview.kind) {
       case "planned": {
@@ -191,7 +194,8 @@ export default class PostAppDeploy extends LifecycleCommand<
       {
         resume: [...statusCommand("upgrade", started.run.id), "--follow"],
         // In CI no watcher can take the run over, so the hook follows it to the end there.
-        timeoutMs: watcherLog === undefined ? undefined : UPGRADE_TIMEOUT_MS,
+        timeoutMs:
+          watcherLog === undefined ? undefined : DEFAULT_FOLLOW_TIMEOUT_MS,
         watcherLog,
       },
     );

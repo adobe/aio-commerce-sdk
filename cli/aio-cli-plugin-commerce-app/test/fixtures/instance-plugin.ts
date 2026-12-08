@@ -10,7 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
-import { CommandError } from "@adobe/aio-cli-lib-commerce";
+import { CommandError, readSelectedOrg } from "@adobe/aio-cli-lib-commerce";
 import {
   deleteAioConfig,
   readAioConfig,
@@ -33,10 +33,7 @@ const TRAILING_SLASHES = /\/+$/u;
 function describeInstance(url: string): JsonObject {
   const baseUrl = url.replace(TRAILING_SLASHES, "");
   const { hostname, pathname } = new URL(baseUrl);
-  const orgId = v.parse(
-    v.string(),
-    aioConfig.get("console.org.code", "global"),
-  );
+  const orgId = readSelectedOrg();
 
   if (hostname.endsWith(SAAS_DOMAIN)) {
     return { baseUrl, orgId, tenantId: pathname.slice(1), type: "saas" };
@@ -57,12 +54,15 @@ function readGlobalEntry() {
 
 /**
  * `commerce:instance:resolve`: the selector, else the instance `.aio` at `root` names, else the
- * saved default. The answer has the saved default in `global` unless it is the saved default.
+ * saved default. The answer has the saved default in `global` unless it is the saved default. With
+ * `checkOrg`, a saved instance must belong to the org selected in aio.
  */
 export function resolve({
+  checkOrg = false,
   root,
   selector,
 }: {
+  checkOrg?: boolean;
   root: string;
   selector?: string;
 }) {
@@ -89,7 +89,7 @@ export function resolve({
   }
 
   const entry = v.safeParse(
-    v.looseObject({ baseUrl: v.string() }),
+    v.looseObject({ baseUrl: v.string(), orgId: v.string() }),
     saved.value,
   );
 
@@ -108,6 +108,13 @@ export function resolve({
               label: "Select an instance again",
             },
       ],
+    });
+  }
+
+  if (checkOrg && entry.output.orgId !== readSelectedOrg()) {
+    throw new CommandError({
+      code: "org-mismatch",
+      message: `The saved instance belongs to ${entry.output.orgId}, not to the organization aio is logged in to.`,
     });
   }
 

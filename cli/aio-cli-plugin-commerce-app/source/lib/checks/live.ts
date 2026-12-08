@@ -12,7 +12,7 @@
 
 import { readWorkspace } from "#lib/aio/config";
 import { assertSameInstance, isSameInstance } from "#lib/aio/instance";
-import { NOT_ASSOCIATED_MESSAGE, readAssociation } from "#lib/cams";
+import { CAMS_NAME, NOT_ASSOCIATED_MESSAGE, readAssociation } from "#lib/cams";
 import {
   createFailedCheck,
   createSkippedChecks,
@@ -119,7 +119,7 @@ const LIFECYCLE: Record<
 function lifecycleCheck({ currentStatus, currentVersion }: Extension) {
   if (!currentStatus) {
     return {
-      message: "The Commerce App Management Service reports no status.",
+      message: `The ${CAMS_NAME} reports no status.`,
       name: "lifecycle",
       status: "warning",
     } satisfies Check;
@@ -235,7 +235,7 @@ export async function runLiveChecks(
   return {
     ...diagnosis,
     checks: labelChecks(GROUPS.live, diagnosis.checks),
-  } satisfies LiveDiagnosis;
+  };
 }
 
 /** Runs the live checks of {@link runLiveChecks}, without their labels. */
@@ -244,7 +244,7 @@ async function diagnose(
   readSaved: () => Promise<ResolvedInstance | null>,
   diagnostics: Diagnostics,
   instance?: ResolvedInstance | null,
-) {
+): Promise<LiveDiagnosis> {
   const checks: Check[] = [];
   let workspace: Workspace;
   try {
@@ -263,7 +263,7 @@ async function diagnose(
     return {
       cams: { error, kind: "unreadable" },
       checks,
-    } satisfies LiveDiagnosis;
+    };
   }
 
   checks.push({
@@ -287,7 +287,7 @@ async function diagnose(
     return {
       cams: { error, kind: "unreadable" },
       checks,
-    } satisfies LiveDiagnosis;
+    };
   }
 
   checks.push({
@@ -313,7 +313,7 @@ async function diagnose(
     return {
       cams: { error, kind: "unreadable" },
       checks,
-    } satisfies LiveDiagnosis;
+    };
   }
 
   if (!association) {
@@ -329,7 +329,7 @@ async function diagnose(
       ...createSkippedChecks(["lifecycle"]),
     );
 
-    return { cams: { kind: "not-associated" }, checks } satisfies LiveDiagnosis;
+    return { cams: { kind: "not-associated" }, checks };
   }
 
   checks.push(
@@ -353,7 +353,7 @@ async function diagnose(
     return {
       cams: { association, extension, kind: "associated" },
       checks,
-    } satisfies LiveDiagnosis;
+    };
   } catch (error) {
     checks.push({
       ...createFailedCheck("lifecycle", error, association.instance.env),
@@ -363,6 +363,6 @@ async function diagnose(
     return {
       cams: { error, kind: "unreadable" },
       checks,
-    } satisfies LiveDiagnosis;
+    };
   }
 }

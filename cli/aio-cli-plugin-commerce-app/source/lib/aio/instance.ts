@@ -11,57 +11,25 @@
  */
 
 import { CommandError } from "@adobe/aio-cli-lib-commerce";
-import { Flags } from "@oclif/core";
 import * as v from "valibot";
 
 import type { CommerceInstance } from "@aio-commerce-sdk/cams-client";
 
-/** `--instance` of a command that acts on the associated instance, which the flag only checks. */
-export const associatedInstanceFlag = Flags.string({
-  char: "i",
-  description:
-    "Fail unless the app is associated with this instance, given by its base URL, tenant id or alias.",
-  helpValue: "<instance>",
-});
-
-/** `--instance` of a command that picks the instance to associate. */
-export const instanceFlags = {
-  instance: Flags.string({
-    char: "i",
-    description: "The instance's base URL, tenant id or alias.",
-    helpValue: "<instance>",
-  }),
-};
-
 const TRAILING_SLASHES = /\/+$/u;
-const OrgIdSchema = v.pipe(v.string(), v.trim(), v.nonEmpty());
-const SourceSchema = v.picklist(["selector", "local", "global"]);
 const GlobalSchema = v.optional(v.nullable(v.object({ baseUrl: v.string() })));
 
 /**
- * The answer of the instance plugin's `commerce:instance:resolve` hook: the instance as
- * `aio commerce instance use` saves it, and where it came from, or `null` when none is saved. When
- * it doesn't come from the saved default, `global` is the saved default, or `null` when there is
- * none or it is invalid.
+ * The answer of the instance plugin's `commerce:instance:resolve` hook, as far as the plugin reads
+ * it: the instance, and where it came from, or `null` when none is saved. When it doesn't come from
+ * the saved default, `global` is the saved default, or `null` when there is none or it is invalid.
  */
 export const ResolvedInstanceSchema = v.nullable(
-  v.variant("type", [
-    v.object({
-      baseUrl: v.string(),
-      global: GlobalSchema,
-      orgId: OrgIdSchema,
-      source: SourceSchema,
-      tenantId: v.string(),
-      type: v.literal("saas"),
-    }),
-    v.object({
-      baseUrl: v.string(),
-      global: GlobalSchema,
-      orgId: OrgIdSchema,
-      source: SourceSchema,
-      type: v.literal("paas"),
-    }),
-  ]),
+  v.object({
+    baseUrl: v.string(),
+    global: GlobalSchema,
+    source: v.picklist(["selector", "local", "global"]),
+    type: v.picklist(["saas", "paas"]),
+  }),
 );
 
 /** An instance the instance plugin resolved, and where it came from. */
@@ -76,9 +44,6 @@ export const SOURCES = {
   local: "associated with this workspace",
   selector: "--instance",
 } as const;
-
-/** Where the instance a command acts on came from. */
-export type InstanceSource = keyof typeof SOURCES;
 
 /** A base URL as the URL standard writes it, without a trailing slash. */
 function normalizeBaseUrl(url: string) {

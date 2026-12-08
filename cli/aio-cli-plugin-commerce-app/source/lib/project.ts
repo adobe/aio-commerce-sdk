@@ -317,25 +317,6 @@ export function toAppConfigError(error: unknown) {
 }
 
 /**
- * Reads and validates the app config of the project at `root` with its lib-app, which must have
- * `./project`.
- *
- * @param root - The project root.
- *
- * @throws A {@link CommandError} If the project has no lib-app the plugin can read, or lib-app
- * can't read the config.
- */
-export async function readAppConfig(root: string) {
-  const { config } = await loadLibApp(root);
-
-  try {
-    return await config.parseCommerceAppConfig(root);
-  } catch (error) {
-    throw toAppConfigError(error);
-  }
-}
-
-/**
  * Reads and validates the app config of the project at `root` with its lib-app, whatever its
  * version.
  *
@@ -343,7 +324,7 @@ export async function readAppConfig(root: string) {
  *
  * @throws A {@link CommandError} If the project has no lib-app, or lib-app can't read the config.
  */
-export async function parseAppConfig(root: string) {
+export async function readAppConfig(root: string) {
   const config = await loadLibAppConfig(root);
 
   try {

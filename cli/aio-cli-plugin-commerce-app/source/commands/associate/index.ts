@@ -10,18 +10,42 @@
  * governing permissions and limitations under the License.
  */
 
-import { commerceFlags } from "@adobe/aio-cli-lib-commerce";
+import { CommandError, commerceFlags } from "@adobe/aio-cli-lib-commerce";
 
 import { readWorkspace } from "#lib/aio/config";
-import { instanceFlags, SOURCES } from "#lib/aio/instance";
 import { createInstanceClient } from "#lib/cams";
 import { BaseCommand, toCommandError } from "#lib/command";
-
-import { createAssociationRefusedError } from "./errors";
-import { requireInstance } from "./instance";
+import { instanceFlag } from "#lib/flags";
 
 const ALREADY_ASSOCIATED =
   "This workspace is already associated with this instance.";
+
+/**
+ * Creates the error of an association that CAMS refused.
+ *
+ * @param code - CAMS's code for the refusal.
+ * @param message - CAMS's message, when it sent one.
+ */
+function createAssociationRefusedError(
+  code: string,
+  message: string | undefined,
+) {
+  if (code === "workspace-already-associated") {
+    return new CommandError({
+      code,
+      hint: "Run `aio commerce app unassociate` first, then associate the app again.",
+      message:
+        message ||
+        "The workspace is already associated with another Commerce instance.",
+    });
+  }
+
+  return new CommandError({
+    code,
+    hint: "Run `aio commerce app doctor` to check the app.",
+    message: message || `The app can't be associated: ${code}.`,
+  });
+}
 
 export default class Associate extends BaseCommand<typeof Associate> {
   public static override summary =
@@ -40,15 +64,25 @@ export default class Associate extends BaseCommand<typeof Associate> {
   public static override flags = {
     ...commerceFlags.json,
     ...commerceFlags.dryRun,
-    ...instanceFlags,
+    instance: instanceFlag,
   };
 
   public async run() {
     const { log } = this.output;
     const workspace = readWorkspace();
-    const resolved = requireInstance(
-      await this.resolveInstance(this.flags.instance),
-    );
+    const resolved = await this.resolveInstance(this.flags.instance, {
+      checkOrg: true,
+    });
+
+    if (!resolved) {
+      throw new CommandError({
+        code: "missing-input",
+        exit: "usage",
+        hint: "Pass --instance, or select a default with `aio commerce instance use <instance>`.",
+        message: "No Commerce instance to associate with.",
+      });
+    }
+
     const instance = { baseUrl: resolved.baseUrl, env: resolved.type };
     const client = createInstanceClient(
       workspace,
@@ -63,19 +97,12 @@ export default class Associate extends BaseCommand<typeof Associate> {
       workspaceId: workspace.workspaceId,
     };
     const target = {
-      instance: {
-        baseUrl: resolved.baseUrl,
-        id: resolved.type === "saas" ? resolved.tenantId : null,
-        name: null,
-        type: resolved.type,
-      },
+      instance: { baseUrl: resolved.baseUrl, type: resolved.type },
       org: workspace.orgId,
       source: resolved.source,
     };
 
-    this.output.context([
-      ["Instance", `${resolved.baseUrl} (${SOURCES[resolved.source]})`],
-    ]);
+    this.printContext(resolved);
 
     if (this.flags["dry-run"]) {
       const preview = await client.previewAssociation(params);
