@@ -393,8 +393,9 @@ export abstract class LifecycleCommand<
     return await this.follow({
       ...options,
       activity: `waiting for the ${OPERATIONS[operation].noun} run ${run.id}`,
+      // The outcome prints once after the steps end, so the progress never states it.
       describe: (state) => [
-        describeRun(operation, state),
+        `Steps of the ${OPERATIONS[operation].noun} run ${state.id}`,
         ...state.step.children.flatMap((child) => describeSteps(child)),
       ],
       id: run.id,
