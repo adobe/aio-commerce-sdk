@@ -23,7 +23,7 @@ The commands that read or write the project use the project's own `@adobe/aio-co
 
 ## Encryption key
 
-Password fields of the app's config are saved encrypted with a key in the project's `.env`. `aio commerce app config encryption setup` writes a new key when none is set, and `aio commerce app config encryption doctor` checks the key that is set. The key decrypts the passwords saved with it, so every place that deploys the app needs the same value.
+Password fields of the app's config are saved encrypted with a key in the project's `.env`. `aio commerce app config encryption setup` writes a new key when none is set, and `aio commerce app config encryption doctor` checks the key that is set. When no config field is a password, no key is needed, and both doctor commands pass without one. The key decrypts the passwords saved with it, so every place that deploys the app needs the same value.
 
 ## Associate and install
 

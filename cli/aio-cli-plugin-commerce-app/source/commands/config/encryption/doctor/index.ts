@@ -14,14 +14,11 @@ import { join } from "node:path";
 
 import { commerceFlags } from "@adobe/aio-cli-lib-commerce";
 
-import { createFailedCheck, GROUPS, labelChecks } from "#lib/checks/common";
+import { GROUPS, labelChecks } from "#lib/checks/common";
+import { checkEncryptionKey } from "#lib/checks/local";
 import { BaseCommand } from "#lib/command";
-import {
-  ENCRYPTION_KEY_ENV_VAR,
-  requireValidEncryptionKey,
-} from "#lib/encryption";
-
-import type { Check } from "#lib/checks/common";
+import { ENCRYPTION_KEY_ENV_VAR } from "#lib/encryption";
+import { readAppConfig } from "#lib/project";
 
 export default class EncryptionDoctor extends BaseCommand<
   typeof EncryptionDoctor
@@ -30,7 +27,7 @@ export default class EncryptionDoctor extends BaseCommand<
     "Check the key for the password fields of the app's business configuration";
 
   public static override description =
-    `Reads ${ENCRYPTION_KEY_ENV_VAR} from the environment, else from the .env file at the app project's root, and checks it with the app project's @adobe/aio-commerce-lib-config. Exits with 1 when the key is missing or invalid.`;
+    `Reads ${ENCRYPTION_KEY_ENV_VAR} from the environment, else from the .env file at the app project's root, and checks it with the app project's @adobe/aio-commerce-lib-config. The key is needed only when a field of the app's business configuration is a password. Exits with 1 when it is needed and missing, or when it is invalid.`;
 
   public static override examples = [
     "<%= config.bin %> <%= command.id %>",
@@ -45,18 +42,11 @@ export default class EncryptionDoctor extends BaseCommand<
       `Using the env file ${join(this.projectRoot, ".env")}`,
     );
 
-    let check: Check;
-    try {
-      await requireValidEncryptionKey(this.projectRoot);
-      check = {
-        message: `${ENCRYPTION_KEY_ENV_VAR} is valid.`,
-        name: "encryption-key",
-        status: "passed",
-      };
-    } catch (error) {
-      check = createFailedCheck("encryption-key", error);
-    }
-
+    const config = await readAppConfig(this.projectRoot);
+    const needed =
+      config.businessConfig?.schema?.some(({ type }) => type === "password") ??
+      false;
+    const check = await checkEncryptionKey(this.projectRoot, needed);
     const checks = labelChecks(GROUPS.local, [check]);
     this.output.checks(checks);
 

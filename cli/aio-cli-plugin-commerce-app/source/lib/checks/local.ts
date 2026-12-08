@@ -123,7 +123,7 @@ async function checkDrift(files: ProjectDraft) {
  * @param root - The project root.
  * @param needed - Whether a config field is a password.
  */
-async function encryptionKeyCheck(root: string, needed: boolean) {
+export async function checkEncryptionKey(root: string, needed: boolean) {
   if (!needed) {
     return {
       message: "No config field is a password, so no encryption key is needed.",
@@ -267,7 +267,7 @@ export async function runLocalChecks(root: string) {
     await migrateCheck(root, false),
     drift,
     await checkActionReferences(root, description.actionReferences),
-    await encryptionKeyCheck(root, description.after.encryptionKey),
+    await checkEncryptionKey(root, description.after.encryptionKey),
     webpack,
   ]);
 }

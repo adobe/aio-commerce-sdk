@@ -16,7 +16,11 @@ import { join } from "node:path";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
 import EncryptionDoctor from "#commands/config/encryption/doctor";
-import { APP_PROJECT, withProject } from "#test/fixtures/project";
+import {
+  APP_PROJECT,
+  PASSWORD_FIELD_CONFIG,
+  withProject,
+} from "#test/fixtures/project";
 import { runJson } from "#test/fixtures/run-command";
 
 const STACK_FRAME = /^\s+at /mu;
@@ -34,22 +38,25 @@ describe("aio commerce app config encryption doctor", () => {
     vi.stubEnv("AIO_COMMERCE_CONFIG_ENCRYPTION_KEY", undefined);
   });
 
-  test("exits with 0 for a valid key", async () => {
-    await withProject(
-      {
-        ...APP_PROJECT,
+  test.each<{ case: string; files: Record<string, string> }>([
+    {
+      case: "a valid key",
+      files: {
+        ...PASSWORD_FIELD_CONFIG,
         ".env":
           "AIO_COMMERCE_CONFIG_ENCRYPTION_KEY=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n",
       },
-      async () => {
-        const { exitCode, json } = await runJson(EncryptionDoctor);
+    },
+    { case: "no key when no config field is a password", files: {} },
+  ])("exits with 0 for $case", async ({ files }) => {
+    await withProject({ ...APP_PROJECT, ...files }, async () => {
+      const { exitCode, json } = await runJson(EncryptionDoctor);
 
-        expect(exitCode).toBe(0);
-        expect(json.checks).toEqual([
-          expect.objectContaining({ name: "encryption-key", status: "passed" }),
-        ]);
-      },
-    );
+      expect(exitCode).toBe(0);
+      expect(json.checks).toEqual([
+        expect.objectContaining({ name: "encryption-key", status: "passed" }),
+      ]);
+    });
   });
 
   test.each<{
@@ -77,7 +84,9 @@ describe("aio commerce app config encryption doctor", () => {
       namesEnvFile: false,
     },
   ])("exits with 1 when $case", async ({ check, files, namesEnvFile }) => {
-    await withProject({ ...APP_PROJECT, ...files }, async (projectDir) => {
+    const project = { ...APP_PROJECT, ...PASSWORD_FIELD_CONFIG, ...files };
+
+    await withProject(project, async (projectDir) => {
       const { exitCode, json } = await runJson(EncryptionDoctor);
       const [{ message }] = json.checks;
 
