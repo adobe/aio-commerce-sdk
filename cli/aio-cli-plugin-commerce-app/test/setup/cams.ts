@@ -15,13 +15,17 @@ import { mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import {
+  readAioConfig,
+  writeAioConfig,
+} from "@adobe/aio-cli-lib-commerce/project";
 import aioConfig from "@adobe/aio-lib-core-config";
 import { createCamsHandler } from "@aio-commerce-sdk/cams-client/testing";
 import { HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, beforeEach, vi } from "vitest";
 
-import { extension, ORG_ID, TOKEN } from "#test/fixtures/cams";
+import { extension, INSTANCE_URL, ORG_ID, TOKEN } from "#test/fixtures/cams";
 import { APP_PROJECT, createProject } from "#test/fixtures/project";
 
 /** The msw server that answers CAMS for every test of the file. */
@@ -137,4 +141,29 @@ export function serveNoAssociation() {
       HttpResponse.json([]),
     ),
   );
+}
+
+/**
+ * Binds a PaaS instance in the `.aio` of the project, as `associate` does through the instance
+ * plugin.
+ *
+ * @param projectDir - The project's folder.
+ * @param baseUrl - The instance's base URL, `INSTANCE_URL` by default.
+ */
+export async function bindProject(projectDir: string, baseUrl = INSTANCE_URL) {
+  await writeAioConfig(projectDir, "commerce.instance", {
+    baseUrl,
+    orgId: ORG_ID,
+    type: "paas",
+  });
+}
+
+/**
+ * The base URL of the instance bound in the `.aio` of the project, or `undefined` when none is.
+ *
+ * @param projectDir - The project's folder.
+ */
+export function readBinding(projectDir: string) {
+  const saved = readAioConfig(projectDir, "commerce.instance.baseUrl");
+  return saved?.source === "local" ? saved.value : undefined;
 }

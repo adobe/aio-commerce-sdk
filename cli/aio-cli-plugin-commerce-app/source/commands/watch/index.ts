@@ -32,7 +32,7 @@ export default class Watch extends LifecycleCommand<typeof Watch> {
     "Follow a lifecycle run in the background after the command that started it ends";
 
   public static override description =
-    "The lifecycle commands start it. It waits until the command that started it ends, then syncs the run until it ends, and for an uninstallation removes the association.";
+    "The lifecycle commands start it. It waits until the command that started it ends, then syncs the run until it ends, and for an uninstallation removes the association and clears the instance from the app project's .aio.";
 
   public static override args = {
     operation: Args.custom({
@@ -94,6 +94,7 @@ export default class Watch extends LifecycleCommand<typeof Watch> {
     }
 
     const removed = await removeAssociation(association);
+    await this.bindInstance(null);
     log(
       removed.kind === "unassociated"
         ? "Removed the association."

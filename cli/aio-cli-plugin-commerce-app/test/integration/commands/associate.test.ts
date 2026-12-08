@@ -10,6 +10,9 @@
  * governing permissions and limitations under the License.
  */
 
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+
 import {
   createCamsHandler,
   createCamsProblem,
@@ -23,11 +26,12 @@ import { runJson } from "#test/fixtures/run-command";
 import {
   camsRequests,
   camsServer,
+  readBinding,
   setupCamsTest,
   writeGlobalConfig,
 } from "#test/setup/cams";
 
-setupCamsTest();
+const cams = setupCamsTest();
 
 const ASSOCIATION = extension("ASSOCIATED");
 const PAAS_DEFAULT = { baseUrl: INSTANCE_URL, orgId: ORG_ID, type: "paas" };
@@ -80,7 +84,7 @@ describe("aio commerce app associate", () => {
       url: "https://commerce.example.org",
     },
   ])(
-    "associates the workspace with $name",
+    "associates the workspace with $name and binds it in .aio",
     async ({ argv, env, saved, url }) => {
       await saveDefaultInstance(saved);
       let request: Request | undefined;
@@ -98,7 +102,12 @@ describe("aio commerce app associate", () => {
       const { exitCode, json } = await runJson(Associate, argv);
 
       expect(exitCode).toBe(0);
-      expect(json).toEqual({ association: ASSOCIATION, kind: "associated" });
+      expect(json).toMatchObject({
+        associationId: ASSOCIATION.id,
+        outcome: "associated",
+        target: { instance: { baseUrl: url, type: env }, org: ORG_ID },
+      });
+      expect(readBinding(cams.projectDir)).toBe(url);
       expect(request?.headers.get("x-ac-url")).toBe(url);
       expect(request?.headers.get("x-ac-env")).toBe(env);
       await expect(request?.json()).resolves.toEqual({
@@ -116,7 +125,10 @@ describe("aio commerce app associate", () => {
           existingId: "ext-1",
         }),
       exitCode: 0,
-      json: { associationId: "ext-1", kind: "already-associated" },
+      json: expect.objectContaining({
+        associationId: "ext-1",
+        outcome: "unchanged",
+      }),
       name: "with this instance",
     },
     {
@@ -151,6 +163,25 @@ describe("aio commerce app associate", () => {
       expect(result.json).toEqual(json);
     },
   );
+
+  test("exits with 1 and leaves a .aio that aio can't parse as it is", async () => {
+    const content = ["project: [", ""].join("\n");
+    await writeFile(join(cams.projectDir, ".aio"), content);
+    await saveDefaultInstance(PAAS_DEFAULT);
+    camsServer.use(
+      createCamsHandler("post", "/v1/extensions/association", () =>
+        HttpResponse.json(ASSOCIATION, { status: 201 }),
+      ),
+    );
+
+    const { exitCode, json } = await runJson(Associate);
+
+    expect(exitCode).toBe(1);
+    expect(json.error.code).toBe("invalid-project-file");
+    await expect(readFile(join(cams.projectDir, ".aio"), "utf8")).resolves.toBe(
+      content,
+    );
+  });
 
   test("exits with 2 when there is no instance to associate with", async () => {
     const { exitCode, json } = await runJson(Associate);

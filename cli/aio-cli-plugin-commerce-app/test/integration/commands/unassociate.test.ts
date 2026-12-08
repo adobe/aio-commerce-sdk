@@ -23,12 +23,14 @@ import { describe, expect, test, vi } from "vitest";
 
 import Unassociate from "#commands/unassociate";
 import UnassociateStatus from "#commands/unassociate/status";
-import { extension, run } from "#test/fixtures/cams";
+import { extension, INSTANCE_URL, run } from "#test/fixtures/cams";
 import { FIXTURES_DIR } from "#test/fixtures/project";
 import { runJson } from "#test/fixtures/run-command";
 import {
+  bindProject,
   camsRequests,
   camsServer,
+  readBinding,
   serveAssociation,
   serveNoAssociation,
   setupCamsTest,
@@ -78,7 +80,8 @@ function servePlannedStart() {
 }
 
 describe("aio commerce app unassociate", () => {
-  test("uninstalls with the previewed plan, follows the run, then removes the association", async () => {
+  test("uninstalls with the previewed plan, follows the run, then removes the association and the binding", async () => {
+    await bindProject(cams.projectDir);
     serveAssociation();
     servePlannedStart();
     camsServer.use(
@@ -98,6 +101,7 @@ describe("aio commerce app unassociate", () => {
       run: run("run-1", "succeeded"),
     });
     expect(camsRequests).toEqual([WORKSPACE, PREVIEW, START, SYNC, DELETE]);
+    expect(readBinding(cams.projectDir)).toBeUndefined();
   });
 
   test.each([
@@ -162,7 +166,8 @@ describe("aio commerce app unassociate", () => {
     },
   );
 
-  test("exits with 1 and keeps the association when the uninstallation fails", async () => {
+  test("exits with 1 and keeps the association and the binding when the uninstallation fails", async () => {
+    await bindProject(cams.projectDir);
     serveAssociation();
     servePlannedStart();
     camsServer.use(
@@ -181,6 +186,7 @@ describe("aio commerce app unassociate", () => {
     expect(json.error.code).toBe("run-failed");
     expect(json.error.details.error.key).toBe("cleanup-failed");
     expect(camsRequests).not.toContain(DELETE);
+    expect(readBinding(cams.projectDir)).toBe(INSTANCE_URL);
   });
 
   test("starts --plan without a preview and without -y when there is no terminal", async () => {

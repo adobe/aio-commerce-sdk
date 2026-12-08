@@ -37,7 +37,7 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
     "Uninstall the app from its associated instance and remove the association";
 
   public static override description =
-    "The Commerce App Management Service makes an uninstallation plan, and the command shows it and asks before it starts it. When the app needs no plan, it uninstalls without one. It follows the run and removes the association once the run succeeds. Without a terminal, pass --yes, or --plan with a plan from aio commerce app unassociate preview. Running the command again finishes an unassociation that stopped halfway. Exits with 0 when the workspace is not associated.";
+    "The Commerce App Management Service makes an uninstallation plan, and the command shows it and asks before it starts it. When the app needs no plan, it uninstalls without one. It follows the run and removes the association once the run succeeds, then clears the instance from the app project's .aio. Without a terminal, pass --yes, or --plan with a plan from aio commerce app unassociate preview. Running the command again finishes an unassociation that stopped halfway. Exits with 0 when the workspace is not associated.";
 
   public static override examples = [
     "<%= config.bin %> <%= command.id %>",
@@ -68,6 +68,7 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
     });
 
     if (!association) {
+      await this.bindInstance(null);
       log.info(NOT_ASSOCIATED_MESSAGE);
       return { kind: "already-unassociated" as const };
     }
@@ -131,6 +132,7 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
       );
     });
 
+    await this.bindInstance(null);
     log.success(
       removed.kind === "unassociated"
         ? `Uninstalled the app from ${instance.baseUrl} and removed the association ${extensionId}.`

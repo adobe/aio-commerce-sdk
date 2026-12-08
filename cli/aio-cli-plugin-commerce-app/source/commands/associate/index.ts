@@ -20,7 +20,8 @@ import { BaseCommand } from "#lib/command";
 import { createAssociationRefusedError } from "./errors";
 import { requireInstance } from "./instance";
 
-import type { ResolvedInstance } from "#lib/aio/instance";
+const ALREADY_ASSOCIATED =
+  "The workspace is already associated with this instance.";
 
 export default class Associate extends BaseCommand<typeof Associate> {
   public static override summary =
@@ -43,6 +44,7 @@ export default class Associate extends BaseCommand<typeof Associate> {
   };
 
   public async run() {
+    const { log } = this.output;
     const workspace = readWorkspace();
     const resolved = requireInstance(
       await this.resolveInstance(this.flags.instance),
@@ -59,65 +61,72 @@ export default class Associate extends BaseCommand<typeof Associate> {
       projectId: workspace.projectId,
       workspaceId: workspace.workspaceId,
     };
+    const target = {
+      instance: {
+        baseUrl: resolved.baseUrl,
+        id: resolved.type === "saas" ? resolved.tenantId : null,
+        name: null,
+        type: resolved.type,
+      },
+      org: workspace.orgId,
+    };
 
     if (this.flags["dry-run"]) {
       const preview = await client.previewAssociation(params);
 
       if (preview.canAssociate) {
-        return this.reportDryRun(workspace.orgId, resolved);
+        return this.preview({
+          changes: [
+            {
+              action: "create",
+              resource: "association",
+              summary: "Would associate the workspace with this instance.",
+            },
+          ],
+          target,
+        });
       }
 
-      if (preview.reasonCode === "duplicate-association") {
-        return this.reportAlreadyAssociated(preview.existingAssociationId);
+      if (preview.reasonCode !== "duplicate-association") {
+        throw createAssociationRefusedError(
+          preview.reasonCode,
+          preview.message,
+        );
       }
 
-      throw createAssociationRefusedError(preview.reasonCode, preview.message);
+      log.info(ALREADY_ASSOCIATED);
+      return {
+        associationId: preview.existingAssociationId,
+        outcome: "unchanged" as const,
+        target,
+      };
     }
 
-    const outcome = await client.createAssociation(params);
+    const created = await client.createAssociation(params);
 
-    if (outcome.kind === "workspace-already-associated") {
-      throw createAssociationRefusedError(outcome.kind, outcome.message);
+    if (created.kind === "workspace-already-associated") {
+      throw createAssociationRefusedError(created.kind, created.message);
     }
 
-    if (outcome.kind === "duplicate-association") {
-      return this.reportAlreadyAssociated(outcome.existingId);
+    await this.bindInstance(instance.baseUrl);
+
+    if (created.kind === "duplicate-association") {
+      log.info(ALREADY_ASSOCIATED);
+      return {
+        associationId: created.existingId,
+        outcome: "unchanged" as const,
+        target,
+      };
     }
 
-    this.output.log.success(
-      `Associated the workspace with ${instance.baseUrl}. The association is ${outcome.association.id}.`,
+    log.success(
+      `Associated the workspace with ${instance.baseUrl}. The association is ${created.association.id}.`,
     );
 
-    return outcome;
-  }
-
-  /** Prints what the association would change and returns the `--json` document of a dry-run. */
-  private reportDryRun(orgId: string, instance: ResolvedInstance) {
-    return this.preview({
-      changes: [
-        {
-          action: "create",
-          resource: "association",
-          summary: "Would associate the workspace with this instance.",
-        },
-      ],
-      target: {
-        instance: {
-          baseUrl: instance.baseUrl,
-          id: instance.type === "saas" ? instance.tenantId : null,
-          name: null,
-          type: instance.type,
-        },
-        org: orgId,
-      },
-    });
-  }
-
-  /** Reports a workspace already associated with this instance as the command's result. */
-  private reportAlreadyAssociated(associationId: string | undefined) {
-    this.output.log.info(
-      "The workspace is already associated with this instance.",
-    );
-    return { associationId, kind: "already-associated" as const };
+    return {
+      associationId: created.association.id,
+      outcome: "associated" as const,
+      target,
+    };
   }
 }

@@ -194,6 +194,22 @@ export abstract class BaseCommand<
   }
 
   /**
+   * Binds an instance to the `.aio` at the project's root with the instance plugin's
+   * `commerce:instance:bind` hook, or clears that binding.
+   *
+   * @param baseUrl - The instance's base URL, or `null` to clear the binding.
+   *
+   * @throws A {@link CommandError} If no plugin answers the hook, or the error the hook threw, such
+   * as `invalid-project-file` for a `.aio` that aio can't parse.
+   */
+  protected async bindInstance(baseUrl: string | null) {
+    await this.runInstanceHook("commerce:instance:bind", {
+      baseUrl,
+      root: this.projectRoot,
+    });
+  }
+
+  /**
    * Runs a hook of the instance plugin and returns what it answered.
    *
    * @param hook - The hook's name.
