@@ -16,6 +16,7 @@ import { buildAuthBeforeRequestHook } from "../helpers";
 import { CommerceGraphQLError } from "./error";
 
 import type { BeforeRequestHook } from "ky";
+import type { JsonObject, JsonValue } from "type-fest";
 import type { CommerceGraphQLErrorCode } from "./error";
 import type {
   CommerceGraphQLClient,
@@ -95,24 +96,29 @@ export function commerceGraphQL(
  * @param text - The body.
  * @returns The JSON, or the text when it isn't JSON.
  */
-function parseBody(text: string): unknown {
+function parseBody(text: string): JsonValue {
   try {
-    return JSON.parse(text);
+    const json: JsonValue = JSON.parse(text);
+    return json;
   } catch {
     return text;
   }
 }
 
 /**
- * Checks whether a value is a GraphQL error with a message.
+ * Checks whether a JSON value is an object.
  * @param value - The value.
  */
-function isResponseError(value: unknown): value is GraphQLResponseError {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    typeof (value as { message?: unknown }).message === "string"
-  );
+function isJsonObject(value: JsonValue | undefined): value is JsonObject {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Checks whether a JSON value is a GraphQL error with a message.
+ * @param value - The value.
+ */
+function isResponseError(value: JsonValue): value is GraphQLResponseError {
+  return isJsonObject(value) && typeof value.message === "string";
 }
 
 /**
@@ -120,25 +126,23 @@ function isResponseError(value: unknown): value is GraphQLResponseError {
  * @param body - The parsed body.
  * @returns The response, or `undefined` when the body isn't a GraphQL response.
  */
-function readResponse(body: unknown) {
-  if (typeof body !== "object" || body === null || Array.isArray(body)) {
+function readResponse(body: JsonValue) {
+  if (!isJsonObject(body)) {
     return;
   }
 
-  const { data, errors, extensions } = body as Record<string, unknown>;
-  const hasErrors = Array.isArray(errors) && errors.every(isResponseError);
+  const { data, errors, extensions } = body;
+  const responseErrors =
+    Array.isArray(errors) && errors.every(isResponseError) ? errors : undefined;
 
-  if (!(hasErrors || "data" in body)) {
+  if (responseErrors === undefined && !("data" in body)) {
     return;
   }
 
   return {
     data,
-    errors: hasErrors ? (errors as GraphQLResponseError[]) : [],
-    extensions:
-      typeof extensions === "object" && extensions !== null
-        ? (extensions as Record<string, unknown>)
-        : undefined,
+    errors: responseErrors ?? [],
+    extensions: isJsonObject(extensions) ? extensions : undefined,
   };
 }
 

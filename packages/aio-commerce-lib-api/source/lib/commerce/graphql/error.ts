@@ -13,6 +13,7 @@
 import { CommerceSdkErrorBase } from "@adobe/aio-commerce-lib-core/error";
 
 import type { CommerceSdkErrorOptions } from "@adobe/aio-commerce-lib-core/error";
+import type { JsonValue } from "type-fest";
 import type { GraphQLResponseError } from "./types";
 
 /**
@@ -44,7 +45,7 @@ export type CommerceGraphQLErrorOptions = CommerceSdkErrorOptions<{
   data?: unknown;
 
   /** The response's body: its JSON when it is JSON, else its text. */
-  body: unknown;
+  body: JsonValue;
 }>;
 
 /** An error that a Commerce GraphQL request failed with. */
@@ -56,7 +57,8 @@ export class CommerceGraphQLError extends CommerceSdkErrorBase {
   public readonly status: number;
   public readonly errors: readonly GraphQLResponseError[];
   public readonly data?: unknown;
-  public readonly body: unknown;
+  /** The response's body: its JSON when it is JSON, else its text. */
+  public readonly body: JsonValue;
 
   /**
    * Creates a new error of a Commerce GraphQL request.

@@ -12,6 +12,7 @@
 
 import type { ImsAuthProvider } from "@adobe/aio-commerce-lib-auth";
 import type { KyInstance, Options } from "ky";
+import type { JsonObject } from "type-fest";
 import type { ImsAuthParamsWithOptionalScopes } from "#utils/auth/ims-scopes";
 import type { PaaSClientParams } from "../types";
 import type { CommerceGraphQLError } from "./error";
@@ -81,7 +82,7 @@ export type GraphQLResponseError = {
   message: string;
   locations?: { line: number; column: number }[];
   path?: (string | number)[];
-  extensions?: Record<string, unknown>;
+  extensions?: JsonObject;
 };
 
 /** Defines the result of a GraphQL request: its data, or the error that stopped it. */
@@ -96,7 +97,7 @@ export type CommerceGraphQLResult =
       data: unknown;
 
       /** The `extensions` of the response, when it has any. */
-      extensions?: Record<string, unknown>;
+      extensions?: JsonObject;
     }
   | {
       ok: false;
