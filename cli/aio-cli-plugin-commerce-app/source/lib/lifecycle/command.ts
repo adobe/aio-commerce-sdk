@@ -182,20 +182,24 @@ export abstract class LifecycleCommand<
 
   /**
    * Reads the association the command acts on and prints its instance and where it came from. It
-   * warns when `.aio` or the saved default selects another instance, and keeps the instance for the
-   * hint of a CAMS error about access to it.
+   * warns when `.aio` or the saved default selects another instance, or when the saved instance
+   * can't be resolved without `--instance`, and keeps the instance for the hint of a CAMS error
+   * about access to it.
    *
    * @param options - `instance` is what `--instance` names, and `tokenTimeoutMs` how long reading
    * the access token may take, for a process that can't answer a login.
    *
    * @returns The association with its target, or `null` when the workspace is not associated.
    * @throws A {@link CommandError} If the association names no instance, or `--instance` names
-   * another one.
+   * another one or can't be resolved.
    */
   protected async findAssociation(
     options: { instance?: string; tokenTimeoutMs?: number } = {},
   ) {
-    const resolved = await this.resolveInstance(options.instance);
+    const resolved =
+      options.instance === undefined
+        ? await this.resolveInstanceOrWarn()
+        : await this.resolveInstance(options.instance);
     const association = await readAssociation(
       async () => await this.readToken({ timeoutMs: options.tokenTimeoutMs }),
       this.diagnostics,

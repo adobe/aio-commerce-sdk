@@ -88,10 +88,30 @@ export function resolve({
     return null;
   }
 
-  const instance = {
-    ...v.parse(v.looseObject({}), saved.value),
-    source: saved.source,
-  };
+  const entry = v.safeParse(
+    v.looseObject({ baseUrl: v.string() }),
+    saved.value,
+  );
+
+  if (!entry.success) {
+    throw new CommandError({
+      code: "invalid-context",
+      message: "The saved instance is invalid.",
+      next: [
+        saved.source === "local"
+          ? {
+              command: ["aio", "config", "delete", KEY, "--local"],
+              label: "Remove the invalid entry from .aio",
+            }
+          : {
+              command: ["aio", "commerce", "instance", "use", "<instance>"],
+              label: "Select an instance again",
+            },
+      ],
+    });
+  }
+
+  const instance = { ...entry.output, source: saved.source };
 
   return saved.source === "global"
     ? instance

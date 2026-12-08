@@ -10,7 +10,10 @@
  * governing permissions and limitations under the License.
  */
 
-import { deleteAioConfig } from "@adobe/aio-cli-lib-commerce/project";
+import {
+  deleteAioConfig,
+  writeAioConfig,
+} from "@adobe/aio-cli-lib-commerce/project";
 import { createCamsHandler } from "@aio-commerce-sdk/cams-client/testing";
 import { HttpResponse } from "msw";
 import { beforeEach, describe, expect, test } from "vitest";
@@ -193,4 +196,17 @@ describe("aio commerce app doctor", () => {
       expect(readBinding(cams.projectDir)).toBe(INSTANCE_URL);
     },
   );
+});
+
+describe("aio commerce app sync", () => {
+  test("warns with the next step and records the associated instance over an invalid .aio entry", async () => {
+    await writeAioConfig(cams.projectDir, "commerce.instance", "invalid");
+    serveAssociation();
+
+    const { exitCode, stderr } = await runCommand(Sync);
+
+    expect(exitCode).toBe(0);
+    expect(stderr).toContain("aio config delete commerce.instance --local");
+    expect(readBinding(cams.projectDir)).toBe(INSTANCE_URL);
+  });
 });

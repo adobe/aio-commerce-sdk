@@ -80,7 +80,7 @@ export default class Sync extends BaseCommand<typeof Sync> {
     }
 
     const { baseUrl } = association.instance;
-    const saved = await this.resolveInstance();
+    const saved = await this.resolveInstanceOrWarn();
 
     if (
       saved?.source === "local" &&

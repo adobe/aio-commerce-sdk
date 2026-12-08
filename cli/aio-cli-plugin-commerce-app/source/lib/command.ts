@@ -194,6 +194,28 @@ export abstract class BaseCommand<
   }
 
   /**
+   * Resolves the instance as {@link resolveInstance} does without a selector, for a command that
+   * acts on the association whatever the hook answers. When the hook fails, it warns with the
+   * error's message and next steps instead.
+   *
+   * @returns The instance and where it came from, or `null` when none is saved or the hook failed.
+   */
+  protected async resolveInstanceOrWarn() {
+    try {
+      return await this.resolveInstance();
+    } catch (error) {
+      const { message, next } = toCommandError(error);
+      this.output.log.warn(message);
+
+      for (const step of next) {
+        this.output.next(step);
+      }
+
+      return null;
+    }
+  }
+
+  /**
    * Binds an instance to the `.aio` at the project's root with the instance plugin's
    * `commerce:instance:bind` hook, or clears that binding.
    *

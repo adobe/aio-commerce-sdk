@@ -10,6 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
+import { writeAioConfig } from "@adobe/aio-cli-lib-commerce/project";
 import {
   createCamsHandler,
   createCamsProblem,
@@ -227,6 +228,21 @@ describe("the commands that call CAMS", () => {
     expect(exitCode).toBe(0);
     expect(stderr.split(OTHER_URL)).toHaveLength(2);
     expect(stderr).not.toContain("aio commerce app sync");
+  });
+
+  test("warn with the next step and act on the association when the saved instance is invalid", async () => {
+    await writeAioConfig(cams.projectDir, "commerce.instance", "invalid");
+    serveAssociation();
+    camsServer.use(
+      createCamsHandler("post", SYNC, () =>
+        HttpResponse.json(run("run-1", "succeeded")),
+      ),
+    );
+
+    const { exitCode, stderr } = await runCommand(InstallStatus, ["run-1"]);
+
+    expect(exitCode).toBe(0);
+    expect(stderr).toContain("aio config delete commerce.instance --local");
   });
 
   test.each([
