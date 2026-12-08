@@ -12,7 +12,7 @@
 
 import * as v from "valibot";
 
-import type { JsonValue } from "type-fest";
+import type { JsonObject, JsonValue } from "type-fest";
 
 /** Any JSON value. */
 export const JsonValueSchema: v.GenericSchema<JsonValue> = v.lazy(() =>
@@ -41,3 +41,13 @@ export const JsonRecordSchema = v.pipe(
   ),
   v.record(v.string(), JsonValueSchema),
 );
+
+/**
+ * Checks whether a JSON value is an object.
+ * @param value - The value.
+ */
+export function isJsonObject(
+  value: JsonValue | undefined,
+): value is JsonObject {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}

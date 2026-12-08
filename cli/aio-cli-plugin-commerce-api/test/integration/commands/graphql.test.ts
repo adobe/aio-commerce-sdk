@@ -137,6 +137,134 @@ describe("commerce api graphql", () => {
     },
   );
 
+  test("sends --field values as JSON, a file's text or a string, over --variables", async () => {
+    const note = join(context.folder, "note.txt");
+    await writeFile(note, "Gift wrap");
+    serve(`${PAAS_URL}/graphql`, () => HttpResponse.json({ data: { x: 1 } }));
+
+    const run = await runJson(GraphQL, [
+      QUERY,
+      "--variables",
+      '{"sku":"MB00","keep":1}',
+      "-F",
+      "sku=MB01",
+      "-F",
+      "pageSize=20",
+      "-F",
+      "inStock=true",
+      "-F",
+      `note=@${note}`,
+      "-i",
+      PAAS_URL,
+    ]);
+
+    expect(run.exitCode).toBe(0);
+    expect(await context.requests[0]?.json()).toMatchObject({
+      variables: {
+        inStock: true,
+        keep: 1,
+        note: "Gift wrap",
+        pageSize: 20,
+        sku: "MB01",
+      },
+    });
+  });
+
+  test("refuses a --field without NAME=VALUE before any request", async () => {
+    const run = await runJson(GraphQL, [QUERY, "-F", "sku", "-i", PAAS_URL]);
+
+    expect(run.exitCode).toBe(2);
+    expect(run.json).toMatchObject({
+      error: { code: "invalid-input", details: { input: "field" } },
+    });
+    expect(context.requests).toStrictEqual([]);
+  });
+
+  test("--operation replaces the operationName of a JSON body", async () => {
+    const body = JSON.stringify({
+      operationName: "A",
+      query: "query A { x } query B { y }",
+    });
+    serve(`${PAAS_URL}/graphql`, () => HttpResponse.json({ data: { y: 1 } }));
+
+    const run = await runJson(GraphQL, [
+      body,
+      "--operation",
+      "B",
+      "-i",
+      PAAS_URL,
+    ]);
+
+    expect(run.exitCode).toBe(0);
+    expect(await context.requests[0]?.json()).toMatchObject({
+      operationName: "B",
+    });
+  });
+
+  test("a --header replaces the header the command sets, Authorization included", async () => {
+    serve(`${PAAS_URL}/graphql`, () => HttpResponse.json({ data: { x: 1 } }));
+
+    const run = await runJson(GraphQL, [
+      QUERY,
+      "-H",
+      "Authorization: Bearer customer-token",
+      "-i",
+      PAAS_URL,
+    ]);
+
+    expect(run.exitCode).toBe(0);
+    expect(context.requests[0]?.headers.get("authorization")).toBe(
+      "Bearer customer-token",
+    );
+  });
+
+  test("--paginate sets $currentPage up to total_pages and prints every item", async () => {
+    const query =
+      "query ($currentPage: Int) { products(currentPage: $currentPage) { items { sku } page_info { total_pages } } }";
+    commerce.use(
+      http.post(`${PAAS_URL}/graphql`, async ({ request }) => {
+        const { variables } = (await request.json()) as {
+          variables: { currentPage: number };
+        };
+
+        return HttpResponse.json({
+          data: {
+            products: {
+              items: [{ sku: `MB0${variables.currentPage}` }],
+              page_info: { total_pages: 3 },
+            },
+          },
+        });
+      }),
+    );
+
+    const run = await runJson(GraphQL, [query, "-i", PAAS_URL, "--paginate"]);
+
+    expect(run.exitCode).toBe(0);
+    expect(run.json).toStrictEqual({
+      body: {
+        data: {
+          products: {
+            items: [{ sku: "MB01" }, { sku: "MB02" }, { sku: "MB03" }],
+            page_info: { total_pages: 3 },
+          },
+        },
+      },
+      status: 200,
+    });
+    expect(context.requests).toHaveLength(3);
+  });
+
+  test("refuses --paginate for a document without $currentPage before any request", async () => {
+    const run = await runJson(GraphQL, [QUERY, "-i", PAAS_URL, "--paginate"]);
+
+    expect(run.exitCode).toBe(2);
+    expect(run.json).toMatchObject({
+      error: { code: "invalid-input", details: { input: "paginate" } },
+    });
+    expect(context.requests).toStrictEqual([]);
+  });
+
   test("prints a response with GraphQL errors on stdout and exits with 1", async () => {
     const body = {
       data: { customer: null },

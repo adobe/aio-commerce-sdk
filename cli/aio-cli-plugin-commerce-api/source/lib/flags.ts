@@ -25,3 +25,20 @@ export const storeFlag = Flags.string({
     "The code of the store view the request is for, such as default.",
   helpValue: "<code>",
 });
+
+/** `--header`, the headers the user adds to the request. */
+export const headerFlag = Flags.string({
+  char: "H",
+  description:
+    "A request header, as NAME:VALUE. Repeat it to send more. It replaces a header the command sets, Authorization included.",
+  helpValue: "<header>",
+  multiple: true,
+});
+
+/** `--timeout`, how long the command waits for each answer. */
+export const timeoutFlag = Flags.integer({
+  default: 15,
+  description: "How many seconds to wait for each answer before giving up.",
+  helpValue: "<seconds>",
+  min: 1,
+});

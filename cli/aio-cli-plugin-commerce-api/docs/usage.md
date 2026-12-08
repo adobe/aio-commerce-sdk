@@ -11,12 +11,14 @@ aio commerce api http GET products/MB01
 aio commerce api http GET "orders?searchCriteria[pageSize]=10" --json
 aio commerce api http POST orders --data @order.json --store default
 aio commerce api http DELETE products/MB01 --dry-run
+aio commerce api http GET "products?searchCriteria[pageSize]=200" --paginate
 ```
 
 - `--data` takes the body, or `@` and a file's path. It goes as JSON unless `-H, --header` sets `Content-Type`. GET and HEAD take no body.
-- `-H, --header NAME:VALUE` adds a header, and can repeat.
+- `-H, --header NAME:VALUE` adds a header, and can repeat. It replaces a header the command sets, `Authorization` included, so `-H "Authorization: Bearer <token>"` sends another token instead of your aio login's.
 - The body prints on stdout as Commerce sent it. With `--json`, stdout holds `{ "status": 200, "body": ... }`, where `body` is the JSON Commerce sent, its text, or `null` when it was empty.
 - GET and HEAD are tried again, at most twice, after a network failure or a 408, 413, 429 or 5xx answer, honoring `Retry-After`. Other methods are sent once.
+- `--paginate` gets every page of a list, such as `products` or `orders`, by setting `searchCriteria[currentPage]`, with 100 items a page unless the path sets `searchCriteria[pageSize]`. It stops once it has `total_count` items or a page is empty, and prints one list with every item and the first page's other fields. GET only.
 
 ## `aio commerce api graphql`
 
@@ -27,9 +29,14 @@ aio commerce api graphql "{ storeConfig { store_code } }"
 aio commerce api graphql @product-query.json --store default
 aio commerce api graphql @orders.graphql --admin --instance https://na1.api.commerce.adobe.com/<tenant-id>
 aio commerce api graphql @product.graphql --variables '{"sku":"MB01"}'
+aio commerce api graphql @products.graphql -F search=bag -F pageSize=20 --paginate
 ```
 
-`--variables` takes the values of the document's variables as a JSON object, or `@` and the path of a file that holds one, so a `.graphql` file can be sent as it is. They override the `variables` of a JSON body.
+- `--variables` takes the values of the document's variables as a JSON object, or `@` and the path of a file that holds one, so a `.graphql` file can be sent as it is. They override the `variables` of a JSON body.
+- `-F, --field NAME=VALUE` sets one variable and can repeat. A value that is JSON, such as `20`, `true` or `{"eq":"MB01"}`, goes as that JSON, `@` and a path as the file's text, and any other value as a string; quote a number as JSON, `-F 'sku="123"'`, to send it as a string. It overrides `--variables`.
+- `--operation NAME` picks the operation of a document with several. It replaces the `operationName` of a JSON body.
+- `-H, --header NAME:VALUE` adds a header, as for `http`, such as a customer token for the queries of a signed-in customer.
+- `--paginate` gets every page of the first list in the answer that has `items` and `page_info { total_pages }`, such as `products`. The document declares `$currentPage` and passes it to the list's `currentPage` argument; the command sets it from 1 to `total_pages` and prints the first page's answer with every item.
 
 | Instance | API | Token |
 | --- | --- | --- |
@@ -44,11 +51,11 @@ The response prints on stdout. With `--json`, stdout holds `{ "status": 200, "bo
 | Code | Exit | When |
 | --- | --- | --- |
 | `missing-input` | 2 | No instance is given or selected. |
-| `invalid-input` | 2 | A path outside the REST API, a header without `NAME:VALUE`, a body on GET or HEAD, `--variables` that isn't a JSON object, a file that can't be read, or `--admin` on PaaS. |
+| `invalid-input` | 2 | A path outside the REST API, a header without `NAME:VALUE`, a body on GET or HEAD, `--variables` that isn't a JSON object, a field without `NAME=VALUE`, a file that can't be read, `--admin` on PaaS, `--paginate` on a method other than GET, or a GraphQL document or answer that `--paginate` can't page. |
 | `commerce-request-failed` | 3 for a 404, else 1 | Commerce answered with an HTTP error. `details` holds the status, Commerce's message and the body. |
 | `graphql-error` | 3 when the first error's category is not found, else 1 | The GraphQL response has errors. `details` holds the body. |
 | `invalid-graphql-response` | 1 | The answer isn't a GraphQL response, such as a login page. |
-| `commerce-unreachable` | 1 | No answer: a network failure, a timeout after 15 seconds, or a redirect, which the commands never follow. After a request that may change something, check its effect before you send it again. |
+| `commerce-unreachable` | 1 | No answer: a network failure, a timeout after `--timeout` seconds, 15 by default, or a redirect, which the commands never follow. After a request that may change something, check its effect before you send it again. |
 
 Selecting the instance and reading the login can fail with the instance plugin's and the core package's codes, such as `org-mismatch` and `not-logged-in`.
 

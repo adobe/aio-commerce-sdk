@@ -15,8 +15,6 @@ import * as v from "valibot";
 
 import { JsonTextSchema, JsonValueSchema } from "#lib/json";
 
-import type { JsonValue } from "type-fest";
-
 /** The methods `http` sends, in any case. */
 export const MethodSchema = v.pipe(
   v.string(),
@@ -26,9 +24,6 @@ export const MethodSchema = v.pipe(
     "Expected GET, POST, PUT, PATCH, DELETE or HEAD.",
   ),
 );
-
-/** A header as the user types it: a name, a colon and the value. */
-const HEADER = /^(?<name>[!#$%&'*+.^`|~\w-]+):\s*(?<value>.*)$/u;
 
 /** A leading slash and API version, which the client's root already holds. */
 const ROOT_PREFIX = /^\/*(?:V1(?:\/|(?=[?#]|$)))?/iu;
@@ -65,40 +60,11 @@ export function resolvePath(path: string, root: string) {
 }
 
 /**
- * Parses `--header` values into headers.
- *
- * @param values - Each value as `NAME:VALUE`.
- *
- * @throws A {@link CommandError} `invalid-input` If a value has no name or colon.
- */
-export function parseHeaders(values: readonly string[]) {
-  const headers = new Headers();
-
-  for (const value of values) {
-    const groups = HEADER.exec(value)?.groups;
-
-    if (groups?.name === undefined) {
-      throw new CommandError({
-        code: "invalid-input",
-        details: { input: "header", value },
-        exit: "usage",
-        hint: "Write a header as NAME:VALUE, such as Content-Type:application/json.",
-        message: `${value} is not a header.`,
-      });
-    }
-
-    headers.append(groups.name, groups.value ?? "");
-  }
-
-  return headers;
-}
-
-/**
  * Parses a response's body: its JSON, its text when it isn't JSON, or `null` when it is empty.
  *
  * @param text - The body.
  */
-export function parseBody(text: string): JsonValue {
+export function parseBody(text: string) {
   if (text === "") {
     return null;
   }
@@ -112,7 +78,7 @@ export function parseBody(text: string): JsonValue {
  * @param data - The JSON, the text, or `undefined` for an empty body.
  * @returns The JSON, the text when it isn't JSON, or `null` when there's no body.
  */
-export function readErrorData(data: unknown): JsonValue {
+export function readErrorData(data: unknown) {
   if (typeof data === "string") {
     return parseBody(data);
   }

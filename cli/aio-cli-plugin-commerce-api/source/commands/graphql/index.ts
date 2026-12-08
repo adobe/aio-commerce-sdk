@@ -17,35 +17,20 @@ import {
 } from "@adobe/aio-cli-lib-commerce";
 import { AdobeCommerceGraphQLClient } from "@adobe/aio-commerce-lib-api";
 import { Args, Flags } from "@oclif/core";
-import * as v from "valibot";
 
 import { BaseCommand } from "#lib/command";
-import { instanceFlag, storeFlag } from "#lib/flags";
-import { JsonRecordSchema } from "#lib/json";
-import { readInput, requestFailed, unreachable } from "#lib/request";
+import { headerFlag, instanceFlag, storeFlag, timeoutFlag } from "#lib/flags";
+import { parseHeaders, setHeaders } from "#lib/headers";
+import { requestFailed, unreachable } from "#lib/request";
+
+import { CURRENT_PAGE, findPagedList, withItems } from "./paginate";
+import { readRequest } from "./request";
 
 import type {
   CommerceGraphQLConfig,
   CommerceGraphQLError,
-  CommerceGraphQLResult,
+  GraphQLRequest,
 } from "@adobe/aio-commerce-lib-api";
-
-/** How long a request may take before the command gives up on it. */
-const TIMEOUT_MS = 15_000;
-
-/** A GraphQL POST body, which the query argument may give instead of a bare document. */
-const RequestBodySchema = v.pipe(
-  v.string(),
-  v.parseJson(),
-  v.object({
-    operationName: v.optional(v.string()),
-    query: v.string(),
-    variables: v.optional(JsonRecordSchema),
-  }),
-);
-
-/** The values of `--variables`: a JSON object. */
-const VariablesSchema = v.pipe(v.string(), v.parseJson(), JsonRecordSchema);
 
 /** Whether a document names a mutation, which may have run before the connection dropped. */
 const MUTATION = /\bmutation\b/u;
@@ -64,6 +49,7 @@ export default class GraphQL extends BaseCommand<typeof GraphQL> {
     '<%= config.bin %> <%= command.id %> "{ storeConfig { store_code } }"',
     "<%= config.bin %> <%= command.id %> @<FILE> --store <CODE>",
     '<%= config.bin %> <%= command.id %> @<FILE> --variables \'{"sku":"<SKU>"}\'',
+    "<%= config.bin %> <%= command.id %> @<FILE> -F sku=<SKU> -F pageSize=20 --paginate",
     "<%= config.bin %> <%= command.id %> @<FILE> --admin --instance <INSTANCE>",
   ];
 
@@ -83,8 +69,26 @@ export default class GraphQL extends BaseCommand<typeof GraphQL> {
       description:
         "Send the request to the Admin GraphQL API of a SaaS instance instead of its storefront API.",
     }),
+    field: Flags.string({
+      char: "F",
+      description:
+        "A variable, as NAME=VALUE. A value that is JSON, such as 20, true or {...}, goes as that JSON, @ and a path as the file's text, and any other value as a string. Repeat it to set more. It overrides --variables.",
+      helpValue: "<field>",
+      multiple: true,
+    }),
+    header: headerFlag,
     instance: instanceFlag,
+    operation: Flags.string({
+      description:
+        "The operation to run, when the document has more than one. It replaces the operationName of a JSON body.",
+      helpValue: "<name>",
+    }),
+    paginate: Flags.boolean({
+      description:
+        "Get every page of a list, such as products, and print one list with every item. The document declares $currentPage, passes it to the list's currentPage argument, and selects page_info { total_pages } next to items.",
+    }),
     store: storeFlag,
+    timeout: timeoutFlag,
     variables: Flags.string({
       description:
         "The values of the document's variables, as a JSON object, or @ and the path of a file that holds one. They override the variables of a JSON body.",
@@ -93,15 +97,17 @@ export default class GraphQL extends BaseCommand<typeof GraphQL> {
 
   public async run() {
     const { args, flags } = this;
-    const text = await readInput("query", args.query);
-    const body = v.safeParse(RequestBodySchema, text);
-    const request = body.success ? body.output : { query: text };
+    const request = await readRequest(args.query, flags);
+    const headers = parseHeaders(flags.header ?? []);
 
-    if (flags.variables !== undefined) {
-      request.variables = {
-        ...request.variables,
-        ...(await readVariables(flags.variables)),
-      };
+    if (flags.paginate && !CURRENT_PAGE.test(request.query)) {
+      throw new CommandError({
+        code: "invalid-input",
+        details: { input: "paginate", value: true },
+        exit: "usage",
+        hint: "Declare query ($currentPage: Int) and pass currentPage: $currentPage to the list, with page_info { total_pages } next to its items.",
+        message: "--paginate needs a document that declares $currentPage.",
+      });
     }
 
     const instance = await this.resolveInstance(flags.instance);
@@ -116,13 +122,17 @@ export default class GraphQL extends BaseCommand<typeof GraphQL> {
       });
     }
 
+    const logHooks = createRequestHooks(this.diagnostics);
     const base = {
       baseUrl: instance.baseUrl,
       fetchOptions: {
-        hooks: createRequestHooks(this.diagnostics),
+        hooks: {
+          ...logHooks,
+          beforeRequest: [...logHooks.beforeRequest, setHeaders(headers)],
+        },
         redirect: "error",
         retry: 0,
-        timeout: TIMEOUT_MS,
+        timeout: flags.timeout * 1000,
       },
       store: flags.store,
     } as const;
@@ -157,6 +167,9 @@ export default class GraphQL extends BaseCommand<typeof GraphQL> {
               ["URL", client.url],
               ["Token", config.auth === undefined ? "none" : "your aio login"],
               ["Body", `${Buffer.byteLength(JSON.stringify(request))} bytes`],
+              ...(flags.paginate
+                ? [["Pages", "every page, from currentPage 1"] as const]
+                : []),
             ],
             summary: `Would send a GraphQL request to ${client.url}`,
           },
@@ -173,7 +186,34 @@ export default class GraphQL extends BaseCommand<typeof GraphQL> {
       });
     }
 
-    let result: CommerceGraphQLResult;
+    if (flags.paginate) {
+      return await this.executePages(client, request);
+    }
+
+    const result = await this.execute(client, request);
+    const response = {
+      data: result.data,
+      ...(result.extensions && { extensions: result.extensions }),
+    };
+
+    this.output.print(JSON.stringify(response, null, 2));
+    return { body: response, status: result.status };
+  }
+
+  /**
+   * Sends a GraphQL request and reads a successful answer.
+   *
+   * @param client - The client of the API.
+   * @param request - The document, its variables and the operation.
+   *
+   * @throws A {@link CommandError} When Commerce didn't answer, answered with an HTTP error or
+   * something else than GraphQL, or answered with GraphQL errors, which print on stdout first.
+   */
+  private async execute(
+    client: AdobeCommerceGraphQLClient,
+    request: GraphQLRequest,
+  ) {
+    let result: Awaited<ReturnType<AdobeCommerceGraphQLClient["execute"]>>;
 
     try {
       result = await client.execute(request);
@@ -187,13 +227,63 @@ export default class GraphQL extends BaseCommand<typeof GraphQL> {
       throw this.reportFailure(result.error);
     }
 
+    return result;
+  }
+
+  /**
+   * Gets every page of the first paged list in the answer, setting `$currentPage` from 1 to the
+   * list's `page_info.total_pages`, and prints the first page's answer with every item.
+   *
+   * @param client - The client of the API.
+   * @param request - The document, its variables and the operation.
+   *
+   * @returns The status of the first page and the answer with every item.
+   * @throws A {@link CommandError} `invalid-input` If the first answer has no paged list.
+   */
+  private async executePages(
+    client: AdobeCommerceGraphQLClient,
+    request: GraphQLRequest,
+  ) {
+    const page = (currentPage: number) =>
+      this.execute(client, {
+        ...request,
+        variables: { ...request.variables, currentPage },
+      });
+    const first = await page(1);
+    const list = findPagedList(first.data);
+
+    if (list === undefined) {
+      throw new CommandError({
+        code: "invalid-input",
+        details: { input: "paginate", value: true },
+        exit: "usage",
+        hint: "Select page_info { total_pages } next to the list's items.",
+        message:
+          "--paginate found no list with items and page_info { total_pages } in the answer.",
+      });
+    }
+
+    const items = [...list.items];
+
+    for (let current = 2; current <= list.totalPages; current += 1) {
+      // biome-ignore lint/performance/noAwaitInLoops: Each page waits for the one before, which says whether there is another.
+      const result = await page(current);
+      const next = findPagedList(result.data);
+
+      if (next === undefined || next.items.length === 0) {
+        break;
+      }
+
+      items.push(...next.items);
+    }
+
     const response = {
-      data: result.data,
-      ...(result.extensions && { extensions: result.extensions }),
+      data: withItems(first.data, list.path, items),
+      ...(first.extensions && { extensions: first.extensions }),
     };
 
     this.output.print(JSON.stringify(response, null, 2));
-    return { body: response, status: result.status };
+    return { body: response, status: first.status };
   }
 
   /**
@@ -233,31 +323,4 @@ export default class GraphQL extends BaseCommand<typeof GraphQL> {
       rows: errors.map(({ message }) => ["Commerce", message] as const),
     });
   }
-}
-
-/**
- * Reads the values `--variables` gives.
- *
- * @param value - The JSON object, or `@` and the path of a file that holds one.
- *
- * @throws A {@link CommandError} `invalid-input` If the file can't be read or the value isn't a
- * JSON object.
- */
-async function readVariables(value: string) {
-  const variables = v.safeParse(
-    VariablesSchema,
-    await readInput("variables", value),
-  );
-
-  if (!variables.success) {
-    throw new CommandError({
-      code: "invalid-input",
-      details: { input: "variables", value },
-      exit: "usage",
-      message:
-        '--variables takes a JSON object, such as \'{"sku":"MB01"}\', or @ and the path of a file that holds one.',
-    });
-  }
-
-  return variables.output;
 }

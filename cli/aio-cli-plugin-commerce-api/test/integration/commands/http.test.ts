@@ -14,7 +14,7 @@ import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { writeAioConfig } from "@adobe/aio-cli-lib-commerce/project";
-import { HttpResponse, http } from "msw";
+import { delay, HttpResponse, http } from "msw";
 import { describe, expect, test } from "vitest";
 
 import Http from "#commands/http";
@@ -230,6 +230,96 @@ describe("commerce api http", () => {
       expect(context.requests).toHaveLength(requests);
     },
   );
+
+  test.each([
+    { path: "products?searchCriteria[pageSize]=2", pageSize: "2", pages: 2 },
+    { path: "products", pageSize: "100", pages: 1 },
+  ])(
+    "--paginate gets $pages page(s) of $path and prints one list",
+    async ({ path, pageSize, pages }) => {
+      const skus = ["MB01", "MB02", "MB03"];
+      commerce.use(
+        http.get(`${PAAS_URL}/rest/all/V1/products`, ({ request }) => {
+          const query = new URL(request.url).searchParams;
+          const size = Number(query.get("searchCriteria[pageSize]"));
+          const page = Number(query.get("searchCriteria[currentPage]"));
+          const items = skus
+            .slice((page - 1) * size, page * size)
+            .map((sku) => ({ sku }));
+
+          return HttpResponse.json({ items, total_count: skus.length });
+        }),
+      );
+
+      const run = await runJson(Http, [
+        "GET",
+        path,
+        "-i",
+        PAAS_URL,
+        "--paginate",
+      ]);
+
+      expect(run.exitCode).toBe(0);
+      expect(run.json).toStrictEqual({
+        body: {
+          items: skus.map((sku) => ({ sku })),
+          total_count: skus.length,
+        },
+        status: 200,
+      });
+      expect(
+        context.requests.map(({ url }) => {
+          const query = new URL(url).searchParams;
+          return [
+            query.get("searchCriteria[currentPage]"),
+            query.get("searchCriteria[pageSize]"),
+          ];
+        }),
+      ).toStrictEqual(
+        Array.from({ length: pages }, (_, index) => [
+          String(index + 1),
+          pageSize,
+        ]),
+      );
+    },
+  );
+
+  test("refuses --paginate on a method other than GET before any request", async () => {
+    const run = await runJson(Http, [
+      "POST",
+      "products",
+      "-i",
+      PAAS_URL,
+      "--paginate",
+    ]);
+
+    expect(run.exitCode).toBe(2);
+    expect(run.json).toMatchObject({
+      error: { code: "invalid-input", details: { input: "paginate" } },
+    });
+    expect(context.requests).toStrictEqual([]);
+  });
+
+  test("gives up after --timeout seconds without an answer", async () => {
+    commerce.use(
+      http.all(`${PAAS_URL}*`, async () => {
+        await delay(2000);
+        return HttpResponse.json({});
+      }),
+    );
+
+    const run = await runJson(Http, [
+      "POST",
+      "orders",
+      "-i",
+      PAAS_URL,
+      "--timeout",
+      "1",
+    ]);
+
+    expect(run.exitCode).toBe(1);
+    expect(run.json).toMatchObject({ error: { code: "commerce-unreachable" } });
+  });
 
   test("doesn't follow a redirect, so the token stays with the instance", async () => {
     serve(PAAS_URL, () =>
