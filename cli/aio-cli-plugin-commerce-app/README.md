@@ -10,7 +10,7 @@ aio plugins install @adobe/aio-cli-plugin-commerce
 
 ## Usage
 
-See the [Usage Guide](./docs/usage.md) for the commands and the App Builder hooks, and [How this plugin applies the conventions](./docs/conventions.md) for its exit codes, error codes and `--json` output.
+See the [Usage Guide](./docs/usage.md) for what the commands and the App Builder hooks do, and [How this plugin applies the conventions](./docs/conventions.md) for how they report results, prompt and pick the instance.
 
 ## Development
 
