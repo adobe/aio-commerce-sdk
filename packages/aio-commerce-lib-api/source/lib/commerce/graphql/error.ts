@@ -42,7 +42,7 @@ export type CommerceGraphQLErrorOptions = CommerceSdkErrorOptions<{
   errors?: readonly GraphQLResponseError[];
 
   /** The partial `data` of the GraphQL response. */
-  data?: unknown;
+  data?: JsonValue;
 
   /** The response's body: its JSON when it is JSON, else its text. */
   body: JsonValue;
@@ -56,7 +56,7 @@ export class CommerceGraphQLError extends CommerceSdkErrorBase {
   public readonly code: CommerceGraphQLErrorCode;
   public readonly status: number;
   public readonly errors: readonly GraphQLResponseError[];
-  public readonly data?: unknown;
+  public readonly data?: JsonValue;
   /** The response's body: its JSON when it is JSON, else its text. */
   public readonly body: JsonValue;
 

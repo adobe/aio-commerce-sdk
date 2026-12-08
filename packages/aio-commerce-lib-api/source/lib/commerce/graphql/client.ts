@@ -213,7 +213,7 @@ function readResult(
 
   if (first === undefined) {
     return {
-      data: graphql.data,
+      data: graphql.data ?? null,
       extensions: graphql.extensions,
       ok: true,
       status,

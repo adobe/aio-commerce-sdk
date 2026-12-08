@@ -12,7 +12,7 @@
 
 import type { ImsAuthProvider } from "@adobe/aio-commerce-lib-auth";
 import type { Options } from "ky";
-import type { JsonObject } from "type-fest";
+import type { JsonObject, JsonValue } from "type-fest";
 import type { ImsAuthParamsWithOptionalScopes } from "#utils/auth/ims-scopes";
 import type { PaaSClientParams } from "../types";
 import type { CommerceGraphQLError } from "./error";
@@ -84,8 +84,8 @@ export type CommerceGraphQLResult =
       /** The HTTP status of the response. */
       status: number;
 
-      /** The `data` of the response. */
-      data: unknown;
+      /** The `data` of the response, `null` when it has none. */
+      data: JsonValue;
 
       /** The `extensions` of the response, when it has any. */
       extensions?: JsonObject;
