@@ -163,7 +163,7 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
         {
           code: "association-not-removed",
           details: {
-            associationId: extensionId,
+            extensionId,
             runId: run?.id,
             service: cause.details?.service,
           },
@@ -186,7 +186,7 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
 
     return {
       appCleanup: removed.appCleanup,
-      associationId: extensionId,
+      extensionId,
       outcome: OUTCOMES[removed.kind],
       run,
     };

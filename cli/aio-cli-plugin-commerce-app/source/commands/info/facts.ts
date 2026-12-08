@@ -227,7 +227,7 @@ async function readCams(cams: LiveDiagnosis["cams"]) {
   const { association, extension } = cams;
   return {
     associated: true as const,
-    associationId: association.extensionId,
+    extensionId: association.extensionId,
     instance: {
       baseUrl: association.instance.baseUrl,
       type: association.instance.env,

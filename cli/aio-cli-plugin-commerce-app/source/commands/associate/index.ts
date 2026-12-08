@@ -149,7 +149,7 @@ export default class Associate extends BaseCommand<typeof Associate> {
     if (created.kind === "duplicate-association") {
       log.info(ALREADY_ASSOCIATED);
       return {
-        associationId: created.existingId,
+        extensionId: created.existingId,
         outcome: "unchanged" as const,
         target,
       };
@@ -162,7 +162,7 @@ export default class Associate extends BaseCommand<typeof Associate> {
     ]);
 
     return {
-      associationId: created.association.id,
+      extensionId: created.association.id,
       outcome: "associated" as const,
       target,
     };

@@ -175,7 +175,7 @@ describe("aio commerce app info", () => {
     });
     expect(info.cams).toEqual({
       associated: true,
-      associationId: "ext-1",
+      extensionId: "ext-1",
       instance: { baseUrl: INSTANCE_URL, type: "paas" },
       latestRuns: { install: "run-1", upgrade: "run-2" },
       status: "UPGRADE_AVAILABLE",

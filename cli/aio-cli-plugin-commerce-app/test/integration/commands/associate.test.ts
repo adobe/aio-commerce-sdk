@@ -101,7 +101,7 @@ describe("aio commerce app associate", () => {
 
       expect(exitCode).toBe(0);
       expect(json).toMatchObject({
-        associationId: ASSOCIATION.id,
+        extensionId: ASSOCIATION.id,
         outcome: "associated",
         target: { instance: { baseUrl: url, type: env }, org: ORG_ID },
       });
@@ -145,7 +145,7 @@ describe("aio commerce app associate", () => {
         }),
       exitCode: 0,
       json: expect.objectContaining({
-        associationId: "ext-1",
+        extensionId: "ext-1",
         outcome: "unchanged",
       }),
       name: "with this instance",
