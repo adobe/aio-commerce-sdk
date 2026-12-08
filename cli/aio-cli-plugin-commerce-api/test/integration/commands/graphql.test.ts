@@ -82,6 +82,61 @@ describe("commerce api graphql", () => {
     expect(await context.requests[0]?.json()).toStrictEqual(body);
   });
 
+  test.each([
+    {
+      name: "a document file",
+      request: "query Product($sku: String) { x }",
+      variables: { sku: "MB01" },
+    },
+    {
+      name: "a JSON body, overriding its values",
+      request: JSON.stringify({
+        query: "query Product($sku: String, $page: Int) { x }",
+        variables: { page: 2, sku: "MB01" },
+      }),
+      variables: { page: 2, sku: "MB02" },
+    },
+  ])(
+    "sends --variables from a file with $name",
+    async ({ request, variables }) => {
+      const requestFile = join(context.folder, "request.graphql");
+      const variablesFile = join(context.folder, "variables.json");
+      await writeFile(requestFile, request);
+      await writeFile(variablesFile, JSON.stringify({ sku: variables.sku }));
+      serve(`${PAAS_URL}/graphql`, () => HttpResponse.json({ data: { x: 1 } }));
+
+      const run = await runJson(GraphQL, [
+        `@${requestFile}`,
+        "--variables",
+        `@${variablesFile}`,
+        "-i",
+        PAAS_URL,
+      ]);
+
+      expect(run.exitCode).toBe(0);
+      expect(await context.requests[0]?.json()).toMatchObject({ variables });
+    },
+  );
+
+  test.each(["[1]", "sku=MB01"])(
+    "refuses --variables %s, which isn't a JSON object, before any request",
+    async (value) => {
+      const run = await runJson(GraphQL, [
+        QUERY,
+        "--variables",
+        value,
+        "-i",
+        PAAS_URL,
+      ]);
+
+      expect(run.exitCode).toBe(2);
+      expect(run.json).toMatchObject({
+        error: { code: "invalid-input", details: { input: "variables" } },
+      });
+      expect(context.requests).toStrictEqual([]);
+    },
+  );
+
   test("prints a response with GraphQL errors on stdout and exits with 1", async () => {
     const body = {
       data: { customer: null },

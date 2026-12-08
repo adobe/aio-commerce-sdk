@@ -44,6 +44,9 @@ const RequestBodySchema = v.pipe(
   }),
 );
 
+/** The values of `--variables`: a JSON object. */
+const VariablesSchema = v.pipe(v.string(), v.parseJson(), JsonRecordSchema);
+
 /** Whether a document names a mutation, which may have run before the connection dropped. */
 const MUTATION = /\bmutation\b/u;
 
@@ -60,6 +63,7 @@ export default class GraphQL extends BaseCommand<typeof GraphQL> {
   public static override examples = [
     '<%= config.bin %> <%= command.id %> "{ storeConfig { store_code } }"',
     "<%= config.bin %> <%= command.id %> @<FILE> --store <CODE>",
+    '<%= config.bin %> <%= command.id %> @<FILE> --variables \'{"sku":"<SKU>"}\'',
     "<%= config.bin %> <%= command.id %> @<FILE> --admin --instance <INSTANCE>",
   ];
 
@@ -81,6 +85,10 @@ export default class GraphQL extends BaseCommand<typeof GraphQL> {
     }),
     instance: instanceFlag,
     store: storeFlag,
+    variables: Flags.string({
+      description:
+        "The values of the document's variables, as a JSON object, or @ and the path of a file that holds one. They override the variables of a JSON body.",
+    }),
   };
 
   public async run() {
@@ -88,6 +96,14 @@ export default class GraphQL extends BaseCommand<typeof GraphQL> {
     const text = await readInput("query", args.query);
     const body = v.safeParse(RequestBodySchema, text);
     const request = body.success ? body.output : { query: text };
+
+    if (flags.variables !== undefined) {
+      request.variables = {
+        ...request.variables,
+        ...(await readVariables(flags.variables)),
+      };
+    }
+
     const instance = await this.resolveInstance(flags.instance);
 
     if (flags.admin && instance.type !== "saas") {
@@ -217,4 +233,31 @@ export default class GraphQL extends BaseCommand<typeof GraphQL> {
       rows: errors.map(({ message }) => ["Commerce", message] as const),
     });
   }
+}
+
+/**
+ * Reads the values `--variables` gives.
+ *
+ * @param value - The JSON object, or `@` and the path of a file that holds one.
+ *
+ * @throws A {@link CommandError} `invalid-input` If the file can't be read or the value isn't a
+ * JSON object.
+ */
+async function readVariables(value: string) {
+  const variables = v.safeParse(
+    VariablesSchema,
+    await readInput("variables", value),
+  );
+
+  if (!variables.success) {
+    throw new CommandError({
+      code: "invalid-input",
+      details: { input: "variables", value },
+      exit: "usage",
+      message:
+        '--variables takes a JSON object, such as \'{"sku":"MB01"}\', or @ and the path of a file that holds one.',
+    });
+  }
+
+  return variables.output;
 }

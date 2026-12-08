@@ -33,5 +33,11 @@ export const JsonTextSchema = v.pipe(
   JsonValueSchema,
 );
 
-/** A JSON object's values. */
-export const JsonRecordSchema = v.record(v.string(), JsonValueSchema);
+/** A JSON object's values. valibot's `record` alone takes an array too, as an object of indexes. */
+export const JsonRecordSchema = v.pipe(
+  v.custom<object>(
+    (input) =>
+      typeof input === "object" && input !== null && !Array.isArray(input),
+  ),
+  v.record(v.string(), JsonValueSchema),
+);

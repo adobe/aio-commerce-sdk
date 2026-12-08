@@ -26,7 +26,10 @@ Sends a GraphQL request as a POST. The argument is the document, a JSON body wit
 aio commerce api graphql "{ storeConfig { store_code } }"
 aio commerce api graphql @product-query.json --store default
 aio commerce api graphql @orders.graphql --admin --instance https://na1.api.commerce.adobe.com/<tenant-id>
+aio commerce api graphql @product.graphql --variables '{"sku":"MB01"}'
 ```
+
+`--variables` takes the values of the document's variables as a JSON object, or `@` and the path of a file that holds one, so a `.graphql` file can be sent as it is. They override the `variables` of a JSON body.
 
 | Instance | API | Token |
 | --- | --- | --- |
@@ -41,7 +44,7 @@ The response prints on stdout. With `--json`, stdout holds `{ "status": 200, "bo
 | Code | Exit | When |
 | --- | --- | --- |
 | `missing-input` | 2 | No instance is given or selected. |
-| `invalid-input` | 2 | A path outside the REST API, a header without `NAME:VALUE`, a body on GET or HEAD, a file that can't be read, or `--admin` on PaaS. |
+| `invalid-input` | 2 | A path outside the REST API, a header without `NAME:VALUE`, a body on GET or HEAD, `--variables` that isn't a JSON object, a file that can't be read, or `--admin` on PaaS. |
 | `commerce-request-failed` | 3 for a 404, else 1 | Commerce answered with an HTTP error. `details` holds the status, Commerce's message and the body. |
 | `graphql-error` | 3 when the first error's category is not found, else 1 | The GraphQL response has errors. `details` holds the body. |
 | `invalid-graphql-response` | 1 | The answer isn't a GraphQL response, such as a login page. |
