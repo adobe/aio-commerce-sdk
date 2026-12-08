@@ -16,7 +16,7 @@ import { join } from "node:path";
 import { HttpResponse, http } from "msw";
 import { describe, expect, test } from "vitest";
 
-import GraphQL from "#commands/graphql";
+import GraphQL from "#commands/api/graphql";
 import { runCommand, runJson } from "#test/fixtures/run-command";
 import {
   commerce,

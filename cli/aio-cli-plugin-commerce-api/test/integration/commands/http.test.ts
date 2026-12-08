@@ -17,7 +17,7 @@ import { writeAioConfig } from "@adobe/aio-cli-lib-commerce/project";
 import { delay, HttpResponse, http } from "msw";
 import { describe, expect, test } from "vitest";
 
-import Http from "#commands/http";
+import Http from "#commands/api/http";
 import { runCommand, runJson } from "#test/fixtures/run-command";
 import {
   commerce,

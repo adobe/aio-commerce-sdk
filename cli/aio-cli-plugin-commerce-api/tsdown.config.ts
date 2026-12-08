@@ -18,7 +18,7 @@ import { mergeConfig } from "tsdown";
 export default {
   ...mergeConfig(baseConfig, {
     dts: false,
-    entry: { "commands/commerce/api/*": "./source/commands/**/index.ts" },
+    entry: { "commands/commerce/*": "./source/commands/**/index.ts" },
     format: "esm",
     outDir: "dist",
   }),

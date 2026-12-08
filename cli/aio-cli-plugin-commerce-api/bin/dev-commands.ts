@@ -26,7 +26,7 @@ const files = (await readdir(COMMANDS_DIR, { recursive: true })).filter(
 export default Object.fromEntries(
   await Promise.all(
     files.map(async (file) => [
-      ["commerce", "api", ...dirname(file).split(sep)].join(":"),
+      ["commerce", ...dirname(file).split(sep)].join(":"),
       (await import(join(COMMANDS_DIR, file))).default,
     ]),
   ),
