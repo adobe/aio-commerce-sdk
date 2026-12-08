@@ -64,7 +64,7 @@
     }
   },
   "dependencies": {
-    "@adobe/aio-cli-lib-commerce": "^1.0.0-alpha-20261208230323",
+    "@adobe/aio-cli-lib-commerce": "^1.0.0-alpha-20261208233916",
     "@adobe/aio-commerce-lib-api": "workspace:*",
     "@adobe/aio-commerce-lib-auth": "workspace:*",
     "@adobe/aio-commerce-lib-core": "workspace:*",

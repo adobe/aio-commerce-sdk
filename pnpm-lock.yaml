@@ -373,8 +373,8 @@ importers:
   cli/aio-cli-plugin-commerce-api:
     dependencies:
       '@adobe/aio-cli-lib-commerce':
-        specifier: ^1.0.0-alpha-20261208230323
-        version: 1.0.0-alpha-20261208230323(supports-color@8.1.1)(typescript@6.0.3)
+        specifier: ^1.0.0-alpha-20261208233916
+        version: 1.0.0-alpha-20261208233916(supports-color@8.1.1)(typescript@6.0.3)
       '@adobe/aio-commerce-lib-api':
         specifier: workspace:*
         version: link:../../packages/aio-commerce-lib-api
@@ -652,8 +652,8 @@ importers:
   packages-private/test-utils:
     dependencies:
       '@adobe/aio-cli-lib-commerce':
-        specifier: ^1.0.0-alpha-20261208230323
-        version: 1.0.0-alpha-20261208230323(supports-color@8.1.1)(typescript@6.0.3)
+        specifier: ^1.0.0-alpha-20261208233916
+        version: 1.0.0-alpha-20261208233916(supports-color@8.1.1)(typescript@6.0.3)
       '@adobe/aio-lib-core-config':
         specifier: 'catalog:'
         version: 5.0.1(supports-color@8.1.1)
