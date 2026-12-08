@@ -50,7 +50,7 @@ describe("aio commerce app upgrade", () => {
 
     expect(exitCode).toBe(0);
     expect(json).toEqual({
-      kind: "succeeded",
+      outcome: "unchanged",
       run: run("run-9", "succeeded"),
       target: ASSOCIATED_TARGET,
       timedOut: false,
@@ -85,7 +85,7 @@ describe("aio commerce app upgrade", () => {
 
     expect(exitCode).toBe(0);
     expect(json).toEqual({
-      kind: "already-current",
+      outcome: "unchanged",
       target: ASSOCIATED_TARGET,
     });
   });

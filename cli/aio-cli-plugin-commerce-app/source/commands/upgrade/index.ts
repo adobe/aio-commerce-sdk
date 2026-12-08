@@ -18,6 +18,7 @@ import {
   LifecycleCommand,
   runFlags,
 } from "#lib/lifecycle/command";
+import { OUTCOMES } from "#lib/lifecycle/outcome";
 import { toRefusalError } from "#lib/lifecycle/refusals";
 import { OPERATIONS } from "#lib/lifecycle/run";
 
@@ -79,7 +80,7 @@ export default class Upgrade extends LifecycleCommand<typeof Upgrade> {
 
       case "already-current": {
         this.output.log.info(OPERATIONS.upgrade.alreadyCurrent);
-        return { kind: outcome.kind };
+        return { outcome: OUTCOMES[outcome.kind] };
       }
 
       default: {

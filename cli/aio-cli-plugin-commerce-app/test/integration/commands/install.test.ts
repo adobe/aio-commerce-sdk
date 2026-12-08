@@ -102,7 +102,7 @@ describe("aio commerce app install", () => {
 
     expect(exitCode).toBe(0);
     expect(json).toEqual({
-      kind: "started",
+      outcome: "started",
       run: run("run-1", "pending"),
       target: ASSOCIATED_TARGET,
     });
@@ -219,6 +219,25 @@ describe("aio commerce app install", () => {
     expect(body).toBe("");
   });
 
+  test("exits with 0 and outcome installed when a start without a plan has nothing to run", async () => {
+    serveAssociation();
+    camsServer.use(
+      createCamsHandler(
+        "post",
+        "/v1/extensions/ext-1/installation/preview",
+        () => new HttpResponse(null, { status: 204 }),
+      ),
+      createCamsHandler("post", "/v1/extensions/ext-1/installation", () =>
+        HttpResponse.json(extension("INSTALLED")),
+      ),
+    );
+
+    const { exitCode, json } = await runJson(Install, ["--yes"]);
+
+    expect(exitCode).toBe(0);
+    expect(json.outcome).toBe("installed");
+  });
+
   test.each([
     {
       answer: () =>
@@ -257,7 +276,7 @@ describe("aio commerce app install", () => {
 
     expect(exitCode).toBe(0);
     expect(json).toEqual({
-      kind: "adopted",
+      outcome: "unchanged",
       run: run("run-2", "in-progress"),
       target: ASSOCIATED_TARGET,
     });
@@ -268,7 +287,7 @@ describe("aio commerce app install", () => {
       currentStatus: "UPGRADE_AVAILABLE",
       exitCode: 0,
       json: {
-        kind: "already-installed",
+        outcome: "unchanged",
         status: "UPGRADE_AVAILABLE",
         target: ASSOCIATED_TARGET,
       },

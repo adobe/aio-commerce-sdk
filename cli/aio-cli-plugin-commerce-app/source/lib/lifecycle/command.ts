@@ -28,6 +28,7 @@ import {
   readAssociation,
 } from "#lib/cams";
 import { BaseCommand } from "#lib/command";
+import { OUTCOMES } from "#lib/lifecycle/outcome";
 import {
   adoptRunInProgress,
   createPlanBlockedError,
@@ -379,7 +380,7 @@ export abstract class LifecycleCommand<
         output.print(describeRunEnd(operation, state));
       }
 
-      return { kind: state.status, run: state, timedOut };
+      return { run: state, timedOut };
     }
 
     if (run.status === "failed") {
@@ -399,7 +400,7 @@ export abstract class LifecycleCommand<
       );
     }
 
-    return { kind: run.status, run };
+    return { run };
   }
 
   /**
@@ -458,15 +459,7 @@ export abstract class LifecycleCommand<
       watcherLog,
     });
 
-    if (follow) {
-      return { ...settled, watcherLog };
-    }
-
-    return {
-      ...settled,
-      kind: adopted ? "adopted" : "started",
-      watcherLog,
-    };
+    return { outcome: OUTCOMES[outcome.kind], ...settled, watcherLog };
   }
 
   /**

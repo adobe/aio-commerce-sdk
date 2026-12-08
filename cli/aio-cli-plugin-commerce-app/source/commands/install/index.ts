@@ -18,6 +18,7 @@ import {
   LifecycleCommand,
   runFlags,
 } from "#lib/lifecycle/command";
+import { OUTCOMES } from "#lib/lifecycle/outcome";
 import { toRefusalError } from "#lib/lifecycle/refusals";
 import { OPERATIONS } from "#lib/lifecycle/run";
 
@@ -78,16 +79,21 @@ export default class Install extends LifecycleCommand<typeof Install> {
 
       case "installed": {
         this.output.log.success("Installed the app. It had nothing to run.");
-        return outcome;
+        return { extension: outcome.extension, outcome: OUTCOMES.installed };
       }
 
       case "already-current": {
         this.output.log.info(OPERATIONS.install.alreadyCurrent);
-        return { kind: outcome.kind };
+        return { outcome: OUTCOMES[outcome.kind] };
       }
 
       case "not-installable": {
-        return await this.requireInstalled(association, outcome);
+        const { kind, status } = await this.requireInstalled(
+          association,
+          outcome,
+        );
+
+        return { outcome: OUTCOMES[kind], status };
       }
 
       default: {

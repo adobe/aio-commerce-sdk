@@ -23,6 +23,7 @@ import {
   LifecycleCommand,
   removeAssociation,
 } from "#lib/lifecycle/command";
+import { OUTCOMES } from "#lib/lifecycle/outcome";
 import { adoptRunInProgress, toRefusalError } from "#lib/lifecycle/refusals";
 import { describeRun, statusCommand } from "#lib/lifecycle/run";
 
@@ -70,7 +71,7 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
     if (!association) {
       await this.bindInstance(null);
       log.info(NOT_ASSOCIATED_MESSAGE);
-      return { kind: "already-unassociated" as const };
+      return { outcome: OUTCOMES["already-unassociated"] };
     }
 
     return {
@@ -105,7 +106,11 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
             : `${state}\nA background process removes the association once it succeeds. Its log is ${watcherLog}.`,
         );
 
-        return { ...started, watcherLog };
+        return {
+          outcome: OUTCOMES[started.kind],
+          run: started.run,
+          watcherLog,
+        };
       }
 
       const { state, timedOut } = await this.followRun(
@@ -123,7 +128,12 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
       );
 
       if (timedOut) {
-        return { kind: state.status, run: state, timedOut, watcherLog };
+        return {
+          outcome: OUTCOMES[started.kind],
+          run: state,
+          timedOut,
+          watcherLog,
+        };
       }
 
       run = state;
@@ -156,7 +166,12 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
         : NOT_ASSOCIATED_MESSAGE,
     );
 
-    return { ...removed, extensionId, run };
+    return {
+      appCleanup: removed.appCleanup,
+      extensionId,
+      outcome: OUTCOMES[removed.kind],
+      run,
+    };
   }
 
   /**

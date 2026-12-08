@@ -57,6 +57,10 @@ export abstract class RunStatusCommand extends LifecycleCommand<
       ? await readRun(association, operation, runId)
       : await syncRunOnce(association, operation, runId);
 
-    return await this.settleRun(association, operation, state, { follow });
+    const settled = await this.settleRun(association, operation, state, {
+      follow,
+    });
+
+    return { kind: settled.run.status, ...settled };
   }
 }

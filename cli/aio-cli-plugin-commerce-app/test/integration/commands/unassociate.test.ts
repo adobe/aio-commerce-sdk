@@ -102,7 +102,7 @@ describe("aio commerce app unassociate", () => {
     expect(json).toEqual({
       appCleanup: "DONE",
       extensionId: "ext-1",
-      kind: "unassociated",
+      outcome: "unassociated",
       run: run("run-1", "succeeded"),
       target: ASSOCIATED_TARGET,
     });
@@ -167,7 +167,7 @@ describe("aio commerce app unassociate", () => {
       const { exitCode, json } = await runJson(Unassociate, ["-y"]);
 
       expect(exitCode).toBe(0);
-      expect(json.kind).toBe("unassociated");
+      expect(json.outcome).toBe("unassociated");
       expect(camsRequests).toEqual(requests);
     },
   );
@@ -209,7 +209,7 @@ describe("aio commerce app unassociate", () => {
     const { exitCode, json } = await runJson(Unassociate, ["--plan", "plan-3"]);
 
     expect(exitCode).toBe(0);
-    expect(json.kind).toBe("unassociated");
+    expect(json.outcome).toBe("unassociated");
     expect(body).toEqual({ planId: "plan-3" });
     expect(camsRequests).toEqual([WORKSPACE, START, DELETE]);
   });
@@ -251,7 +251,7 @@ describe("aio commerce app unassociate", () => {
     const { exitCode, json } = await runJson(Unassociate);
 
     expect(exitCode).toBe(0);
-    expect(json).toEqual({ kind: "already-unassociated" });
+    expect(json).toEqual({ outcome: "unchanged" });
     expect(camsRequests).toEqual([WORKSPACE]);
   });
 
@@ -292,7 +292,7 @@ describe("aio commerce app unassociate", () => {
 
     expect(exitCode).toBe(0);
     expect(json).toEqual({
-      kind: "started",
+      outcome: "started",
       run: run("run-1", "pending"),
       target: ASSOCIATED_TARGET,
       watcherLog: expect.stringMatching(WATCHER_LOG),
