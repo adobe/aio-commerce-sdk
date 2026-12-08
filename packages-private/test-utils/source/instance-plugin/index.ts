@@ -10,11 +10,8 @@
  * governing permissions and limitations under the License.
  */
 
-import { dirname, relative } from "node:path";
+import { relative } from "node:path";
 import { fileURLToPath } from "node:url";
-
-/** The folder of the fake hooks. */
-const HOOKS_DIR = dirname(fileURLToPath(import.meta.url));
 
 /**
  * The `hooks` option of core's `createCommandRunner` for a plugin whose commands run the instance
@@ -27,7 +24,8 @@ const HOOKS_DIR = dirname(fileURLToPath(import.meta.url));
  */
 export function instancePluginHooks(root: string | URL) {
   const from = root instanceof URL ? fileURLToPath(root) : root;
-  const hook = (name: string) => relative(from, `${HOOKS_DIR}/${name}.ts`);
+  const hook = (name: string) =>
+    relative(from, `${import.meta.dirname}/${name}.ts`);
 
   return {
     "commerce:instance:bind": hook("bind"),

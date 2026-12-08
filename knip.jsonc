@@ -33,6 +33,11 @@
       "ignore": ["test/fixtures/**"]
     },
 
+    "packages-private/test-utils": {
+      // Core's command runner loads the fake hooks by path.
+      "entry": ["source/instance-plugin/{bind,resolve}.ts"]
+    },
+
     "packages/aio-commerce-lib-app": {
       // Files copied verbatim into the user's project. They are never
       // imported by this package.
