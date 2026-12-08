@@ -24,6 +24,7 @@ import Sync from "#commands/sync";
 import { installLibAppWithoutProject } from "#test/fixtures/lib-app";
 import {
   APP_PROJECT,
+  fixtureFiles,
   NPM_LOCK,
   PASSWORD_FIELD_CONFIG,
   PNPM_LOCK,
@@ -75,6 +76,7 @@ describe("aio commerce app doctor --local", () => {
 
       expect(exitCode).toBe(0);
       expect(json.checks).toMatchObject([
+        { name: "migrate", status: "passed" },
         { name: "drift", status: "passed" },
         { name: "action-references", status: "passed" },
         { name: "encryption-key", status: "passed" },
@@ -262,25 +264,33 @@ describe("aio commerce app doctor --local", () => {
     );
   });
 
-  test("fails the lib-app check and skips the checks of the project's files when the project's lib-app has no ./project entry point", async () => {
-    await withTempFiles(APP_PROJECT, async (projectDir) => {
-      await installLibAppWithoutProject(projectDir);
-      const { exitCode, json } = await withChdir(projectDir, () =>
-        runJson(Doctor, ["--local"], {
-          plugins: { "@adobe/aio-cli-plugin-app": "14.11.0" },
-        }),
-      );
+  test("fails the lib-app and migrate checks and skips the checks of the project's files in a project that the lib-app binary set up", async () => {
+    await withTempFiles(
+      await fixtureFiles("migrate/project"),
+      async (projectDir) => {
+        await installLibAppWithoutProject(projectDir);
+        const { exitCode, json } = await withChdir(projectDir, () =>
+          runJson(Doctor, ["--local"], {
+            plugins: { "@adobe/aio-cli-plugin-app": "14.11.0" },
+          }),
+        );
 
-      expect(exitCode).toBe(1);
-      expect(json.checks).toMatchObject([
-        { name: "lib-app", status: "failed" },
-        { name: "drift", status: "skipped" },
-        { name: "action-references", status: "skipped" },
-        { name: "encryption-key", status: "skipped" },
-        { name: "webpack", status: "skipped" },
-        { name: "plugin-app", status: "passed" },
-      ]);
-    });
+        expect(exitCode).toBe(1);
+        expect(json.checks).toMatchObject([
+          { name: "lib-app", status: "failed" },
+          {
+            fix: { command: ["aio", "commerce", "app", "migrate"] },
+            name: "migrate",
+            status: "failed",
+          },
+          { name: "drift", status: "skipped" },
+          { name: "action-references", status: "skipped" },
+          { name: "encryption-key", status: "skipped" },
+          { name: "webpack", status: "skipped" },
+          { name: "plugin-app", status: "passed" },
+        ]);
+      },
+    );
   });
 
   test("fails the lib-app check with the project's install command when the project's dependencies are not installed", async () => {
@@ -291,7 +301,7 @@ describe("aio commerce app doctor --local", () => {
         "package.json": [
           "{",
           '  "dependencies": {',
-          '    "@adobe/aio-commerce-lib-app": "^2.4.0"',
+          '    "@adobe/aio-commerce-lib-app": "^3.0.0"',
           "  }",
           "}",
           "",
@@ -311,6 +321,7 @@ describe("aio commerce app doctor --local", () => {
             next: [{ command: ["pnpm", "i"] }],
             status: "failed",
           },
+          { name: "migrate", status: "passed" },
           { name: "drift", status: "skipped" },
           { name: "action-references", status: "skipped" },
           { name: "encryption-key", status: "skipped" },

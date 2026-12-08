@@ -10,6 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
+import { ProjectDraft } from "@adobe/aio-cli-lib-commerce/project";
 import * as v from "valibot";
 import { isMap, isScalar } from "yaml";
 
@@ -18,7 +19,7 @@ import { extensionIncludes } from "#lib/sync/app-config";
 import { COMMAND_SEPARATOR, splitCommands } from "#lib/sync/command-chain";
 import { getPairKey } from "#lib/sync/ext-config";
 
-import type { ProjectDraft } from "@adobe/aio-cli-lib-commerce/project";
+import type { CommandError } from "@adobe/aio-cli-lib-commerce";
 import type { Document, YAMLMap } from "yaml";
 
 /** What each hook command of the `aio-commerce-lib-app` binary runs. */
@@ -261,3 +262,24 @@ export const MIGRATIONS: Migration[] = [
       "Would replace `aio-commerce-lib-app generate` with `aio commerce app sync` in the package.json scripts",
   },
 ];
+
+/**
+ * Finds the migrations whose old state the project at `root` has, without writing anything. Each
+ * one reads the files as they are, not as the migrations before it would leave them.
+ *
+ * @param root - The project root.
+ *
+ * @returns Each migration that would change something, with the paths of the files it would change.
+ * @throws A {@link CommandError} If a file a migration reads is not valid YAML or JSON.
+ */
+export async function findMigrations(root: string) {
+  const migrations = await Promise.all(
+    MIGRATIONS.map(async (migration) => {
+      const files = new ProjectDraft(root);
+      await migration.migrate(files);
+      return { ...migration, paths: files.changes().map(({ path }) => path) };
+    }),
+  );
+
+  return migrations.filter(({ paths }) => paths.length > 0);
+}

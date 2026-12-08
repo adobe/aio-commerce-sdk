@@ -11,6 +11,7 @@
  */
 
 import { CommandError } from "@adobe/aio-cli-lib-commerce";
+import { formatList } from "@adobe/aio-cli-lib-commerce/output";
 
 import {
   createFailedCheck,
@@ -25,6 +26,7 @@ import {
   ENCRYPTION_KEY_ENV_VAR,
   requireValidEncryptionKey,
 } from "#lib/encryption";
+import { findMigrations } from "#lib/migrations";
 import { describeProject } from "#lib/project";
 import { reconcileProject } from "#lib/sync/reconcile";
 import { describeMissingTypeScriptRule } from "#lib/sync/webpack";
@@ -62,6 +64,41 @@ async function encryptionKeyCheck(root: string, needed: boolean) {
     message: `${ENCRYPTION_KEY_ENV_VAR}, which the actions with password fields read, is valid.`,
     name: "encryption-key",
     status: "passed",
+  } satisfies Check;
+}
+
+/**
+ * The `migrate` check: `aio commerce app migrate` would change nothing.
+ *
+ * @param root - The project root.
+ * @param libAppTooOld - Whether the project's lib-app is too old, which migrate upgrades.
+ */
+async function migrateCheck(root: string, libAppTooOld: boolean) {
+  let names: string[];
+  try {
+    const migrations = await findMigrations(root);
+    names = migrations.map(({ name }) => name);
+  } catch (error) {
+    return createFailedCheck("migrate", error);
+  }
+
+  if (libAppTooOld) {
+    names.push("lib-app");
+  }
+
+  if (names.length === 0) {
+    return {
+      message: "The app project has nothing to migrate.",
+      name: "migrate",
+      status: "passed",
+    } satisfies Check;
+  }
+
+  return {
+    fix: { command: ["aio", "commerce", "app", "migrate"] },
+    message: `${names.length} ${names.length === 1 ? "migration applies" : "migrations apply"} to the app project.\n${formatList(names)}`,
+    name: "migrate",
+    status: "failed",
   } satisfies Check;
 }
 
@@ -120,6 +157,10 @@ export async function runLocalChecks(root: string) {
   } catch (error) {
     return labelChecks(GROUPS.local, [
       createFailedCheck("lib-app", error),
+      await migrateCheck(
+        root,
+        error instanceof CommandError && error.code === "lib-app-too-old",
+      ),
       ...createSkippedChecks([
         "drift",
         "action-references",
@@ -141,6 +182,7 @@ export async function runLocalChecks(root: string) {
   }
 
   return labelChecks(GROUPS.local, [
+    await migrateCheck(root, false),
     drift,
     await checkActionReferences(root, description.actionReferences),
     await encryptionKeyCheck(root, description.after.encryptionKey),

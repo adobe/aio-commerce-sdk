@@ -18,6 +18,7 @@ import {
 } from "@adobe/aio-cli-lib-commerce/project";
 
 import { BaseCommand } from "#lib/command";
+import { findMigrations, MIGRATIONS } from "#lib/migrations";
 import { installPackages } from "#lib/packages";
 import {
   hasUsableLibApp,
@@ -25,8 +26,6 @@ import {
   LIB_APP_INSTALL_RANGE,
   MINIMUM_LIB_APP_VERSION,
 } from "#lib/project";
-
-import { MIGRATIONS } from "./migrations";
 
 export default class Migrate extends BaseCommand<typeof Migrate> {
   public static override summary =
@@ -46,20 +45,42 @@ export default class Migrate extends BaseCommand<typeof Migrate> {
 
   public async run() {
     const { log } = this.output;
-    const dryRun = this.flags["dry-run"];
-    const changes: {
-      action: string;
-      resource: string;
-      rows?: [string, string][];
-      summary: string;
-    }[] = [];
-    let ran = 0;
+    const libApp = `${LIB_APP}@${LIB_APP_INSTALL_RANGE}`;
+    const upgradesLibApp = !hasUsableLibApp(this.projectRoot);
 
-    if (!dryRun) {
-      this.output.context([["Project", this.projectRoot]]);
+    if (this.flags["dry-run"]) {
+      const migrations = await findMigrations(this.projectRoot);
+      const changes: {
+        action: string;
+        resource: string;
+        rows?: [string, string][];
+        summary: string;
+      }[] = migrations.map(({ name, paths, planned }) => ({
+        action: "migrate",
+        resource: name,
+        rows: paths.map((path) => ["File", path]),
+        summary: `${planned} (${name}).`,
+      }));
+
+      if (upgradesLibApp) {
+        const packageManager = await getPackageManager(this.projectRoot);
+        changes.push({
+          action: "install",
+          resource: LIB_APP,
+          summary: `Would install ${libApp} with ${packageManager.name} (lib-app).`,
+        });
+      }
+
+      return this.preview({
+        changes,
+        target: { file: this.projectRoot, instance: null, org: null },
+      });
     }
 
-    for (const { done, migrate, name, planned } of MIGRATIONS) {
+    this.output.context([["Project", this.projectRoot]]);
+    let ran = 0;
+
+    for (const { done, migrate, name } of MIGRATIONS) {
       const files = new ProjectDraft(this.projectRoot);
       // biome-ignore lint/performance/noAwaitInLoops: Each migration reads what the one before it wrote.
       await migrate(files);
@@ -69,51 +90,21 @@ export default class Migrate extends BaseCommand<typeof Migrate> {
         continue;
       }
 
-      if (dryRun) {
-        changes.push({
-          action: "migrate",
-          resource: name,
-          rows: paths.map((path) => ["File", path]),
-          summary: `${planned} (${name}).`,
-        });
-        continue;
-      }
-
       await files.commit();
       log.success(`${done} (${name})\n${formatList(paths)}`);
       ran += 1;
     }
 
-    if (!hasUsableLibApp(this.projectRoot)) {
-      const libApp = `${LIB_APP}@${LIB_APP_INSTALL_RANGE}`;
-
-      if (dryRun) {
-        const packageManager = await getPackageManager(this.projectRoot);
-        changes.push({
-          action: "install",
-          resource: LIB_APP,
-          summary: `Would install ${libApp} with ${packageManager.name} (lib-app).`,
-        });
-      } else {
-        await installPackages(
-          this.projectRoot,
-          [libApp],
-          async (packageManager) => await packageManager.add([libApp]),
-          log,
-          this.diagnostics,
-        );
-        log.success(
-          `Upgraded ${LIB_APP} to ${LIB_APP_INSTALL_RANGE} (lib-app)`,
-        );
-        ran += 1;
-      }
-    }
-
-    if (dryRun) {
-      return this.preview({
-        changes,
-        target: { file: this.projectRoot, instance: null, org: null },
-      });
+    if (upgradesLibApp) {
+      await installPackages(
+        this.projectRoot,
+        [libApp],
+        async (packageManager) => await packageManager.add([libApp]),
+        log,
+        this.diagnostics,
+      );
+      log.success(`Upgraded ${LIB_APP} to ${LIB_APP_INSTALL_RANGE} (lib-app)`);
+      ran += 1;
     }
 
     if (ran === 0) {
