@@ -238,21 +238,24 @@ export abstract class BaseCommand<
   }
 
   /**
-   * Prints the instance the command acts on as context rows, with where it came from unless
-   * `--instance` named it.
+   * Prints the instance the command acts on as context rows, with its name when the instance
+   * plugin saved one, and where it came from unless `--instance` named it.
    *
-   * @param target - The instance, and where it came from.
+   * @param target - The instance, its name and where it came from.
    */
   protected printContext({
     baseUrl,
+    name,
     source,
   }: {
     baseUrl: string;
+    name?: string;
     source: keyof typeof SOURCES | "selector";
   }) {
     this.output.context(
       instanceContext({
         baseUrl,
+        name,
         source: source === "selector" ? undefined : SOURCES[source],
       }),
     );

@@ -216,7 +216,8 @@ export abstract class LifecycleCommand<
    * command clears `.aio` itself when the workspace has no association, so it doesn't warn, and
    * `printContext` whether to print the instance, `false` for a command that prints it itself.
    *
-   * @returns The association with its target, or `null` when the workspace is not associated.
+   * @returns The association with its target, and in `instanceName` the name the instance plugin
+   * saved for the associated instance, if any, or `null` when the workspace is not associated.
    * @throws A {@link CommandError} If the association names no instance, or `--instance` names
    * another one or can't be resolved.
    */
@@ -277,14 +278,19 @@ export abstract class LifecycleCommand<
     }
 
     const source = resolved?.source === "selector" ? "selector" : "association";
+    const name =
+      resolved && isSameInstance(instance, resolved.baseUrl)
+        ? resolved.name
+        : undefined;
 
     if (options.printContext ?? true) {
-      this.printContext({ baseUrl: instance.baseUrl, source });
+      this.printContext({ baseUrl: instance.baseUrl, name, source });
     }
 
     this.instance = instance;
     return {
       ...association,
+      instanceName: name,
       target: {
         instance: { baseUrl: instance.baseUrl, type: instance.env },
         org: orgId,

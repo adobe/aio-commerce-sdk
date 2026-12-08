@@ -124,7 +124,12 @@ export default class PostAppDeploy extends LifecycleCommand<
    *
    * @returns The plan, or `undefined` when the upgrade doesn't apply.
    */
-  private async planUpgrade({ client, extensionId, instance }: Association) {
+  private async planUpgrade({
+    client,
+    extensionId,
+    instance,
+    instanceName,
+  }: Association & { instanceName?: string }) {
     const { log } = this.output;
     const preview = await client.previewUpgrade({ extensionId });
 
@@ -132,7 +137,11 @@ export default class PostAppDeploy extends LifecycleCommand<
       return;
     }
 
-    this.printContext({ baseUrl: instance.baseUrl, source: "association" });
+    this.printContext({
+      baseUrl: instance.baseUrl,
+      name: instanceName,
+      source: "association",
+    });
 
     switch (preview.kind) {
       case "planned": {

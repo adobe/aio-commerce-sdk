@@ -20,13 +20,15 @@ const GlobalSchema = v.optional(v.nullable(v.object({ baseUrl: v.string() })));
 
 /**
  * The answer of the instance plugin's `commerce:instance:resolve` hook, as far as the plugin reads
- * it: the instance, and where it came from, or `null` when none is saved. When it doesn't come from
- * the saved default, `global` is the saved default, or `null` when there is none or it is invalid.
+ * it: the instance, its name when the saved entry has one, and where it came from, or `null` when
+ * none is saved. When it doesn't come from the saved default, `global` is the saved default, or
+ * `null` when there is none or it is invalid.
  */
 export const ResolvedInstanceSchema = v.nullable(
   v.object({
     baseUrl: v.string(),
     global: GlobalSchema,
+    name: v.optional(v.string()),
     source: v.picklist(["selector", "local", "global"]),
     type: v.picklist(["saas", "paas"]),
   }),
