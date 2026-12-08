@@ -182,8 +182,8 @@ export abstract class LifecycleCommand<
 
   /**
    * Reads the association the command acts on and prints its instance and where it came from. It
-   * warns when the saved default is another instance, and keeps the instance for the hint of a
-   * CAMS error about access to it.
+   * warns when `.aio` or the saved default selects another instance, and keeps the instance for the
+   * hint of a CAMS error about access to it.
    *
    * @param options - `instance` is what `--instance` names, and `tokenTimeoutMs` how long reading
    * the access token may take, for a process that can't answer a login.
@@ -209,14 +209,21 @@ export abstract class LifecycleCommand<
 
     if (resolved?.source === "selector") {
       assertSameInstance(instance, resolved);
-    } else if (resolved && !isSameInstance(instance, resolved.baseUrl)) {
-      const saved =
-        resolved.source === "local"
-          ? ".aio records"
-          : "the saved default instance is";
+    }
 
+    if (
+      resolved?.source === "local" &&
+      !isSameInstance(instance, resolved.baseUrl)
+    ) {
       this.output.log.warn(
-        `This workspace is associated with ${instance.baseUrl}, but ${saved} ${resolved.baseUrl}. Run \`aio commerce app sync\` to record the associated instance in .aio.`,
+        `This workspace is associated with ${instance.baseUrl}, but .aio records ${resolved.baseUrl}. Run \`aio commerce app sync\` to record the associated instance in .aio.`,
+      );
+    } else if (
+      resolved?.global &&
+      resolved.global.baseUrl !== resolved.baseUrl
+    ) {
+      this.output.log.warn(
+        `This workspace is associated with ${instance.baseUrl}, but the saved default instance is ${resolved.global.baseUrl}.`,
       );
     }
 

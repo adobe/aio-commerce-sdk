@@ -169,40 +169,44 @@ describe("the commands that call CAMS", () => {
     });
   });
 
-  test.each([
-    {
-      arrange: () => bindProject(cams.projectDir, OTHER_URL),
-      saved: ".aio",
-    },
-    {
-      arrange: () =>
-        writeGlobalConfig({
-          commerce: {
-            instance: { baseUrl: OTHER_URL, orgId: ORG_ID, type: "paas" },
-          },
-          console: { org: { code: ORG_ID } },
-        }),
-      saved: "the saved default",
-    },
-  ])(
-    "warn once and name sync when $saved selects another instance than the association",
-    async ({ arrange }) => {
-      await arrange();
-      serveAssociation();
-      camsServer.use(
-        createCamsHandler("post", SYNC, () =>
-          HttpResponse.json(run("run-1", "succeeded")),
-        ),
-      );
+  test("warn once and name sync when .aio selects another instance than the association", async () => {
+    await bindProject(cams.projectDir, OTHER_URL);
+    serveAssociation();
+    camsServer.use(
+      createCamsHandler("post", SYNC, () =>
+        HttpResponse.json(run("run-1", "succeeded")),
+      ),
+    );
 
-      const { exitCode, stderr } = await runCommand(InstallStatus, ["run-1"]);
+    const { exitCode, stderr } = await runCommand(InstallStatus, ["run-1"]);
 
-      expect(exitCode).toBe(0);
-      expect(stderr.split(OTHER_URL)).toHaveLength(2);
-      expect(stderr).toContain(INSTANCE_URL);
-      expect(stderr).toContain("aio commerce app sync");
-    },
-  );
+    expect(exitCode).toBe(0);
+    expect(stderr.split(OTHER_URL)).toHaveLength(2);
+    expect(stderr).toContain(INSTANCE_URL);
+    expect(stderr).toContain("aio commerce app sync");
+  });
+
+  test("warn once when the saved default is another instance than the associated one", async () => {
+    await bindProject(cams.projectDir);
+    await writeGlobalConfig({
+      commerce: {
+        instance: { baseUrl: OTHER_URL, orgId: ORG_ID, type: "paas" },
+      },
+      console: { org: { code: ORG_ID } },
+    });
+    serveAssociation();
+    camsServer.use(
+      createCamsHandler("post", SYNC, () =>
+        HttpResponse.json(run("run-1", "succeeded")),
+      ),
+    );
+
+    const { exitCode, stderr } = await runCommand(InstallStatus, ["run-1"]);
+
+    expect(exitCode).toBe(0);
+    expect(stderr.split(OTHER_URL)).toHaveLength(2);
+    expect(stderr).not.toContain("aio commerce app sync");
+  });
 
   test.each([
     {

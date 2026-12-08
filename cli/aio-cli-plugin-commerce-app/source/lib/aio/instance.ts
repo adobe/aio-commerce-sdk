@@ -36,15 +36,19 @@ export const instanceFlags = {
 const TRAILING_SLASHES = /\/+$/u;
 const OrgIdSchema = v.pipe(v.string(), v.trim(), v.nonEmpty());
 const SourceSchema = v.picklist(["selector", "local", "global"]);
+const GlobalSchema = v.optional(v.nullable(v.object({ baseUrl: v.string() })));
 
 /**
  * The answer of the instance plugin's `commerce:instance:resolve` hook: the instance as
- * `aio commerce instance use` saves it, and where it came from, or `null` when none is saved.
+ * `aio commerce instance use` saves it, and where it came from, or `null` when none is saved. When
+ * it doesn't come from the saved default, `global` is the saved default, or `null` when there is
+ * none or it is invalid.
  */
 export const ResolvedInstanceSchema = v.nullable(
   v.variant("type", [
     v.object({
       baseUrl: v.string(),
+      global: GlobalSchema,
       orgId: OrgIdSchema,
       source: SourceSchema,
       tenantId: v.string(),
@@ -52,6 +56,7 @@ export const ResolvedInstanceSchema = v.nullable(
     }),
     v.object({
       baseUrl: v.string(),
+      global: GlobalSchema,
       orgId: OrgIdSchema,
       source: SourceSchema,
       type: v.literal("paas"),

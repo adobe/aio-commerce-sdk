@@ -45,7 +45,20 @@ function describeInstance(url: string): JsonObject {
   return { baseUrl, orgId, type: "paas" };
 }
 
-/** `commerce:instance:resolve`: the selector, else the instance `.aio` at `root` names, else the saved default. */
+/** The saved default, or `null` when there is none or it is not an instance. */
+function readGlobalEntry() {
+  const entry = v.safeParse(
+    v.looseObject({ baseUrl: v.string() }),
+    aioConfig.get(KEY, "global"),
+  );
+
+  return entry.success ? entry.output : null;
+}
+
+/**
+ * `commerce:instance:resolve`: the selector, else the instance `.aio` at `root` names, else the
+ * saved default. The answer has the saved default in `global` unless it is the saved default.
+ */
 export function resolve({
   root,
   selector,
@@ -62,14 +75,27 @@ export function resolve({
       });
     }
 
-    return { ...describeInstance(selector), source: "selector" };
+    return {
+      ...describeInstance(selector),
+      global: readGlobalEntry(),
+      source: "selector",
+    };
   }
 
   const saved = readAioConfig(root, KEY);
 
-  return saved === undefined
-    ? null
-    : { ...v.parse(v.looseObject({}), saved.value), source: saved.source };
+  if (saved === undefined) {
+    return null;
+  }
+
+  const instance = {
+    ...v.parse(v.looseObject({}), saved.value),
+    source: saved.source,
+  };
+
+  return saved.source === "global"
+    ? instance
+    : { ...instance, global: readGlobalEntry() };
 }
 
 /** `commerce:instance:bind`: binds the instance at `baseUrl` in the `.aio` at `root`, or clears it. */
