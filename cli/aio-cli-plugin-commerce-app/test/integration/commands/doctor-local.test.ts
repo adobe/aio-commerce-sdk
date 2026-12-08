@@ -21,7 +21,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 
 import Doctor from "#commands/doctor";
 import Sync from "#commands/sync";
-import { installLibAppWithoutProject } from "#test/fixtures/lib-app";
+import { installOldLibApp } from "#test/fixtures/lib-app";
 import {
   APP_PROJECT,
   fixtureFiles,
@@ -268,7 +268,7 @@ describe("aio commerce app doctor --local", () => {
     await withTempFiles(
       await fixtureFiles("migrate/project"),
       async (projectDir) => {
-        await installLibAppWithoutProject(projectDir);
+        await installOldLibApp(projectDir);
         const { exitCode, json } = await withChdir(projectDir, () =>
           runJson(Doctor, ["--local"], {
             plugins: { "@adobe/aio-cli-plugin-app": "15.0.0" },

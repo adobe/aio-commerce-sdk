@@ -25,7 +25,6 @@ import {
 } from "@adobe/aio-commerce-lib-core/error";
 import aioConfig from "@adobe/aio-lib-core-config";
 import { satisfies } from "semver";
-import * as v from "valibot";
 
 import type * as LibAppConfig from "@adobe/aio-commerce-lib-app/config";
 import type * as LibAppProject from "@adobe/aio-commerce-lib-app/project";
@@ -69,11 +68,6 @@ type RequireFromLibApp = {
   (id: typeof LIB_CONFIG): LibConfigModule;
   resolve: NodeJS.RequireResolve;
 };
-
-/** The error Node throws when a package doesn't export the requested entry point. */
-const PackagePathNotExportedSchema = v.object({
-  code: v.literal("ERR_PACKAGE_PATH_NOT_EXPORTED"),
-});
 
 /**
  * Finds the lib-app that `dir` resolves.
@@ -157,17 +151,7 @@ async function loadLibAppConfig(root: string) {
  */
 export function hasUsableLibApp(root: string) {
   const libApp = findLibApp(root);
-
-  if (!libApp) {
-    return false;
-  }
-
-  try {
-    libApp.requireFromLibApp.resolve(`${LIB_APP}/project`);
-    return true;
-  } catch {
-    return false;
-  }
+  return libApp !== undefined && !isLibAppTooOld(libApp.version);
 }
 
 /**
@@ -175,36 +159,27 @@ export function hasUsableLibApp(root: string) {
  *
  * @param root - The project root.
  *
- * @throws A {@link CommandError} If lib-app is missing or older than `./project`.
+ * @throws A {@link CommandError} If lib-app is missing or older than {@link MINIMUM_LIB_APP_VERSION}.
  */
 export async function loadLibApp(root: string) {
   const libApp = await requireLibApp(root);
-  let project: typeof LibAppProject;
-  try {
-    project = libApp.requireFromLibApp(`${LIB_APP}/project`);
-  } catch (error) {
-    if (v.is(PackagePathNotExportedSchema, error)) {
-      throw new CommandError(
-        {
-          code: "lib-app-too-old",
-          message: `The project's ${LIB_APP} ${libApp.version} is too old for this command.`,
-          next: [
-            {
-              command: ["aio", "commerce", "app", "migrate"],
-              label: `Upgrade it to ${MINIMUM_LIB_APP_VERSION} or later`,
-            },
-          ],
-        },
-        { cause: error },
-      );
-    }
 
-    throw error;
+  if (isLibAppTooOld(libApp.version)) {
+    throw new CommandError({
+      code: "lib-app-too-old",
+      message: `The project's ${LIB_APP} ${libApp.version} is too old for this command.`,
+      next: [
+        {
+          command: ["aio", "commerce", "app", "migrate"],
+          label: `Upgrade it to ${MINIMUM_LIB_APP_VERSION} or later`,
+        },
+      ],
+    });
   }
 
   return {
     config: libApp.requireFromLibApp(`${LIB_APP}/config`),
-    project,
+    project: libApp.requireFromLibApp(`${LIB_APP}/project`),
   };
 }
 

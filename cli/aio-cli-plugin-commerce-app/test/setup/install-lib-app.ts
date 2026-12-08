@@ -11,14 +11,14 @@
  */
 
 import { execFile } from "node:child_process";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 
 import { getPackageInfo } from "local-pkg";
 
-import { LIB_APP } from "#lib/project";
+import { LIB_APP, MINIMUM_LIB_APP_VERSION } from "#lib/project";
 import { packedPackages, startRegistry } from "#test/fixtures/npm-registry";
 
 import type { TestProject } from "vitest/node";
@@ -78,8 +78,18 @@ export default async function setup(project: TestProject) {
     await registry.close();
   }
 
+  // TODO: Remove once @adobe/aio-commerce-lib-app 3.0.0 is released. Until then the repository's
+  // lib-app, which its changesets release as 3.0.0, still has the version of the last release.
+  const nextVersion = `${MINIMUM_LIB_APP_VERSION}-0`;
+  const manifestPath = join(dir, "node_modules", LIB_APP, "package.json");
+  const installed = JSON.parse(await readFile(manifestPath, "utf8"));
+  await writeFile(
+    manifestPath,
+    JSON.stringify({ ...installed, version: nextVersion }),
+  );
+
   project.provide("installDir", join(dir, "node_modules"));
-  project.provide("libAppVersion", libApp.manifest.version);
+  project.provide("libAppVersion", nextVersion);
 
   return async () => {
     await rm(dir, { force: true, recursive: true });

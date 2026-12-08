@@ -19,7 +19,7 @@ import {
 import { describe, expect, test } from "vitest";
 
 import Migrate from "#commands/migrate";
-import { installLibAppWithoutProject } from "#test/fixtures/lib-app";
+import { installOldLibApp } from "#test/fixtures/lib-app";
 import {
   APP_PROJECT,
   expectProjectFiles,
@@ -219,9 +219,9 @@ describe("aio commerce app migrate", () => {
     );
   });
 
-  test("installs lib-app when the project's lib-app has no ./project entry point (lib-app)", async () => {
+  test("installs lib-app when the project's lib-app is older than 3.0.0 (lib-app)", async () => {
     await withTempFiles({ ...APP_PROJECT, ...NPM_LOCK }, async (projectDir) => {
-      await installLibAppWithoutProject(projectDir);
+      await installOldLibApp(projectDir);
 
       const { exitCode, stderr } = await withChdir(projectDir, () =>
         runCommand(Migrate),
@@ -243,7 +243,7 @@ describe("aio commerce app migrate", () => {
     const files = { ...(await fixtureFiles("migrate/project")), ...NPM_LOCK };
 
     await withTempFiles(files, async (projectDir) => {
-      await installLibAppWithoutProject(projectDir);
+      await installOldLibApp(projectDir);
 
       const { exitCode, stdout } = await withChdir(projectDir, () =>
         runCommand(Migrate, ["--dry-run"]),

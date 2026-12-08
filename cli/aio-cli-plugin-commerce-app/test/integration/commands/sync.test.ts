@@ -22,7 +22,7 @@ import {
 import { beforeEach, describe, expect, inject, test, vi } from "vitest";
 
 import Sync from "#commands/sync";
-import { installLibAppWithoutProject } from "#test/fixtures/lib-app";
+import { installOldLibApp } from "#test/fixtures/lib-app";
 import {
   APP_PROJECT,
   expectProjectFiles,
@@ -81,16 +81,20 @@ describe("aio commerce app sync", () => {
       });
     });
 
-    test("exits with 1 when its lib-app has no ./project entry point", async () => {
+    test("exits with 1 when its lib-app is older than 3.0.0", async () => {
       await withTempFiles(APP_PROJECT, async (projectDir) => {
-        await installLibAppWithoutProject(projectDir);
-        const { exitCode, stderr } = await withChdir(projectDir, () =>
-          runCommand(Sync),
+        await installOldLibApp(projectDir);
+        const { exitCode, json } = await withChdir(projectDir, () =>
+          runJson(Sync),
         );
 
         expect(exitCode).toBe(1);
-        expect(stderr).toContain("@adobe/aio-commerce-lib-app 2.2.0");
-        expect(stderr).toContain("aio commerce app migrate");
+        expect(json.error).toMatchObject({
+          code: "lib-app-too-old",
+          next: [
+            expect.objectContaining({ command: "aio commerce app migrate" }),
+          ],
+        });
       });
     });
 

@@ -31,28 +31,26 @@ export const EMPTY_DESCRIPTION: ProjectDescription = {
 };
 
 /**
- * Installs lib-app 2.2.0, the last version without the `./project` entry point, into the project's
- * `node_modules`. Its `./config` is the packed lib-app's.
+ * Installs lib-app 2.4.0, which has the `./project` entry point but is older than the plugin's
+ * minimum, into the project's `node_modules`. Its entry points are the packed lib-app's.
  */
-export async function installLibAppWithoutProject(projectDir: string) {
-  const config = join(
-    inject("installDir"),
-    LIB_APP,
-    "dist/cjs/config/index.node.cjs",
-  );
+export async function installOldLibApp(projectDir: string) {
+  const dist = join(inject("installDir"), LIB_APP, "dist/cjs");
 
   await writeProjectFiles(join(projectDir, "node_modules", LIB_APP), {
-    "config.cjs": `module.exports = require(${JSON.stringify(config)});\n`,
+    "config.cjs": `module.exports = require(${JSON.stringify(join(dist, "config/index.node.cjs"))});\n`,
     "package.json": [
       "{",
       '  "name": "@adobe/aio-commerce-lib-app",',
-      '  "version": "2.2.0",',
+      '  "version": "2.4.0",',
       '  "exports": {',
       '    "./config": "./config.cjs",',
+      '    "./project": "./project.cjs",',
       '    "./package.json": "./package.json"',
       "  }",
       "}",
       "",
     ].join("\n"),
+    "project.cjs": `module.exports = require(${JSON.stringify(join(dist, "project/index.cjs"))});\n`,
   });
 }
