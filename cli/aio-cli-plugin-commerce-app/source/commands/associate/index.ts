@@ -101,11 +101,7 @@ export default class Associate extends BaseCommand<typeof Associate> {
       }
 
       log.info(ALREADY_ASSOCIATED);
-      return {
-        associationId: preview.existingAssociationId,
-        outcome: "unchanged" as const,
-        target,
-      };
+      return this.preview({ changes: [], target });
     }
 
     const created = await client.createAssociation(params);

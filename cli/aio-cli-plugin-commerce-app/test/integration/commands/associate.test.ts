@@ -306,6 +306,33 @@ describe("aio commerce app associate", () => {
     expect(camsRequests).toEqual(["POST /v1/extensions/association/preview"]);
   });
 
+  test("--dry-run previews no change when the workspace is already associated with this instance", async () => {
+    await saveDefaultInstance(PAAS_DEFAULT);
+    camsServer.use(
+      createCamsHandler("post", "/v1/extensions/association/preview", () =>
+        HttpResponse.json({
+          canAssociate: false,
+          existingAssociationId: "ext-1",
+          message: "The workspace is already associated.",
+          reasonCode: "duplicate-association",
+        }),
+      ),
+    );
+
+    const { exitCode, json } = await runJson(Associate, ["--dry-run"]);
+
+    expect(exitCode).toBe(0);
+    expect(json).toEqual({
+      changes: [],
+      dryRun: true,
+      target: {
+        instance: { baseUrl: INSTANCE_URL, id: null, name: null, type: "paas" },
+        org: ORG_ID,
+        source: "global",
+      },
+    });
+  });
+
   test("--dry-run exits with 1 when the service says the app can't be associated", async () => {
     await saveDefaultInstance(PAAS_DEFAULT);
     camsServer.use(
