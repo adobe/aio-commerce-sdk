@@ -14,7 +14,8 @@ import { formatList } from "@adobe/aio-cli-lib-commerce/output";
 import { ProjectDraft } from "@adobe/aio-cli-lib-commerce/project";
 
 import { runLocalChecks } from "#lib/checks/local";
-import { syncProject } from "#lib/sync/reconcile";
+import { describeProject } from "#lib/project";
+import { describeSync, syncProject } from "#lib/sync/reconcile";
 
 import type { Diagnostics } from "@adobe/aio-cli-lib-commerce";
 import type { Output } from "@adobe/aio-cli-lib-commerce/output";
@@ -55,7 +56,17 @@ export async function finishInit(
   });
 
   await files.commit();
-  await syncProject(root, { diagnostics, log });
+  const synced = await syncProject(root, await describeProject(root), {
+    diagnostics,
+    log,
+  });
+
+  const receipt = describeSync(synced);
+
+  if (receipt !== undefined) {
+    log.success(receipt);
+  }
+
   const checks = await runLocalChecks(root);
   const failing = checks.filter(
     ({ status }) => status === "failed" || status === "warning",

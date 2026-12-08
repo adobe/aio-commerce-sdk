@@ -24,10 +24,13 @@ import {
 import { stringifyError } from "@adobe/aio-commerce-lib-core/error";
 import { build } from "esbuild";
 
-import { ensureEncryptionKey } from "#lib/encryption";
+import {
+  readEncryptionKey,
+  validateEncryptionKey,
+  writeNewEncryptionKey,
+} from "#lib/encryption";
 import { APP_CONFIG_PATH, formatNewFile } from "#lib/files";
 import { installPackages } from "#lib/packages";
-import { describeProject } from "#lib/project";
 import {
   INSTALL_YAML_PATH,
   reconcileAppConfig,
@@ -199,133 +202,209 @@ async function bundleAppConfig(
   }
 }
 
-/** How sync reports each kind of change, in the order it prints them: a verb and a noun. */
-const CHANGE_REPORTS = [
-  ["generated", "Generated", "file"],
-  ["created", "Created", "file"],
-  ["updated", "Updated", "file"],
-  ["deleted", "Removed", "stale file"],
+/** How the receipt of a sync names each kind of change of a file, in the order it lists them. */
+const FILE_CHANGE_VERBS = [
+  ["created", "Created"],
+  ["updated", "Updated"],
+  ["deleted", "Removed"],
 ] as const;
 
+/** The most files or packages the receipt of a sync lists in one group. */
+const LIST_LIMIT = 5;
+
 /**
- * Prints for people whether the extension points were reordered, the changed files by kind, and
- * a webpack config without the TypeScript rule.
+ * Counts items with a noun, in the plural unless there is one, such as `3 files`.
+ *
+ * @param items - The items.
+ * @param noun - The noun for one item.
  */
-function reportChanges(
-  { changes, reorderedExtensions, webpack }: Reconciliation,
-  generatedFiles: Record<string, string>,
-  log: Output["log"],
-) {
-  if (reorderedExtensions) {
-    log.warn(
-      `The extension points in ${APP_CONFIG_PATH} were reordered to ensure an upgrade works reliably. This is a one-off change.`,
-    );
-  }
-
-  const byKind = Object.groupBy(changes, ({ kind, path }) =>
-    Object.hasOwn(generatedFiles, path) ? "generated" : kind,
-  );
-
-  for (const [kind, verb, noun] of CHANGE_REPORTS) {
-    const files = byKind[kind];
-
-    if (files) {
-      log.success(
-        `${verb} ${files.length} ${noun}${files.length === 1 ? "" : "s"}\n${formatList(files.map(({ path }) => path))}`,
-      );
-    }
-  }
-
-  if (webpack.status === "missing") {
-    const { message, remediation } = describeMissingTypeScriptRule(
-      webpack.path,
-    );
-    log.warn(`${message} Sync never edits it.\n${remediation}`);
-  }
+function countItems(items: readonly unknown[], noun: string) {
+  return `${items.length} ${noun}${items.length === 1 ? "" : "s"}`;
 }
 
+/** What {@link syncProject} changed. */
+export type SyncResult = AsyncReturnType<typeof syncProject>;
+
 /**
- * Sets each variable the hooks need that the project's dot-env file doesn't set yet, and says so.
+ * Works out what a sync would change in the project, without changing anything: the files, the
+ * packages to install, the variables the hooks need and whether the encryption key is missing.
  *
  * @param root - The project root.
- * @param env - The variables and their values.
- * @param log - Where it prints the variables it added.
+ * @param description - What the project needs, from its lib-app.
+ * @param options - `scope` and `diagnostics`, as {@link reconcileProject} takes them. With a
+ * `scope`, it adds no variables, since a hook runs inside a build that read them before it started.
+ *
+ * @throws A {@link CommandError} If a project file can't be read or can't take what the project
+ * needs, or the existing encryption key is invalid.
  */
-async function addHookVariables(
+export async function planSync(
   root: string,
-  env: Record<string, string>,
-  log: Output["log"],
+  description: ProjectDescription,
+  options: { diagnostics?: Diagnostics; scope?: string } = {},
 ) {
-  const current = await readDotEnv(root);
-  const added = await writeDotEnv(
-    root,
-    Object.fromEntries(
-      Object.entries(env).filter(([name]) => current[name] === undefined),
-    ),
-  );
+  const reconciliation = await reconcileProject(root, description, options);
+  const changes = reconciliation.changes.map(({ kind, path }) => ({
+    change: Object.hasOwn(description.files.generated, path)
+      ? ("generated" as const)
+      : kind,
+    path,
+  }));
 
-  if (added.length > 0) {
-    log.success(
-      `Added ${added.length} variable${added.length === 1 ? "" : "s"} the hooks need\n${formatList(added)}`,
+  let variables: Record<string, string> = {};
+
+  if (options.scope === undefined) {
+    const current = await readDotEnv(root);
+    variables = Object.fromEntries(
+      Object.entries(description.env).filter(
+        ([name]) => current[name] === undefined,
+      ),
     );
   }
+
+  const missingPackages = await findMissingPackages(
+    root,
+    getNeededPackageNames(reconciliation.packageNeeds),
+  );
+
+  const existingKey = description.after.encryptionKey
+    ? await readEncryptionKey(root)
+    : undefined;
+
+  if (existingKey) {
+    await validateEncryptionKey(existingKey.key, root);
+  }
+
+  return {
+    ...reconciliation,
+    changes,
+    missingPackages,
+    needsEncryptionKey:
+      description.after.encryptionKey && existingKey === undefined,
+    variables,
+  };
 }
 
 /**
  * Updates the project with what its app config needs, with the project's own lib-app: writes the
  * files and, unless `scope` names an extension point, the variables the hooks need, installs the
- * packages the files declare and runs the work that follows.
+ * packages the files declare and runs the work that follows. It prints its progress and warnings;
+ * {@link describeSync} describes what it changed.
  *
  * @param root - The project root.
- * @param options - `log` is where it prints each step for people, `scope` the extension point a
- * hook runs for, as in {@link reconcileProject}, and `diagnostics` the command's, which log the
- * package manager's commands.
+ * @param description - What the project needs, from its lib-app.
+ * @param options - `log` is where it prints for people, `scope` the extension point a hook runs
+ * for, as in {@link reconcileProject}, and `diagnostics` the command's, which log the package
+ * manager's commands.
  *
- * @returns The changed files and the project's description.
+ * @returns The changed files, the installed packages, the variables it added and whether it added
+ * a new encryption key.
+ * @throws A {@link CommandError} If a project file can't take what the project needs, the existing
+ * encryption key is invalid, the install fails or the app config can't be bundled.
  */
 export async function syncProject(
   root: string,
+  description: ProjectDescription,
   options: { diagnostics?: Diagnostics; log: Output["log"]; scope?: string },
 ) {
   const { diagnostics, log, scope } = options;
-  const description = await describeProject(root);
-  const reconciliation = await reconcileProject(root, description, {
-    diagnostics,
-    scope,
-  });
+  const plan = await planSync(root, description, { diagnostics, scope });
 
-  await reconciliation.files.commit();
-  reportChanges(reconciliation, description.files.generated, log);
+  await plan.files.commit();
 
-  // A hook runs inside a build, which read the hook variables before it started.
-  if (scope === undefined) {
-    await addHookVariables(root, description.env, log);
+  if (plan.reorderedExtensions) {
+    log.warn(
+      `The extension points in ${APP_CONFIG_PATH} were reordered to ensure an upgrade works reliably. This is a one-off change.`,
+    );
   }
 
-  const missing = await findMissingPackages(
-    root,
-    getNeededPackageNames(reconciliation.packageNeeds),
-  );
+  if (plan.webpack.status === "missing") {
+    const { message, remediation } = describeMissingTypeScriptRule(
+      plan.webpack.path,
+    );
+    log.warn(`${message} Sync never edits it.\n${remediation}`);
+  }
 
-  if (missing.length > 0) {
+  const variables = await writeDotEnv(root, plan.variables);
+
+  if (plan.missingPackages.length > 0) {
     await installPackages(
       root,
-      missing,
+      plan.missingPackages,
       async (packageManager) => await packageManager.install(),
       log,
       diagnostics,
     );
   }
 
-  const { bundleAppConfig: bundle, encryptionKey } = description.after;
+  const { bundleAppConfig: bundle } = description.after;
 
   if (bundle) {
     await bundleAppConfig(root, bundle);
   }
 
-  if (encryptionKey) {
-    await ensureEncryptionKey(root, log);
+  if (plan.needsEncryptionKey) {
+    await writeNewEncryptionKey(root, log);
   }
 
-  return { changes: reconciliation.changes, description };
+  return {
+    changes: plan.changes,
+    installed: plan.missingPackages,
+    newEncryptionKey: plan.needsEncryptionKey,
+    variables,
+  };
+}
+
+/**
+ * Describes for people what a sync changed: the files by kind of change, with the generated files
+ * only counted, the installed packages and the variables the hooks need, each list cut after a few
+ * items.
+ *
+ * @param result - What {@link syncProject} returns.
+ * @param more - Other changes of the same run, one line each.
+ *
+ * @returns The receipt, or `undefined` when nothing changed.
+ */
+export function describeSync(
+  { changes, installed, variables }: SyncResult,
+  more: readonly string[] = [],
+) {
+  const byKind = Object.groupBy(changes, ({ change }) => change);
+  const lines: string[] = [];
+
+  for (const [kind, verb] of FILE_CHANGE_VERBS) {
+    const files = byKind[kind];
+
+    if (files) {
+      lines.push(
+        `${verb} ${countItems(files, "file")}\n${formatList(
+          files.map(({ path }) => path),
+          { limit: LIST_LIMIT },
+        )}`,
+      );
+    }
+  }
+
+  if (byKind.generated) {
+    lines.push(
+      `Regenerated ${countItems(byKind.generated, "file")} in .generated`,
+    );
+  }
+
+  if (installed.length > 0) {
+    lines.push(
+      `Installed ${countItems(installed, "package")}\n${formatList(installed, { limit: LIST_LIMIT })}`,
+    );
+  }
+
+  if (variables.length > 0) {
+    lines.push(
+      `Added ${countItems(variables, "variable")} the hooks need\n${formatList(variables, { limit: LIST_LIMIT })}`,
+    );
+  }
+
+  lines.push(...more);
+
+  return lines.length === 0
+    ? undefined
+    : ["Synced the app project with app.commerce.config", ...lines].join("\n");
 }

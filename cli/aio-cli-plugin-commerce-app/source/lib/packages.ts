@@ -28,13 +28,12 @@ import type { Output } from "@adobe/aio-cli-lib-commerce/output";
 import type { PackageManager } from "@adobe/aio-cli-lib-commerce/project";
 
 /**
- * Installs packages with the project's package manager, and prints them before and the success
- * after.
+ * Installs packages with the project's package manager, and prints them before it starts.
  *
  * @param root - The project root.
  * @param packages - The packages to install, for the message.
  * @param install - Installs them with the project's package manager.
- * @param log - Where it prints the packages and the success.
+ * @param log - Where it prints the packages.
  * @param diagnostics - The command's diagnostics, which log the package manager's commands.
  *
  * @throws A {@link CommandError} If the package manager fails.
@@ -53,7 +52,6 @@ export async function installPackages(
   );
 
   await install(packageManager);
-  log.success(`Installed ${count}.`);
 }
 
 /**

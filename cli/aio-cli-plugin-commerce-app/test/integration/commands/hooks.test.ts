@@ -235,6 +235,61 @@ describe("aio commerce app hooks pre-app-build", () => {
     );
   });
 
+  test.each([
+    {
+      action: "my-pkg/checkout",
+      input: "LOG_LEVEL: info",
+      migrate: false,
+      warns: false,
+    },
+    {
+      action: "my-pkg/checkout",
+      input:
+        "AIO_COMMERCE_AUTH_IMS_CLIENT_ID: $AIO_COMMERCE_AUTH_IMS_CLIENT_ID",
+      migrate: false,
+      warns: true,
+    },
+    {
+      action: "app-management/installation",
+      input:
+        "AIO_COMMERCE_AUTH_IMS_CLIENT_ID: $AIO_COMMERCE_AUTH_IMS_CLIENT_ID",
+      migrate: true,
+      warns: true,
+    },
+  ])(
+    "warns about $action only when it has a legacy IMS credential input ($input)",
+    async ({ action, input, migrate, warns }) => {
+      const [packageName, actionName] = action.split("/");
+
+      await withProject(
+        {
+          ...APP_PROJECT,
+          [EXTENSIBILITY_EXT_CONFIG]: [
+            "runtimeManifest:",
+            "  packages:",
+            `    ${packageName}:`,
+            "      actions:",
+            `        ${actionName}:`,
+            "          function: action.js",
+            "          inputs:",
+            `            ${input}`,
+            "",
+          ].join("\n"),
+        },
+        async () => {
+          const { exitCode, stderr } = await runCommand(PreAppBuild, [
+            "--extension",
+            "commerce/extensibility/1",
+          ]);
+
+          expect(exitCode).toBe(0);
+          expect(stderr.includes(action)).toBe(warns);
+          expect(stderr.includes("aio commerce app migrate")).toBe(migrate);
+        },
+      );
+    },
+  );
+
   test("warns when app.commerce.config no longer needs the extension point", async () => {
     await withProject(APP_PROJECT, async () => {
       const { exitCode, stderr } = await runCommand(PreAppBuild, [

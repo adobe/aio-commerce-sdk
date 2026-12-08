@@ -10,50 +10,213 @@
  * governing permissions and limitations under the License.
  */
 
-import { CommandError } from "@adobe/aio-cli-lib-commerce";
+import { CommandError, commerceFlags } from "@adobe/aio-cli-lib-commerce";
+import {
+  getPackageManager,
+  ProjectDraft,
+} from "@adobe/aio-cli-lib-commerce/project";
 
 import { isSameInstance } from "#lib/aio/instance";
 import { readAssociation } from "#lib/cams";
 import { BaseCommand, toCommandError } from "#lib/command";
+import { ENCRYPTION_KEY_ENV_VAR } from "#lib/encryption";
+import { APP_CONFIG_PATH } from "#lib/files";
 import { extensionFlag } from "#lib/flags";
-import { syncProject } from "#lib/sync/reconcile";
+import { describeProject } from "#lib/project";
+import { extensionIncludes } from "#lib/sync/app-config";
+import { describeSync, planSync, syncProject } from "#lib/sync/reconcile";
+
+import type { ProjectDescription } from "@adobe/aio-commerce-lib-app/project";
+
+/** The change sync makes in the project's `.aio`: the instance to record, or `null` to clear `recorded`. */
+type AioChange =
+  | { baseUrl: string; recorded: string | null }
+  | { baseUrl: null; recorded: string };
+
+/** The verb that `--dry-run` uses for each kind of change of a file. */
+const FILE_ACTIONS = {
+  created: "create",
+  deleted: "remove",
+  generated: "regenerate",
+  updated: "update",
+} as const;
+
+/**
+ * Describes a change of `.aio`: what happened, what didn't when the change failed, and what
+ * `--dry-run` would do.
+ */
+function describeAioChange({ baseUrl, recorded }: AioChange) {
+  if (baseUrl === null) {
+    const reason = "this workspace is not associated with a Commerce instance";
+    return {
+      done: `Cleared ${recorded} from .aio, since ${reason}`,
+      failed: `.aio still records ${recorded}, though ${reason}.`,
+      planned: `Would clear ${recorded} from .aio, since ${reason}.`,
+    };
+  }
+
+  const reason = "the instance this workspace is associated with";
+  return {
+    done: `Recorded ${baseUrl} in .aio, ${reason}`,
+    failed: `.aio doesn't record ${baseUrl}, ${reason}.`,
+    planned: `Would record ${baseUrl} in .aio, ${reason}.`,
+  };
+}
 
 export default class Sync extends BaseCommand<typeof Sync> {
   public static override summary =
     "Update the app project's files to what its app.commerce.config needs";
 
   public static override description =
-    "Reads app.commerce.config with the app project's @adobe/aio-commerce-lib-app and updates the generated files, the ext.config.yaml files, app.config.yaml, install.yaml and package.json, keeping what you added to them. Then it installs the packages the config needs, builds a TypeScript app config, creates the encryption key when a config field is a password and the key is missing, and sets the variables that make aio app build run the hooks as they need, unless the app project sets them already. When the workspace is associated with a Commerce instance, it also records that instance in the project's .aio, and when it isn't, it clears the instance from .aio. It is safe to run at any time, and the pre-app-build hook runs it on every build, without the .aio step.";
+    "Reads app.commerce.config with the app project's @adobe/aio-commerce-lib-app and updates the generated files, the ext.config.yaml files, app.config.yaml, install.yaml and package.json, keeping what you added to them. Then it installs the packages the config needs, builds a TypeScript app config, creates the encryption key when a config field is a password and the key is missing, and sets the variables that make aio app build run the hooks as they need, unless the app project sets them already. When the workspace is associated with a Commerce instance, it also records that instance in the project's .aio, and when it isn't, it clears the instance from .aio. --extension takes an extension point that app.config.yaml lists or app.commerce.config needs. It is safe to run at any time, and the pre-app-build hook runs it on every build, without the .aio step.";
 
-  public static override examples = ["<%= config.bin %> <%= command.id %>"];
+  public static override examples = [
+    "<%= config.bin %> <%= command.id %>",
+    "<%= config.bin %> <%= command.id %> --dry-run",
+    "<%= config.bin %> <%= command.id %> --extension commerce/extensibility/1",
+  ];
 
+  public static override enableJsonFlag = true;
   public static override hiddenAliases = ["commerce:app:generate"];
-  public static override flags = { extension: extensionFlag };
+  public static override flags = {
+    ...commerceFlags.dryRun,
+    extension: extensionFlag,
+  };
 
   public async run() {
-    const { log } = this.output;
-    const result = await syncProject(this.projectRoot, {
+    const root = this.projectRoot;
+    const scope = this.flags.extension;
+    const description = await describeProject(root);
+
+    if (scope !== undefined) {
+      const listed = await new ProjectDraft(root).editYaml(
+        APP_CONFIG_PATH,
+        extensionIncludes,
+      );
+      const declared = new Set([
+        ...description.extensions.map(
+          ({ extensionPointId }) => extensionPointId,
+        ),
+        ...listed.map(({ id }) => id),
+      ]);
+
+      if (!declared.has(scope)) {
+        this.input.require({}, [
+          { allowed: [...declared], input: "extension", value: scope },
+        ]);
+      }
+    }
+
+    const aio = await this.findAioChange();
+
+    if (this.flags["dry-run"]) {
+      return await this.previewSync(description, aio);
+    }
+
+    const synced = await syncProject(root, description, {
       diagnostics: this.diagnostics,
-      log,
-      scope: this.flags.extension,
+      log: this.output.log,
+      scope,
     });
 
-    log.success(
-      result.changes.length === 0
-        ? "The project's files already match app.commerce.config."
-        : "The project's files match app.commerce.config.",
+    const aioReceipt = aio && (await this.changeAio(aio));
+    const changes =
+      aioReceipt === undefined
+        ? synced.changes
+        : [...synced.changes, { change: "updated" as const, path: ".aio" }];
+    const variables = synced.newEncryptionKey
+      ? [...synced.variables, ENCRYPTION_KEY_ENV_VAR]
+      : synced.variables;
+    const outcome =
+      changes.length + synced.installed.length + variables.length > 0
+        ? ("synced" as const)
+        : ("unchanged" as const);
+    const receipt = describeSync(
+      synced,
+      aioReceipt === undefined ? [] : [aioReceipt],
     );
 
-    await this.recordAssociatedInstance();
+    if (outcome === "unchanged") {
+      this.output.log.info(
+        "The app project already matches app.commerce.config.",
+      );
+    } else if (receipt !== undefined) {
+      this.output.log.success(receipt);
+    }
+
+    return { changes, installed: synced.installed, outcome, variables };
   }
 
   /**
-   * Makes the project's `.aio` record the instance the workspace is associated with, or no instance
-   * when the workspace has no association. Warns when it can't read the association or change
-   * `.aio`, and does nothing when no workspace is selected.
+   * Prints what sync would change, and returns it as the `--json` document of `--dry-run`.
+   *
+   * @param description - What the project needs, from its lib-app.
+   * @param aio - The change of `.aio`, when sync would make one.
+   *
+   * @throws A {@link CommandError} If a project file can't take what the project needs, or the
+   * existing encryption key is invalid.
    */
-  private async recordAssociatedInstance() {
-    const { log } = this.output;
+  private async previewSync(
+    description: ProjectDescription,
+    aio: AioChange | undefined,
+  ) {
+    const root = this.projectRoot;
+    const { diagnostics } = this;
+    const plan = await planSync(root, description, {
+      diagnostics,
+      scope: this.flags.extension,
+    });
+    const packageManager = await getPackageManager(root, { diagnostics });
+
+    return this.preview({
+      changes: [
+        ...plan.changes.map(({ change, path }) => ({
+          action: FILE_ACTIONS[change],
+          resource: path,
+          summary: `Would ${FILE_ACTIONS[change]} ${path}.`,
+        })),
+        ...plan.missingPackages.map((name) => ({
+          action: "install",
+          resource: name,
+          summary: `Would install ${name} with ${packageManager.name}.`,
+        })),
+        ...Object.entries(plan.variables).map(([name, value]) => ({
+          action: "add",
+          resource: name,
+          summary: `Would add ${name}=${value}, which the hooks need.`,
+        })),
+        ...(plan.needsEncryptionKey
+          ? [
+              {
+                action: "add",
+                resource: ENCRYPTION_KEY_ENV_VAR,
+                summary: `Would add a new ${ENCRYPTION_KEY_ENV_VAR}.`,
+              },
+            ]
+          : []),
+        ...(aio
+          ? [
+              {
+                action: "update",
+                resource: ".aio",
+                summary: describeAioChange(aio).planned,
+              },
+            ]
+          : []),
+      ],
+      outcome: "planned" as const,
+      target: { file: root, instance: null, org: null },
+    });
+  }
+
+  /**
+   * Works out how `.aio` must change to record the instance the workspace is associated with, or
+   * no instance when the workspace has no association. Warns when it can't read the association,
+   * and finds no change when no workspace is selected.
+   *
+   * @returns The change, or `undefined` when `.aio` needs none.
+   */
+  private async findAioChange() {
     let association: Awaited<ReturnType<typeof readAssociation>>;
     try {
       association = await readAssociation(
@@ -67,7 +230,7 @@ export default class Sync extends BaseCommand<typeof Sync> {
           error.code === "workspace-not-selected"
         )
       ) {
-        log.warn(
+        this.output.log.warn(
           `Couldn't check which instance the workspace is associated with: ${toCommandError(error).message}`,
         );
       }
@@ -79,43 +242,29 @@ export default class Sync extends BaseCommand<typeof Sync> {
     const recorded = saved?.source === "local" ? saved.baseUrl : null;
 
     if (!association) {
-      if (recorded !== null) {
-        await this.bindAndReport(null, {
-          done: `.aio no longer records ${recorded}, since this workspace is not associated with a Commerce instance.`,
-          failed: `.aio still records ${recorded}, though this workspace is not associated with a Commerce instance.`,
-        });
-      }
-
-      return;
+      return recorded === null ? undefined : { baseUrl: null, recorded };
     }
 
-    const { baseUrl } = association.instance;
-
-    if (recorded === null || !isSameInstance(association.instance, recorded)) {
-      await this.bindAndReport(baseUrl, {
-        done: `.aio now records ${baseUrl}, the instance this workspace is associated with.`,
-        failed: `.aio doesn't record ${baseUrl}, the instance this workspace is associated with.`,
-      });
-    }
+    const { instance } = association;
+    return recorded !== null && isSameInstance(instance, recorded)
+      ? undefined
+      : { baseUrl: instance.baseUrl, recorded };
   }
 
   /**
-   * Binds an instance in `.aio`, or clears it, and says so. When the bind hook fails, it warns with
-   * `failed`, the error's message and its next steps instead.
+   * Records an instance in `.aio`, or clears it. When the bind hook fails, it warns with the
+   * error's message and its next steps instead.
    *
-   * @param baseUrl - The instance's base URL, or `null` to clear it.
-   * @param messages - What to say when `.aio` changed, `done`, or when it couldn't, `failed`.
+   * @param change - The change to make.
+   *
+   * @returns What changed, for the receipt, or `undefined` when `.aio` didn't change.
    */
-  private async bindAndReport(
-    baseUrl: string | null,
-    messages: { done: string; failed: string },
-  ) {
-    const { log } = this.output;
+  private async changeAio(change: AioChange) {
     try {
-      await this.bindInstance(baseUrl);
+      await this.bindInstance(change.baseUrl);
     } catch (error) {
       const { message, next } = toCommandError(error);
-      log.warn(`${messages.failed} ${message}`);
+      this.output.log.warn(`${describeAioChange(change).failed} ${message}`);
 
       for (const step of next) {
         this.output.next(step);
@@ -124,6 +273,6 @@ export default class Sync extends BaseCommand<typeof Sync> {
       return;
     }
 
-    log.success(messages.done);
+    return describeAioChange(change).done;
   }
 }

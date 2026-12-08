@@ -19,7 +19,7 @@ import {
   withChdir,
   withTempFiles,
 } from "@aio-commerce-sdk/test-utils/filesystem";
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { beforeEach, describe, expect, inject, test, vi } from "vitest";
 
 import Sync from "#commands/sync";
 import { installLibAppWithoutProject } from "#test/fixtures/lib-app";
@@ -35,7 +35,7 @@ import {
   readProjectFile,
   withProject,
 } from "#test/fixtures/project";
-import { runCommand } from "#test/fixtures/run-command";
+import { runCommand, runJson } from "#test/fixtures/run-command";
 import { useFakePackageManager } from "#test/setup/package-manager";
 
 const packageManager = useFakePackageManager();
@@ -170,15 +170,121 @@ describe("aio commerce app sync", () => {
     });
   });
 
-  test("changes nothing when run again", async () => {
+  test("returns what it changed, and changes nothing when run again", async () => {
+    // The fake package manager installs what package.json declares, so the second run finds it.
+    vi.stubEnv("PACKAGE_MANAGER_INSTALL_DIR", inject("installDir"));
+
     await withProject(APP_PROJECT, async (projectDir) => {
-      await runCommand(Sync);
+      const first = await runJson(Sync);
+
+      expect(first.json).toEqual({
+        changes: [
+          ...[
+            ".generated/app.commerce.manifest.json",
+            ".generated/app.commerce.config.js",
+            ".generated/actions/app-management/app-config.js",
+            ".generated/actions/app-management/association.js",
+            ".generated/actions/app-management/installation.js",
+          ].map((path) => ({
+            change: "generated",
+            path: `src/commerce-extensibility-1/${path}`,
+          })),
+          { change: "created", path: "tsconfig.json" },
+          { change: "created", path: "app.config.yaml" },
+          { change: "created", path: "install.yaml" },
+          {
+            change: "created",
+            path: "src/commerce-extensibility-1/ext.config.yaml",
+          },
+          { change: "created", path: "webpack-config.cjs" },
+          { change: "updated", path: "package.json" },
+        ],
+        installed: [
+          "@tsconfig/bases",
+          "@types/node",
+          "typescript",
+          "ts-loader",
+        ],
+        outcome: "synced",
+        variables: [
+          "AIO_FAIL_ON_HOOK_ERROR",
+          "AIO_RELOAD_CONFIG_ON_PRE_HOOKS",
+          "AIO_RELOAD_ENV_ON_PRE_HOOKS",
+        ],
+      });
+
       const before = await readFileTree(projectDir);
 
-      const { exitCode } = await runCommand(Sync);
+      const { exitCode, json } = await runJson(Sync);
 
       expect(exitCode).toBe(0);
+      expect(json).toEqual({
+        changes: [],
+        installed: [],
+        outcome: "unchanged",
+        variables: [],
+      });
       await expect(readFileTree(projectDir)).resolves.toEqual(before);
+    });
+  });
+
+  test("lists what it would change with --dry-run, and changes nothing", async () => {
+    await withProject(APP_PROJECT, async (projectDir) => {
+      const { exitCode, json } = await runJson(Sync, ["--dry-run"]);
+
+      expect(exitCode).toBe(0);
+      expect(json).toMatchObject({ dryRun: true, outcome: "planned" });
+      expect(
+        json.changes.map(
+          ({ action, resource }: { action: string; resource: string }) =>
+            `${action} ${resource}`,
+        ),
+      ).toEqual([
+        "regenerate src/commerce-extensibility-1/.generated/app.commerce.manifest.json",
+        "regenerate src/commerce-extensibility-1/.generated/app.commerce.config.js",
+        "regenerate src/commerce-extensibility-1/.generated/actions/app-management/app-config.js",
+        "regenerate src/commerce-extensibility-1/.generated/actions/app-management/association.js",
+        "regenerate src/commerce-extensibility-1/.generated/actions/app-management/installation.js",
+        "create tsconfig.json",
+        "create app.config.yaml",
+        "create install.yaml",
+        "create src/commerce-extensibility-1/ext.config.yaml",
+        "create webpack-config.cjs",
+        "update package.json",
+        "install @tsconfig/bases",
+        "install @types/node",
+        "install typescript",
+        "install ts-loader",
+        "add AIO_FAIL_ON_HOOK_ERROR",
+        "add AIO_RELOAD_CONFIG_ON_PRE_HOOKS",
+        "add AIO_RELOAD_ENV_ON_PRE_HOOKS",
+      ]);
+      await expect(readFileTree(projectDir)).resolves.toEqual(APP_PROJECT);
+      await expect(packageManager.runs()).resolves.toEqual([]);
+    });
+  });
+
+  test("exits with 2 and invalid-input when --extension names an extension point the project doesn't have", async () => {
+    await withProject(APP_PROJECT, async (projectDir) => {
+      const { exitCode, json } = await runJson(Sync, [
+        "--extension",
+        "commerce/extensibilty/1",
+      ]);
+
+      expect(exitCode).toBe(2);
+      expect(json.error).toMatchObject({
+        code: "invalid-input",
+        details: {
+          invalid: [
+            {
+              allowed: ["commerce/extensibility/1"],
+              input: "extension",
+              value: "commerce/extensibilty/1",
+            },
+          ],
+        },
+      });
+      await expect(readFileTree(projectDir)).resolves.toEqual(APP_PROJECT);
     });
   });
 
@@ -321,9 +427,9 @@ describe("aio commerce app sync", () => {
         const result = await runCommand(Sync);
 
         expect(result.exitCode).toBe(exitCode);
-        await expect(
-          readProjectFile(projectDir, ".env"),
-        ).resolves.not.toContain("AIO_COMMERCE_CONFIG_ENCRYPTION_KEY");
+        await expect(readProjectFile(projectDir, ".env")).resolves.not.toEqual(
+          expect.stringContaining("AIO_COMMERCE_CONFIG_ENCRYPTION_KEY"),
+        );
       },
     );
   });

@@ -124,22 +124,3 @@ export async function requireValidEncryptionKey(root: string) {
 
   await validateEncryptionKey(existing.key, root);
 }
-
-/**
- * Creates the project's encryption key when it is missing, else checks it.
- *
- * @param root - The project root.
- * @param log - Where it prints that it added a new key.
- *
- * @throws A {@link CommandError} If the existing key is invalid.
- */
-export async function ensureEncryptionKey(root: string, log: Output["log"]) {
-  const existing = await readEncryptionKey(root);
-
-  if (existing) {
-    await validateEncryptionKey(existing.key, root);
-    return;
-  }
-
-  await writeNewEncryptionKey(root, log);
-}
