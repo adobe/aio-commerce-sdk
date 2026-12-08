@@ -20,8 +20,8 @@ import {
 import { HttpResponse } from "msw";
 import { beforeEach, describe, expect, inject, test, vi } from "vitest";
 
-import Info from "#commands/info";
-import Sync from "#commands/sync";
+import Info from "#commands/app/info";
+import Sync from "#commands/app/sync";
 import { extension, INSTANCE_URL, ORG_ID, run } from "#test/fixtures/cams";
 import {
   APP_PROJECT,

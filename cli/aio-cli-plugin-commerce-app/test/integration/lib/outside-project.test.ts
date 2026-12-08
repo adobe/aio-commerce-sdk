@@ -22,10 +22,10 @@ import {
 import { HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
-import Associate from "#commands/associate";
-import Install from "#commands/install";
-import InstallStatus from "#commands/install/status";
-import Unassociate from "#commands/unassociate";
+import Associate from "#commands/app/associate";
+import Install from "#commands/app/install";
+import InstallStatus from "#commands/app/install/status";
+import Unassociate from "#commands/app/unassociate";
 import { extension, INSTANCE_URL, run } from "#test/fixtures/cams";
 import { runJson } from "#test/fixtures/run-command";
 import {

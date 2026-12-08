@@ -22,7 +22,6 @@
   "imports": {
     "#*": "./source/*.ts",
     "#commands/*": "./source/commands/*/index.ts",
-    "#instance-commands/*": "./source/instance-commands/*/index.ts",
     "#templates.json": "./templates.json",
     "#test/*": "./test/*.ts"
   },

@@ -14,19 +14,12 @@ import { smartBundlePlugin } from "@aio-commerce-sdk/config-tsdown/smart-bundle"
 import { baseConfig } from "@aio-commerce-sdk/config-tsdown/tsdown.config.base";
 import { mergeConfig } from "tsdown";
 
-import { COMMAND_FOLDERS } from "./source/lib/command-folders.ts";
-
 // oclif takes a command's id from its path under dist/commands, and a folder's `index` is the folder's command.
-// Each folder of commands builds under its topic.
+// The folders under source/commands are the topics under commerce, such as app.
 export default {
   ...mergeConfig(baseConfig, {
     dts: false,
-    entry: Object.fromEntries(
-      Object.entries(COMMAND_FOLDERS).map(([folder, topic]) => [
-        `commands/${topic.join("/")}/*`,
-        `./source/${folder}/**/index.ts`,
-      ]),
-    ),
+    entry: { "commands/commerce/*": "./source/commands/**/index.ts" },
     format: "esm",
     outDir: "dist",
   }),

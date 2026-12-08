@@ -21,8 +21,8 @@ import {
 import { HttpResponse } from "msw";
 import { describe, expect, test, vi } from "vitest";
 
-import Unassociate from "#commands/unassociate";
-import UnassociateStatus from "#commands/unassociate/status";
+import Unassociate from "#commands/app/unassociate";
+import UnassociateStatus from "#commands/app/unassociate/status";
 import {
   ASSOCIATED_TARGET,
   extension,

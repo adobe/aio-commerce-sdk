@@ -13,7 +13,7 @@
 import { HttpResponse, http } from "msw";
 import { describe, expect, test, vi } from "vitest";
 
-import ConfigSet from "#commands/config/set";
+import ConfigSet from "#commands/app/config/set";
 import { INSTANCE_URL, ORG_ID } from "#test/fixtures/cams";
 import { runCommand, runJson } from "#test/fixtures/run-command";
 import {

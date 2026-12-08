@@ -12,7 +12,7 @@
 
 import { describe, expect, test } from "vitest";
 
-import ConfigUnset from "#commands/config/unset";
+import ConfigUnset from "#commands/app/config/unset";
 import { runJson } from "#test/fixtures/run-command";
 import {
   CONFIG_PATH,

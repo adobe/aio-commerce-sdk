@@ -30,7 +30,7 @@ import {
   vi,
 } from "vitest";
 
-import Init from "#commands/init";
+import Init from "#commands/app/init";
 import { serveCatalog, serveRepository } from "#test/fixtures/github";
 import { packedPackages, startRegistry } from "#test/fixtures/npm-registry";
 import {

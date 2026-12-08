@@ -22,8 +22,7 @@ import {
 import { Flags, Parser } from "@oclif/core";
 import { describe, expect, test } from "vitest";
 
-import Info from "#commands/info";
-import { COMMAND_FOLDERS } from "#lib/command-folders";
+import Info from "#commands/app/info";
 import { runJson } from "#test/fixtures/run-command";
 
 import type { Command } from "@oclif/core";
@@ -43,21 +42,16 @@ const { cacheCommand } = requireFromHere(
   ),
 ) as { cacheCommand: (command: Command.Class) => Promise<Command.Cached> };
 
-const commandFiles = await Promise.all(
-  Object.keys(COMMAND_FOLDERS).map(async (folder) => {
-    const dir = fileURLToPath(
-      new URL(`../../../source/${folder}`, import.meta.url),
-    );
-    const files = await readdir(dir, { recursive: true });
-    return files
-      .filter((path) => basename(path) === "index.ts")
-      .map((path) => join(folder, path));
-  }),
+const COMMANDS_DIR = fileURLToPath(
+  new URL("../../../source/commands", import.meta.url),
+);
+const commandFiles = (await readdir(COMMANDS_DIR, { recursive: true })).filter(
+  (path) => basename(path) === "index.ts",
 );
 const commands = await Promise.all(
-  commandFiles.flat().map(async (path): Promise<[string, Command.Class]> => {
+  commandFiles.map(async (path): Promise<[string, Command.Class]> => {
     const module: { default: Command.Class } = await import(
-      fileURLToPath(new URL(`../../../source/${path}`, import.meta.url))
+      join(COMMANDS_DIR, path)
     );
 
     return [path, module.default];

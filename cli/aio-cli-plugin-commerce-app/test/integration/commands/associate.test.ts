@@ -21,7 +21,7 @@ import {
 import { HttpResponse } from "msw";
 import { describe, expect, test } from "vitest";
 
-import Associate from "#commands/associate";
+import Associate from "#commands/app/associate";
 import { extension, INSTANCE_URL, ORG_ID } from "#test/fixtures/cams";
 import { runCommand, runJson } from "#test/fixtures/run-command";
 import {

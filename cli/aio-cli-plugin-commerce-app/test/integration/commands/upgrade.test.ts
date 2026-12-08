@@ -17,7 +17,7 @@ import {
 import { HttpResponse } from "msw";
 import { describe, expect, test } from "vitest";
 
-import Upgrade from "#commands/upgrade";
+import Upgrade from "#commands/app/upgrade";
 import { ASSOCIATED_TARGET, run } from "#test/fixtures/cams";
 import { runJson } from "#test/fixtures/run-command";
 import {

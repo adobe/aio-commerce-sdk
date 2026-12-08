@@ -21,8 +21,8 @@ import { createCamsHandler } from "@aio-commerce-sdk/cams-client/testing";
 import { HttpResponse, http } from "msw";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
-import Doctor from "#commands/doctor";
-import Sync from "#commands/sync";
+import Doctor from "#commands/app/doctor";
+import Sync from "#commands/app/sync";
 import { extension, INSTANCE_URL } from "#test/fixtures/cams";
 import { runCommand, runJson } from "#test/fixtures/run-command";
 import {

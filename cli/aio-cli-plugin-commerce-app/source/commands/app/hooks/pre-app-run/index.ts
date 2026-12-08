@@ -10,12 +10,9 @@
  * governing permissions and limitations under the License.
  */
 
-/**
- * The folders under `source` that hold the plugin's commands, and the topic of each folder's
- * commands. A command is a folder's `index.ts`, and its id is the topic followed by its folder's
- * path. The build, the development entry and the tests read this map.
- */
-export const COMMAND_FOLDERS = {
-  commands: ["commerce", "app"],
-  "instance-commands": ["commerce", "instance"],
-} as const;
+import PreAppDev from "#commands/app/hooks/pre-app-dev";
+
+export default class PreAppRun extends PreAppDev {
+  public static override summary =
+    "Prepare the app project for aio app run, from the pre-app-run hook";
+}

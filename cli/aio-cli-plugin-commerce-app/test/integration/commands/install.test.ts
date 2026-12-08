@@ -19,9 +19,9 @@ import {
 import { HttpResponse } from "msw";
 import { describe, expect, test } from "vitest";
 
-import Install from "#commands/install";
-import InstallPreview from "#commands/install/preview";
-import InstallStatus from "#commands/install/status";
+import Install from "#commands/app/install";
+import InstallPreview from "#commands/app/install/preview";
+import InstallStatus from "#commands/app/install/status";
 import { ASSOCIATED_TARGET, extension, run } from "#test/fixtures/cams";
 import { runCommand, runJson } from "#test/fixtures/run-command";
 import {

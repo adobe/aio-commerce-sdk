@@ -18,7 +18,7 @@ import {
 import { HttpResponse, http } from "msw";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
-import InstallStatus from "#commands/install/status";
+import InstallStatus from "#commands/app/install/status";
 import {
   ASSOCIATED_TARGET,
   INSTANCE_URL,

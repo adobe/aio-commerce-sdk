@@ -20,10 +20,10 @@ import {
 import { HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
-import PostAppDeploy from "#commands/hooks/post-app-deploy";
-import PreAppBuild from "#commands/hooks/pre-app-build";
-import PreAppDev from "#commands/hooks/pre-app-dev";
-import PreAppRun from "#commands/hooks/pre-app-run";
+import PostAppDeploy from "#commands/app/hooks/post-app-deploy";
+import PreAppBuild from "#commands/app/hooks/pre-app-build";
+import PreAppDev from "#commands/app/hooks/pre-app-dev";
+import PreAppRun from "#commands/app/hooks/pre-app-run";
 import { run } from "#test/fixtures/cams";
 import {
   APP_PROJECT,

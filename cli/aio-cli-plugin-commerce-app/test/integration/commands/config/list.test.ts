@@ -16,7 +16,7 @@ import { join } from "node:path";
 import { HttpResponse, http } from "msw";
 import { describe, expect, test, vi } from "vitest";
 
-import ConfigList from "#commands/config/list";
+import ConfigList from "#commands/app/config/list";
 import { ORG_ID, TOKEN } from "#test/fixtures/cams";
 import { runJson } from "#test/fixtures/run-command";
 import {

@@ -19,8 +19,8 @@ import {
 } from "@aio-commerce-sdk/test-utils/filesystem";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
-import Doctor from "#commands/doctor";
-import Sync from "#commands/sync";
+import Doctor from "#commands/app/doctor";
+import Sync from "#commands/app/sync";
 import { installOldLibApp } from "#test/fixtures/lib-app";
 import {
   APP_PROJECT,

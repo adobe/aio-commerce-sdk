@@ -15,7 +15,7 @@ import { join } from "node:path";
 
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
-import EncryptionDoctor from "#commands/config/encryption/doctor";
+import EncryptionDoctor from "#commands/app/config/encryption/doctor";
 import {
   APP_PROJECT,
   PASSWORD_FIELD_CONFIG,
