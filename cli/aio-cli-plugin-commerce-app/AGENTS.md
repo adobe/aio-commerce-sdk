@@ -39,6 +39,7 @@ Every new or changed test follows these rules. Older tests break them in places;
 - No tautological tests: no constant asserted against its own value, no `toBeDefined()` on something just built, no mock that returns what the test told it to, nothing the types already guarantee.
 - One test per distinct behavior. Behavior shared by every command, or by every command that calls CAMS, is tested once. Extend an existing test before you add one.
 - Take expected values from literals, not from the code under test.
+- A bug fix gets a new test only when callers or scripts rely on the broken behavior, it isn't already tested where it lives (core or another package included), and a plausible future change could bring it back. Failing without the fix is not enough. No test that only proves a command now calls a shared, tested helper, and none that defends human output layout (a name shown once, a row that no longer prints, whole output compared line by line).
 - Assert behavior, not prose: the exit code, the error code, the `--json` document, the files, the requests, which check passed, or a stable fact such as an id, a path or a command. Never a sentence. Formatting code is tested with literal inputs and outputs of its own.
 - Content big enough to be a file is a fixture file; small content is inline in the test as an array of lines joined with `"\n"`. A test never depends on how a linter or formatter lays out a fixture.
 
