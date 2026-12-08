@@ -48,7 +48,7 @@ export default class PreAppBuild extends BaseCommand<typeof PreAppBuild> {
     const description = await describeProject(root);
     const synced = await syncProject(root, description, {
       diagnostics: this.diagnostics,
-      log,
+      output: this.output,
       scope,
     });
 

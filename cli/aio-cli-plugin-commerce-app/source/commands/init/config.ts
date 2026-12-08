@@ -154,7 +154,6 @@ export async function createAppConfig(
 
   const path = join(root, name);
 
-  log.info.tight(`Creating ${name}...`);
   await writeFile(
     path,
     await formatNewFile(path, renderAppConfig(config, answers.format)),

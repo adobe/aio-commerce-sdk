@@ -33,7 +33,7 @@ const NEW_PACKAGE_JSON = {
  *
  * @param root - The project root.
  * @param metadata - The app's metadata, from its config.
- * @param log - Where it prints each step.
+ * @param output - The command's output, where it prints each step.
  * @param diagnostics - The command's diagnostics, which log the package manager's commands.
  */
 export async function finishInit(
@@ -44,9 +44,10 @@ export async function finishInit(
     id: string;
     version: string;
   },
-  log: Output["log"],
+  output: Output,
   diagnostics?: Diagnostics,
 ) {
+  const { log } = output;
   const files = new ProjectDraft(root);
 
   await files.editPackageJson((pkg) => {
@@ -58,7 +59,7 @@ export async function finishInit(
   await files.commit();
   const synced = await syncProject(root, await describeProject(root), {
     diagnostics,
-    log,
+    output,
   });
 
   const receipt = describeSync(synced);

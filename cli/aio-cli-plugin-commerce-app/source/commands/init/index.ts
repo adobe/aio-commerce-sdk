@@ -160,10 +160,8 @@ export default class Init extends BaseCommand<typeof Init> {
       : undefined;
 
     const { log } = this.output;
-    log.step("Initializing app...");
-
     await ensurePackageJson(root, log);
-    await installLibraries(root, log, this.diagnostics);
+    await installLibraries(root, this.output, this.diagnostics);
     const configFile = await findAppConfigFile(root);
 
     if (configFile === null) {
@@ -195,7 +193,7 @@ export default class Init extends BaseCommand<typeof Init> {
       log.info.tight(`Using the app's ${CONFIG_NAME} file.`);
     }
 
-    await finishInit(root, config.metadata, this.output.log, this.diagnostics);
+    await finishInit(root, config.metadata, this.output, this.diagnostics);
   }
 
   /**
@@ -295,20 +293,24 @@ export default class Init extends BaseCommand<typeof Init> {
     const name = await this.askName();
     const { log } = this.output;
 
-    log.step(`Initializing app from the ${template.name} template...`);
-    const { count, url } = await copyTemplate(template, root);
-    log.success.tight(
+    const { count, url } = await this.output.spinner(
+      `Copying the ${template.name} template`,
+      async () => await copyTemplate(template, root),
+    );
+    log.success(
       `Copied ${count} ${count === 1 ? "file" : "files"} from ${url}.`,
     );
 
     const packageManager = await getPackageManager(root, {
       diagnostics: this.diagnostics,
     });
-    log.step.tight(
-      `Installing the template's dependencies with ${packageManager.name}...`,
+    await this.output.spinner(
+      `Installing the template's dependencies with ${packageManager.name}`,
+      async () => await packageManager.install({ quiet: this.output.spins }),
     );
-    await packageManager.install();
-    log.success.tight("Installed the template's dependencies.");
+    log.success.tight(
+      `Installed the template's dependencies with ${packageManager.name}.`,
+    );
     const configFile = await requireAppConfigFile(root);
 
     if (!(await renameApp(configFile, name))) {
@@ -318,7 +320,7 @@ export default class Init extends BaseCommand<typeof Init> {
     }
 
     const config = await readAppConfig(root);
-    await finishInit(root, config.metadata, this.output.log, this.diagnostics);
+    await finishInit(root, config.metadata, this.output, this.diagnostics);
   }
 
   /** The folder to set up the app in, from a prompt that offers the current one. */

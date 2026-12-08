@@ -99,11 +99,11 @@ export default class Migrate extends BaseCommand<typeof Migrate> {
       await installPackages(
         this.projectRoot,
         [libApp],
-        async (packageManager) => await packageManager.add([libApp]),
-        log,
+        async (packageManager, options) =>
+          await packageManager.add([libApp], options),
+        this.output,
         this.diagnostics,
       );
-      log.success(`Upgraded ${LIB_APP} to ${LIB_APP_INSTALL_RANGE} (lib-app)`);
       ran += 1;
     }
 

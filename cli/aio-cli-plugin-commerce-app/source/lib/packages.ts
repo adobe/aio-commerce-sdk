@@ -14,6 +14,7 @@ import { formatList } from "@adobe/aio-cli-lib-commerce/output";
 import {
   findInstalledPackage,
   getPackageManager,
+  ProjectDraft,
 } from "@adobe/aio-cli-lib-commerce/project";
 
 import {
@@ -27,13 +28,23 @@ import type { CommandError, Diagnostics } from "@adobe/aio-cli-lib-commerce";
 import type { Output } from "@adobe/aio-cli-lib-commerce/output";
 import type { PackageManager } from "@adobe/aio-cli-lib-commerce/project";
 
+/** What {@link installPackages} prints with. */
+type InstallOutput = Pick<Output, "log" | "spinner" | "spins">;
+
+/** The ranges `package.json` at `root` declares, by package name. */
+async function readDeclaredRanges(root: string) {
+  const pkg = await new ProjectDraft(root).readPackageJson();
+  return { ...pkg?.devDependencies, ...pkg?.dependencies };
+}
+
 /**
- * Installs packages with the project's package manager, and prints them before it starts.
+ * Installs packages with the project's package manager under a spinner that names them, then prints
+ * each one with the range `package.json` declares after the install.
  *
  * @param root - The project root.
- * @param packages - The packages to install, for the message.
- * @param install - Installs them with the project's package manager.
- * @param log - Where it prints the packages.
+ * @param packages - The packages to install, by name or as `name@range`.
+ * @param install - Installs them with the project's package manager, passing `options` on to it.
+ * @param output - The command's output.
  * @param diagnostics - The command's diagnostics, which log the package manager's commands.
  *
  * @throws A {@link CommandError} If the package manager fails.
@@ -41,17 +52,36 @@ import type { PackageManager } from "@adobe/aio-cli-lib-commerce/project";
 export async function installPackages(
   root: string,
   packages: string[],
-  install: (packageManager: PackageManager) => Promise<void>,
-  log: Output["log"],
+  install: (
+    packageManager: PackageManager,
+    options: { quiet: boolean },
+  ) => Promise<void>,
+  output: InstallOutput,
   diagnostics?: Diagnostics,
 ) {
   const packageManager = await getPackageManager(root, { diagnostics });
-  const count = `${packages.length} ${packages.length === 1 ? "package" : "packages"}`;
-  log.step(
-    `Installing ${count} with ${packageManager.name}\n${formatList(packages)}`,
+  const before = await readDeclaredRanges(root);
+  const requested = packages.map((spec) => {
+    const at = spec.indexOf("@", 1);
+    const name = at === -1 ? spec : spec.slice(0, at);
+    const range = at === -1 ? before[name] : spec.slice(at + 1);
+    return { name, spec: range ? `${name}@${range}` : name };
+  });
+
+  await output.spinner(
+    `Installing ${requested.map(({ spec }) => spec).join(", ")} with ${packageManager.name}`,
+    async () => await install(packageManager, { quiet: output.spins }),
   );
 
-  await install(packageManager);
+  const after = await readDeclaredRanges(root);
+  const count = `${requested.length} ${requested.length === 1 ? "package" : "packages"}`;
+  output.log.success(
+    `Installed ${count} with ${packageManager.name}\n${formatList(
+      requested.map(({ name }) =>
+        after[name] ? `${name}@${after[name]}` : name,
+      ),
+    )}`,
+  );
 }
 
 /**
@@ -59,14 +89,14 @@ export async function installPackages(
  * package manager, unless the project has the SDK and a lib-app the plugin can read.
  *
  * @param root - The project root.
- * @param log - Where it prints the packages it installs.
+ * @param output - The command's output, which shows the install.
  * @param diagnostics - The command's diagnostics, which log the package manager's commands.
  *
  * @throws A {@link CommandError} If the package manager fails.
  */
 export async function installLibraries(
   root: string,
-  log: Output["log"],
+  output: InstallOutput,
   diagnostics?: Diagnostics,
 ) {
   const missing = findInstalledPackage(root, SDK) === undefined ? [SDK] : [];
@@ -79,8 +109,9 @@ export async function installLibraries(
     await installPackages(
       root,
       missing,
-      async (packageManager) => await packageManager.add(missing),
-      log,
+      async (packageManager, options) =>
+        await packageManager.add(missing, options),
+      output,
       diagnostics,
     );
   }

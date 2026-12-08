@@ -115,7 +115,7 @@ export default class Sync extends BaseCommand<typeof Sync> {
 
     const synced = await syncProject(root, description, {
       diagnostics: this.diagnostics,
-      log: this.output.log,
+      output: this.output,
       scope,
     });
 

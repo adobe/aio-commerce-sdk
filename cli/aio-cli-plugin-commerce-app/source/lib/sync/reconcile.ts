@@ -287,14 +287,14 @@ export async function planSync(
 /**
  * Updates the project with what its app config needs, with the project's own lib-app: writes the
  * files and, unless `scope` names an extension point, the variables the hooks need, installs the
- * packages the files declare and runs the work that follows. It prints its progress and warnings;
- * {@link describeSync} describes what it changed.
+ * packages the files declare and runs the work that follows. It prints its progress, the installed
+ * packages and its warnings; {@link describeSync} describes the rest of what it changed.
  *
  * @param root - The project root.
  * @param description - What the project needs, from its lib-app.
- * @param options - `log` is where it prints for people, `scope` the extension point a hook runs
- * for, as in {@link reconcileProject}, and `diagnostics` the command's, which log the package
- * manager's commands.
+ * @param options - `output` is the command's output, where it prints for people and shows the
+ * install, `scope` the extension point a hook runs for, as in {@link reconcileProject}, and
+ * `diagnostics` the command's, which log the package manager's commands.
  *
  * @returns The changed files, the installed packages, the variables it added and whether it added
  * a new encryption key.
@@ -304,9 +304,10 @@ export async function planSync(
 export async function syncProject(
   root: string,
   description: ProjectDescription,
-  options: { diagnostics?: Diagnostics; log: Output["log"]; scope?: string },
+  options: { diagnostics?: Diagnostics; output: Output; scope?: string },
 ) {
-  const { diagnostics, log, scope } = options;
+  const { diagnostics, output, scope } = options;
+  const { log } = output;
   const plan = await planSync(root, description, { diagnostics, scope });
 
   await plan.files.commit();
@@ -330,8 +331,9 @@ export async function syncProject(
     await installPackages(
       root,
       plan.missingPackages,
-      async (packageManager) => await packageManager.install(),
-      log,
+      async (packageManager, installOptions) =>
+        await packageManager.install(installOptions),
+      output,
       diagnostics,
     );
   }
@@ -355,17 +357,17 @@ export async function syncProject(
 }
 
 /**
- * Describes for people what a sync changed: the files by kind of change, with the generated files
- * only counted, the installed packages and the variables the hooks need, each list cut after a few
- * items.
+ * Describes for people what a sync changed besides the packages it installed, which it printed
+ * already: the files by kind of change, with the generated files only counted, and the variables the
+ * hooks need, each list cut after a few items.
  *
  * @param result - What {@link syncProject} returns.
  * @param more - Other changes of the same run, one line each.
  *
- * @returns The receipt, or `undefined` when nothing changed.
+ * @returns The receipt, or `undefined` when none of that changed.
  */
 export function describeSync(
-  { changes, installed, variables }: SyncResult,
+  { changes, variables }: SyncResult,
   more: readonly string[] = [],
 ) {
   const byKind = Object.groupBy(changes, ({ change }) => change);
@@ -387,12 +389,6 @@ export function describeSync(
   if (byKind.generated) {
     lines.push(
       `Regenerated ${countItems(byKind.generated, "file")} in .generated`,
-    );
-  }
-
-  if (installed.length > 0) {
-    lines.push(
-      `Installed ${countItems(installed, "package")}\n${formatList(installed, { limit: LIST_LIMIT })}`,
     );
   }
 
