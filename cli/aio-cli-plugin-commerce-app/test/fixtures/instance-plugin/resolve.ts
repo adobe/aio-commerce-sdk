@@ -11,36 +11,11 @@
  */
 
 import { CommandError, readSelectedOrg } from "@adobe/aio-cli-lib-commerce";
-import {
-  deleteAioConfig,
-  readAioConfig,
-  writeAioConfig,
-} from "@adobe/aio-cli-lib-commerce/project";
+import { readAioConfig } from "@adobe/aio-cli-lib-commerce/project";
 import aioConfig from "@adobe/aio-lib-core-config";
 import * as v from "valibot";
 
-import type { JsonObject } from "type-fest";
-
-// The hooks of `@adobe/aio-cli-plugin-commerce-instance`, which this repository doesn't have, as
-// the tests register them. They keep its contract, but take a selector only as a base URL and
-// never call Commerce Cloud Manager.
-
-const KEY = "commerce.instance";
-const SAAS_DOMAIN = ".api.commerce.adobe.com";
-const TRAILING_SLASHES = /\/+$/u;
-
-/** The instance a base URL names, with the org selected in aio. */
-function describeInstance(url: string): JsonObject {
-  const baseUrl = url.replace(TRAILING_SLASHES, "");
-  const { hostname, pathname } = new URL(baseUrl);
-  const orgId = readSelectedOrg();
-
-  if (hostname.endsWith(SAAS_DOMAIN)) {
-    return { baseUrl, orgId, tenantId: pathname.slice(1), type: "saas" };
-  }
-
-  return { baseUrl, orgId, type: "paas" };
-}
+import { describeInstance, KEY } from "#test/fixtures/instance-plugin/bind";
 
 /** The saved default, or `null` when there is none or it is not an instance. */
 function readGlobalEntry() {
@@ -53,11 +28,12 @@ function readGlobalEntry() {
 }
 
 /**
- * `commerce:instance:resolve`: the selector, else the instance `.aio` at `root` names, else the
- * saved default. The answer has the saved default in `global` unless it is the saved default. With
+ * The `commerce:instance:resolve` hook of `@adobe/aio-cli-plugin-commerce-instance`, which this
+ * repository doesn't have, taking a selector only as a base URL: the selector, else the instance
+ * `.aio` at `root` names, else the saved default. The answer has the saved default in `global` unless it is the saved default. With
  * `checkOrg`, a saved instance must belong to the org selected in aio.
  */
-export function resolve({
+export default function resolve({
   checkOrg = false,
   root,
   selector,
@@ -123,22 +99,4 @@ export function resolve({
   return saved.source === "global"
     ? instance
     : { ...instance, global: readGlobalEntry() };
-}
-
-/** `commerce:instance:bind`: binds the instance at `baseUrl` in the `.aio` at `root`, or clears it. */
-export async function bind({
-  baseUrl,
-  root,
-}: {
-  baseUrl: string | null;
-  root: string;
-}) {
-  if (baseUrl === null) {
-    deleteAioConfig(root, KEY);
-    return null;
-  }
-
-  const instance = describeInstance(baseUrl);
-  await writeAioConfig(root, KEY, instance);
-  return instance;
 }

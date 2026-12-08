@@ -35,7 +35,6 @@ import {
   serveAssociation,
   serveNoAssociation,
   setupCamsTest,
-  stubAioConfigEnv,
 } from "#test/setup/cams";
 
 const cams = setupCamsTest();
@@ -69,11 +68,9 @@ describe("the commands that call CAMS", () => {
   });
 
   test("read the workspace from the .aio file at the project root, from a subfolder", async () => {
-    stubAioConfigEnv({
-      AIO_PROJECT_ID: undefined,
-      AIO_PROJECT_ORG_IMS__ORG__ID: undefined,
-      AIO_PROJECT_WORKSPACE_ID: undefined,
-    });
+    vi.stubEnv("AIO_PROJECT_ID", undefined);
+    vi.stubEnv("AIO_PROJECT_ORG_IMS__ORG__ID", undefined);
+    vi.stubEnv("AIO_PROJECT_WORKSPACE_ID", undefined);
     await writeProjectFiles(cams.projectDir, {
       ".aio": [
         "{",
@@ -102,7 +99,7 @@ describe("the commands that call CAMS", () => {
   });
 
   test("call the stage service when aio's cli.env is stage", async () => {
-    stubAioConfigEnv({ AIO_CLI_ENV: "stage" });
+    vi.stubEnv("AIO_CLI_ENV", "stage");
     camsServer.use(
       http.get(
         "https://app-management-stage.api.commerce.adobe.com/v1/workspaces/ws-1/extensions",
@@ -130,7 +127,10 @@ describe("the commands that call CAMS", () => {
       name: "aio's login has expired in CI",
     },
   ])("exit with 1 when $name", async ({ env, error }) => {
-    stubAioConfigEnv(env);
+    for (const [name, value] of Object.entries(env)) {
+      vi.stubEnv(name, value);
+    }
+
     serveAssociation();
 
     const { exitCode, json } = await runJson(InstallStatus, ["run-1"]);

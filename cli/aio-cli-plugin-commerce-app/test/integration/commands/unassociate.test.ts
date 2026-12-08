@@ -39,7 +39,6 @@ import {
   serveAssociation,
   serveNoAssociation,
   setupCamsTest,
-  stubAioConfigEnv,
 } from "#test/setup/cams";
 
 const cams = setupCamsTest();
@@ -271,12 +270,10 @@ describe("aio commerce app unassociate", () => {
 
   test("--no-follow leaves the run and the association to the watcher", async () => {
     const record = join(cams.projectDir, "watcher-launch.json");
-    stubAioConfigEnv({
-      AIO_LOG_LEVEL: "debug",
-      CI: undefined,
-      DEBUG: "1",
-      WATCHER_RECORD: record,
-    });
+    vi.stubEnv("AIO_LOG_LEVEL", "debug");
+    vi.stubEnv("CI", undefined);
+    vi.stubEnv("DEBUG", "1");
+    vi.stubEnv("WATCHER_RECORD", record);
     serveAssociation();
     servePlannedStart();
 

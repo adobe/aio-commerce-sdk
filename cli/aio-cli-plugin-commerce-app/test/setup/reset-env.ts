@@ -13,15 +13,13 @@
 import aioConfig from "@adobe/aio-lib-core-config";
 import { afterEach, beforeEach, vi } from "vitest";
 
-const { env } = process;
-
 // A DEBUG from the shell would turn on every command's diagnostics.
 beforeEach(() => {
   vi.stubEnv("DEBUG", undefined);
 });
 
-// aio's config copies a project's `.env` into a new `process.env`, out of `vi.stubEnv`'s reach.
+// aio's config deletes the variables it took from the last dot-env file it loaded when it loads
+// another one, a stub of the same name included, until it reloads in a folder without one.
 afterEach(() => {
-  process.env = env;
   aioConfig.reload();
 });

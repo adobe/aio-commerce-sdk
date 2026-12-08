@@ -40,7 +40,6 @@ import {
   serveAssociation,
   serveNoAssociation,
   setupCamsTest,
-  stubAioConfigEnv,
 } from "#test/setup/cams";
 import { useFakePackageManager } from "#test/setup/package-manager";
 
@@ -428,10 +427,12 @@ describe("aio commerce app hooks post-app-deploy", () => {
     });
 
     test("leaves the run to the watcher and exits with 0", async () => {
-      stubAioConfigEnv({
-        CI: undefined,
-        WATCHER_RECORD: join(cams.projectDir, "watcher-launch.json"),
-      });
+      vi.stubEnv("CI", undefined);
+      vi.stubEnv(
+        "WATCHER_RECORD",
+        join(cams.projectDir, "watcher-launch.json"),
+      );
+
       serveUpgrade(run("run-1", "pending"));
 
       // The plugin starts the watcher with its own binary, which it reads from `process.argv`.
@@ -506,7 +507,7 @@ describe("aio commerce app hooks post-app-deploy", () => {
   );
 
   test("does nothing on stage when AIO_COMMERCE_APP_SKIP_POST_DEPLOY_HOOK is set", async () => {
-    stubAioConfigEnv({ AIO_CLI_ENV: "stage" });
+    vi.stubEnv("AIO_CLI_ENV", "stage");
     vi.stubEnv("AIO_COMMERCE_APP_SKIP_POST_DEPLOY_HOOK", "true");
 
     const { exitCode, stderr } = await deploy();

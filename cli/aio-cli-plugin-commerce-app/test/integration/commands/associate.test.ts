@@ -13,6 +13,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
+import { createCommandRunner } from "@adobe/aio-cli-lib-commerce/testing";
 import {
   createCamsHandler,
   createCamsProblem,
@@ -224,18 +225,26 @@ describe("aio commerce app associate", () => {
   test("exits with 1 and names the plugin to install when no plugin resolves instances", async () => {
     await saveDefaultInstance(PAAS_DEFAULT);
 
-    const { exitCode, json } = await runJson(Associate, [], {
-      instancePlugin: false,
+    const runWithoutInstancePlugin = createCommandRunner({
+      root: new URL("../../..", import.meta.url),
     });
+    const run = await runWithoutInstancePlugin(Associate, ["--json"]);
 
-    expect(exitCode).toBe(1);
-    expect(json.error).toMatchObject({
-      code: "instance-plugin-missing",
-      next: [
-        {
-          argv: ["aio", "plugins", "install", "@adobe/aio-cli-plugin-commerce"],
-        },
-      ],
+    expect(run.exitCode).toBe(1);
+    expect(run.json).toMatchObject({
+      error: {
+        code: "instance-plugin-missing",
+        next: [
+          {
+            argv: [
+              "aio",
+              "plugins",
+              "install",
+              "@adobe/aio-cli-plugin-commerce",
+            ],
+          },
+        ],
+      },
     });
     expect(camsRequests).toEqual([]);
   });

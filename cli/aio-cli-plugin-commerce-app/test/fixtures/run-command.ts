@@ -10,158 +10,29 @@
  * governing permissions and limitations under the License.
  */
 
-import { PassThrough, Writable } from "node:stream";
-import { fileURLToPath } from "node:url";
-import { format, stripVTControlCharacters } from "node:util";
+import { createCommandRunner } from "@adobe/aio-cli-lib-commerce/testing";
+import { settings } from "@oclif/core";
+import { vi } from "vitest";
 
-import { Config, Errors, Plugin, settings } from "@oclif/core";
-import { expect, vi } from "vitest";
-
-import type { CommandStreams } from "@adobe/aio-cli-lib-commerce";
-import type { Command } from "@oclif/core";
-
-const PLUGIN_ROOT = fileURLToPath(new URL("../..", import.meta.url));
-
-// The command classes come from source, so oclif has nothing to transpile.
+// oclif doesn't expand the `${configDir}` paths of the SDK's tsconfig, so it warns that it can't
+// find the hook files' source. Node loads them as they are.
 settings.enableAutoTranspile = false;
 
-/** The hooks of the instance plugin, which the tests give the plugin, as oclif declares them. */
-const INSTANCE_PLUGIN_HOOKS = {
-  "commerce:instance:bind": {
-    identifier: "bind",
-    target: "./test/fixtures/instance-plugin.ts",
+/** Runs a command of the plugin with the instance plugin's hooks, as when the facade is installed. */
+export const runCommand = createCommandRunner({
+  root: new URL("../..", import.meta.url),
+  hooks: {
+    "commerce:instance:bind": "./test/fixtures/instance-plugin/bind.ts",
+    "commerce:instance:resolve": "./test/fixtures/instance-plugin/resolve.ts",
   },
-  "commerce:instance:resolve": {
-    identifier: "resolve",
-    target: "./test/fixtures/instance-plugin.ts",
-  },
-};
+});
 
-/** How {@link runCommand} runs a command. */
-type RunOptions = {
-  /** Whether the instance plugin's hooks answer, as when the facade is installed. On by default. */
-  instancePlugin?: boolean;
-
-  /** Other plugins oclif lists, by name and version, such as the aio CLI's own. None by default. */
-  plugins?: Record<string, string>;
-};
-
-/**
- * A command of the plugin, built with the streams it writes to, whose `run` {@link runCommand}
- * calls through a subclass.
- */
-type CommandClass = new (
-  argv: string[],
-  config: Config,
-  streams: CommandStreams,
-) => Command & { run: () => Promise<unknown> };
-
-/** A stream that keeps what is written to it, and `read` gives it back without ANSI codes. */
-export function collect() {
-  const chunks: string[] = [];
-  const stream = new Writable({
-    decodeStrings: false,
-    write(chunk, _encoding, done) {
-      chunks.push(String(chunk));
-      done();
-    },
-  });
-
-  return { read: () => stripVTControlCharacters(chunks.join("")), stream };
-}
-
-/**
- * Runs `command` with `argv` on streams of its own, and returns its exit code and its stdout and
- * stderr without ANSI codes. Fails the test when the plugin writes to the process's streams or the
- * console instead; child processes, such as npm, aren't checked.
- */
-export async function runCommand(
-  command: CommandClass,
-  argv: string[] = [],
-  { instancePlugin = true, plugins = {} }: RunOptions = {},
-) {
-  const stdout = collect();
-  const stderr = collect();
-  const { pjson } = await Config.load(PLUGIN_ROOT);
-  const config = await Config.load({
-    pjson: {
-      ...pjson,
-      oclif: {
-        ...pjson.oclif,
-        hooks: instancePlugin ? INSTANCE_PLUGIN_HOOKS : {},
-      },
-    },
-    root: PLUGIN_ROOT,
-  });
-
-  await Promise.all(
-    Object.entries(plugins).map(async ([name, version]) => {
-      // A linked plugin takes its root as given, so it needs no package on disk. This folder has
-      // no oclif manifest, so the plugin loads no commands.
-      const plugin = new Plugin({
-        pjson: { name, oclif: {}, version },
-        root: fileURLToPath(new URL(".", import.meta.url)),
-        type: "link",
-      });
-      await plugin.load();
-      config.plugins.set(name, plugin);
-    }),
-  );
-
-  // `_run`, which runs `init`, `run`, `catch` and `finally` as oclif does, is protected.
-  class TestCommand extends command {
-    public runInTest() {
-      return this._run();
-    }
-  }
-
-  // Vitest's console doesn't write through the process's streams.
-  const leaks = [
-    vi.spyOn(process.stdout, "write"),
-    vi.spyOn(process.stderr, "write"),
-    ...(["debug", "error", "info", "log", "trace", "warn"] as const).map(
-      (method) => vi.spyOn(console, method),
-    ),
-  ];
-
-  let exitCode = 0;
-  let leaked: string[] = [];
-
-  try {
-    await new TestCommand(argv, config, {
-      stdin: new PassThrough(),
-      stderr: stderr.stream,
-      stdout: stdout.stream,
-    }).runInTest();
-  } catch (error) {
-    if (!(error instanceof Errors.ExitError)) {
-      throw error;
-    }
-
-    exitCode = error.oclif.exit ?? 1;
-  } finally {
-    leaked = leaks.flatMap((spy) =>
-      spy.mock.calls.map((args) => format(...args)),
-    );
-
-    for (const spy of leaks) {
-      spy.mockRestore();
-    }
-  }
-
-  expect(leaked, "written to the process's streams or the console").toEqual([]);
-
-  return { exitCode, stderr: stderr.read(), stdout: stdout.read() };
-}
-
-/** Runs `command` as {@link runCommand} does, with `--json`, and parses the document it printed. */
+/** Runs a command as {@link runCommand} does, with `--json`, and parses the document it printed. */
 export async function runJson(
-  command: CommandClass,
-  argv: string[] = [],
-  options: RunOptions = {},
+  ...[command, argv = [], options]: Parameters<typeof runCommand>
 ) {
-  const result = await runCommand(command, ["--json", ...argv], options);
-  return { ...result, json: JSON.parse(result.stdout) };
+  const run = await runCommand(command, ["--json", ...argv], options);
+  return { ...run, json: JSON.parse(run.stdout) };
 }
 
 /**

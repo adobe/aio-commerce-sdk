@@ -19,7 +19,7 @@ import {
 } from "@adobe/aio-cli-lib-commerce/project";
 import { createCamsHandler } from "@aio-commerce-sdk/cams-client/testing";
 import { HttpResponse, http } from "msw";
-import { beforeEach, describe, expect, test } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 
 import Doctor from "#commands/doctor";
 import Sync from "#commands/sync";
@@ -32,7 +32,6 @@ import {
   serveAssociation,
   serveNoAssociation,
   setupCamsTest,
-  stubAioConfigEnv,
 } from "#test/setup/cams";
 import { useFakePackageManager } from "#test/setup/package-manager";
 
@@ -179,13 +178,12 @@ describe("aio commerce app doctor", () => {
       ],
     },
     {
-      arrange: () =>
-        stubAioConfigEnv({
-          AIO_PROJECT_ID: undefined,
-          AIO_PROJECT_ORG_IMS__ORG__ID: undefined,
-          AIO_PROJECT_WORKSPACE_ID: undefined,
-          AIO_PROJECT_WORKSPACE_NAME: undefined,
-        }),
+      arrange: () => {
+        vi.stubEnv("AIO_PROJECT_ID", undefined);
+        vi.stubEnv("AIO_PROJECT_ORG_IMS__ORG__ID", undefined);
+        vi.stubEnv("AIO_PROJECT_WORKSPACE_ID", undefined);
+        vi.stubEnv("AIO_PROJECT_WORKSPACE_NAME", undefined);
+      },
       case: "no workspace is selected",
       checks: [
         {

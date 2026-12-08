@@ -18,7 +18,6 @@ import {
   writeAioConfig,
 } from "@adobe/aio-cli-lib-commerce/project";
 import { createTempAioConfig } from "@adobe/aio-cli-lib-commerce/testing";
-import aioConfig from "@adobe/aio-lib-core-config";
 import { createCamsHandler } from "@aio-commerce-sdk/cams-client/testing";
 import { HttpResponse } from "msw";
 import { setupServer } from "msw/node";
@@ -26,9 +25,6 @@ import { afterAll, afterEach, beforeAll, beforeEach, vi } from "vitest";
 
 import { extension, INSTANCE_URL, ORG_ID, TOKEN } from "#test/fixtures/cams";
 import { APP_PROJECT, createProject } from "#test/fixtures/project";
-
-/** The environment `vi.stubEnv` changes. */
-const STUBBED_ENV = process.env;
 
 /** The msw server that answers CAMS for every test of the file. */
 export const camsServer = setupServer();
@@ -78,8 +74,6 @@ export function setupCamsTest() {
     camsServer.resetHandlers();
     // Out of the project, so the reload in cleanup doesn't load its dot-env file again.
     process.chdir(startDir);
-    // The stubs are undone on the original process.env, not on a copy aio's config made.
-    process.env = STUBBED_ENV;
     vi.unstubAllEnvs();
     await tempConfig.cleanup();
     await rm(projectDir, { force: true, recursive: true });
@@ -95,23 +89,6 @@ export function setupCamsTest() {
       return tempConfig;
     },
   };
-}
-
-/**
- * Stubs environment variables of aio's config and makes aio's config read them again, as a new
- * process would.
- */
-export function stubAioConfigEnv(
-  variables: Record<string, string | undefined>,
-) {
-  // aio's config replaces process.env with a copy when it loads an app project's dot-env file.
-  process.env = STUBBED_ENV;
-
-  for (const [name, value] of Object.entries(variables)) {
-    vi.stubEnv(name, value);
-  }
-
-  aioConfig.reload();
 }
 
 /** Associates the workspace with `INSTANCE_URL`, a PaaS instance, as extension `ext-1`. */
