@@ -195,8 +195,11 @@ export function toBusinessConfigError(error: Error) {
       {
         code: "business-config-access-denied",
         details: { service },
-        hint: "Log in with `aio login` as a user of the workspace's organization.",
-        message: `The ${BUSINESS_CONFIG_NAME} refused the login.`,
+        hint: "If not, log in again with `aio login`.",
+        message: "The app refused the login.",
+        possibleCauses: [
+          "Are you logged in with `aio login` as a user of the workspace's organization?",
+        ],
       },
       { cause: error },
     );

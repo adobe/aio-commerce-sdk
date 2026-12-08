@@ -163,6 +163,21 @@ describe("aio commerce app config list", () => {
     },
   );
 
+  test("asks whether the login is a user of the workspace's organization when the app refuses it", async () => {
+    camsServer.use(
+      http.get(CONFIG_URL, () =>
+        HttpResponse.json({ error: "denied" }, { status: 401 }),
+      ),
+    );
+
+    const { json } = await runJson(ConfigList);
+
+    expect(json.error).toMatchObject({
+      code: "business-config-access-denied",
+      possibleCauses: [expect.any(String)],
+    });
+  });
+
   test("fails with business-config-request-failed when the app answers in an unknown shape", async () => {
     camsServer.use(
       http.get(CONFIG_URL, () => HttpResponse.json({ values: [] })),
