@@ -39,7 +39,7 @@ A start leaves a background process that follows the run after the command ends,
 
 `sync` adds the plugin's hooks to the `ext.config.yaml` of each extension point, next to any command the hook already runs. They are hidden commands that only App Builder runs, for one extension point or for all of them.
 
-- `pre-app-build` runs `sync` for the extension point, then the checks of `doctor --local` that `sync` can't fix, and fails the build when one fails. It also prepares the `.env` values the build needs, and warns about actions that still read deprecated inputs.
+- `pre-app-build` runs `sync` for the extension point, then the checks of `doctor --local` that `sync` can't fix, and fails the build when one fails. It also prepares the `.env` values the build needs, and warns about actions that still read deprecated inputs. When it passes, it prints one line on stderr with how many files `sync` changed and how many checks passed.
 - `pre-app-dev` and `pre-app-run` prepare `.env` for a local run.
 - `post-app-deploy` plans an upgrade of the installed app to the deployed version. When the app's config sets automatic upgrades, it starts the upgrade and follows it; when the run takes too long, it leaves it to a background process and names the command that keeps following. Otherwise it prints the commands that review and start the upgrade. When the app is not associated or not installed, it names the command that does it and the App Management UI.
 

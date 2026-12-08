@@ -24,7 +24,7 @@ import { BaseCommand } from "#lib/command";
 import { APP_CONFIG_PATH } from "#lib/files";
 import { hookExtensionFlag } from "#lib/flags";
 import { describeProject } from "#lib/project";
-import { describeSync, syncProject } from "#lib/sync/reconcile";
+import { syncProject } from "#lib/sync/reconcile";
 
 import type { ExtensionNeeds } from "@adobe/aio-commerce-lib-app/project";
 
@@ -52,12 +52,6 @@ export default class PreAppBuild extends BaseCommand<typeof PreAppBuild> {
       scope,
     });
 
-    const receipt = describeSync(synced);
-
-    if (receipt !== undefined) {
-      log.success.tight(receipt);
-    }
-
     const inScope = ({ extensionPointId }: { extensionPointId: string }) =>
       scope === undefined || extensionPointId === scope;
     const extensions = description.extensions.filter(inScope);
@@ -76,15 +70,29 @@ export default class PreAppBuild extends BaseCommand<typeof PreAppBuild> {
       await writeDotEnv(root, { NODE_ENV: "production" });
     }
 
-    const references = await checkActionReferences(
-      root,
-      description.actionReferences.filter(inScope),
-    );
+    const actionReferences = description.actionReferences.filter(inScope);
+    const references = await checkActionReferences(root, actionReferences);
 
     if (references.status !== "passed") {
       this.output.checks(labelChecks(GROUPS.local, [references]));
       this.failWith();
     }
+
+    const changed =
+      synced.changes.length + (synced.variables.length > 0 ? 1 : 0);
+    const checked = actionReferences.length;
+    const parts = [
+      changed === 0
+        ? "Files up to date"
+        : `Updated ${changed} ${changed === 1 ? "file" : "files"}`,
+      ...(checked === 0
+        ? []
+        : [`${checked} ${checked === 1 ? "check" : "checks"} passed`]),
+    ];
+
+    log.success.tight(
+      scope === undefined ? parts.join(", ") : `${scope}: ${parts.join(", ")}`,
+    );
   }
 
   /**
