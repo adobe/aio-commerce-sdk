@@ -270,8 +270,8 @@ describe("aio commerce app unassociate", () => {
     expect(exitCode).toBe(2);
     expect(json.error.code).toBe("confirmation-required");
     expect(json.error.next).toContainEqual({
-      argv: ["aio", "commerce", "app", "unassociate", "preview"],
-      command: "aio commerce app unassociate preview",
+      argv: ["aio", "commerce", "app", "unassociate", "--plan", "<PLAN_ID>"],
+      command: "aio commerce app unassociate --plan <PLAN_ID>",
     });
     expect(camsRequests).toEqual([WORKSPACE]);
   });

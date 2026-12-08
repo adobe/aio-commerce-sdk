@@ -164,8 +164,8 @@ describe("aio commerce app install", () => {
     expect(exitCode).toBe(2);
     expect(json.error.code).toBe("confirmation-required");
     expect(json.error.next).toContainEqual({
-      argv: ["aio", "commerce", "app", "install", "preview"],
-      command: "aio commerce app install preview",
+      argv: ["aio", "commerce", "app", "install", "--plan", "<PLAN_ID>"],
+      command: "aio commerce app install --plan <PLAN_ID>",
     });
     expect(camsRequests).not.toContain(
       "POST /v1/extensions/ext-1/installation/preview",

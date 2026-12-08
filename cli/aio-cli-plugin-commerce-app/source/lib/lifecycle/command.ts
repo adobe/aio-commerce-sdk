@@ -102,8 +102,8 @@ export function describePlanVersions({ sourceVersion, targetVersion }: Plan) {
 }
 
 /**
- * The start of a new plan as the step a command confirms. Without a terminal, its refusal points to
- * the operation's `preview`, whose plan `--plan` starts.
+ * The start of a new plan as the step a command confirms. Without a terminal, its refusal names
+ * first the command that starts a plan reviewed with the operation's `preview`.
  *
  * @param operation - The operation to start.
  * @param instance - The instance of the app.
@@ -112,13 +112,13 @@ export function createStartStep(
   operation: LifecycleOperation,
   instance: CommerceInstance,
 ) {
-  const { command, noun } = OPERATIONS[operation];
+  const { command } = OPERATIONS[operation];
   return {
     action: operation,
     next: [
       {
-        command: [...command.split(" "), "preview"],
-        label: `Review the ${noun}, then start its plan with --plan`,
+        command: [...command.split(" "), "--plan", "<PLAN_ID>"],
+        label: `Review a plan with \`${command} preview\`, then start it`,
       },
     ],
     target: `the app on ${instance.baseUrl}`,
