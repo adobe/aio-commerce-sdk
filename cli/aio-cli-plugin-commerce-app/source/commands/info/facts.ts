@@ -33,6 +33,7 @@ import type { CommandError } from "@adobe/aio-cli-lib-commerce";
 import type { CommerceAppConfig } from "@adobe/aio-commerce-lib-app/config";
 import type { Config } from "@oclif/core";
 import type { AsyncReturnType, PackageJson } from "type-fest";
+import type { ResolvedInstance } from "#lib/aio/instance";
 import type { Check } from "#lib/checks/common";
 import type { LiveDiagnosis } from "#lib/checks/live";
 
@@ -283,17 +284,20 @@ function summarizeChecks(checks: Check[]) {
  * @param root - The project root.
  * @param config - The configuration of the running CLI, with its plugins.
  * @param getToken - Reads the user's access token, for the live checks.
+ * @param readSaved - Reads the instance the project's `.aio` or the saved default selects, for
+ * the live checks.
  */
 export async function readFacts(
   root: string,
   config: Config,
   getToken: () => Promise<string>,
+  readSaved: () => Promise<ResolvedInstance | null>,
 ) {
   const pkg = new ProjectDraft(root).readPackageJson();
   const file = requireAppConfigFile(root);
   const appConfigFile = readFact(async () => relative(root, await file));
   const format = readFact(async () => appConfigFormat(await file, await pkg));
-  const live = runLiveChecks(getToken);
+  const live = runLiveChecks(getToken, readSaved);
   const extensionPoints = readFact(async () => await readExtensionPoints(root));
   const libraries = readFact(async () => await readLibraries(root, await pkg));
   const appConfig = readFact(async () =>

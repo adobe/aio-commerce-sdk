@@ -208,12 +208,14 @@ export abstract class LifecycleCommand<
 
     if (resolved?.source === "selector") {
       assertSameInstance(instance, resolved);
-    } else if (
-      resolved?.source === "global" &&
-      !isSameInstance(instance, resolved.baseUrl)
-    ) {
+    } else if (resolved && !isSameInstance(instance, resolved.baseUrl)) {
+      const saved =
+        resolved.source === "local"
+          ? ".aio records"
+          : "the saved default instance is";
+
       this.output.log.warn(
-        `This workspace is associated with ${instance.baseUrl}, but the saved default instance is ${resolved.baseUrl}. Run \`aio commerce app sync\` to record the associated instance in .aio.`,
+        `This workspace is associated with ${instance.baseUrl}, but ${saved} ${resolved.baseUrl}. Run \`aio commerce app sync\` to record the associated instance in .aio.`,
       );
     }
 

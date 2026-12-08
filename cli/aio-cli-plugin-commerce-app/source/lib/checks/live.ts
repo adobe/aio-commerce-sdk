@@ -11,7 +11,7 @@
  */
 
 import { readWorkspace } from "#lib/aio/config";
-import { assertSameInstance } from "#lib/aio/instance";
+import { assertSameInstance, isSameInstance } from "#lib/aio/instance";
 import { NOT_ASSOCIATED_MESSAGE, readAssociation } from "#lib/cams";
 import { createFailedCheck, createSkippedChecks } from "#lib/checks/common";
 import { NOT_INSTALLED } from "#lib/lifecycle/refusals";
@@ -158,15 +158,62 @@ function associationCheck(
 }
 
 /**
+ * The `aio-instance` check: the project's `.aio` records the instance the workspace is associated
+ * with. `aio commerce app sync` fixes it.
+ */
+async function savedInstanceCheck(
+  association: Association,
+  readSaved: () => Promise<ResolvedInstance | null>,
+) {
+  let saved: ResolvedInstance | null;
+  try {
+    saved = await readSaved();
+  } catch (error) {
+    return createFailedCheck("live", "aio-instance", error);
+  }
+
+  const { baseUrl } = association.instance;
+
+  if (
+    saved?.source === "local" &&
+    isSameInstance(association.instance, saved.baseUrl)
+  ) {
+    return {
+      fixable: false,
+      message: `.aio records ${baseUrl}.`,
+      name: "aio-instance",
+      scope: "live",
+      status: "passed",
+    } satisfies Check;
+  }
+
+  const recorded =
+    saved?.source === "local"
+      ? `records ${saved.baseUrl}`
+      : "records no instance";
+
+  return {
+    fixable: true,
+    message: `.aio ${recorded}, but the workspace is associated with ${baseUrl}.`,
+    name: "aio-instance",
+    scope: "live",
+    status: "failed",
+  } satisfies Check;
+}
+
+/**
  * Runs the live checks in order: a workspace is selected, aio is logged in, the workspace is
- * associated, with `instance` when given, and the app is installed. A check that fails skips the
- * ones after it, but a mismatched `instance` still reads the lifecycle. Never throws.
+ * associated, with `instance` when given, the project's `.aio` records the associated instance,
+ * and the app is installed. A check that fails skips the ones after it, but a mismatched
+ * `instance` or `.aio` still reads the lifecycle. Never throws.
  *
  * @param getToken - Reads the user's access token.
+ * @param readSaved - Reads the instance the project's `.aio` or the saved default selects.
  * @param instance - The instance that `--instance` names, which the association must match.
  */
 export async function runLiveChecks(
   getToken: () => Promise<string>,
+  readSaved: () => Promise<ResolvedInstance | null>,
   instance?: ResolvedInstance | null,
 ) {
   const checks: Check[] = [];
@@ -176,7 +223,12 @@ export async function runLiveChecks(
   } catch (error) {
     checks.push(
       createFailedCheck("live", "workspace", error),
-      ...createSkippedChecks("live", ["login", "association", "lifecycle"]),
+      ...createSkippedChecks("live", [
+        "login",
+        "association",
+        "aio-instance",
+        "lifecycle",
+      ]),
     );
 
     return {
@@ -198,7 +250,11 @@ export async function runLiveChecks(
   } catch (error) {
     checks.push(
       createFailedCheck("live", "login", error),
-      ...createSkippedChecks("live", ["association", "lifecycle"]),
+      ...createSkippedChecks("live", [
+        "association",
+        "aio-instance",
+        "lifecycle",
+      ]),
     );
 
     return {
@@ -221,7 +277,7 @@ export async function runLiveChecks(
   } catch (error) {
     checks.push(
       createFailedCheck("live", "association", error),
-      ...createSkippedChecks("live", ["lifecycle"]),
+      ...createSkippedChecks("live", ["aio-instance", "lifecycle"]),
     );
 
     return {
@@ -240,13 +296,16 @@ export async function runLiveChecks(
         scope: "live",
         status: "failed",
       },
-      ...createSkippedChecks("live", ["lifecycle"]),
+      ...createSkippedChecks("live", ["aio-instance", "lifecycle"]),
     );
 
     return { cams: { kind: "not-associated" }, checks } satisfies LiveDiagnosis;
   }
 
-  checks.push(associationCheck(association, instance));
+  checks.push(
+    associationCheck(association, instance),
+    await savedInstanceCheck(association, readSaved),
+  );
 
   try {
     const extension = await association.client.getExtensionById({

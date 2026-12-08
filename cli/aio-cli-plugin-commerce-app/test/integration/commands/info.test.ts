@@ -80,13 +80,14 @@ describe("aio commerce app info", () => {
         "",
       ].join("\n"),
     });
+    serveAssociation();
     await runCommand(Sync);
+    camsRequests.length = 0;
 
     // aio's app config loader reads these secrets with the App Builder config.
     vi.stubEnv("AIO_RUNTIME_AUTH", "s3cr3t-auth");
     vi.stubEnv("AIO_RUNTIME_NAMESPACE", "1234-myapp-stage");
 
-    serveAssociation();
     camsServer.use(
       createCamsHandler("get", "/v1/extensions/ext-1", () =>
         HttpResponse.json(
@@ -186,7 +187,7 @@ describe("aio commerce app info", () => {
       "GET /v1/extensions/ext-1/upgrades",
     ]);
     expect(info.doctor).toEqual({
-      counts: { failed: 0, passed: 7, skipped: 0, warning: 1 },
+      counts: { failed: 0, passed: 8, skipped: 0, warning: 1 },
       problems: [
         {
           message: expect.any(String),

@@ -10,16 +10,19 @@
  * governing permissions and limitations under the License.
  */
 
+import { deleteAioConfig } from "@adobe/aio-cli-lib-commerce/project";
 import { createCamsHandler } from "@aio-commerce-sdk/cams-client/testing";
 import { HttpResponse } from "msw";
 import { beforeEach, describe, expect, test } from "vitest";
 
 import Doctor from "#commands/doctor";
 import Sync from "#commands/sync";
-import { extension } from "#test/fixtures/cams";
+import { extension, INSTANCE_URL } from "#test/fixtures/cams";
 import { runCommand, runJson } from "#test/fixtures/run-command";
 import {
+  bindProject,
   camsServer,
+  readBinding,
   serveAssociation,
   serveNoAssociation,
   setupCamsTest,
@@ -29,10 +32,11 @@ import { useFakePackageManager } from "#test/setup/package-manager";
 
 useFakePackageManager();
 
-setupCamsTest();
+const cams = setupCamsTest();
 
 describe("aio commerce app doctor", () => {
   beforeEach(async () => {
+    serveAssociation();
     await runCommand(Sync);
   });
 
@@ -60,6 +64,7 @@ describe("aio commerce app doctor", () => {
         { name: "workspace", status: "passed" },
         { name: "login", status: "passed" },
         { name: "association", status: "passed" },
+        { name: "aio-instance", status: "passed" },
         { name: "lifecycle", status: lifecycle },
       ]);
     },
@@ -81,6 +86,7 @@ describe("aio commerce app doctor", () => {
           ],
           status: "failed",
         },
+        { name: "aio-instance", status: "skipped" },
         { name: "lifecycle", status: "skipped" },
       ],
     },
@@ -101,6 +107,7 @@ describe("aio commerce app doctor", () => {
         },
         { name: "login", status: "skipped" },
         { name: "association", status: "skipped" },
+        { name: "aio-instance", status: "skipped" },
         { name: "lifecycle", status: "skipped" },
       ],
     },
@@ -142,4 +149,40 @@ describe("aio commerce app doctor", () => {
       }),
     );
   });
+
+  test.each([
+    {
+      arrange: () => bindProject(cams.projectDir, "https://other.example.com"),
+      case: "another instance",
+    },
+    {
+      arrange: () => deleteAioConfig(cams.projectDir, "commerce.instance"),
+      case: "no instance",
+    },
+  ])(
+    "fails the aio-instance check, which sync fixes, when .aio records $case",
+    async ({ arrange }) => {
+      await arrange();
+      camsServer.use(
+        createCamsHandler("get", "/v1/extensions/ext-1", () =>
+          HttpResponse.json(extension("INSTALLED")),
+        ),
+      );
+
+      const { exitCode, json } = await runJson(Doctor);
+
+      expect(exitCode).toBe(1);
+      expect(json.checks).toContainEqual(
+        expect.objectContaining({
+          fixable: true,
+          name: "aio-instance",
+          status: "failed",
+        }),
+      );
+
+      await runCommand(Sync);
+
+      expect(readBinding(cams.projectDir)).toBe(INSTANCE_URL);
+    },
+  );
 });

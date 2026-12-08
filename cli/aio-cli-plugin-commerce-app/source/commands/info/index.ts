@@ -42,7 +42,12 @@ export default class Info extends BaseCommand<typeof Info> {
     const facts = await this.output.spinner(
       "Reading the project, the workspace and the app's state",
       async () =>
-        await readFacts(this.projectRoot, this.config, async () => await token),
+        await readFacts(
+          this.projectRoot,
+          this.config,
+          async () => await token,
+          async () => await this.resolveInstance(),
+        ),
     );
     const { appConfigFile } = facts.project;
 

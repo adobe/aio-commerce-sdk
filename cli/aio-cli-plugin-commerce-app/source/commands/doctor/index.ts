@@ -67,7 +67,11 @@ export default class Doctor extends BaseCommand<typeof Doctor> {
 
         if (token) {
           phase("Checking the workspace, the login and the association");
-          const live = await runLiveChecks(async () => await token, instance);
+          const live = await runLiveChecks(
+            async () => await token,
+            async () => await this.resolveInstance(),
+            instance,
+          );
           result.push(...live.checks);
         }
 

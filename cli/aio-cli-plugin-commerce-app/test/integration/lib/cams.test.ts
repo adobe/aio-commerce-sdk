@@ -22,18 +22,21 @@ import { INSTANCE_URL, ORG_ID, run, TOKEN } from "#test/fixtures/cams";
 import { writeProjectFiles } from "#test/fixtures/project";
 import { runCommand, runJson, settle } from "#test/fixtures/run-command";
 import {
+  bindProject,
   camsRequests,
   camsServer,
   serveAssociation,
   serveNoAssociation,
   setupCamsTest,
   stubAioConfigEnv,
+  writeGlobalConfig,
 } from "#test/setup/cams";
 
 const cams = setupCamsTest();
 
 const RUN = "/v1/extensions/ext-1/installation/run-1";
 const SYNC = "/v1/extensions/ext-1/installation/run-1/sync";
+const OTHER_URL = "https://other.example.com";
 
 describe("the commands that call CAMS", () => {
   test("send the login token, the workspace's org and the associated instance", async () => {
@@ -162,6 +165,41 @@ describe("the commands that call CAMS", () => {
     expect(exitCode).toBe(0);
     expect(json).toEqual({ kind: "succeeded", run: run("run-1", "succeeded") });
   });
+
+  test.each([
+    {
+      arrange: () => bindProject(cams.projectDir, OTHER_URL),
+      saved: ".aio",
+    },
+    {
+      arrange: () =>
+        writeGlobalConfig({
+          commerce: {
+            instance: { baseUrl: OTHER_URL, orgId: ORG_ID, type: "paas" },
+          },
+          console: { org: { code: ORG_ID } },
+        }),
+      saved: "the saved default",
+    },
+  ])(
+    "warn once and name sync when $saved selects another instance than the association",
+    async ({ arrange }) => {
+      await arrange();
+      serveAssociation();
+      camsServer.use(
+        createCamsHandler("post", SYNC, () =>
+          HttpResponse.json(run("run-1", "succeeded")),
+        ),
+      );
+
+      const { exitCode, stderr } = await runCommand(InstallStatus, ["run-1"]);
+
+      expect(exitCode).toBe(0);
+      expect(stderr.split(OTHER_URL)).toHaveLength(2);
+      expect(stderr).toContain(INSTANCE_URL);
+      expect(stderr).toContain("aio commerce app sync");
+    },
+  );
 
   test.each([
     {
