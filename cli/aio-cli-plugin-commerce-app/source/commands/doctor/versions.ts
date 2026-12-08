@@ -28,7 +28,7 @@ const AIO_CLI = "@adobe/aio-cli";
 const PLUGIN_APP = "@adobe/aio-cli-plugin-app";
 
 /** The first plugin-app release that reads the hook variables. */
-const MINIMUM_PLUGIN_APP_VERSION = "14.11.0";
+const MINIMUM_PLUGIN_APP_VERSION = "15.0.0";
 
 /** How to update the aio CLI and the plugins it ships with. */
 const UPDATE_AIO = {

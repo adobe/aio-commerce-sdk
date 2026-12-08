@@ -50,7 +50,7 @@ const LIVE_CHECKS = [
 /** The aio CLI and plugin-app the tests run doctor in. */
 const AIO_PLUGINS = {
   "@adobe/aio-cli": "11.2.0",
-  "@adobe/aio-cli-plugin-app": "14.11.0",
+  "@adobe/aio-cli-plugin-app": "15.0.0",
 };
 
 /** Answers the npm registry's requests for the latest versions with `versions`, by package name. */
@@ -108,7 +108,7 @@ describe("aio commerce app doctor", () => {
       arrange: () =>
         serveLatestVersions({
           ...AIO_PLUGINS,
-          "@adobe/aio-cli-plugin-app": "15.0.0",
+          "@adobe/aio-cli-plugin-app": "15.1.0",
         }),
       case: "plugin-app is behind its latest version",
       check: {

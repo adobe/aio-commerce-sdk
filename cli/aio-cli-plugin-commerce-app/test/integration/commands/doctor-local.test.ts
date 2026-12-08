@@ -71,7 +71,7 @@ describe("aio commerce app doctor --local", () => {
       );
 
       const { exitCode, json } = await runJson(Doctor, ["--local"], {
-        plugins: { "@adobe/aio-cli-plugin-app": "14.11.0" },
+        plugins: { "@adobe/aio-cli-plugin-app": "15.0.0" },
       });
 
       expect(exitCode).toBe(0);
@@ -88,7 +88,7 @@ describe("aio commerce app doctor --local", () => {
 
   test.each<{ case: string; plugins: Record<string, string> }>([
     {
-      case: "is below 14.11.0",
+      case: "is below 15.0.0",
       plugins: { "@adobe/aio-cli-plugin-app": "14.10.0" },
     },
     { case: "is missing", plugins: {} },
@@ -271,7 +271,7 @@ describe("aio commerce app doctor --local", () => {
         await installLibAppWithoutProject(projectDir);
         const { exitCode, json } = await withChdir(projectDir, () =>
           runJson(Doctor, ["--local"], {
-            plugins: { "@adobe/aio-cli-plugin-app": "14.11.0" },
+            plugins: { "@adobe/aio-cli-plugin-app": "15.0.0" },
           }),
         );
 
@@ -310,7 +310,7 @@ describe("aio commerce app doctor --local", () => {
       async (projectDir) => {
         const { exitCode, json } = await withChdir(projectDir, () =>
           runJson(Doctor, ["--local"], {
-            plugins: { "@adobe/aio-cli-plugin-app": "14.11.0" },
+            plugins: { "@adobe/aio-cli-plugin-app": "15.0.0" },
           }),
         );
 
