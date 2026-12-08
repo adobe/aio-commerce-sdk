@@ -305,7 +305,7 @@ async function detectPackageManagerOfFiles(files: Map<string, string>) {
       }),
     );
 
-    const packageManager = await getPackageManager(dir);
+    const packageManager = await getPackageManager(dir, { stopAt: dir });
     return packageManager.name;
   } finally {
     await rm(dir, { force: true, recursive: true });
