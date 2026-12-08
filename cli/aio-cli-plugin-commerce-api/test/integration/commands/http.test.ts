@@ -180,6 +180,8 @@ describe("commerce api http", () => {
   test.each([
     { exitCode: 3, status: 404 },
     { exitCode: 1, status: 403 },
+    // A GET is retried on 503, so the error comes from the last response.
+    { exitCode: 1, status: 503 },
   ])(
     "fails with commerce-request-failed and exit $exitCode on HTTP $status, with Commerce's message",
     async ({ exitCode, status }) => {

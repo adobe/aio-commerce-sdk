@@ -10,7 +10,11 @@
  * governing permissions and limitations under the License.
  */
 
-import { CommandError, commerceFlags } from "@adobe/aio-cli-lib-commerce";
+import {
+  CommandError,
+  commerceFlags,
+  createRequestHooks,
+} from "@adobe/aio-cli-lib-commerce";
 import { AdobeCommerceHttpClient } from "@adobe/aio-commerce-lib-api";
 import { Args, Flags } from "@oclif/core";
 import * as v from "valibot";
@@ -19,7 +23,13 @@ import { BaseCommand } from "#lib/command";
 import { instanceFlag, storeFlag } from "#lib/flags";
 import { readInput, requestFailed, unreachable } from "#lib/request";
 
-import { MethodSchema, parseBody, parseHeaders, resolvePath } from "./request";
+import {
+  MethodSchema,
+  parseBody,
+  parseHeaders,
+  readErrorData,
+  resolvePath,
+} from "./request";
 import { RETRY_STATUSES, RetriedResponseSchema, SAFE_METHODS } from "./retry";
 
 /** How long a request may take before the command gives up on it. */
@@ -102,6 +112,7 @@ export default class Http extends BaseCommand<typeof Http> {
     const params = {
       auth: await this.readCredentials(),
       fetchOptions: {
+        hooks: createRequestHooks(this.diagnostics),
         redirect: "error",
         retry: { limit: RETRY_LIMIT, methods: SAFE_METHODS },
         // ky retries only a status it throws for, and throws for the last one too.
@@ -158,9 +169,11 @@ export default class Http extends BaseCommand<typeof Http> {
     }[args.method];
 
     let response: Response;
+    let text: string;
 
     try {
       response = await send(path, { body, headers });
+      text = await response.text();
     } catch (error) {
       const retried = v.safeParse(RetriedResponseSchema, error);
 
@@ -168,13 +181,15 @@ export default class Http extends BaseCommand<typeof Http> {
         throw unreachable(error, { mayHaveChanged: !safe });
       }
 
-      ({ response } = retried.output);
+      const { data, response: last } = retried.output;
+      throw requestFailed({
+        body: readErrorData(data),
+        status: last.status,
+        statusText: last.statusText,
+      });
     }
 
-    const text = await response.text();
     const { status, statusText } = response;
-
-    this.diagnostics.debug("Commerce answered", { status });
 
     if (!response.ok) {
       throw requestFailed({ body: parseBody(text), status, statusText });

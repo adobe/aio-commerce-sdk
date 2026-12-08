@@ -10,7 +10,11 @@
  * governing permissions and limitations under the License.
  */
 
-import { CommandError, commerceFlags } from "@adobe/aio-cli-lib-commerce";
+import {
+  CommandError,
+  commerceFlags,
+  createRequestHooks,
+} from "@adobe/aio-cli-lib-commerce";
 import { AdobeCommerceGraphQLClient } from "@adobe/aio-commerce-lib-api";
 import { Args, Flags } from "@oclif/core";
 import * as v from "valibot";
@@ -98,7 +102,12 @@ export default class GraphQL extends BaseCommand<typeof GraphQL> {
 
     const base = {
       baseUrl: instance.baseUrl,
-      fetchOptions: { redirect: "error", retry: 0, timeout: TIMEOUT_MS },
+      fetchOptions: {
+        hooks: createRequestHooks(this.diagnostics),
+        redirect: "error",
+        retry: 0,
+        timeout: TIMEOUT_MS,
+      },
       store: flags.store,
     } as const;
 
@@ -157,8 +166,6 @@ export default class GraphQL extends BaseCommand<typeof GraphQL> {
         mayHaveChanged: MUTATION.test(request.query),
       });
     }
-
-    this.diagnostics.debug("Commerce answered", { status: result.status });
 
     if (!result.ok) {
       throw this.reportFailure(result.error);

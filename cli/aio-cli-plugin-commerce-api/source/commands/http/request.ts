@@ -13,7 +13,9 @@
 import { CommandError } from "@adobe/aio-cli-lib-commerce";
 import * as v from "valibot";
 
-import { JsonTextSchema } from "#lib/json";
+import { JsonTextSchema, JsonValueSchema } from "#lib/json";
+
+import type { JsonValue } from "type-fest";
 
 /** The methods `http` sends, in any case. */
 export const MethodSchema = v.pipe(
@@ -96,11 +98,25 @@ export function parseHeaders(values: readonly string[]) {
  *
  * @param text - The body.
  */
-export function parseBody(text: string) {
+export function parseBody(text: string): JsonValue {
   if (text === "") {
     return null;
   }
 
   const json = v.safeParse(JsonTextSchema, text);
   return json.success ? json.output : text;
+}
+
+/**
+ * Reads the body ky put in the `data` of an `HTTPError`.
+ * @param data - The JSON, the text, or `undefined` for an empty body.
+ * @returns The JSON, the text when it isn't JSON, or `null` when there's no body.
+ */
+export function readErrorData(data: unknown): JsonValue {
+  if (typeof data === "string") {
+    return parseBody(data);
+  }
+
+  const json = v.safeParse(JsonValueSchema, data);
+  return json.success ? json.output : null;
 }

@@ -15,7 +15,7 @@ import * as v from "valibot";
 import type { JsonValue } from "type-fest";
 
 /** Any JSON value. */
-const JsonValueSchema: v.GenericSchema<JsonValue> = v.lazy(() =>
+export const JsonValueSchema: v.GenericSchema<JsonValue> = v.lazy(() =>
   v.union([
     v.string(),
     v.number(),

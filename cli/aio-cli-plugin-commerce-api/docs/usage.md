@@ -48,3 +48,5 @@ The response prints on stdout. With `--json`, stdout holds `{ "status": 200, "bo
 | `commerce-unreachable` | 1 | No answer: a network failure, a timeout after 15 seconds, or a redirect, which the commands never follow. After a request that may change something, check its effect before you send it again. |
 
 Selecting the instance and reading the login can fail with the instance plugin's and the core package's codes, such as `org-mismatch` and `not-logged-in`.
+
+`--verbose` logs each request on stderr: the method, the URL, the status, the time it took and Commerce's `x-request-id`, the body of an HTTP error, and each retry.
