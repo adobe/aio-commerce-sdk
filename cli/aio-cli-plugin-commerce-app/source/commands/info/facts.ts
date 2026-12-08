@@ -228,8 +228,11 @@ async function readCams({ cams }: LiveDiagnosis) {
   const { association, extension } = cams;
   return {
     associated: true as const,
-    extensionId: association.extensionId,
-    instance: association.instance,
+    associationId: association.extensionId,
+    instance: {
+      baseUrl: association.instance.baseUrl,
+      type: association.instance.env,
+    },
     latestRuns: {
       install: findHistoryRunId(extension, "install"),
       uninstall: findHistoryRunId(extension, "uninstall"),

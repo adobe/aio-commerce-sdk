@@ -158,7 +158,7 @@ function camsRows({ cams }: Facts): Row[] {
     return [["Association", "not associated"]];
   }
 
-  const { extensionId, instance, latestRuns, status, version } = cams;
+  const { associationId, instance, latestRuns, status, version } = cams;
   const runs: string[] = [];
 
   if (latestRuns.install) {
@@ -176,8 +176,8 @@ function camsRows({ cams }: Facts): Row[] {
   }
 
   return [
-    ["Association", extensionId],
-    ["Instance", `${instance.baseUrl} (${instance.env})`],
+    ["Association", associationId],
+    ["Instance", `${instance.baseUrl} (${instance.type})`],
     ["Status", status ?? "unknown"],
     ["Version", version ?? "unknown"],
     ["Latest runs", lines(runs)],

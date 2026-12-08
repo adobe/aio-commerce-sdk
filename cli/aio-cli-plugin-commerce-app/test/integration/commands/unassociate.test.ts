@@ -100,7 +100,7 @@ describe("aio commerce app unassociate", () => {
     expect(exitCode).toBe(0);
     expect(json).toEqual({
       appCleanup: "DONE",
-      extensionId: "ext-1",
+      associationId: "ext-1",
       outcome: "unassociated",
       run: run("run-1", "succeeded"),
       target: ASSOCIATED_TARGET,
@@ -231,7 +231,7 @@ describe("aio commerce app unassociate", () => {
     expect(json.error).toMatchObject({
       code: "association-not-removed",
       details: {
-        extensionId: "ext-1",
+        associationId: "ext-1",
         runId: "run-1",
         service: { code: "upstream-unavailable" },
       },
