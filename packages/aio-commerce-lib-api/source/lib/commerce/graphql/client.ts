@@ -144,7 +144,7 @@ export class AdobeCommerceGraphQLClient {
     const { store } = config;
 
     if (store !== undefined) {
-      beforeRequest.push((request) => {
+      beforeRequest.push(({ request }) => {
         request.headers.set("Store", store);
       });
     }

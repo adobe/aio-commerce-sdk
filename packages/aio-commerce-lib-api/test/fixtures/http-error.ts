@@ -14,7 +14,10 @@ import { HTTPError } from "ky";
 
 import type { NormalizedOptions } from "ky";
 
-/** Creates a ky `HTTPError` with the given status, statusText, and response body string. */
+/**
+ * Creates a ky `HTTPError` with the given status, statusText, and response body string. Like ky,
+ * it reads the body into `data`, which is `undefined` for an empty body.
+ */
 export function makeHttpError(
   status: number,
   statusText: string,
@@ -22,5 +25,7 @@ export function makeHttpError(
 ): HTTPError {
   const response = new Response(body, { status, statusText });
   const request = new Request("https://example.com");
-  return new HTTPError(response, request, {} as NormalizedOptions);
+  const error = new HTTPError(response, request, {} as NormalizedOptions);
+  error.data = body === "" ? undefined : body;
+  return error;
 }

@@ -244,8 +244,8 @@ catalogs:
       specifier: ^3.4.2
       version: 3.4.2
     ky:
-      specifier: ^1.9.0
-      version: 1.14.3
+      specifier: ^2.2.0
+      version: 2.2.0
     local-pkg:
       specifier: ^2.0.0
       version: 2.0.0
@@ -279,10 +279,6 @@ catalogs:
     yaml:
       specifier: ^2.8.1
       version: 2.9.1
-  ky2:
-    ky:
-      specifier: ^2.2.0
-      version: 2.2.0
   react:
     '@react-spectrum/s2':
       specifier: ^1.5.1
@@ -453,7 +449,7 @@ importers:
         specifier: ^0.28.2
         version: 0.28.2
       ky:
-        specifier: catalog:ky2
+        specifier: 'catalog:'
         version: 2.2.0
       lockparse:
         specifier: 'catalog:'
@@ -582,7 +578,7 @@ importers:
         specifier: workspace:*
         version: link:../../packages/aio-commerce-lib-core
       ky:
-        specifier: catalog:ky2
+        specifier: 'catalog:'
         version: 2.2.0
       valibot:
         specifier: 'catalog:'
@@ -697,7 +693,7 @@ importers:
         version: 1.170.46(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       ky:
         specifier: 'catalog:'
-        version: 1.14.3
+        version: 2.2.0
       react-error-boundary:
         specifier: ^6.1.2
         version: 6.1.6(@types/react@19.3.3)(react@19.3.1)
@@ -752,7 +748,7 @@ importers:
         version: link:../aio-commerce-lib-core
       ky:
         specifier: 'catalog:'
-        version: 1.14.3
+        version: 2.2.0
       type-fest:
         specifier: 'catalog:'
         version: 6.0.3
@@ -831,7 +827,7 @@ importers:
         version: 2.7.0
       ky:
         specifier: 'catalog:'
-        version: 1.14.3
+        version: 2.2.0
       openwhisk:
         specifier: ^3.21.8
         version: 3.21.9
@@ -1036,7 +1032,7 @@ importers:
         version: link:../aio-commerce-lib-core
       ky:
         specifier: 'catalog:'
-        version: 1.14.3
+        version: 2.2.0
       type-fest:
         specifier: 'catalog:'
         version: 6.0.3
@@ -1079,7 +1075,7 @@ importers:
         version: link:../aio-commerce-lib-core
       ky:
         specifier: 'catalog:'
-        version: 1.14.3
+        version: 2.2.0
       valibot:
         specifier: 'catalog:'
         version: 1.5.0(typescript@6.0.3)
@@ -4076,10 +4072,6 @@ packages:
 
   kuler@2.0.0:
     resolution: {integrity: sha512-Xq9nH7KlWZmXAtodXDDRE7vs6DU1gTU8zYDHDiWLSip45Egwq3plLHzPn27NgvzL2r1LMPC1vdqh98sQxtqj4A==}
-
-  ky@1.14.3:
-    resolution: {integrity: sha512-9zy9lkjac+TR1c2tG+mkNSVlyOpInnWdSMiue4F+kq8TwJSgv6o8jhLRg8Ho6SnZ9wOYUq/yozts9qQCfk7bIw==}
-    engines: {node: '>=18'}
 
   ky@2.2.0:
     resolution: {integrity: sha512-4+B63kyZt+Y8snQiUGydK1vgY9xYQJZEh9K/nIAIEts+gYJzy1EiAw3BbK8xpWRuWUpN70SNCMjqRGTm75xxIA==}
@@ -8574,8 +8566,6 @@ snapshots:
       - '@clack/prompts'
 
   kuler@2.0.0: {}
-
-  ky@1.14.3: {}
 
   ky@2.2.0: {}
 

@@ -53,7 +53,7 @@ export function buildIoEventsHttpClient(
     hooks: {
       beforeRequest: [beforeRequestAuthHook],
     },
-    prefixUrl: adobeIoBaseUrl,
+    prefix: adobeIoBaseUrl,
   });
 
   return optionallyExtendKy(httpClient, fetchOptions);

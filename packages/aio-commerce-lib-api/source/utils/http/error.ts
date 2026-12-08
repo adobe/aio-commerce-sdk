@@ -19,7 +19,8 @@ import { HTTPError } from "ky";
  * If `error` is not an `HTTPError`, falls back to `error.message` for `Error`
  * instances or `String(error)` for anything else.
  *
- * Tries the following shapes from the response JSON body, in order:
+ * Reads the body from the error's `data`, which ky fills before it throws, and tries the
+ * following shapes from it, in order:
  * - `body.message` (string) — if `body.parameters` is a non-empty array, `%1`/`%2`/... placeholders are replaced with the corresponding parameter values
  * - `body.error` (string)
  * - `body.error.message` (nested object)
@@ -31,36 +32,37 @@ import { HTTPError } from "ky";
  * await unwrapHttpError(err)
  * // → "HTTP 400 Bad Request — Provider already exists"
  */
+// biome-ignore lint/suspicious/useAwait: It stays async so that callers chaining on the promise keep working.
 export async function unwrapHttpError(error: unknown): Promise<string> {
   if (!(error instanceof HTTPError)) {
     return error instanceof Error ? error.message : String(error);
   }
 
-  const { response } = error;
+  const { data, response } = error;
   const statusPrefix = `HTTP ${response.status} ${response.statusText}`;
 
-  let bodyText: string;
-  try {
-    bodyText = await response.clone().text();
-  } catch {
+  if (data === undefined || data === "") {
     return statusPrefix;
   }
 
-  if (!bodyText) {
-    return statusPrefix;
+  const message = extractJsonMessage(
+    typeof data === "string" ? parseJson(data) : data,
+  );
+
+  if (message) {
+    return `${statusPrefix} — ${message}`;
   }
 
+  return `${statusPrefix} — ${typeof data === "string" ? data : JSON.stringify(data)}`;
+}
+
+/** Parses a body as JSON, or gives `undefined` when it isn't JSON. */
+function parseJson(text: string): unknown {
   try {
-    const json = JSON.parse(bodyText) as unknown;
-    const message = extractJsonMessage(json);
-    if (message) {
-      return `${statusPrefix} — ${message}`;
-    }
+    return JSON.parse(text) as unknown;
   } catch {
-    // not valid JSON — fall through to raw text
+    // Not JSON: the caller shows the text as it is.
   }
-
-  return `${statusPrefix} — ${bodyText}`;
 }
 
 function interpolateParameters(message: string, parameters: unknown[]): string {

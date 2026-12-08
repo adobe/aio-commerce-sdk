@@ -125,7 +125,7 @@ function buildCommerceHttpClientPaaS(
     hooks: {
       beforeRequest: [beforeRequestAuthHook],
     },
-    prefixUrl: commerceUrl,
+    prefix: commerceUrl,
   });
 
   return optionallyExtendKy(httpClient, fetchOptions);
@@ -146,12 +146,12 @@ function buildCommerceHttpClientSaaS(
     hooks: {
       beforeRequest: [
         beforeRequestAuthHook,
-        (request) => {
+        ({ request }) => {
           request.headers.set("Store", config.storeViewCode);
         },
       ],
     },
-    prefixUrl: commerceUrl,
+    prefix: commerceUrl,
   });
 
   return optionallyExtendKy(httpClient, fetchOptions);

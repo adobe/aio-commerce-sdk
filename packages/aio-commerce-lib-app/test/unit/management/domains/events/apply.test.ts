@@ -54,13 +54,16 @@ vi.mock("#management/domains/events/utils", async (importOriginal) => ({
 const { metadata } = configWithCommerceEventing;
 type Operation = ResourceOperation<EventingOperationValue>;
 
-/** Builds a ky `HTTPError` carrying the given status, for exercising HTTP failure paths. */
+/** Builds a ky `HTTPError` carrying the given status, with the body in `data` as ky reads it. */
 function httpError(status: number, body: string | null = null) {
-  return new HTTPError(
+  const error = new HTTPError(
     new Response(body, { status }),
     new Request("https://example.test"),
     {} as never,
   );
+
+  error.data = body ?? undefined;
+  return error;
 }
 
 const orderPlaced = {

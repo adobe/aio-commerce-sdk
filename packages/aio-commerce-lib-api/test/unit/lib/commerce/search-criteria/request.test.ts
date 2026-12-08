@@ -41,7 +41,7 @@ async function sentSearchParams(options: Options) {
     ...options,
     hooks: {
       beforeRequest: [
-        (request) => {
+        ({ request }) => {
           sent = new URL(request.url).searchParams;
         },
       ],

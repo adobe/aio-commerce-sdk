@@ -20,7 +20,7 @@ catalog:
   ansis: ^4.1.0
   camelcase: ^10.0.0
   consola: ^3.4.2
-  ky: ^1.9.0
+  ky: ^2.2.0
   local-pkg: ^2.0.0
   lockparse: ^0.5.3
   msw: ^3.0.0
@@ -34,8 +34,6 @@ catalog:
   yaml: ^2.8.1
 
 catalogs:
-  ky2:
-    ky: ^2.2.0
   react:
     "@react-spectrum/s2": ^1.5.1
     "@types/react": ^19.2.17

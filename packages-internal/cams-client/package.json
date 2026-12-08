@@ -43,7 +43,7 @@
   },
   "dependencies": {
     "@adobe/aio-commerce-lib-core": "workspace:*",
-    "ky": "catalog:ky2",
+    "ky": "catalog:",
     "valibot": "catalog:"
   },
   "devDependencies": {

@@ -62,7 +62,7 @@ export async function publishEvent<
   // Extend the existing client so auth hooks are preserved but the prefix URL
   // points to the ingress endpoint rather than the management API.
   const ingressClient = httpClient.extend({
-    prefixUrl: httpClient.config.ingressBaseUrl,
+    prefix: httpClient.config.ingressBaseUrl,
   });
 
   await ingressClient.post("", {

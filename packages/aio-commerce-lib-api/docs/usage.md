@@ -535,7 +535,7 @@ const client = new AdobeIoEventsHttpClient({
 
 ### Unwrapping HTTP Errors
 
-When a request fails with a non-2xx status, `ky` throws an `HTTPError` whose `message` looks like `Request failed with status code 400: POST https://.../adminuisdk/extension`. The actual reason from the API lives in the response body and is not surfaced.
+When a request fails with a non-2xx status, `ky` throws an `HTTPError` whose `message` looks like `Request failed with status code 400: POST https://.../adminuisdk/extension`. The actual reason from the API lives in the response body, which ky has already read into `error.data`.
 
 `unwrapHttpError` returns a human-readable string that includes the HTTP status and the message extracted from the response body. For non-`HTTPError` inputs it falls back to `error.message` (for `Error` instances) or `String(error)`.
 
@@ -602,7 +602,7 @@ const client = new AdobeCommerceHttpClient({
     },
     hooks: {
       beforeRequest: [
-        (request) => {
+        ({ request }) => {
           console.log("Making request to:", request.url);
         },
       ],

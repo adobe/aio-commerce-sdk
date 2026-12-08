@@ -57,7 +57,7 @@ export async function deleteSubscription(
     await commerceEventsClient.deleteEventSubscription({ name });
     logger.info(`Deleted Commerce event subscription "${name}".`);
   } catch (error) {
-    if (isHttpNotFoundError(error) || (await isSubscriptionMissing(error))) {
+    if (isHttpNotFoundError(error) || isSubscriptionMissing(error)) {
       logger.info(`Commerce event subscription "${name}" already removed.`);
       return;
     }
@@ -74,17 +74,18 @@ export async function deleteSubscription(
  * Whether Commerce rejected an unsubscribe because the subscription does not exist. Commerce
  * answers that with a 400, not a 404.
  */
-async function isSubscriptionMissing(error: unknown) {
+function isSubscriptionMissing(error: unknown) {
   if (!(error instanceof HTTPError) || error.response.status !== 400) {
     return false;
   }
 
-  const body = await error.response
-    .clone()
-    .text()
-    .catch(() => "");
+  const body =
+    typeof error.data === "string" ? error.data : JSON.stringify(error.data);
 
-  return body.includes("is not registered. You cannot unsubscribe from it.");
+  return (
+    body?.includes("is not registered. You cannot unsubscribe from it.") ??
+    false
+  );
 }
 
 /** Deletes a registration. Throws on failure: it would keep delivering events to the app. */

@@ -21,7 +21,7 @@ import type {
   IntegrationAuthParams,
   IntegrationAuthProvider,
 } from "@adobe/aio-commerce-lib-auth";
-import type { KyRequest } from "ky";
+import type { BeforeRequestHook } from "ky";
 import type { ImsAuthParamsWithOptionalScopes } from "#utils/auth/ims-scopes";
 
 type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -47,12 +47,12 @@ export function isAuthProvider(
  */
 export function buildIntegrationAuthBeforeRequestHook(
   integrationAuth: IntegrationAuthParams | IntegrationAuthProvider,
-) {
+): BeforeRequestHook {
   const integrationAuthProvider = isAuthProvider(integrationAuth)
     ? integrationAuth
     : getIntegrationAuthProvider(integrationAuth);
 
-  return (request: KyRequest) => {
+  return ({ request }) => {
     const headers = integrationAuthProvider.getHeaders(
       request.method.toUpperCase() as HttpMethod,
       request.url,
@@ -68,12 +68,12 @@ export function buildIntegrationAuthBeforeRequestHook(
  */
 export function buildImsAuthBeforeRequestHook(
   imsAuth: ImsAuthParams | ImsAuthProvider,
-) {
+): BeforeRequestHook {
   const imsAuthProvider = isAuthProvider(imsAuth)
     ? imsAuth
     : getImsAuthProvider(imsAuth);
 
-  return async (request: KyRequest) => {
+  return async ({ request }) => {
     const headers = await imsAuthProvider.getHeaders();
     request.headers.set("Authorization", headers.Authorization);
 
