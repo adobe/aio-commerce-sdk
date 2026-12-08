@@ -10,6 +10,24 @@
  * governing permissions and limitations under the License.
  */
 
+declare module "@adobe/aio-lib-core-config" {
+  /** aio's config: the global and local config files, the environment variables and the project's `.env`. */
+  const config: {
+    /**
+     * Reads the value at a dotted key.
+     *
+     * @param key - The dotted key, such as `project.workspace.name`.
+     * @param source - Where to read it from. Defaults to all sources merged.
+     */
+    get: (key: string, source?: "env" | "global" | "local") => unknown;
+
+    /** Reads the config files and the environment variables again. */
+    reload: () => void;
+  };
+
+  export default config;
+}
+
 declare module "@adobe/aio-cli-lib-app-config" {
   /**
    * Reads an app config file with its `$include` files merged in.
