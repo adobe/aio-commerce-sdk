@@ -219,6 +219,13 @@ export abstract class LifecycleCommand<
         `This workspace is associated with ${instance.baseUrl}, but .aio records ${resolved.baseUrl}. Run \`aio commerce app sync\` to record the associated instance in .aio.`,
       );
     } else if (
+      resolved?.source === "global" &&
+      !isSameInstance(instance, resolved.baseUrl)
+    ) {
+      this.output.log.warn(
+        `This workspace is associated with ${instance.baseUrl}, but .aio records no instance and the saved default instance is ${resolved.baseUrl}. Run \`aio commerce app sync\` to record the associated instance in .aio.`,
+      );
+    } else if (
       resolved?.global &&
       resolved.global.baseUrl !== resolved.baseUrl
     ) {

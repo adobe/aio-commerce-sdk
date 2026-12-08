@@ -186,6 +186,27 @@ describe("the commands that call CAMS", () => {
     expect(stderr).toContain("aio commerce app sync");
   });
 
+  test("warn once and name sync when .aio records no instance and the saved default is another one", async () => {
+    await writeGlobalConfig({
+      commerce: {
+        instance: { baseUrl: OTHER_URL, orgId: ORG_ID, type: "paas" },
+      },
+      console: { org: { code: ORG_ID } },
+    });
+    serveAssociation();
+    camsServer.use(
+      createCamsHandler("post", SYNC, () =>
+        HttpResponse.json(run("run-1", "succeeded")),
+      ),
+    );
+
+    const { exitCode, stderr } = await runCommand(InstallStatus, ["run-1"]);
+
+    expect(exitCode).toBe(0);
+    expect(stderr.split(OTHER_URL)).toHaveLength(2);
+    expect(stderr).toContain("aio commerce app sync");
+  });
+
   test("warn once when the saved default is another instance than the associated one", async () => {
     await bindProject(cams.projectDir);
     await writeGlobalConfig({
