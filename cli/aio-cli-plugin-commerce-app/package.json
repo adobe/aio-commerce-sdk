@@ -84,7 +84,7 @@
   },
   "dependencies": {
     "@adobe/aio-cli-lib-app-config": "catalog:",
-    "@adobe/aio-cli-lib-commerce": "^1.0.0-alpha-20261208210444",
+    "@adobe/aio-cli-lib-commerce": "^1.0.0-alpha-20261208213143",
     "@adobe/aio-commerce-lib-core": "workspace:*",
     "@adobe/aio-lib-core-config": "catalog:",
     "@adobe/aio-lib-ims": "catalog:",

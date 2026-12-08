@@ -10,12 +10,16 @@
  * governing permissions and limitations under the License.
  */
 
-import { CommandError, readSelectedOrg } from "@adobe/aio-cli-lib-commerce";
+import { CommandError } from "@adobe/aio-cli-lib-commerce";
 import { readAioConfig } from "@adobe/aio-cli-lib-commerce/project";
 import aioConfig from "@adobe/aio-lib-core-config";
 import * as v from "valibot";
 
-import { describeInstance, KEY } from "#test/fixtures/instance-plugin/bind";
+import {
+  describeInstance,
+  KEY,
+  readHookOrg,
+} from "#test/fixtures/instance-plugin/bind";
 
 /** The saved default, or `null` when there is none or it is not an instance. */
 function readGlobalEntry() {
@@ -33,7 +37,7 @@ function readGlobalEntry() {
  * `.aio` at `root` names, else the saved default. The answer has the saved default in `global` unless it is the saved default. With
  * `checkOrg`, a saved instance must belong to the org selected in aio.
  */
-export default function resolve({
+export default async function resolve({
   checkOrg = false,
   root,
   selector,
@@ -52,7 +56,7 @@ export default function resolve({
     }
 
     return {
-      ...describeInstance(selector),
+      ...(await describeInstance(selector)),
       global: readGlobalEntry(),
       source: "selector",
     };
@@ -87,7 +91,7 @@ export default function resolve({
     });
   }
 
-  if (checkOrg && entry.output.orgId !== readSelectedOrg()) {
+  if (checkOrg && entry.output.orgId !== (await readHookOrg())) {
     throw new CommandError({
       code: "org-mismatch",
       message: `The saved instance belongs to ${entry.output.orgId}, not to the organization aio is logged in to.`,

@@ -10,7 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
-import { readSelectedOrg } from "@adobe/aio-cli-lib-commerce";
+import { readSelectedOrg, readToken } from "@adobe/aio-cli-lib-commerce";
 import {
   deleteAioConfig,
   writeAioConfig,
@@ -24,11 +24,23 @@ export const KEY = "commerce.instance";
 const SAAS_DOMAIN = ".api.commerce.adobe.com";
 const TRAILING_SLASHES = /\/+$/u;
 
+/** The org selected in aio, read as the instance plugin's hooks read it, without starting a login. */
+export async function readHookOrg() {
+  return await readSelectedOrg(
+    async () =>
+      await readToken({
+        stderr: process.stderr,
+        interactive: false,
+        login: false,
+      }),
+  );
+}
+
 /** The instance a base URL names, with the org selected in aio. */
-export function describeInstance(url: string): JsonObject {
+export async function describeInstance(url: string): Promise<JsonObject> {
   const baseUrl = url.replace(TRAILING_SLASHES, "");
   const { hostname, pathname } = new URL(baseUrl);
-  const orgId = readSelectedOrg();
+  const orgId = await readHookOrg();
 
   if (hostname.endsWith(SAAS_DOMAIN)) {
     return { baseUrl, orgId, tenantId: pathname.slice(1), type: "saas" };
@@ -54,7 +66,7 @@ export default async function bind({
     return null;
   }
 
-  const instance = describeInstance(baseUrl);
+  const instance = await describeInstance(baseUrl);
   await writeAioConfig(root, KEY, instance);
   return instance;
 }
