@@ -119,6 +119,19 @@ describe("aio commerce app config set", () => {
     expect(camsRequests).not.toContain(`PATCH ${CONFIG_PATH}`);
   });
 
+  test("reads the value from stdin for -", async () => {
+    const requests = serveConfig();
+
+    const { exitCode } = await runJson(ConfigSet, ["api_key", "-"], {
+      stdin: "s3cret two\n",
+    });
+
+    expect(exitCode).toBe(0);
+    await expect(readPatch(requests)).resolves.toMatchObject({
+      config: [{ name: "api_key", value: "s3cret two" }],
+    });
+  });
+
   test("fails with missing-input before any request without VALUE or a terminal", async () => {
     const { exitCode, json } = await runJson(ConfigSet, ["api_url"]);
 

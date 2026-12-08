@@ -11,11 +11,9 @@
  */
 
 import { CommandError } from "@adobe/aio-cli-lib-commerce";
-import { instanceContext } from "@adobe/aio-cli-lib-commerce/output";
 import { Flags } from "@oclif/core";
 
 import { readWorkspace } from "#lib/aio/config";
-import { SOURCES } from "#lib/aio/instance";
 import {
   createBusinessConfigClient,
   readActionUrls,
@@ -102,11 +100,11 @@ export abstract class BusinessConfigCommand<
 
   /**
    * Reads the business configuration of the app deployed in the project's workspace: the schema,
-   * with the fields of the instance's type, and the values at the scope. It prints the instance and
-   * the scope as context first.
+   * with the fields of the instance's type, and the values at the scope. It prints the instance as
+   * context first, unless `--instance` named it.
    *
    * @param selectors - What `--instance` and `--scope` name. Without a scope, it reads the values
-   * at the global scope and prints no scope.
+   * at the global scope.
    *
    * @returns The workspace, the instance, the client of the app's actions, the scope, the schema
    * and the values.
@@ -139,17 +137,7 @@ export abstract class BusinessConfigCommand<
       });
     }
 
-    this.output.context([
-      ...instanceContext({
-        baseUrl: instance.baseUrl,
-        name: instance.name,
-        source:
-          instance.source === "selector" ? undefined : SOURCES[instance.source],
-      }),
-      ...(selectors.scope === undefined
-        ? []
-        : [["Scope", selectors.scope] as const]),
-    ]);
+    this.printContext(instance);
 
     const client = createBusinessConfigClient({
       diagnostics: this.diagnostics,

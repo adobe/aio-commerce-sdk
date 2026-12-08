@@ -33,7 +33,7 @@ export default class ConfigSet extends BusinessConfigCommand<typeof ConfigSet> {
     "Set a value of the app's business configuration at a scope";
 
   public static override description =
-    "Saves the value in the app deployed in the project's App Builder workspace, at the scope, global by default. Scopes below it inherit the value unless they have their own. The value is typed by the field: true or false for a boolean, an option's value for a list, and one VALUE per option for a multiple list. Without VALUE, a terminal asks for it, masked for a password. The app checks the value before it saves it. Exits with 0 and changes nothing when the scope already has that value. The instance's type, saas or paas, picks the fields; the instance is --instance, else the one the app project is associated with, else the saved default.";
+    "Saves the value in the app deployed in the project's App Builder workspace, at the scope, global by default. Scopes below it inherit the value unless they have their own. The value is typed by the field: true or false for a boolean, an option's value for a list, and one VALUE per option for a multiple list. A VALUE of - reads one value from stdin, which keeps a secret out of the shell history. Without VALUE, a terminal asks for it, masked for a password. The app checks the value before it saves it. Exits with 0 and changes nothing when the scope already has that value. The instance's type, saas or paas, picks the fields; the instance is --instance, else the one the app project is associated with, else the saved default.";
 
   public static override examples = [
     "<%= config.bin %> <%= command.id %> <KEY> <VALUE>",
@@ -43,7 +43,8 @@ export default class ConfigSet extends BusinessConfigCommand<typeof ConfigSet> {
   public static override args = {
     key: Args.string({ description: "The field's name.", required: true }),
     value: Args.string({
-      description: "The value. Repeat it for each option of a multiple list.",
+      description:
+        "The value, or - to read it from stdin. Repeat it for each option of a multiple list.",
     }),
   };
 
@@ -60,9 +61,11 @@ export default class ConfigSet extends BusinessConfigCommand<typeof ConfigSet> {
   };
 
   public async run() {
-    // Core keeps only the declared arguments, so the repeated values come from oclif's argv.
-    const { argv } = await this.parse(ConfigSet);
-    const [, ...words] = argv.map(String);
+    const [, ...given] = this.positionals;
+    const words =
+      given.length === 1 && given[0] === "-"
+        ? [await this.input.read("value")]
+        : given;
     this.input.require({ value: words.length > 0 ? words : undefined });
 
     const config = await this.readBusinessConfig(this.flags);
