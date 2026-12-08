@@ -15,7 +15,7 @@ import { commerceFlags } from "@adobe/aio-cli-lib-commerce";
 import { readWorkspace } from "#lib/aio/config";
 import { instanceFlags, SOURCES } from "#lib/aio/instance";
 import { createInstanceClient } from "#lib/cams";
-import { BaseCommand } from "#lib/command";
+import { BaseCommand, toCommandError } from "#lib/command";
 
 import { createAssociationRefusedError } from "./errors";
 import { requireInstance } from "./instance";
@@ -114,7 +114,13 @@ export default class Associate extends BaseCommand<typeof Associate> {
       throw createAssociationRefusedError(created.kind, created.message);
     }
 
-    await this.bindInstance(instance.baseUrl);
+    try {
+      await this.bindInstance(instance.baseUrl);
+    } catch (error) {
+      log.warn(
+        `.aio doesn't record ${instance.baseUrl}, the instance this workspace is associated with. ${toCommandError(error).message} Run \`aio commerce app sync\` to record it.`,
+      );
+    }
 
     if (created.kind === "duplicate-association") {
       log.info(ALREADY_ASSOCIATED);

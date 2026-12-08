@@ -22,7 +22,7 @@ import { describe, expect, test } from "vitest";
 
 import Associate from "#commands/associate";
 import { extension, INSTANCE_URL, ORG_ID } from "#test/fixtures/cams";
-import { runJson } from "#test/fixtures/run-command";
+import { runCommand, runJson } from "#test/fixtures/run-command";
 import {
   bindProject,
   camsRequests,
@@ -186,7 +186,7 @@ describe("aio commerce app associate", () => {
     },
   );
 
-  test("exits with 1 and leaves a .aio that aio can't parse as it is", async () => {
+  test("keeps the association, warns with sync and leaves a .aio that aio can't parse as it is", async () => {
     const content = ["project: [", ""].join("\n");
     await writeFile(join(cams.projectDir, ".aio"), content);
     await saveDefaultInstance(PAAS_DEFAULT);
@@ -197,9 +197,11 @@ describe("aio commerce app associate", () => {
     );
 
     const { exitCode, json } = await runJson(Associate);
+    const { stderr } = await runCommand(Associate);
 
-    expect(exitCode).toBe(1);
-    expect(json.error.code).toBe("invalid-project-file");
+    expect(exitCode).toBe(0);
+    expect(json.outcome).toBe("associated");
+    expect(stderr).toContain("aio commerce app sync");
     await expect(readFile(join(cams.projectDir, ".aio"), "utf8")).resolves.toBe(
       content,
     );
