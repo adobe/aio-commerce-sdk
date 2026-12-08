@@ -29,7 +29,7 @@ import type { Output } from "@adobe/aio-cli-lib-commerce/output";
 import type { PackageManager } from "@adobe/aio-cli-lib-commerce/project";
 
 /** What {@link installPackages} prints with. */
-type InstallOutput = Pick<Output, "log" | "spinner" | "spins">;
+type InstallOutput = Pick<Output, "log" | "spinner" | "quiet">;
 
 /** The ranges `package.json` at `root` declares, by package name. */
 async function readDeclaredRanges(root: string) {
@@ -70,7 +70,7 @@ export async function installPackages(
 
   await output.spinner(
     `Installing ${requested.map(({ spec }) => spec).join(", ")} with ${packageManager.name}`,
-    async () => await install(packageManager, { quiet: output.spins }),
+    async () => await install(packageManager, { quiet: output.quiet }),
   );
 
   const after = await readDeclaredRanges(root);

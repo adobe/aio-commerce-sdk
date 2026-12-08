@@ -334,7 +334,7 @@ export default class Init extends BaseCommand<typeof Init> {
     });
     await this.output.spinner(
       `Installing the template's dependencies with ${packageManager.name}`,
-      async () => await packageManager.install({ quiet: this.output.spins }),
+      async () => await packageManager.install({ quiet: this.output.quiet }),
     );
     log.success.tight(
       `Installed the template's dependencies with ${packageManager.name}.`,
