@@ -20,7 +20,7 @@ export default class AppsConfigure extends BaseCommand<typeof AppsConfigure> {
     "Open the configuration of an app in the App Management UI";
 
   public static override description =
-    "Opens the configuration page of the app with this extension id in the App Management UI of the instance, in Experience Cloud. The instance is INSTANCE, else the one this folder's .aio selects, else the saved default. It opens the browser only on a terminal and always prints the URL.";
+    "Opens the configuration page of the app with this extension id in the App Management UI of the instance, in Experience Cloud. The instance is INSTANCE, else the instance this project selects, else the saved default. It opens the browser only on a terminal and always prints the URL.";
 
   public static override examples = [
     "<%= config.bin %> <%= command.id %> <EXTENSION_ID>",

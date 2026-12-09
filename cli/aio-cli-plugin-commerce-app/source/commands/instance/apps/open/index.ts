@@ -20,7 +20,7 @@ export default class AppsOpen extends BaseCommand<typeof AppsOpen> {
     "Open the App Management UI of a Commerce instance";
 
   public static override description =
-    "Opens the App Management UI in Experience Cloud for the instance, where you manage the apps associated with it. The instance is INSTANCE, else the one this folder's .aio selects, else the saved default. It opens the browser only on a terminal and always prints the URL.";
+    "Opens the App Management UI in Experience Cloud for the instance, where you manage the apps associated with it. The instance is INSTANCE, else the instance this project selects, else the saved default. It opens the browser only on a terminal and always prints the URL.";
 
   public static override aliases = ["commerce:instance:apps:manage"];
 

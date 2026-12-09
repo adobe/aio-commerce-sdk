@@ -126,7 +126,7 @@ export default class Apps extends BaseCommand<typeof Apps> {
     "List the App Management apps associated with a Commerce instance";
 
   public static override description =
-    "Lists every app associated with the instance in the Commerce App Management Service, sorted by name. The instance is INSTANCE, else the one this folder's .aio selects, else the saved default. --ids adds the extension id and the workspace id to the table, which --json always has. The workspace id is what the aio commerce app commands take with --workspace outside an app project.";
+    "Lists every app associated with the instance in the Commerce App Management Service, sorted by name. The instance is INSTANCE, else the instance this project selects, else the saved default. --ids adds the extension id and the workspace id to the table, which --json always has. The workspace id is what the aio commerce app commands take with --workspace outside an app project.";
 
   public static override examples = [
     "<%= config.bin %> <%= command.id %>",
