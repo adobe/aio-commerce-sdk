@@ -15,18 +15,40 @@ import { isDeepStrictEqual } from "node:util";
 import { CommandError, commerceFlags } from "@adobe/aio-cli-lib-commerce";
 import { multiselect, password, select, text } from "@clack/prompts";
 import { Args } from "@oclif/core";
+import * as v from "valibot";
 
 import {
   BusinessConfigCommand,
   businessConfigFlags,
   previewTarget,
 } from "#lib/business-config/command";
-import { formatValue, isValidText } from "#lib/business-config/fields";
+import { formatValue } from "#lib/business-config/fields";
 import { describeScope, scopeResult } from "#lib/business-config/scopes";
 
 import type { Field, Value } from "#lib/business-config/fields";
 
 const BOOLEAN_VALUES = ["true", "false"];
+
+// lib-config checks these formats only in a schema's defaults. Neither it nor the app's config
+// action checks a value it saves.
+const TEXT_FORMATS = new Map<string, v.GenericSchema<string>>([
+  ["email", v.pipe(v.string(), v.email())],
+  ["tel", v.pipe(v.string(), v.regex(/^\+?[0-9\s\-()]+$/u))],
+  ["url", v.pipe(v.string(), v.url())],
+]);
+
+/**
+ * Whether a text value is a value of the field's type: an email address, a phone number or a URL for a
+ * field of that type, or empty, as lib-config allows for their defaults. Text of any other type is
+ * valid.
+ *
+ * @param field - The field.
+ * @param value - The value.
+ */
+function isValidText(field: Field, value: string) {
+  const format = TEXT_FORMATS.get(field.type);
+  return value === "" || format === undefined || v.is(format, value);
+}
 
 export default class ConfigSet extends BusinessConfigCommand<typeof ConfigSet> {
   public static override summary =

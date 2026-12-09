@@ -13,7 +13,11 @@
 import * as v from "valibot";
 
 /** A value of the business configuration: text, a boolean, or the values of a multiple list. */
-const ValueSchema = v.union([v.string(), v.boolean(), v.array(v.string())]);
+export const ValueSchema = v.union([
+  v.string(),
+  v.boolean(),
+  v.array(v.string()),
+]);
 
 /** A value of the business configuration. */
 export type Value = v.InferOutput<typeof ValueSchema>;
@@ -43,27 +47,6 @@ export const ConfigValueSchema = v.object({
   origin: v.object({ code: v.string(), level: v.string() }),
   value: ValueSchema,
 });
-
-// lib-config checks these formats only in a schema's defaults. Neither it nor the app's config
-// action checks a value it saves.
-const TEXT_FORMATS: Partial<Record<string, v.GenericSchema<string>>> = {
-  email: v.pipe(v.string(), v.email()),
-  tel: v.pipe(v.string(), v.regex(/^\+?[0-9\s\-()]+$/u)),
-  url: v.pipe(v.string(), v.url()),
-};
-
-/**
- * Whether text is a value of the field's type: an email address, a phone number or a URL for a
- * field of that type, or empty, as lib-config allows for their defaults. Text of any other type is
- * valid.
- *
- * @param field - The field.
- * @param text - The value.
- */
-export function isValidText(field: Field, text: string) {
-  const format = TEXT_FORMATS[field.type];
-  return text === "" || format === undefined || v.is(format, text);
-}
 
 /** How a value shows to people: the values of a multiple list separated by commas. */
 export function formatValue(value: Value) {
