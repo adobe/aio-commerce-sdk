@@ -10,6 +10,8 @@
  * governing permissions and limitations under the License.
  */
 
+import { isPlainObject } from "es-toolkit";
+
 import { parseBody } from "#utils/http/body";
 import { createKy, optionallyExtendKy } from "#utils/http/ky";
 
@@ -95,13 +97,10 @@ function getGraphQLUrl(config: CommerceGraphQLConfig) {
   return url.toString();
 }
 
-/**
- * Checks whether a JSON value is an object.
- * @param value - The value.
- */
-function isJsonObject(value: JsonValue | undefined): value is JsonObject {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
+// es-toolkit's guard narrows to any record, which keeps JSON arrays in the narrowed type.
+const isJsonObject = isPlainObject as (
+  value: JsonValue | undefined,
+) => value is JsonObject;
 
 /**
  * Checks whether a JSON value is a GraphQL error with a message.

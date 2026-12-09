@@ -10,6 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
+import { isPlainObject } from "es-toolkit";
 import * as v from "valibot";
 
 import type { JsonObject, JsonValue } from "type-fest";
@@ -38,22 +39,17 @@ export const JsonTextSchema = v.pipe(
 
 /** A JSON object's values. valibot's `record` alone takes an array too, as an object of indexes. */
 export const JsonRecordSchema = v.pipe(
-  v.custom<object>(
-    (input) =>
-      typeof input === "object" && input !== null && !Array.isArray(input),
-  ),
+  v.custom<object>((input) => isPlainObject(input)),
   v.record(v.string(), JsonValueSchema),
 );
 
 /**
- * Checks whether a JSON value is an object.
- * @param value - The value.
+ * es-toolkit's `isPlainObject` for a JSON value. Its own guard narrows to any record, which keeps
+ * JSON arrays in the narrowed type.
  */
-export function isJsonObject(
+export const isJsonObject = isPlainObject as (
   value: JsonValue | undefined,
-): value is JsonObject {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
+) => value is JsonObject;
 
 /**
  * Parses a response's body: its JSON, its text when it isn't JSON, or `null` when it is empty.

@@ -115,7 +115,7 @@
     "@aio-commerce-sdk/scripts": "workspace:*",
     "@aio-commerce-sdk/test-utils": "workspace:*",
     "@types/semver": "catalog:",
-    "es-toolkit": "^1.53.2",
+    "es-toolkit": "catalog:",
     "local-pkg": "catalog:",
     "msw": "catalog:",
     "oclif": "^4.22.0",

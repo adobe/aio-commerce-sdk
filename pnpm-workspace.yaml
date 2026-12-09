@@ -20,6 +20,7 @@ catalog:
   ansis: ^4.1.0
   camelcase: ^10.0.0
   consola: ^3.4.2
+  es-toolkit: ^1.53.2
   ky: ^2.2.0
   local-pkg: ^2.0.0
   lockparse: ^0.5.3

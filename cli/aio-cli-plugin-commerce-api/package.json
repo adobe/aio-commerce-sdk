@@ -83,6 +83,7 @@
     "@aio-commerce-sdk/runtime-utils": "workspace:*",
     "@aio-commerce-sdk/scripts": "workspace:*",
     "@aio-commerce-sdk/test-utils": "workspace:*",
+    "es-toolkit": "catalog:",
     "msw": "catalog:",
     "oclif": "^4.22.0",
     "tsx": "^4.23.13",
