@@ -1,8 +1,8 @@
 # `@adobe/aio-cli-plugin-commerce-api` Usage
 
-The `aio commerce api` commands send one request to a Commerce instance and print what Commerce answered. They use the instance `--instance` names, else the one the `.aio` of the current folder selects, else the default that `aio commerce instance use` selects, and the token of your aio login.
+The `aio commerce api` commands send one request to a Commerce instance and print what Commerce answered. They use the instance `--instance` names, else the one this project selects, else the default that `aio commerce instance use` selects, and the token of your aio login.
 
-Your aio login goes to a PaaS instance only when the instance is saved on this computer: selected with `aio commerce instance use`, selected by the folder's `.aio`, or named by an alias. A PaaS URL you only type fails with `instance-not-saved` before anything is sent, `--dry-run` included, so a typo or a URL someone gave you never receives your token. Save it with `aio commerce instance alias <URL> <NAME>` and pass the alias. A SaaS base URL is always on Adobe's host, so it needs no saving.
+Your aio login goes to a PaaS instance only when the instance is saved on this computer: selected with `aio commerce instance use`, selected by the project, or named by an alias. A PaaS URL you only type fails with `instance-not-saved` before anything is sent, `--dry-run` included, so a typo or a URL someone gave you never receives your token. Save it with `aio commerce instance alias <URL> <NAME>` and pass the alias. A SaaS base URL is always on Adobe's host, so it needs no saving.
 
 ## `aio commerce api http`
 

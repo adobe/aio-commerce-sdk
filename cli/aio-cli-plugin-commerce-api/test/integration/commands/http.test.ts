@@ -138,7 +138,7 @@ describe("commerce api http", () => {
     { local: PAAS_URL, saved: `${PAAS_URL}-saved`, url: PAAS_URL },
     { local: undefined, saved: `${PAAS_URL}-saved`, url: `${PAAS_URL}-saved` },
   ])(
-    "uses the instance this folder's .aio selects, else the saved default: $url",
+    "uses the instance this project selects, else the saved default: $url",
     async ({ local, saved, url }) => {
       await context.aioConfig.write({
         commerce: { instance: { baseUrl: saved, orgId: ORG_ID, type: "paas" } },

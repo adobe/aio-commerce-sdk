@@ -122,7 +122,7 @@ export default class Http extends BaseCommand<typeof Http> {
     "Send an HTTP request to a Commerce instance's REST API";
 
   public static override description =
-    "The path is relative to the REST API, so the same request works on SaaS and PaaS: a leading /V1 is optional, and the store view goes where the instance takes it, in the path on PaaS (all when --store-view is omitted) or in the Store header on SaaS. The request carries the token of your aio login. Without --instance, it goes to the instance the .aio of the current folder selects, else the default that aio commerce instance use selects. The response body prints on stdout, a JSON body indented. GET and HEAD are tried again after a transient failure; other methods are sent once.";
+    "The path is relative to the REST API, so the same request works on SaaS and PaaS: a leading /V1 is optional, and the store view goes where the instance takes it, in the path on PaaS (all when --store-view is omitted) or in the Store header on SaaS. The request carries the token of your aio login. Without --instance, it goes to the instance this project selects, else the default that aio commerce instance use selects. The response body prints on stdout, a JSON body indented. GET and HEAD are tried again after a transient failure; other methods are sent once.";
 
   public static override examples = [
     "<%= config.bin %> <%= command.id %> GET products/<SKU>",
