@@ -10,23 +10,11 @@
  * governing permissions and limitations under the License.
  */
 
-import * as v from "valibot";
-
 /** The methods that change nothing, which a transient failure retries, as ky names them. */
 export const SAFE_METHODS = ["get", "head"];
 
 /** The statuses of a transient failure, which ky retries for {@link SAFE_METHODS}. */
 export const RETRY_STATUSES = new Set([408, 413, 429, 500, 502, 503, 504]);
-
-/**
- * The error ky throws for a status it retried, with the last response. ky has already read its
- * body into `data`: the JSON, the text, or `undefined` for an empty body.
- */
-export const RetriedResponseSchema = v.object({
-  data: v.unknown(),
-  name: v.literal("HTTPError"),
-  response: v.instance(Response),
-});
 
 /** What {@link trackRetries} returns. */
 export type RetryTracker = ReturnType<typeof trackRetries>;

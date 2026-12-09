@@ -17,6 +17,7 @@ import {
 } from "@adobe/aio-cli-lib-commerce";
 import { AdobeCommerceHttpClient } from "@adobe/aio-commerce-lib-api";
 import { Args, Flags } from "@oclif/core";
+import { isHTTPError } from "ky";
 import * as v from "valibot";
 
 import { BaseCommand } from "#lib/command";
@@ -38,12 +39,7 @@ import {
 
 import { isListPage, pagePath } from "./paginate";
 import { MethodSchema, readErrorData, resolvePath } from "./request";
-import {
-  RETRY_STATUSES,
-  RetriedResponseSchema,
-  SAFE_METHODS,
-  trackRetries,
-} from "./retry";
+import { RETRY_STATUSES, SAFE_METHODS, trackRetries } from "./retry";
 
 import type { JsonValue } from "type-fest";
 import type { TokenSource } from "#lib/request";
@@ -84,16 +80,15 @@ async function send(
     response = await method(path, { body: options.body });
     text = await response.text();
   } catch (error) {
-    const retried = v.safeParse(RetriedResponseSchema, error);
-
-    if (!retried.success) {
+    // ky throws an HTTPError for a status it retried, with the body of the last response in `data`.
+    if (!isHTTPError(error)) {
       throw unreachable(error, {
         mayHaveChanged: !options.safe,
         retries: options.retries.count,
       });
     }
 
-    const { data, response: last } = retried.output;
+    const { data, response: last } = error;
     throw requestFailed({
       body: readErrorData(data),
       retries: options.retries.count,
@@ -134,8 +129,7 @@ export default class Http extends BaseCommand<typeof Http> {
   public static override args = {
     method: Args.custom<v.InferOutput<typeof MethodSchema>>({
       description: "The HTTP method: GET, POST, PUT, PATCH, DELETE or HEAD.",
-      parse: async (method) =>
-        await Promise.resolve(v.parse(MethodSchema, method)),
+      parse: (method) => Promise.resolve(v.parse(MethodSchema, method)),
     })({ required: true }),
     path: Args.string({
       description:
