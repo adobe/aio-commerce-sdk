@@ -49,6 +49,7 @@ export function pageFailed(
       hint: error.hint,
       message: error.message,
       next: error.next,
+      possibleCauses: error.possibleCauses,
       retryable: error.retryable,
       retryAfterMs: error.retryAfterMs,
       rows: [
