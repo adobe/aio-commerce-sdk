@@ -58,7 +58,7 @@ export default class Doctor extends BaseCommand<typeof Doctor> {
 
     const checks = await this.output.spinner(
       reads
-        ? "Checking the project's files, the workspace, the login, the association and the latest aio versions"
+        ? "Checking the project and its workspace"
         : "Checking the project's files",
       async () => {
         if (!reads) {
