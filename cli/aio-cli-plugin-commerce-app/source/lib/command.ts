@@ -30,6 +30,7 @@ import { enterProject, isInProject } from "#lib/project";
 import type { CommerceEnv } from "@adobe/aio-commerce-lib-core/commerce";
 import type { CommerceInstance } from "@aio-commerce-sdk/cams-client";
 import type { Command } from "@oclif/core";
+import type { ResolvedInstance } from "#lib/aio/instance";
 
 /** The plugin that brings the instance plugin, whose hooks resolve and bind instances. */
 const COMMERCE_PLUGIN = "@adobe/aio-cli-plugin-commerce";
@@ -223,9 +224,7 @@ export abstract class BaseCommand<
   protected instance?: CommerceInstance;
 
   /** The instances the instance plugin resolved for the command, which {@link nameInstance} names. */
-  private readonly resolvedInstances: NonNullable<
-    v.InferOutput<typeof ResolvedInstanceSchema>
-  >[] = [];
+  private readonly resolvedInstances: ResolvedInstance[] = [];
 
   protected override mapError = (error: Error) =>
     toCamsCommandError(error, this.instance?.env);
