@@ -14,6 +14,7 @@ import {
   DEFAULT_FOLLOW_TIMEOUT_MS,
   getCliEnv,
 } from "@adobe/aio-cli-lib-commerce";
+import { emphasize } from "@adobe/aio-cli-lib-commerce/output";
 
 import { NOT_ASSOCIATED_MESSAGE } from "#lib/cams";
 import { hookExtensionPointFlag } from "#lib/flags";
@@ -78,7 +79,7 @@ export default class PostAppDeploy extends LifecycleCommand<
       return;
     }
 
-    const versions = describePlanVersions(plan);
+    const versions = describePlanVersions(plan, emphasize);
     const upgrade = `The app needs an upgrade to the deployed version${versions ? ` (${versions})` : ""}.`;
 
     if (config.metadata.upgradeMode === "manual") {
@@ -99,7 +100,7 @@ export default class PostAppDeploy extends LifecycleCommand<
     }
 
     log.info.tight(
-      `${upgrade} metadata.upgradeMode is auto, so the hook starts plan ${plan.id} now.`,
+      `${upgrade} metadata.upgradeMode is auto, so the hook starts plan ${emphasize(plan.id)} now.`,
     );
 
     if (plan.issues.some((issue) => !issue.blocking)) {
@@ -203,7 +204,7 @@ export default class PostAppDeploy extends LifecycleCommand<
       throw toRefusalError("upgrade", started, association.appArgs);
     }
 
-    log.info.tight(`App upgrade started (run ${started.run.id}).`);
+    log.info.tight(`App upgrade started (run ${emphasize(started.run.id)}).`);
     const watcherLog = this.startWatcher(association, "upgrade", started.run);
 
     const { state, timedOut } = await this.followRun(

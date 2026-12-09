@@ -11,7 +11,7 @@
  */
 
 import { CommandError, commerceFlags } from "@adobe/aio-cli-lib-commerce";
-import { formatList } from "@adobe/aio-cli-lib-commerce/output";
+import { emphasize, formatList } from "@adobe/aio-cli-lib-commerce/output";
 import { spawnDetached } from "@adobe/aio-cli-lib-commerce/process";
 import { isRunFinished } from "@aio-commerce-sdk/cams-client";
 
@@ -400,10 +400,10 @@ export abstract class LifecycleCommand<
       throw createPlanBlockedError(operation, plan.issues);
     }
 
-    const versions = describePlanVersions(plan);
+    const versions = describePlanVersions(plan, emphasize);
     const { changes, cleanup } = listPlanOperations(plan);
     const lines = [
-      `Plan ${plan.id} ${operation}s the app${versions ? `, version ${versions}` : ""}.`,
+      `Plan ${emphasize(plan.id)} ${operation}s the app${versions ? `, version ${versions}` : ""}.`,
     ];
 
     if (changes.length > 0) {

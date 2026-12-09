@@ -36,10 +36,15 @@ export function createPlanFlag(operation: LifecycleOperation) {
  * them, or an empty string when it knows neither.
  *
  * @param plan - The plan.
+ * @param mark - Marks each version, such as core's `emphasize` for running text.
  */
-export function describePlanVersions({ sourceVersion, targetVersion }: Plan) {
+export function describePlanVersions(
+  { sourceVersion, targetVersion }: Plan,
+  mark = (version: string) => version,
+) {
   return [sourceVersion, targetVersion]
     .filter((version) => version !== null)
+    .map(mark)
     .join(" to ");
 }
 

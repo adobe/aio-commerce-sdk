@@ -11,6 +11,7 @@
  */
 
 import { BACKGROUND_RETRY } from "@adobe/aio-cli-lib-commerce";
+import { emphasize } from "@adobe/aio-cli-lib-commerce/output";
 import { waitForOwnerExit } from "@adobe/aio-cli-lib-commerce/process";
 import { LIFECYCLE_OPERATIONS } from "@aio-commerce-sdk/cams-client";
 import { parseOrThrow } from "@aio-commerce-sdk/runtime-utils/valibot";
@@ -61,7 +62,7 @@ export default class Watch extends LifecycleCommand<typeof Watch> {
 
     await waitForOwnerExit();
 
-    log(`Following the ${operation} run ${runId}.`);
+    log(`Following the ${operation} run ${emphasize(runId)}.`);
     const association = await this.findAssociation({
       tokenTimeoutMs: TOKEN_TIMEOUT_MS,
       workspace: this.flags.workspace,

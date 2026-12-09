@@ -11,7 +11,7 @@
  */
 
 import { CommandError } from "@adobe/aio-cli-lib-commerce";
-import { formatCommand } from "@adobe/aio-cli-lib-commerce/output";
+import { emphasize, formatCommand } from "@adobe/aio-cli-lib-commerce/output";
 import { HTTP_NOT_FOUND } from "@adobe/aio-commerce-lib-core/responses";
 import { CamsClientError, isRunFinished } from "@aio-commerce-sdk/cams-client";
 
@@ -107,7 +107,7 @@ export function createRunNotFoundError(
       message:
         runId === undefined
           ? `The app has no ${noun} run.`
-          : `The app has no ${noun} run ${runId}.`,
+          : `The app has no ${noun} run ${emphasize(runId)}.`,
     },
     { cause },
   );
