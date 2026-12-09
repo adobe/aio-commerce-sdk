@@ -11,6 +11,7 @@
  */
 
 import { realpathSync } from "node:fs";
+import { rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -152,6 +153,27 @@ describe("aio commerce app sync", () => {
         "tsconfig.json",
         "webpack-config.cjs",
       ]);
+    });
+  });
+
+  test("runs a needed script with the project's new package manager in place of the old one", async () => {
+    await withProject({ ...APP_PROJECT, ...NPM_LOCK }, async (projectDir) => {
+      await runCommand(Sync);
+      await rename(
+        join(projectDir, "package-lock.json"),
+        join(projectDir, "pnpm-lock.yaml"),
+      );
+      await writeFile(
+        join(projectDir, "pnpm-lock.yaml"),
+        PNPM_LOCK["pnpm-lock.yaml"],
+      );
+      const { exitCode } = await runCommand(Sync);
+
+      expect(exitCode).toBe(0);
+      expect(
+        JSON.parse((await readProjectFile(projectDir, "package.json")) ?? "")
+          .scripts.typecheck,
+      ).toBe("pnpm run typecheck:actions");
     });
   });
 

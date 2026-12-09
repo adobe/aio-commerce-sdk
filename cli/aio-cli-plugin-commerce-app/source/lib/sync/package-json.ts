@@ -12,8 +12,13 @@
 
 import { formatCommand } from "@adobe/aio-cli-lib-commerce/output";
 import { set } from "es-toolkit/compat";
+import { resolveCommand } from "package-manager-detector";
 
-import { appendCommand } from "#lib/sync/command-chain";
+import {
+  appendCommand,
+  COMMAND_SEPARATOR,
+  splitCommands,
+} from "#lib/sync/command-chain";
 
 import type { PackageManager } from "@adobe/aio-cli-lib-commerce/project";
 import type { PackageNeeds } from "@adobe/aio-commerce-lib-app/project";
@@ -35,6 +40,42 @@ export function getNeededPackageNames(needs: PackageNeeds[]) {
   ];
 }
 
+/** The package managers that can run a project's scripts. */
+const PACKAGE_MANAGERS = ["npm", "pnpm", "yarn", "bun"] as const;
+
+/**
+ * Puts `command`, which runs a script, in a command chain: in place of the command that runs the
+ * same script with another package manager, else at the end.
+ *
+ * @param chain - The command chain.
+ * @param command - The command, as the project's package manager runs the script.
+ * @param script - The script it runs.
+ */
+function putScriptRun(
+  chain: string | undefined,
+  command: string,
+  script: string,
+) {
+  const runs = new Set(
+    PACKAGE_MANAGERS.map((agent) => {
+      const resolved = resolveCommand(agent, "run", [script]);
+      return resolved && formatCommand([resolved.command, ...resolved.args]);
+    }),
+  );
+
+  const commands = splitCommands(chain);
+  const index = commands.findIndex((entry) => runs.has(entry));
+
+  if (index === -1) {
+    return appendCommand(chain, command);
+  }
+
+  return commands
+    .filter((entry, at) => at === index || !runs.has(entry))
+    .map((entry) => (runs.has(entry) ? command : entry))
+    .join(COMMAND_SEPARATOR);
+}
+
 /**
  * Adds the `scripts` the project needs, and runs each one that is `partOf` another from that
  * script.
@@ -49,9 +90,10 @@ function addScripts(
     pkg.scripts[script.name] = script.command;
 
     if (script.partOf) {
-      pkg.scripts[script.partOf] = appendCommand(
+      pkg.scripts[script.partOf] = putScriptRun(
         pkg.scripts[script.partOf],
         formatCommand(packageManager.command("run", [script.name])),
+        script.name,
       );
     }
   }
