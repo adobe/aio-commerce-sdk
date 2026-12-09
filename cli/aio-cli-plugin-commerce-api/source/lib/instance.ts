@@ -32,9 +32,3 @@ export const ResolvedInstanceSchema = v.nullable(
 export type ResolvedInstance = NonNullable<
   v.InferOutput<typeof ResolvedInstanceSchema>
 >;
-
-/** How the context rows name where an instance came from, when `--instance` didn't name it. */
-export const SOURCES = {
-  global: "saved default",
-  local: "selected by this project",
-} as const;

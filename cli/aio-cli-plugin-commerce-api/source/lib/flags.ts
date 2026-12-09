@@ -13,13 +13,6 @@
 import { commerceFlags } from "@adobe/aio-cli-lib-commerce";
 import { Flags } from "@oclif/core";
 
-/** `--instance`, the instance the command sends its request to. */
-export const instanceFlag = Flags.string({
-  char: "i",
-  description: "The instance's base URL, tenant id or alias.",
-  helpValue: "<instance>",
-});
-
 /** `--store-view`, the store view the request is for. */
 export const storeViewFlag = Flags.string({
   description:

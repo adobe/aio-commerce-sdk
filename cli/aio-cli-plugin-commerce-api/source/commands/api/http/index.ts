@@ -21,13 +21,9 @@ import { isHTTPError } from "ky";
 import * as v from "valibot";
 
 import { BaseCommand } from "#lib/command";
-import {
-  headerFlag,
-  instanceFlag,
-  storeViewFlag,
-  timeoutFlag,
-} from "#lib/flags";
+import { headerFlag, storeViewFlag, timeoutFlag } from "#lib/flags";
 import { parseHeaders, setHeaders } from "#lib/headers";
+import { ResolvedInstanceSchema } from "#lib/instance";
 import { formatBody, parseBody } from "#lib/json";
 import { MAX_PAGES, pageFailed, tooManyPages } from "#lib/pages";
 import {
@@ -148,7 +144,7 @@ export default class Http extends BaseCommand<typeof Http> {
       helpValue: "<body>",
     }),
     header: headerFlag,
-    instance: instanceFlag,
+    ...commerceFlags.instance,
     paginate: Flags.boolean({
       description:
         "Get every page of a list, such as products or orders, by setting searchCriteria[currentPage], with 100 items a page unless the path sets searchCriteria[pageSize], and print one list with every item. GET only.",
@@ -188,7 +184,9 @@ export default class Http extends BaseCommand<typeof Http> {
       headers.set("content-type", "application/json");
     }
 
-    const instance = await this.resolveInstance(flags.instance);
+    const instance = await this.requireInstance(flags.instance, {
+      answer: ResolvedInstanceSchema,
+    });
     const logHooks = createRequestHooks(this.diagnostics);
     const retries = trackRetries(() => {
       this.output.log.warn("Retrying the request automatically…");

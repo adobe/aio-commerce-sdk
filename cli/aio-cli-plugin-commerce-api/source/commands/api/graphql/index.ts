@@ -22,13 +22,9 @@ import {
 import { Args, Flags } from "@oclif/core";
 
 import { BaseCommand } from "#lib/command";
-import {
-  headerFlag,
-  instanceFlag,
-  storeViewFlag,
-  timeoutFlag,
-} from "#lib/flags";
+import { headerFlag, storeViewFlag, timeoutFlag } from "#lib/flags";
 import { parseHeaders, setHeaders } from "#lib/headers";
+import { ResolvedInstanceSchema } from "#lib/instance";
 import { MAX_PAGES, pageFailed, tooManyPages } from "#lib/pages";
 import {
   refusalCauses,
@@ -112,7 +108,7 @@ export default class GraphQL extends BaseCommand<typeof GraphQL> {
       multiple: true,
     }),
     header: headerFlag,
-    instance: instanceFlag,
+    ...commerceFlags.instance,
     operation: Flags.string({
       description:
         "The operation to run, when the document has more than one. It replaces the operationName of a JSON body.",
@@ -156,7 +152,9 @@ export default class GraphQL extends BaseCommand<typeof GraphQL> {
       });
     }
 
-    const instance = await this.resolveInstance(flags.instance);
+    const instance = await this.requireInstance(flags.instance, {
+      answer: ResolvedInstanceSchema,
+    });
 
     if (flags.admin && instance.type !== "saas") {
       throw new CommandError({

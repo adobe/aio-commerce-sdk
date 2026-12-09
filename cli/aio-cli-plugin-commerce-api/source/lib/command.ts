@@ -11,16 +11,10 @@
  */
 
 import { CommandError, CommerceCommand } from "@adobe/aio-cli-lib-commerce";
-import { instanceContext } from "@adobe/aio-cli-lib-commerce/output";
 import { getForwardedImsAuthProvider } from "@adobe/aio-commerce-lib-auth";
-
-import { ResolvedInstanceSchema, SOURCES } from "#lib/instance";
 
 import type { Command } from "@oclif/core";
 import type { ResolvedInstance } from "#lib/instance";
-
-/** The plugin that brings the instance plugin, whose hook resolves the instance. */
-const COMMERCE_PLUGIN = "@adobe/aio-cli-plugin-commerce";
 
 /**
  * The error for a PaaS instance the user typed but never saved, which may be a typo or a URL
@@ -42,54 +36,13 @@ const notSaved = (baseUrl: string) =>
 
 /**
  * Base class of every command in the plugin: the base command of every `aio commerce` plugin,
- * with the instance the command sends its request to and the credentials it sends.
+ * with the credentials the request carries.
  */
 export abstract class BaseCommand<
   T extends typeof Command,
 > extends CommerceCommand<T> {
   // oclif's manifest reads the static flags only down to the first class without own statics.
   public static override baseFlags = CommerceCommand.baseFlags;
-
-  /**
-   * Resolves the instance with the instance plugin's `commerce:instance:resolve` hook: the one
-   * `selector` names, else the one the `.aio` of the current folder selects, else the saved
-   * default, which must belong to the organization selected in aio. Unless `selector` named it,
-   * it prints the instance as context rows.
-   *
-   * @param selector - What `--instance` names: a base URL, a tenant id or an alias.
-   *
-   * @throws A {@link CommandError} `missing-input` If no instance is selected, or the error the
-   * hook threw.
-   */
-  protected async resolveInstance(selector: string | undefined) {
-    const instance = await this.runHook({
-      answer: ResolvedInstanceSchema,
-      event: "commerce:instance:resolve",
-      options: { checkOrg: true, root: process.cwd(), selector },
-      provider: COMMERCE_PLUGIN,
-    });
-
-    if (instance === null) {
-      throw new CommandError({
-        code: "missing-input",
-        exit: "usage",
-        hint: "Pass --instance, or select a default with `aio commerce instance use <instance>`.",
-        message: "No Commerce instance to send the request to.",
-      });
-    }
-
-    if (instance.source !== "selector") {
-      this.output.context(
-        instanceContext({
-          baseUrl: instance.baseUrl,
-          name: instance.name,
-          source: SOURCES[instance.source],
-        }),
-      );
-    }
-
-    return instance;
-  }
 
   /**
    * The credentials the request carries, as the IMS credentials the SDK's clients take: the
