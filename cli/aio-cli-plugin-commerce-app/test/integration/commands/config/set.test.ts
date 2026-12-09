@@ -93,6 +93,7 @@ describe("aio commerce app config set", () => {
   test.each([
     { argv: ["enabled", "yes"], value: "yes" },
     { argv: ["regions", "eu", "mars"], value: "mars" },
+    { argv: ["api_url", "notaurl"], value: "notaurl" },
   ])(
     "fails with invalid-input before any change for $argv",
     async ({ argv, value }) => {
@@ -161,7 +162,7 @@ describe("aio commerce app config set", () => {
       http.patch(CONFIG_URL, () =>
         HttpResponse.json(
           {
-            issues: [{ message: "Invalid URL" }],
+            issues: [{ message: "The host is not allowed" }],
             message: "Invalid configuration",
           },
           { status: 400 },
@@ -169,13 +170,16 @@ describe("aio commerce app config set", () => {
       ),
     );
 
-    const { exitCode, json } = await runJson(ConfigSet, ["api_url", "nope"]);
+    const { exitCode, json } = await runJson(ConfigSet, [
+      "api_url",
+      "https://refused.example.com",
+    ]);
 
     expect(exitCode).toBe(2);
     expect(json.error).toMatchObject({
       code: "invalid-input",
       details: {
-        issues: ["Invalid URL"],
+        issues: ["The host is not allowed"],
         service: { code: "400", message: "Invalid configuration" },
       },
     });

@@ -21,7 +21,7 @@ import {
   businessConfigFlags,
   previewTarget,
 } from "#lib/business-config/command";
-import { formatValue } from "#lib/business-config/fields";
+import { formatValue, isValidText } from "#lib/business-config/fields";
 import { describeScope, scopeResult } from "#lib/business-config/scopes";
 
 import type { Field, Value } from "#lib/business-config/fields";
@@ -33,7 +33,7 @@ export default class ConfigSet extends BusinessConfigCommand<typeof ConfigSet> {
     "Set a value of the app's business configuration at a scope";
 
   public static override description =
-    "Saves the value in the app deployed in the project's App Builder workspace, at the scope, global by default. Scopes below it inherit the value unless they have their own. The value is typed by the field: true or false for a boolean, an option's value for a list, and one VALUE per option for a multiple list. A VALUE of - reads one value from stdin, which keeps a secret out of the shell history. Without VALUE, a terminal asks for it, masked for a password. The app checks the value before it saves it. Exits with 0 and changes nothing when the scope already has that value. The instance's type, saas or paas, picks the fields; the instance is --instance, else the one the app project is associated with, else the saved default.";
+    "Saves the value in the app deployed in the project's App Builder workspace, at the scope, global by default. Scopes below it inherit the value unless they have their own. The value is typed by the field: true or false for a boolean, an option's value for a list, one VALUE per option for a multiple list, and a URL, an email address or a phone number for a url, email or tel field. A VALUE of - reads one value from stdin, which keeps a secret out of the shell history. Without VALUE, a terminal asks for it, masked for a password. The app checks the value before it saves it. Exits with 0 and changes nothing when the scope already has that value. The instance's type, saas or paas, picks the fields; the instance is --instance, else the one the app project is associated with, else the saved default.";
 
   public static override examples = [
     "<%= config.bin %> <%= command.id %> <KEY> <VALUE>",
@@ -169,7 +169,27 @@ export default class ConfigSet extends BusinessConfigCommand<typeof ConfigSet> {
       });
     }
 
-    return field.type === "boolean" ? single === "true" : single;
+    if (field.type === "boolean") {
+      return single === "true";
+    }
+
+    return this.checkText(field, single);
+  }
+
+  /**
+   * Checks that text is a value of the field's type, such as a URL for a `url` field.
+   *
+   * @param field - The field.
+   * @param value - The value.
+   *
+   * @throws A {@link CommandError} `invalid-input` If it is not.
+   */
+  private checkText(field: Field, value: string) {
+    if (!isValidText(field, value)) {
+      throw this.input.invalid([{ input: "value", value }]);
+    }
+
+    return value;
   }
 
   /**
@@ -227,12 +247,14 @@ export default class ConfigSet extends BusinessConfigCommand<typeof ConfigSet> {
       );
     }
 
-    return await this.input.ask("value", (io) =>
+    const answer = await this.input.ask("value", (io) =>
       text({
         ...io,
         initialValue: current === undefined ? undefined : formatValue(current),
         message,
       }),
     );
+
+    return this.checkText(field, answer);
   }
 }

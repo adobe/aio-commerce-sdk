@@ -48,6 +48,27 @@ export const ConfigValueSchema = v.object({
   value: ValueSchema,
 });
 
+// lib-config checks these formats only in a schema's defaults. Neither it nor the app's config
+// action checks a value it saves.
+const TEXT_FORMATS: Partial<Record<string, v.GenericSchema<string>>> = {
+  email: v.pipe(v.string(), v.email()),
+  tel: v.pipe(v.string(), v.regex(/^\+?[0-9\s\-()]+$/u)),
+  url: v.pipe(v.string(), v.url()),
+};
+
+/**
+ * Whether text is a value of the field's type: an email address, a phone number or a URL for a
+ * field of that type, or empty, as lib-config allows for their defaults. Text of any other type is
+ * valid.
+ *
+ * @param field - The field.
+ * @param text - The value.
+ */
+export function isValidText(field: Field, text: string) {
+  const format = TEXT_FORMATS[field.type];
+  return text === "" || format === undefined || v.is(format, text);
+}
+
 /** How a value shows to people: the values of a multiple list separated by commas. */
 export function formatValue(value: Value) {
   return Array.isArray(value) ? value.join(", ") : String(value);
