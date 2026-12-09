@@ -127,8 +127,13 @@ export default class Associate extends BaseCommand<typeof Associate> {
       projectId: workspace.projectId,
       workspaceId: workspace.workspaceId,
     };
+    const name = this.nameInstance(resolved);
     const target = {
-      instance: { baseUrl: resolved.baseUrl, type: resolved.type },
+      instance: {
+        baseUrl: resolved.baseUrl,
+        name: name === resolved.baseUrl ? undefined : name,
+        type: resolved.type,
+      },
       org: workspace.orgId,
       source: resolved.source,
       workspace: { id: workspace.workspaceId, name: workspace.workspaceName },

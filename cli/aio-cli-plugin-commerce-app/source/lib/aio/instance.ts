@@ -114,6 +114,7 @@ export function nameInstance(
  * @param associated - The associated instance, with its URL as CAMS sent it.
  * @param selected - The instance that `--instance` names, as the instance plugin resolved it.
  * @param appArgs - The association's `appArgs`.
+ * @param known - The associated instance as the instance plugin resolved it, which names it.
  *
  * @throws A {@link CommandError} If `--instance` names another instance.
  */
@@ -121,12 +122,13 @@ export function assertSameInstance(
   associated: CommerceInstance,
   selected: ResolvedInstance,
   appArgs: readonly string[],
+  known?: ResolvedInstance | null,
 ) {
   if (!isSameInstance(associated, selected.baseUrl)) {
     throw new CommandError({
       code: "instance-mismatch",
       hint: "Leave out --instance to use the associated instance.",
-      message: `The workspace is associated with ${nameInstance(associated, selected)}, not ${nameInstance(selected, selected)}.`,
+      message: `The workspace is associated with ${nameInstance(associated, selected, known)}, not ${nameInstance(selected, selected)}.`,
       next: [
         {
           command: operationCommand("uninstall", [], appArgs),

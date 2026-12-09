@@ -383,6 +383,27 @@ export abstract class BaseCommand<
   }
 
   /**
+   * Resolves the instance at `baseUrl` only to name it, such as the associated instance in a
+   * refusal. A failed lookup only costs the name, so it goes to diagnostics.
+   *
+   * @param baseUrl - The instance's base URL.
+   *
+   * @returns The instance, or `null` when the hook failed.
+   */
+  protected async lookUpInstance(baseUrl: string) {
+    try {
+      return await this.resolveInstance(baseUrl);
+    } catch (error) {
+      this.diagnostics.debug("Couldn't look up the instance to name it", {
+        baseUrl,
+        error,
+      });
+
+      return null;
+    }
+  }
+
+  /**
    * Prints the instance the command acts on as context rows, with its name when the instance
    * plugin saved one and where it came from, unless `--instance` named it. A workspace row comes
    * first when the command names one.
