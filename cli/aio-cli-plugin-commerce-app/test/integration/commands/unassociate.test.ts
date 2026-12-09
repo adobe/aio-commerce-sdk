@@ -31,7 +31,7 @@ import {
   run,
 } from "#test/fixtures/cams";
 import { FIXTURES_DIR } from "#test/fixtures/project";
-import { runJson } from "#test/fixtures/run-command";
+import { runCommand, runJson } from "#test/fixtures/run-command";
 import {
   bindProject,
   camsRequests,
@@ -108,6 +108,22 @@ describe("aio commerce app unassociate", () => {
     });
     expect(camsRequests).toEqual([WORKSPACE, PREVIEW, START, SYNC, DELETE]);
     expect(readBinding(cams.projectDir)).toBeUndefined();
+  });
+
+  test("prints only the run id on stdout off a terminal once it followed the run", async () => {
+    serveAssociation();
+    servePlannedStart();
+    camsServer.use(
+      createCamsHandler("post", SYNC_PATH, () =>
+        HttpResponse.json(run("run-1", "succeeded")),
+      ),
+    );
+    serveDeletion();
+
+    const { exitCode, stdout } = await runCommand(Unassociate, ["-y"]);
+
+    expect(exitCode).toBe(0);
+    expect(stdout).toBe("run-1\n");
   });
 
   test.each([

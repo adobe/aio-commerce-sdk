@@ -204,6 +204,13 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
         : NOT_ASSOCIATED_MESSAGE,
     );
 
+    if (run) {
+      this.output.receipt(run.id, [
+        ["Run", run.id],
+        ["Status", run.status],
+      ]);
+    }
+
     return {
       appCleanup: removed.appCleanup,
       extensionId,
