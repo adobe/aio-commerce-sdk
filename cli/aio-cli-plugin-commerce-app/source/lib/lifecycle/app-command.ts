@@ -400,7 +400,7 @@ export abstract class AppCommand<
    * @param getToken - Reads the user's access token.
    */
   private async readWorkspaceAssociation(
-    workspace: Workspace,
+    workspace: Pick<Workspace, "orgId" | "workspaceId">,
     getToken: () => Promise<string>,
   ) {
     // A login may print, so it runs before the spinner starts.
