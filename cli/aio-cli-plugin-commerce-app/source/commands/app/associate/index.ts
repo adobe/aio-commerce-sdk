@@ -100,18 +100,10 @@ export default class Associate extends BaseCommand<typeof Associate> {
     const appArgs = this.inProject
       ? []
       : ["--workspace", workspace.workspaceId];
-    const resolved = await this.resolveInstance(this.flags.instance, {
-      checkOrg: true,
+    // It prints the instance below, with the workspace.
+    const resolved = await this.requireSelectedInstance(this.flags.instance, {
+      context: false,
     });
-
-    if (!resolved) {
-      throw new CommandError({
-        code: "missing-input",
-        exit: "usage",
-        hint: "Pass --instance, or select a default with `aio commerce instance use <instance>`.",
-        message: "No Commerce instance to associate with.",
-      });
-    }
 
     const instance = { baseUrl: resolved.baseUrl, env: resolved.type };
     const client = createInstanceClient(

@@ -305,18 +305,18 @@ export abstract class BaseCommand<
    *
    * @param selector - What the instance argument or `--instance` names.
    * @param options - `checkOrg` whether a saved instance must belong to the organization selected
-   * in aio, on by default.
+   * in aio, and `context` whether core prints the instance, both on by default.
    *
    * @throws A {@link CommandError} `missing-input` If no instance is given, selected or saved, or
    * the error the hook threw.
    */
   protected async requireSelectedInstance(
     selector: string | undefined,
-    options: { checkOrg?: boolean } = {},
+    options: { checkOrg?: boolean; context?: boolean } = {},
   ) {
     const resolved = await this.requireInstance(selector, {
+      ...options,
       answer: ResolvedInstanceSchema,
-      checkOrg: options.checkOrg,
       root: this.projectRoot,
     });
 
