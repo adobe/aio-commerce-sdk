@@ -22,6 +22,7 @@ import { runJson } from "#test/fixtures/run-command";
 import {
   CONFIG_PATH,
   CONFIG_URL,
+  SCHEMA,
   serveConfig,
   setupBusinessConfigTest,
   WEBSITE_ID,
@@ -56,6 +57,16 @@ describe("aio commerce app config list", () => {
     expect(url.searchParams.get("commerceEnv")).toBe("paas");
     expect(request?.headers.get("authorization")).toBe(`Bearer ${TOKEN}`);
     expect(request?.headers.get("x-gw-ims-org-id")).toBe(ORG_ID);
+  });
+
+  test("lists the values in the schema's order, whatever order the app answers", async () => {
+    serveConfig(WEBSITE_VALUES.toReversed());
+
+    const { json } = await runJson(ConfigList);
+
+    expect(json.values.map(({ name }: { name: string }) => name)).toEqual(
+      SCHEMA.map(({ name }) => name),
+    );
   });
 
   test.each([

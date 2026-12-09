@@ -28,7 +28,7 @@ export default class ConfigList extends BusinessConfigCommand<
     "List the values of the app's business configuration at a scope";
 
   public static override description =
-    "Reads the values from the app deployed in the project's App Builder workspace, each with where it comes from: the scope itself, a parent scope, or the schema's default. Password values show masked. The scope is global by default. The instance's type, saas or paas, picks the fields; the instance is --instance, else the one the app project is associated with, else the saved default.";
+    "Reads the values from the app deployed in the project's App Builder workspace, each with where it comes from: the scope itself, a parent scope, or the schema's default, in the order the schema declares the fields. Password values show masked. The scope is global by default. The instance's type, saas or paas, picks the fields; the instance is --instance, else the one the app project is associated with, else the saved default.";
 
   public static override examples = [
     "<%= config.bin %> <%= command.id %>",
@@ -42,17 +42,23 @@ export default class ConfigList extends BusinessConfigCommand<
   };
 
   public async run() {
-    const { scope, values } = await this.readBusinessConfig(this.flags);
+    const { schema, scope, values } = await this.readBusinessConfig(this.flags);
+    const order = new Map(schema.map((field, index) => [field.name, index]));
+    // The app answers the values with an origin first; people read them as the schema declares.
+    const sorted = values.toSorted(
+      (a, b) =>
+        (order.get(a.name) ?? order.size) - (order.get(b.name) ?? order.size),
+    );
 
     this.output.table(
       ["NAME", "VALUE", "FROM"],
-      values.map(({ name, origin, value }) => [
+      sorted.map(({ name, origin, value }) => [
         name,
         formatValue(value),
         describeOrigin(origin, scope),
       ]),
     );
 
-    return { scope: scopeResult(scope), values };
+    return { scope: scopeResult(scope), values: sorted };
   }
 }
