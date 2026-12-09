@@ -49,7 +49,7 @@ export type Check = CoreCheck & {
 };
 
 /** The message of a check that didn't run because an earlier one failed. */
-const SKIPPED = "Skipped because an earlier check failed.";
+const SKIPPED = "an earlier check failed.";
 
 /**
  * Creates a failed check with the error's message, its hint as the remediation and its next
