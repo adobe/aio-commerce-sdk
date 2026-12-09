@@ -10,7 +10,6 @@
  * governing permissions and limitations under the License.
  */
 
-import { NOT_ASSOCIATED_MESSAGE } from "#lib/cams";
 import { PreviewCommand } from "#lib/lifecycle/preview-command";
 
 export default class UnassociatePreview extends PreviewCommand {
@@ -31,7 +30,7 @@ export default class UnassociatePreview extends PreviewCommand {
     });
 
     if (!association) {
-      this.output.log.info(NOT_ASSOCIATED_MESSAGE);
+      this.logNotAssociated(this.flags);
       return { kind: "already-unassociated" as const };
     }
 

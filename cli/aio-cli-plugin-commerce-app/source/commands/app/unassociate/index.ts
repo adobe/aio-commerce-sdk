@@ -69,7 +69,6 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
   };
 
   public async run() {
-    const { log } = this.output;
     const association = await this.findAssociation({
       ...this.flags,
       clearsAio: true,
@@ -79,7 +78,7 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
       const workspace = await this.findWorkspace(this.flags);
 
       await this.clearAio();
-      log.info(NOT_ASSOCIATED_MESSAGE);
+      this.logNotAssociated(this.flags);
       return {
         outcome: OUTCOMES["already-unassociated"],
         target: {
