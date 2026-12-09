@@ -133,7 +133,7 @@ export abstract class RunStatusCommand extends LifecycleCommand<
     // Removed associations are found by their workspace, which `--extension` doesn't name.
     const workspace = await this.findWorkspace(this.flags);
     const { found, named } = await this.output.spinner(
-      `Reading the ${OPERATIONS[operation].noun} runs of removed associations`,
+      `Checking earlier associations for the ${OPERATIONS[operation].noun} run`,
       async () => {
         const removed = workspace
           ? await readRemovedAssociations(

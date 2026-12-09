@@ -243,7 +243,7 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
         return {
           kind: outcome.kind,
           run: await this.output.spinner(
-            "Reading the uninstallation run in progress",
+            "Reading the uninstallation in progress",
             async () =>
               await adoptRunInProgress(association, "uninstall", outcome),
           ),

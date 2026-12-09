@@ -136,7 +136,7 @@ export default class PostAppDeploy extends LifecycleCommand<
   }: Association & { instanceName?: string }) {
     const { log } = this.output;
     const preview = await this.output.spinner(
-      "Checking whether the app needs an upgrade",
+      "Checking for an upgrade",
       async () => await client.previewUpgrade({ extensionId }),
     );
 

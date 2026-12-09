@@ -220,7 +220,7 @@ export default class Apps extends BaseCommand<typeof Apps> {
       this.diagnostics,
     );
     const extensions = await this.output.spinner(
-      `Reading the apps on ${instance.baseUrl}`,
+      `Listing the apps on ${instance.baseUrl}`,
       async () => await client.getAllExtensions(),
     );
     const { status } = this.flags;

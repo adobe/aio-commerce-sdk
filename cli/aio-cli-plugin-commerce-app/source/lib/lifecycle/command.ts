@@ -335,7 +335,7 @@ export abstract class LifecycleCommand<
     const adopted = outcome.kind !== "started";
     const started = adopted
       ? await this.output.spinner(
-          `Reading the ${OPERATIONS[operation].noun} run in progress`,
+          `Reading the ${OPERATIONS[operation].noun} in progress`,
           async () => await adoptRunInProgress(association, operation, outcome),
         )
       : outcome.run;
@@ -440,7 +440,7 @@ export abstract class LifecycleCommand<
     refusal: NotInstallableRefusal,
   ) {
     const { currentStatus } = await this.output.spinner(
-      "Reading the app's status",
+      "Checking the app's status",
       async () =>
         await association.client.getExtensionById({
           extensionId: association.extensionId,
