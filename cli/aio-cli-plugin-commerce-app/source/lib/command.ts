@@ -348,16 +348,15 @@ export abstract class BaseCommand<
    * Reads aio's token without starting a login and resolves the saved instance, for a command that
    * reports what it can't read instead of failing.
    *
-   * @returns The two reads, both settled.
+   * @returns The two reads, settled.
    */
   protected async readTokenAndInstance() {
-    const reads = {
-      saved: this.resolveInstance(),
-      token: this.readToken({ login: false }),
-    };
     // The reads end before a spinner starts, since nothing else may print while it spins.
-    await Promise.allSettled([reads.saved, reads.token]);
-    return reads;
+    const [saved, token] = await Promise.allSettled([
+      this.resolveInstance(),
+      this.readToken({ login: false }),
+    ]);
+    return { saved, token };
   }
 
   /**

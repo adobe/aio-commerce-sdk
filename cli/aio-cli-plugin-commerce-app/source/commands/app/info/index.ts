@@ -35,18 +35,12 @@ export default class Info extends BaseCommand<typeof Info> {
   protected override readonly requiresLibApp = false;
 
   public async run() {
-    const { saved, token } = await this.readTokenAndInstance();
+    const reads = await this.readTokenAndInstance();
 
     const facts = await this.output.spinner(
       "Reading the project, the workspace and the app's state",
       async () =>
-        await readFacts(
-          this.projectRoot,
-          this.config,
-          async () => await token,
-          async () => await saved,
-          this.diagnostics,
-        ),
+        await readFacts(this.projectRoot, this.config, reads, this.diagnostics),
     );
     const { appConfigFile } = facts.project;
 

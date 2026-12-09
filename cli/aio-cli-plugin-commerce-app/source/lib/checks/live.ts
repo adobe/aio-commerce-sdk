@@ -37,6 +37,12 @@ import type { ResolvedInstance } from "#lib/aio/instance";
 import type { Association } from "#lib/cams";
 import type { Check } from "#lib/checks/common";
 
+/** The settled reads of the user's access token and of the saved instance, which the checks report. */
+export type SettledReads = {
+  token: PromiseSettledResult<string>;
+  saved: PromiseSettledResult<ResolvedInstance | null>;
+};
+
 /** The live checks, with what they read from CAMS. */
 export type LiveDiagnosis = {
   checks: Check[];
@@ -180,17 +186,19 @@ function associationCheck(
  * with, and none when the workspace is not associated. `aio commerce app sync` fixes it.
  *
  * @param association - The workspace's association, or `null` when it has none.
- * @param saved - The instance `.aio` or the saved default selects, or the error reading it.
+ * @param read - The read of the instance `.aio` or the saved default selects.
  * @param instance - The instance `--instance` names, if any, which may name the associated one.
  */
 function savedInstanceCheck(
   association: Association | null,
-  saved: ResolvedInstance | null | { error: unknown },
+  read: PromiseSettledResult<ResolvedInstance | null>,
   instance?: ResolvedInstance | null,
 ) {
-  if (saved !== null && "error" in saved) {
-    return createFailedCheck("aio-instance", saved.error);
+  if (read.status === "rejected") {
+    return createFailedCheck("aio-instance", read.reason);
   }
+
+  const saved = read.value;
 
   if (!association) {
     if (saved?.source !== "local") {
@@ -236,38 +244,23 @@ function savedInstanceCheck(
 }
 
 /**
- * Reads the instance `.aio` or the saved default selects, keeping the error for the `aio-instance`
- * check.
- */
-async function readSavedOrError(
-  readSaved: () => Promise<ResolvedInstance | null>,
-): Promise<ResolvedInstance | null | { error: unknown }> {
-  try {
-    return await readSaved();
-  } catch (error) {
-    return { error };
-  }
-}
-
-/**
  * Runs the live checks in order: a workspace is selected, aio is logged in, the workspace is
  * associated, with `instance` when given, the project's `.aio` records the associated instance,
  * or none without an association, and the app is installed. A check that fails skips the ones
  * after it, but a missing association still checks `.aio`, and a mismatched `instance` or `.aio`
  * still reads the lifecycle. Never throws.
  *
- * @param getToken - Reads the user's access token.
- * @param readSaved - Reads the instance the project's `.aio` or the saved default selects.
+ * @param reads - The read of the user's access token and of the instance the project's `.aio` or
+ * the saved default selects.
  * @param diagnostics - The command's diagnostics, which log each request to CAMS.
  * @param instance - The instance that `--instance` names, which the association must match.
  */
 export async function runLiveChecks(
-  getToken: () => Promise<string>,
-  readSaved: () => Promise<ResolvedInstance | null>,
+  reads: SettledReads,
   diagnostics: Diagnostics,
   instance?: ResolvedInstance | null,
 ) {
-  const diagnosis = await diagnose(getToken, readSaved, diagnostics, instance);
+  const diagnosis = await diagnose(reads, diagnostics, instance);
   return {
     ...diagnosis,
     checks: labelChecks(GROUPS.live, diagnosis.checks),
@@ -276,8 +269,7 @@ export async function runLiveChecks(
 
 /** Runs the live checks of {@link runLiveChecks}, without their labels. */
 async function diagnose(
-  getToken: () => Promise<string>,
-  readSaved: () => Promise<ResolvedInstance | null>,
+  { saved, token }: SettledReads,
   diagnostics: Diagnostics,
   instance?: ResolvedInstance | null,
 ): Promise<LiveDiagnosis> {
@@ -308,35 +300,32 @@ async function diagnose(
     status: "passed",
   });
 
-  let started = performance.now();
-  try {
-    await getToken();
-  } catch (error) {
+  if (token.status === "rejected") {
     checks.push(
-      {
-        ...createFailedCheck("login", error),
-        durationMs: Math.round(performance.now() - started),
-      },
+      createFailedCheck("login", token.reason),
       ...createSkippedChecks(["association", "aio-instance", "lifecycle"]),
     );
 
     return {
-      cams: { error, kind: "unreadable" },
+      cams: { error: token.reason, kind: "unreadable" },
       checks,
     };
   }
 
   checks.push({
-    durationMs: Math.round(performance.now() - started),
     message: "aio is logged in.",
     name: "login",
     status: "passed",
   });
 
-  started = performance.now();
+  let started = performance.now();
   let association: Association | null;
   try {
-    association = await readAssociation(workspace, getToken, diagnostics);
+    association = await readAssociation(
+      workspace,
+      async () => token.value,
+      diagnostics,
+    );
   } catch (error) {
     checks.push(
       {
@@ -361,24 +350,21 @@ async function diagnose(
         next: [ASSOCIATE],
         status: "warning",
       },
-      savedInstanceCheck(null, await readSavedOrError(readSaved), instance),
+      savedInstanceCheck(null, saved, instance),
       ...createSkippedChecks(["lifecycle"], NO_ASSOCIATION),
     );
 
     return { cams: { kind: "not-associated" }, checks };
   }
 
-  const durationMs = Math.round(performance.now() - started);
-  const saved = await readSavedOrError(readSaved);
-
   checks.push(
     {
       ...associationCheck(
         association,
         instance,
-        saved !== null && "error" in saved ? null : saved,
+        saved.status === "fulfilled" ? saved.value : null,
       ),
-      durationMs,
+      durationMs: Math.round(performance.now() - started),
     },
     savedInstanceCheck(association, saved, instance),
   );

@@ -68,12 +68,7 @@ export default class Doctor extends BaseCommand<typeof Doctor> {
         const { checks: all } = await diagnoseProject(
           this.projectRoot,
           this.config,
-          {
-            diagnostics: this.diagnostics,
-            getToken: async () => await reads.token,
-            instance,
-            readSaved: async () => await reads.saved,
-          },
+          { ...reads, diagnostics: this.diagnostics, instance },
         );
 
         return all;

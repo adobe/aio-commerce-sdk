@@ -21,15 +21,10 @@ import {
 import type { Diagnostics } from "@adobe/aio-cli-lib-commerce";
 import type { Config } from "@oclif/core";
 import type { ResolvedInstance } from "#lib/aio/instance";
+import type { SettledReads } from "#lib/checks/live";
 
 /** What the checks of the services need. */
-type ServiceReads = {
-  /** Reads the user's access token. */
-  getToken: () => Promise<string>;
-
-  /** Reads the instance the project's `.aio` or the saved default selects. */
-  readSaved: () => Promise<ResolvedInstance | null>;
-
+type ServiceReads = SettledReads & {
   /** The command's diagnostics, which log each request. */
   diagnostics: Diagnostics;
 
@@ -65,11 +60,11 @@ export async function checkProjectFiles(root: string, config: Config) {
 export async function diagnoseProject(
   root: string,
   config: Config,
-  { diagnostics, getToken, instance, readSaved }: ServiceReads,
+  { diagnostics, instance, ...reads }: ServiceReads,
 ) {
   const [files, live, latest] = await Promise.all([
     checkProjectFiles(root, config),
-    runLiveChecks(getToken, readSaved, diagnostics, instance),
+    runLiveChecks(reads, diagnostics, instance),
     checkLatestVersions(config, diagnostics),
   ]);
 
