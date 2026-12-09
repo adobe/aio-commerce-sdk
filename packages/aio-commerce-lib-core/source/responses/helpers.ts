@@ -10,7 +10,10 @@
  * governing permissions and limitations under the License.
  */
 
+import isArray from "es-toolkit/compat/isArray";
 import isObjectLike from "es-toolkit/compat/isObjectLike";
+import negate from "es-toolkit/compat/negate";
+import overEvery from "es-toolkit/compat/overEvery";
 
 export type HeadersRecord = Record<string, string>;
 export type BodyRecord = Record<string, unknown>;
@@ -68,9 +71,9 @@ export type ActionResponse<
   | SuccessResponse<TSuccessBody, THeaders>
   | ErrorResponse<TErrorBody, THeaders>;
 
-function isObjectRecord(value: unknown): value is Record<string, unknown> {
-  return isObjectLike(value) && !Array.isArray(value);
-}
+const isObjectRecord = overEvery(isObjectLike, negate(isArray)) as (
+  value: unknown,
+) => value is Record<string, unknown>;
 
 function isHeadersRecord(value: unknown): value is HeadersRecord {
   return (

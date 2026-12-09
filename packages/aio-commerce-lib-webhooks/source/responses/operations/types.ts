@@ -10,7 +10,10 @@
  * governing permissions and limitations under the License.
  */
 
+import isArray from "es-toolkit/compat/isArray";
 import isObjectLike from "es-toolkit/compat/isObjectLike";
+import negate from "es-toolkit/compat/negate";
+import overEvery from "es-toolkit/compat/overEvery";
 
 /**
  * Success operation response
@@ -84,9 +87,9 @@ export type WebhookOperationResponse<TValue = unknown> =
   | ReplaceOperation<TValue>
   | RemoveOperation;
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return isObjectLike(value) && !Array.isArray(value);
-}
+const isRecord = overEvery(isObjectLike, negate(isArray)) as (
+  value: unknown,
+) => value is Record<string, unknown>;
 
 /**
  * Determines whether a value is a webhook operation response.

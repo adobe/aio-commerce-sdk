@@ -12,7 +12,10 @@
 
 import { readFile, writeFile } from "node:fs/promises";
 
+import isArray from "es-toolkit/compat/isArray";
 import isObjectLike from "es-toolkit/compat/isObjectLike";
+import negate from "es-toolkit/compat/negate";
+import overEvery from "es-toolkit/compat/overEvery";
 import { applyEdits, modify } from "jsonc-parser";
 
 import type { JSONPath } from "jsonc-parser";
@@ -36,9 +39,9 @@ export async function readJson<T>(path: string) {
   return JSON.parse(await readFile(path, "utf-8")) as T;
 }
 
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return isObjectLike(value) && !Array.isArray(value);
-}
+const isPlainObject = overEvery(isObjectLike, negate(isArray)) as (
+  value: unknown,
+) => value is Record<string, unknown>;
 
 type JsonReplacement = { path: JSONPath; value: unknown };
 
