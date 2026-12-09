@@ -12,6 +12,7 @@
 
 import { readFile, writeFile } from "node:fs/promises";
 
+import { isPlainObject } from "es-toolkit";
 import { applyEdits, modify } from "jsonc-parser";
 
 import type { JSONPath } from "jsonc-parser";
@@ -33,10 +34,6 @@ export function runGitHubScript<T>(
 /** Reads and parses a JSON file. */
 export async function readJson<T>(path: string) {
   return JSON.parse(await readFile(path, "utf-8")) as T;
-}
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 type JsonReplacement = { path: JSONPath; value: unknown };

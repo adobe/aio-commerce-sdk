@@ -14,6 +14,7 @@ catalog:
   ansis: ^4.1.0
   camelcase: ^10.0.0
   consola: ^3.4.2
+  es-toolkit: ^1.53.2
   ky: ^1.9.0
   msw: ^3.0.0
   prettier: ^3.8.1

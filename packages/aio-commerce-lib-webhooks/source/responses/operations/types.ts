@@ -10,6 +10,8 @@
  * governing permissions and limitations under the License.
  */
 
+import { isPlainObject } from "es-toolkit";
+
 /**
  * Success operation response
  * The process that triggered the original event continues without any changes.
@@ -82,10 +84,6 @@ export type WebhookOperationResponse<TValue = unknown> =
   | ReplaceOperation<TValue>
   | RemoveOperation;
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 /**
  * Determines whether a value is a webhook operation response.
  *
@@ -95,7 +93,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 export function isWebhookOperationResponse(
   body: unknown,
 ): body is WebhookOperationResponse {
-  if (!isRecord(body)) {
+  if (!isPlainObject(body)) {
     return false;
   }
 

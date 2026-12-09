@@ -65,6 +65,7 @@
   "dependencies": {
     "ansis": "catalog:",
     "camelcase": "catalog:",
+    "es-toolkit": "catalog:",
     "type-fest": "catalog:",
     "valibot": "catalog:"
   },
