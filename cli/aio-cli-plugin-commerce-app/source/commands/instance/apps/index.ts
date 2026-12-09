@@ -137,7 +137,7 @@ function toApp({
       v.is(ContentSchema, appConfig?.[key]),
     ).map(({ word }) => word),
     extensionId: id,
-    name: title,
+    name: appConfig?.metadata?.displayName ?? title,
     project: { id: project?.id, name: project?.name, title: project?.title },
     status: currentStatus,
     version: currentVersion,
@@ -206,11 +206,11 @@ export default class Apps extends BaseCommand<typeof Apps> {
           status === undefined ||
           (currentStatus !== null && status.includes(toWord(currentStatus))),
       )
-      .toSorted((left, right) => left.title.localeCompare(right.title))
       .map((extension) => ({
         app: toApp(extension),
         project: extension.configuration.project,
-      }));
+      }))
+      .toSorted((left, right) => left.app.name.localeCompare(right.app.name));
     const apps = listed.map(({ app }) => app);
 
     this.diagnostics.debug("Filtered the apps", {

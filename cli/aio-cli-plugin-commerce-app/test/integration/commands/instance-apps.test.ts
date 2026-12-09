@@ -25,23 +25,30 @@ import type { ExtensionStatus } from "@aio-commerce-sdk/cams-client";
 
 setupCamsTest();
 
-/** An extension on `INSTANCE_URL` with the app's title, status and workspace. */
+/** An extension on `INSTANCE_URL` with the app's name, status and workspace. */
 function app(
   id: string,
-  title: string,
+  name: string,
   status: ExtensionStatus,
   workspace = { id: "ws-1", name: "Stage" },
 ) {
   const base = extension(status);
+  const { appConfig } = base.configuration;
   return {
     ...base,
+    configuration: {
+      ...base.configuration,
+      appConfig: {
+        ...appConfig,
+        metadata: { ...appConfig.metadata, displayName: name },
+      },
+    },
     id,
     scope: {
       ...base.scope,
       workspaceId: workspace.id,
       workspaceName: workspace.name,
     },
-    title,
   };
 }
 
@@ -143,6 +150,31 @@ describe("aio commerce instance apps", () => {
         name: "purchaserules",
         title: "Purchase Rules",
       },
+    });
+  });
+
+  test("names the app by its display name, not by its project's title", async () => {
+    const base = app("ext-1", "Purchase Approval", "INSTALLED");
+    const extensions = [
+      {
+        ...base,
+        configuration: {
+          ...base.configuration,
+          project: { id: "project-1", title: "Test AIO" },
+        },
+        title: "Test AIO",
+      },
+    ];
+
+    serveExtensions(extensions);
+    const { stdout } = await runCommand(Apps, [INSTANCE_URL]);
+    serveExtensions(extensions);
+    const { json } = await runJson(Apps, [INSTANCE_URL]);
+
+    expect(stdout.split("\t")[0]).toBe("Purchase Approval");
+    expect(json.apps[0]).toMatchObject({
+      name: "Purchase Approval",
+      project: { title: "Test AIO" },
     });
   });
 
