@@ -44,6 +44,31 @@ describe("getAllExtensions", () => {
       { body: "", method: "GET", path: "/v1/extensions" },
     ]);
   });
+
+  test("reads the Console ids of a project and its workspace as strings when CAMS sends numbers", async () => {
+    serveJson([
+      {
+        ...SAMPLE_EXTENSION,
+        configuration: {
+          ...SAMPLE_EXTENSION.configuration,
+          project: { id: 5678, name: "test-app", orgId: 1234 },
+          workspace: { id: 91_011, name: "Upgrade" },
+        },
+      },
+    ]);
+
+    const [extension] = await client.getAllExtensions();
+
+    expect(extension?.configuration.project).toEqual({
+      id: "5678",
+      name: "test-app",
+      orgId: "1234",
+    });
+    expect(extension?.configuration.workspace).toEqual({
+      id: "91011",
+      name: "Upgrade",
+    });
+  });
 });
 
 describe("getExtensionById", () => {

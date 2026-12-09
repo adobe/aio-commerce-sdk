@@ -70,20 +70,27 @@ export const AppConfigSchema = v.looseObject({
   metadata: v.optional(AppMetadataSchema),
 });
 
+/** A Developer Console id, as a string. */
+// CAMS copies the ids from the Console's records, which hold some of them as numbers.
+const ConsoleIdSchema = v.pipe(
+  v.union([v.string(), v.number()]),
+  v.transform(String),
+);
+
 /**
  * The Developer Console project of an extension, as CAMS keeps it. `orgId` is the Console's own id
  * of the organization, not the IMS org code.
  */
 const ConsoleProjectSchema = v.looseObject({
-  id: v.optional(v.string()),
+  id: v.optional(ConsoleIdSchema),
   name: v.optional(v.string()),
-  orgId: v.optional(v.string()),
+  orgId: v.optional(ConsoleIdSchema),
   title: v.optional(v.string()),
 });
 
 /** The Developer Console workspace of an extension, as CAMS keeps it. */
 const ConsoleWorkspaceSchema = v.looseObject({
-  id: v.optional(v.string()),
+  id: v.optional(ConsoleIdSchema),
   name: v.optional(v.string()),
   title: v.optional(v.string()),
 });

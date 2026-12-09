@@ -12,6 +12,7 @@
 
 import { CommandError, CommerceCommand } from "@adobe/aio-cli-lib-commerce";
 import { instanceContext } from "@adobe/aio-cli-lib-commerce/output";
+import { CommerceSdkValidationError } from "@adobe/aio-commerce-lib-core/error";
 import { HTTP_NOT_FOUND } from "@adobe/aio-commerce-lib-core/responses";
 import { CamsClientError } from "@aio-commerce-sdk/cams-client";
 import { isHTTPError } from "ky";
@@ -96,6 +97,31 @@ function camsGuidance(
     default: {
       return { hint: error.retryable ? "Try again in a moment." : undefined };
     }
+  }
+}
+
+/**
+ * The issues of the first validation error among an error and its causes, each as the path of the
+ * value, what the schema expected and the kind of check, without the value itself.
+ *
+ * @param error - An error a command threw.
+ *
+ * @returns The issues, or `undefined` when no validation error caused it.
+ */
+function findSchemaIssues(error: Error) {
+  let cause: unknown = error;
+
+  while (cause instanceof Error) {
+    if (cause instanceof CommerceSdkValidationError) {
+      return cause.issues.map(({ expected, kind, path, type }) => ({
+        expected,
+        kind,
+        path: path?.map(({ key }) => String(key)).join(".") ?? "",
+        type,
+      }));
+    }
+
+    ({ cause } = cause);
   }
 }
 
@@ -203,6 +229,22 @@ export abstract class BaseCommand<
 
   protected override mapError = (error: Error) =>
     toCamsCommandError(error, this.instance?.env);
+
+  /**
+   * Reports the error as core does, after writing to diagnostics where an answer didn't match its
+   * schema, when that caused it.
+   *
+   * @param error - What the command threw.
+   */
+  protected override async catch(error: Error) {
+    const issues = findSchemaIssues(error);
+
+    if (issues) {
+      this.diagnostics.debug("An answer didn't match its schema", { issues });
+    }
+
+    return await super.catch(error);
+  }
 
   /**
    * Parses the flags and arguments and enters the app project, when the command requires one or

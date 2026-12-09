@@ -178,6 +178,28 @@ describe("aio commerce instance apps", () => {
     expect(camsRequests).toEqual([]);
   });
 
+  test("names the field of an answer that doesn't match its schema in diagnostics, without its value", async () => {
+    const base = app("ext-1", "Purchase rules", "INSTALLED");
+    serveExtensions([
+      {
+        ...base,
+        configuration: {
+          ...base.configuration,
+          project: { orgId: ["leaked-value"] },
+        },
+      },
+    ]);
+
+    const { exitCode, stderr } = await runCommand(Apps, [
+      INSTANCE_URL,
+      "--verbose",
+    ]);
+
+    expect(exitCode).toBe(1);
+    expect(stderr).toContain("0.configuration.project.orgId");
+    expect(stderr).not.toContain("leaked-value");
+  });
+
   test("exits with 0 and no app when none is associated", async () => {
     serveExtensions([]);
 
