@@ -10,7 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
-import { getCliEnv } from "@adobe/aio-cli-lib-commerce";
+import { getExperienceCloudHost } from "@adobe/aio-cli-lib-commerce";
 
 /**
  * The App Management UI of a Commerce instance in Experience Cloud, or one of its pages. The UI
@@ -26,12 +26,8 @@ export function appManagementUrl(
   orgId: string,
   page?: string,
 ) {
-  const host =
-    getCliEnv() === "stage"
-      ? "experience-stage.adobe.com"
-      : "experience.adobe.com";
   const code = Buffer.from(`${baseUrl}/env/${type}`).toString("base64");
-  const url = `https://${host}/#/@${encodeURIComponent(orgId)}/commerce/app-management/${code}`;
+  const url = `https://${getExperienceCloudHost()}/#/@${encodeURIComponent(orgId)}/commerce/app-management/${code}`;
 
   return page === undefined ? url : `${url}/${page}`;
 }
