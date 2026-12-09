@@ -31,7 +31,7 @@ import type { ProjectDescription } from "@adobe/aio-commerce-lib-app/project";
 
 /** The change sync makes in the project's `.aio`: the instance to record, or `null` to clear `recorded`. */
 type AioChange =
-  | { baseUrl: string; name: string; recorded: string | null }
+  | { baseUrl: string; name: string }
   | { baseUrl: null; recorded: string };
 
 /** The verb that `--dry-run` uses for each kind of change of a file. */
@@ -47,9 +47,8 @@ const FILE_ACTIONS = {
  * `--dry-run` would do.
  */
 function describeAioChange(change: AioChange) {
-  const { recorded } = change;
-
   if (change.baseUrl === null) {
+    const { recorded } = change;
     const reason = "this workspace is not associated with a Commerce instance";
     return {
       done: `Cleared ${recorded} from .aio, since ${reason}`,
@@ -267,11 +266,7 @@ export default class Sync extends BaseCommand<typeof Sync> {
     const { instance } = association;
     return recorded !== null && isSameInstance(instance, recorded.baseUrl)
       ? undefined
-      : {
-          baseUrl: instance.baseUrl,
-          name: this.nameInstance(instance),
-          recorded: recordedName,
-        };
+      : { baseUrl: instance.baseUrl, name: this.nameInstance(instance) };
   }
 
   /**
