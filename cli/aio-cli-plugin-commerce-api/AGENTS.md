@@ -34,4 +34,4 @@ The `aio commerce` plugins follow one written contract for flags, exit codes, er
 Biome, tsdown and Vitest, as in the rest of the SDK. Run `pnpm build`, `pnpm typecheck`, `pnpm check:ci` and `pnpm test` in this folder before a commit.
 
 - Run the commands from source through `./bin/dev.js`, which needs no build. The built plugin doesn't run inside the repository, where the SDK's packages resolve to their TypeScript source; unreleased SDK changes reach a real install through an alpha snapshot.
-- The SDK libraries the commands call are runtime dependencies. The facade's core package, `@adobe/aio-cli-lib-commerce`, is a runtime dependency from npm, so the build leaves it external.
+- The SDK libraries the commands call are devDependencies, which the build bundles for now. The facade's core package, `@adobe/aio-cli-lib-commerce`, is a runtime dependency from npm, so the build leaves it external.
