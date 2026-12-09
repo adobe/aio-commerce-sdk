@@ -34,6 +34,7 @@ export const PACKAGE_MANAGERS = [
 ] as const satisfies readonly PackageManagerName[];
 
 /** The lock files of the package managers init installs with, and the manager of each. */
+// Not package-manager-detector's LOCKS, which also maps pnpm-workspace.yaml, a file init must keep.
 export const LOCK_FILES = new Map<string, PackageManagerName>([
   ["package-lock.json", "npm"],
   ["npm-shrinkwrap.json", "npm"],
