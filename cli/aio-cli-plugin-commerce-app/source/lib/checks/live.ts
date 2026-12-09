@@ -189,8 +189,11 @@ function savedInstanceCheck(
 
   if (!association) {
     if (saved?.source !== "local") {
-      const [skipped] = createSkippedChecks(["aio-instance"]);
-      return skipped;
+      return {
+        message: "the workspace has no association.",
+        name: "aio-instance",
+        status: "skipped",
+      } satisfies Check;
     }
 
     return {
