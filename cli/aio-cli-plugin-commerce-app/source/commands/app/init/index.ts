@@ -399,6 +399,7 @@ export default class Init extends BaseCommand<typeof Init> {
         `Replaced the template's ${replacedLocks.join(" and ")} with ${NEW_LOCK_FILES[packageManager.name]}.`,
       );
     }
+
     const configFile = await requireAppConfigFile(root);
 
     if (!(await renameApp(configFile, name))) {
