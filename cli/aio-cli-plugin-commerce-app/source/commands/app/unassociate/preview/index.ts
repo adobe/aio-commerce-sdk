@@ -38,7 +38,10 @@ export default class UnassociatePreview extends PreviewCommand {
     return await this.reportPreview(
       association,
       "uninstall",
-      await client.previewUninstallation({ extensionId }),
+      await this.output.spinner(
+        "Planning the uninstallation",
+        async () => await client.previewUninstallation({ extensionId }),
+      ),
     );
   }
 }

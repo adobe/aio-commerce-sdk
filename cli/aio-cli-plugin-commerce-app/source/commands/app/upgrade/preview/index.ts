@@ -28,7 +28,10 @@ export default class UpgradePreview extends PreviewCommand {
     return await this.reportPreview(
       association,
       "upgrade",
-      await client.previewUpgrade({ extensionId }),
+      await this.output.spinner(
+        "Planning the upgrade",
+        async () => await client.previewUpgrade({ extensionId }),
+      ),
     );
   }
 }

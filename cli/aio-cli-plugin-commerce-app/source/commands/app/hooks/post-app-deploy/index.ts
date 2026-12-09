@@ -135,7 +135,10 @@ export default class PostAppDeploy extends LifecycleCommand<
     appArgs,
   }: Association & { instanceName?: string }) {
     const { log } = this.output;
-    const preview = await client.previewUpgrade({ extensionId });
+    const preview = await this.output.spinner(
+      "Checking whether the app needs an upgrade",
+      async () => await client.previewUpgrade({ extensionId }),
+    );
 
     if (preview.kind === "already-current") {
       return;
@@ -191,7 +194,10 @@ export default class PostAppDeploy extends LifecycleCommand<
   private async upgrade(association: Association, plan: Plan) {
     const { client, extensionId } = association;
     const { log } = this.output;
-    const started = await client.startUpgrade({ extensionId, planId: plan.id });
+    const started = await this.output.spinner(
+      "Starting the upgrade",
+      async () => await client.startUpgrade({ extensionId, planId: plan.id }),
+    );
 
     if (started.kind !== "started") {
       throw toRefusalError("upgrade", started, association.appArgs);

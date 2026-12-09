@@ -97,10 +97,11 @@ export default class Upgrade extends LifecycleCommand<typeof Upgrade> {
     const { client, extensionId } = association;
 
     if (this.flags.plan !== undefined) {
-      return await client.startUpgrade({
-        extensionId,
-        planId: this.flags.plan,
-      });
+      const planId = this.flags.plan;
+      return await this.output.spinner(
+        "Starting the upgrade",
+        async () => await client.startUpgrade({ extensionId, planId }),
+      );
     }
 
     const step = createStartStep("upgrade", association);
@@ -110,7 +111,10 @@ export default class Upgrade extends LifecycleCommand<typeof Upgrade> {
       await this.confirm(step);
     }
 
-    const preview = await client.previewUpgrade({ extensionId });
+    const preview = await this.output.spinner(
+      "Planning the upgrade",
+      async () => await client.previewUpgrade({ extensionId }),
+    );
 
     if (preview.kind !== "planned") {
       return preview;
@@ -120,6 +124,9 @@ export default class Upgrade extends LifecycleCommand<typeof Upgrade> {
 
     await this.confirm(step);
 
-    return await client.startUpgrade({ extensionId, planId });
+    return await this.output.spinner(
+      "Starting the upgrade",
+      async () => await client.startUpgrade({ extensionId, planId }),
+    );
   }
 }

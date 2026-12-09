@@ -292,10 +292,12 @@ export abstract class AppCommand<
       });
     }
 
-    const association = await readAssociation(
-      workspace,
-      getToken,
-      this.diagnostics,
+    // A login may print, so it runs before the spinner starts.
+    await getToken();
+
+    const association = await this.output.spinner(
+      "Reading the workspace's association",
+      async () => await readAssociation(workspace, getToken, this.diagnostics),
     );
 
     if (extension !== undefined && association?.extensionId !== extension) {
@@ -376,18 +378,28 @@ export abstract class AppCommand<
     let association: Association | null;
 
     if (extension === undefined) {
-      association = await readAssociation(
-        await this.readNamedWorkspace(workspace),
-        getToken,
-        this.diagnostics,
+      const named = await this.readNamedWorkspace(workspace);
+
+      // A login may print, so it runs before the spinner starts.
+      await getToken();
+      association = await this.output.spinner(
+        "Reading the workspace's association",
+        async () => await readAssociation(named, getToken, this.diagnostics),
       );
     } else if (resolved) {
-      association = await readExtension(
-        extension,
-        await this.readSelectedOrg(),
-        { baseUrl: resolved.baseUrl, env: resolved.type },
-        getToken,
-        this.diagnostics,
+      const orgId = await this.readSelectedOrg();
+
+      await getToken();
+      association = await this.output.spinner(
+        `Reading the extension ${extension}`,
+        async () =>
+          await readExtension(
+            extension,
+            orgId,
+            { baseUrl: resolved.baseUrl, env: resolved.type },
+            getToken,
+            this.diagnostics,
+          ),
       );
     } else {
       throw new CommandError({

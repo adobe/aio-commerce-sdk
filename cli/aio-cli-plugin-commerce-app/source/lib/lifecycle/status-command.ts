@@ -24,6 +24,7 @@ import {
   readRun,
   syncRunOnce,
 } from "#lib/lifecycle/read-run";
+import { OPERATIONS } from "#lib/lifecycle/run";
 
 import type {
   LifecycleOperation,
@@ -106,9 +107,13 @@ export abstract class RunStatusCommand extends LifecycleCommand<
 
     try {
       if (association) {
-        state = follow
-          ? await readRun(association, operation, runId)
-          : await syncRunOnce(association, operation, runId);
+        state = await this.output.spinner(
+          `Reading the ${OPERATIONS[operation].noun} run`,
+          async () =>
+            follow
+              ? await readRun(association, operation, runId)
+              : await syncRunOnce(association, operation, runId),
+        );
       }
     } catch (error) {
       if (!(error instanceof CommandError && error.code === "run-not-found")) {
@@ -127,15 +132,24 @@ export abstract class RunStatusCommand extends LifecycleCommand<
 
     // Removed associations are found by their workspace, which `--extension` doesn't name.
     const workspace = await this.findWorkspace(this.flags);
-    const removed = workspace
-      ? await readRemovedAssociations(
-          workspace,
-          async () => await this.readToken(),
-          this.diagnostics,
-        )
-      : [];
-    const named = removed.map((entry) => this.nameApp(entry));
-    const found = await findRemovedRun(named, operation, runId);
+    const { found, named } = await this.output.spinner(
+      `Reading the ${OPERATIONS[operation].noun} runs of removed associations`,
+      async () => {
+        const removed = workspace
+          ? await readRemovedAssociations(
+              workspace,
+              async () => await this.readToken(),
+              this.diagnostics,
+            )
+          : [];
+        const associations = removed.map((entry) => this.nameApp(entry));
+
+        return {
+          found: await findRemovedRun(associations, operation, runId),
+          named: associations,
+        };
+      },
+    );
 
     if (found === undefined) {
       throw (

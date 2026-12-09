@@ -28,7 +28,10 @@ export default class InstallPreview extends PreviewCommand {
     return await this.reportPreview(
       association,
       "install",
-      await client.previewInstallation({ extensionId }),
+      await this.output.spinner(
+        "Planning the installation",
+        async () => await client.previewInstallation({ extensionId }),
+      ),
     );
   }
 }

@@ -142,8 +142,14 @@ export default class Associate extends BaseCommand<typeof Associate> {
           : `${formatWorkspace(workspace.workspaceId, workspace.workspaceName)} from the console selection`,
     });
 
+    // A login may print, so it runs before a spinner starts.
+    await this.readToken();
+
     if (this.flags["dry-run"]) {
-      const preview = await client.previewAssociation(params);
+      const preview = await this.output.spinner(
+        `Checking the association with ${instance.baseUrl}`,
+        async () => await client.previewAssociation(params),
+      );
 
       if (preview.canAssociate) {
         return this.preview({
@@ -170,7 +176,10 @@ export default class Associate extends BaseCommand<typeof Associate> {
       return this.preview({ changes: [], target });
     }
 
-    const created = await client.createAssociation(params);
+    const created = await this.output.spinner(
+      `Associating this workspace with ${instance.baseUrl}`,
+      async () => await client.createAssociation(params),
+    );
 
     if (created.kind === "workspace-already-associated") {
       throw createAssociationRefusedError(

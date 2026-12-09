@@ -334,7 +334,10 @@ export abstract class LifecycleCommand<
     const { log } = this.output;
     const adopted = outcome.kind !== "started";
     const started = adopted
-      ? await adoptRunInProgress(association, operation, outcome)
+      ? await this.output.spinner(
+          `Reading the ${OPERATIONS[operation].noun} run in progress`,
+          async () => await adoptRunInProgress(association, operation, outcome),
+        )
       : outcome.run;
 
     if (started.status === "failed") {
@@ -436,9 +439,13 @@ export abstract class LifecycleCommand<
     association: Association,
     refusal: NotInstallableRefusal,
   ) {
-    const { currentStatus } = await association.client.getExtensionById({
-      extensionId: association.extensionId,
-    });
+    const { currentStatus } = await this.output.spinner(
+      "Reading the app's status",
+      async () =>
+        await association.client.getExtensionById({
+          extensionId: association.extensionId,
+        }),
+    );
 
     if (!(currentStatus && INSTALLED_STATUSES.has(currentStatus))) {
       const message = refusal.message || "The app can't be installed.";

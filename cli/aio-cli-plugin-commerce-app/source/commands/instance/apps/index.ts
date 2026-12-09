@@ -219,7 +219,10 @@ export default class Apps extends BaseCommand<typeof Apps> {
       async () => await this.readToken(),
       this.diagnostics,
     );
-    const extensions = await client.getAllExtensions();
+    const extensions = await this.output.spinner(
+      `Reading the apps on ${instance.baseUrl}`,
+      async () => await client.getAllExtensions(),
+    );
     const { status } = this.flags;
     const listed = extensions
       .filter(

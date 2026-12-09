@@ -173,28 +173,33 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
       run = state;
     }
 
-    const removed = await removeAssociation(association).catch((error) => {
-      const cause = toCommandError(error, instance.env);
-      throw new CommandError(
-        {
-          code: "association-not-removed",
-          details: {
-            extensionId,
-            runId: run?.id,
-            service: cause.details?.service,
-          },
-          message: `The app is uninstalled from ${instance.baseUrl}, but the association ${extensionId} is still there.`,
-          next: [
-            {
-              command: againCommand(association),
-              label: "Remove it, which is safe to run again",
+    const removed = await this.output
+      .spinner(
+        "Removing the association",
+        async () => await removeAssociation(association),
+      )
+      .catch((error: unknown) => {
+        const cause = toCommandError(error, instance.env);
+        throw new CommandError(
+          {
+            code: "association-not-removed",
+            details: {
+              extensionId,
+              runId: run?.id,
+              service: cause.details?.service,
             },
-          ],
-          rows: [["Reason", cause.message]],
-        },
-        { cause: error },
-      );
-    });
+            message: `The app is uninstalled from ${instance.baseUrl}, but the association ${extensionId} is still there.`,
+            next: [
+              {
+                command: againCommand(association),
+                label: "Remove it, which is safe to run again",
+              },
+            ],
+            rows: [["Reason", cause.message]],
+          },
+          { cause: error },
+        );
+      });
 
     await this.clearAio();
     log.success(
@@ -237,7 +242,11 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
       case "in-progress": {
         return {
           kind: outcome.kind,
-          run: await adoptRunInProgress(association, "uninstall", outcome),
+          run: await this.output.spinner(
+            "Reading the uninstallation run in progress",
+            async () =>
+              await adoptRunInProgress(association, "uninstall", outcome),
+          ),
         };
       }
 
@@ -278,7 +287,10 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
         await this.confirm(step);
       }
 
-      const preview = await client.previewUninstallation({ extensionId });
+      const preview = await this.output.spinner(
+        "Planning the uninstallation",
+        async () => await client.previewUninstallation({ extensionId }),
+      );
 
       if (preview.kind === "planned") {
         planId = this.reportPlan("uninstall", preview.preview);
@@ -291,14 +303,20 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
       await this.confirm(step);
     }
 
-    const outcome = await client.startUninstallation({ extensionId, planId });
+    return await this.output.spinner(
+      "Starting the uninstallation",
+      async () => {
+        const outcome = await client.startUninstallation({
+          extensionId,
+          planId,
+        });
 
-    // CAMS answers `nothing-to-uninstall` to a plan when the app needs a start without one.
-    if (planId !== undefined && outcome.kind === "nothing-to-uninstall") {
-      return await client.startUninstallation({ extensionId });
-    }
-
-    return outcome;
+        // CAMS answers `nothing-to-uninstall` to a plan when the app needs a start without one.
+        return planId !== undefined && outcome.kind === "nothing-to-uninstall"
+          ? await client.startUninstallation({ extensionId })
+          : outcome;
+      },
+    );
   }
 
   /** Clears the instance from the app project's `.aio`, which only a project has. */

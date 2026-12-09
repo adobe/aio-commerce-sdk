@@ -110,10 +110,11 @@ export default class Install extends LifecycleCommand<typeof Install> {
     const { client, extensionId } = association;
 
     if (this.flags.plan !== undefined) {
-      return await client.startInstallation({
-        extensionId,
-        planId: this.flags.plan,
-      });
+      const planId = this.flags.plan;
+      return await this.output.spinner(
+        "Starting the installation",
+        async () => await client.startInstallation({ extensionId, planId }),
+      );
     }
 
     const step = createStartStep("install", association);
@@ -123,7 +124,10 @@ export default class Install extends LifecycleCommand<typeof Install> {
       await this.confirm(step);
     }
 
-    const preview = await client.previewInstallation({ extensionId });
+    const preview = await this.output.spinner(
+      "Planning the installation",
+      async () => await client.previewInstallation({ extensionId }),
+    );
     let planId: string | undefined;
 
     if (preview.kind === "planned") {
@@ -136,6 +140,9 @@ export default class Install extends LifecycleCommand<typeof Install> {
 
     await this.confirm(step);
 
-    return await client.startInstallation({ extensionId, planId });
+    return await this.output.spinner(
+      "Starting the installation",
+      async () => await client.startInstallation({ extensionId, planId }),
+    );
   }
 }

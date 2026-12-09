@@ -220,10 +220,14 @@ export default class Sync extends BaseCommand<typeof Sync> {
   private async findAioChange() {
     let association: Awaited<ReturnType<typeof readAssociation>>;
     try {
-      association = await readAssociation(
-        readWorkspace(),
-        async () => await this.readToken({ login: false }),
-        this.diagnostics,
+      association = await this.output.spinner(
+        "Reading the workspace's association",
+        async () =>
+          await readAssociation(
+            readWorkspace(),
+            async () => await this.readToken({ login: false }),
+            this.diagnostics,
+          ),
       );
     } catch (error) {
       if (
