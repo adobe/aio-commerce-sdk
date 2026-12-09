@@ -371,7 +371,7 @@ describe("commerce api http", () => {
     },
   );
 
-  test("--paginate reports the page that failed and the items fetched before it", async () => {
+  test("--paginate reports the page that failed, its possible causes and the items fetched before it", async () => {
     commerce.use(
       http.get(`${PAAS_URL}/rest/all/V1/products`, ({ request }) => {
         const page = new URL(request.url).searchParams.get(
@@ -383,7 +383,7 @@ describe("commerce api http", () => {
               items: [{ sku: "MB01" }, { sku: "MB02" }],
               total_count: 3,
             })
-          : HttpResponse.json({ message: "Gone." }, { status: 404 });
+          : HttpResponse.json({ message: "Denied." }, { status: 401 });
       }),
     );
 
@@ -395,13 +395,14 @@ describe("commerce api http", () => {
       "--paginate",
     ]);
 
-    expect(run.exitCode).toBe(3);
+    expect(run.exitCode).toBe(1);
     expect(run.json).toMatchObject({
       error: {
         code: "commerce-request-failed",
-        details: { page: 2, rowsFetched: 2, status: 404 },
+        details: { page: 2, rowsFetched: 2, status: 401 },
       },
     });
+    expect(run.json.error.possibleCauses).toHaveLength(1);
   });
 
   test("--paginate refuses a list of more than 1000 pages after the first", async () => {
