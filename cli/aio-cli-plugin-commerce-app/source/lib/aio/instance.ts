@@ -10,7 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
-import { CommandError } from "@adobe/aio-cli-lib-commerce";
+import { CommandError, INSTANCE_SOURCES } from "@adobe/aio-cli-lib-commerce";
 import { formatInstance } from "@adobe/aio-cli-lib-commerce/output";
 import * as v from "valibot";
 
@@ -54,11 +54,13 @@ export type ResolvedInstance = NonNullable<
   v.InferOutput<typeof ResolvedInstanceSchema>
 >;
 
-/** How people read where the instance a command acts on came from. */
+/**
+ * How people read where the instance a command acts on came from: core's labels, and the
+ * workspace's association, which only this plugin reads.
+ */
 export const SOURCES = {
+  ...INSTANCE_SOURCES,
   association: "associated with this workspace",
-  global: "saved default",
-  local: "associated with this workspace",
   removed: "removed association of this workspace",
 } as const;
 
