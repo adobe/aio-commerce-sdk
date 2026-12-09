@@ -122,7 +122,7 @@ export default class Init extends BaseCommand<typeof Init> {
     "package-manager": Flags.option({
       aliases: ["pm"],
       description:
-        "The package manager to install with: npm, pnpm, yarn (Yarn 1) or bun. Without it, init uses the folder's package manager, else npm.",
+        "The package manager to install with: npm, pnpm, yarn (Yarn 1) or bun. Without it, init uses the folder's package manager, else npm. Alias: --pm.",
       options: PACKAGE_MANAGERS,
     })(),
     ref: Flags.string({
