@@ -299,36 +299,28 @@ export abstract class BaseCommand<
   }
 
   /**
-   * Resolves the instance an `aio commerce instance` command acts on, as {@link resolveInstance}
-   * does with the organization checked, and prints it as context unless `selector` named it.
+   * Resolves the instance the command acts on with core's `requireInstance`, from the project's
+   * root, and keeps it for {@link nameInstance}. Unless `selector` named it, core prints it as
+   * context.
    *
    * @param selector - What the instance argument or `--instance` names.
+   * @param options - `checkOrg` whether a saved instance must belong to the organization selected
+   * in aio, on by default.
    *
-   * @throws A {@link CommandError} `missing-input` If no instance is saved for the folder or as the
-   * default, or what {@link resolveInstance} throws.
+   * @throws A {@link CommandError} `missing-input` If no instance is given, selected or saved, or
+   * the error the hook threw.
    */
-  protected async requireSelectedInstance(selector: string | undefined) {
-    const resolved = await this.resolveInstance(selector, { checkOrg: true });
+  protected async requireSelectedInstance(
+    selector: string | undefined,
+    options: { checkOrg?: boolean } = {},
+  ) {
+    const resolved = await this.requireInstance(selector, {
+      answer: ResolvedInstanceSchema,
+      checkOrg: options.checkOrg,
+      root: this.projectRoot,
+    });
 
-    if (!resolved) {
-      throw new CommandError({
-        code: "missing-input",
-        exit: "usage",
-        hint: "No instance is saved for this folder or as the default.",
-        message: "Missing <instance>.",
-        next: [
-          {
-            command: ["aio", "commerce", "instance", "list"],
-            label: "To see the instances, run",
-          },
-        ],
-      });
-    }
-
-    if (selector === undefined) {
-      this.printContext(resolved);
-    }
-
+    this.resolvedInstances.push(resolved);
     return resolved;
   }
 
