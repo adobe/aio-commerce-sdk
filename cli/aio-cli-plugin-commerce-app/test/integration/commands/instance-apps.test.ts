@@ -178,6 +178,25 @@ describe("aio commerce instance apps", () => {
     });
   });
 
+  test.each([
+    { args: [], ids: [] },
+    { args: ["--ids"], ids: ["ext-1", "ws-1"] },
+  ])(
+    "shows the extension and workspace ids with $args",
+    async ({ args, ids }) => {
+      serveExtensions([app("ext-1", "Purchase rules", "INSTALLED")]);
+
+      const { stdout } = await runCommand(Apps, [INSTANCE_URL, ...args]);
+
+      expect(
+        stdout
+          .trim()
+          .split("\t")
+          .filter((field) => ["ext-1", "ws-1"].includes(field)),
+      ).toEqual(ids);
+    },
+  );
+
   test("--status keeps the apps with those statuses, also as the output writes them", async () => {
     serveExtensions([
       app("ext-1", "Purchase rules", "INSTALLED"),

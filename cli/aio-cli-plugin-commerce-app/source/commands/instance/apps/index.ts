@@ -126,11 +126,12 @@ export default class Apps extends BaseCommand<typeof Apps> {
     "List the App Management apps associated with a Commerce instance";
 
   public static override description =
-    "Lists every app associated with the instance in the Commerce App Management Service, sorted by name. The instance is INSTANCE, else the one this folder's .aio selects, else the saved default. The workspace id is what the aio commerce app commands take with --workspace outside an app project.";
+    "Lists every app associated with the instance in the Commerce App Management Service, sorted by name. The instance is INSTANCE, else the one this folder's .aio selects, else the saved default. --ids adds the extension id and the workspace id to the table, which --json always has. The workspace id is what the aio commerce app commands take with --workspace outside an app project.";
 
   public static override examples = [
     "<%= config.bin %> <%= command.id %>",
     "<%= config.bin %> <%= command.id %> <INSTANCE> --status installed,partially-installed",
+    "<%= config.bin %> <%= command.id %> <INSTANCE> --ids",
   ];
 
   public static override args = {
@@ -157,6 +158,9 @@ export default class Apps extends BaseCommand<typeof Apps> {
       // Rows an old CAMS migration backfilled can still hold these.
       STATUS_WORDS.filter((word) => !LISTED_WORDS.includes(word)),
     ),
+    ids: Flags.boolean({
+      description: "Add the extension id and the workspace id to the table.",
+    }),
   };
 
   protected override readonly project = "none";
@@ -198,32 +202,50 @@ export default class Apps extends BaseCommand<typeof Apps> {
       status: status ?? null,
     });
 
+    type Listed = (typeof listed)[number];
+    const columns = [
+      { cell: ({ app }: Listed) => app.name, header: "NAME" },
+      {
+        cell: ({ app }: Listed) => app.extensionId,
+        header: "EXTENSION ID",
+        id: true,
+      },
+      {
+        cell: ({ app }: Listed) =>
+          statusCell(app.status ?? "unknown", statusRole(app.status)),
+        header: "STATUS",
+      },
+      { cell: ({ app }: Listed) => app.version, header: "VERSION" },
+      {
+        cell: ({ project }: Listed) =>
+          linkCell(
+            project?.title ?? project?.name ?? project?.id ?? "",
+            consoleUrl(project),
+          ),
+        header: "PROJECT",
+      },
+      {
+        cell: ({ app, project }: Listed) =>
+          linkCell(app.workspace.name, consoleUrl(project, app.workspace.id)),
+        header: "WORKSPACE",
+      },
+      {
+        cell: ({ app }: Listed) => app.workspace.id,
+        header: "WORKSPACE ID",
+        id: true,
+      },
+      {
+        cell: ({ app }: Listed) =>
+          DOMAINS.filter(({ word }) => app.domains.includes(word))
+            .map(({ label }) => label)
+            .join(", "),
+        header: "DOMAINS",
+      },
+    ].filter(({ id = false }) => this.flags.ids || !id);
+
     output.table(
-      [
-        "NAME",
-        "EXTENSION ID",
-        "STATUS",
-        "VERSION",
-        "PROJECT",
-        "WORKSPACE",
-        "WORKSPACE ID",
-        "DOMAINS",
-      ],
-      listed.map(({ app, project }) => [
-        app.name,
-        app.extensionId,
-        statusCell(app.status ?? "unknown", statusRole(app.status)),
-        app.version,
-        linkCell(
-          project?.title ?? project?.name ?? project?.id ?? "",
-          consoleUrl(project),
-        ),
-        linkCell(app.workspace.name, consoleUrl(project, app.workspace.id)),
-        app.workspace.id,
-        DOMAINS.filter(({ word }) => app.domains.includes(word))
-          .map(({ label }) => label)
-          .join(", "),
-      ]),
+      columns.map(({ header }) => header),
+      listed.map((row) => columns.map(({ cell }) => cell(row))),
     );
 
     if (extensions.length === 0) {
