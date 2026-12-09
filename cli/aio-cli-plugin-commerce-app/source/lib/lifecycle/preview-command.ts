@@ -15,12 +15,7 @@ import { formatCommand } from "@adobe/aio-cli-lib-commerce/output";
 
 import { appFlags, associatedInstanceFlag } from "#lib/flags";
 import { LifecycleCommand } from "#lib/lifecycle/command";
-import { describePlan } from "#lib/lifecycle/plan";
-import {
-  createPlanBlockedError,
-  describeRunInProgress,
-  toRefusalError,
-} from "#lib/lifecycle/refusals";
+import { describeRunInProgress, toRefusalError } from "#lib/lifecycle/refusals";
 import { OPERATIONS, operationCommand } from "#lib/lifecycle/run";
 
 import type { CommandError } from "@adobe/aio-cli-lib-commerce";
@@ -72,23 +67,13 @@ export abstract class PreviewCommand extends LifecycleCommand<
 
     switch (outcome.kind) {
       case "planned": {
-        const { plan } = outcome.preview;
-
-        if (plan.issues.some((issue) => issue.blocking)) {
-          throw createPlanBlockedError(operation, plan.issues);
-        }
-
-        this.output.receipt(plan.id, describePlan(plan));
-
-        for (const issue of plan.issues) {
-          log.warn.tight(issue.message);
-        }
+        const planId = this.reportPlan(operation, outcome.preview, "receipt");
 
         log.info(
           `The app keeps this plan as its pending ${noun} plan, in place of any earlier one.`,
         );
         this.output.next({
-          command: operationCommand(operation, ["--plan", plan.id], appArgs),
+          command: operationCommand(operation, ["--plan", planId], appArgs),
           label: "To start it, run",
         });
 

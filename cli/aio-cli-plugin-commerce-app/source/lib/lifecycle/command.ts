@@ -18,7 +18,11 @@ import { isRunFinished } from "@aio-commerce-sdk/cams-client";
 import { CAMS_NAME } from "#lib/cams";
 import { appFlags, associatedInstanceFlag } from "#lib/flags";
 import { AppCommand } from "#lib/lifecycle/app-command";
-import { describePlanVersions, listPlanOperations } from "#lib/lifecycle/plan";
+import {
+  describePlan,
+  describePlanVersions,
+  listPlanOperations,
+} from "#lib/lifecycle/plan";
 import {
   adoptRunInProgress,
   createPlanBlockedError,
@@ -387,19 +391,46 @@ export abstract class LifecycleCommand<
   }
 
   /**
-   * Prints a plan for review, with the issues that don't block it.
+   * Prints a plan for review, with the issues that don't block it: as a message before a start
+   * confirms it, or as a receipt on stdout for a preview.
    *
    * @param operation - The operation of the plan.
    * @param preview - The preview with the plan.
+   * @param style - How the plan prints.
    *
    * @returns The plan's id, which starts it.
    * @throws A {@link CommandError} `plan-blocked` If an issue blocks the plan.
    */
-  protected reportPlan(operation: LifecycleOperation, { plan }: PlanPreview) {
+  protected reportPlan(
+    operation: LifecycleOperation,
+    { plan }: PlanPreview,
+    style: "message" | "receipt" = "message",
+  ) {
     if (plan.issues.some((issue) => issue.blocking)) {
       throw createPlanBlockedError(operation, plan.issues);
     }
 
+    if (style === "receipt") {
+      this.output.receipt(plan.id, describePlan(plan));
+    } else {
+      this.printPlan(operation, plan);
+    }
+
+    for (const issue of plan.issues) {
+      this.output.log.warn.tight(issue.message);
+    }
+
+    return plan.id;
+  }
+
+  /**
+   * Prints a plan as a message: its id, the versions it moves the app between, and its changes
+   * and cleanup as lists.
+   *
+   * @param operation - The operation of the plan.
+   * @param plan - The plan.
+   */
+  private printPlan(operation: LifecycleOperation, plan: PlanPreview["plan"]) {
     const versions = describePlanVersions(plan, emphasize);
     const { changes, cleanup } = listPlanOperations(plan);
     const lines = [
@@ -417,12 +448,6 @@ export abstract class LifecycleCommand<
     }
 
     this.output.log.info(lines.join("\n"));
-
-    for (const issue of plan.issues) {
-      this.output.log.warn.tight(issue.message);
-    }
-
-    return plan.id;
   }
 
   /**
