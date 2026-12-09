@@ -21,6 +21,7 @@ import { getForwardedImsAuthProvider } from "@adobe/aio-commerce-lib-auth";
 import { ResolvedInstanceSchema, SOURCES } from "#lib/instance";
 
 import type { Command } from "@oclif/core";
+import type { ResolvedInstance } from "#lib/instance";
 
 /** The plugin that brings the instance plugin, whose hook resolves the instance. */
 const COMMERCE_PLUGIN = "@adobe/aio-cli-plugin-commerce";
@@ -30,6 +31,24 @@ const AIO_API_KEYS = {
   prod: "aio-cli-console-auth",
   stage: "aio-cli-console-auth-stage",
 } as const;
+
+/**
+ * The error for a PaaS instance the user typed but never saved, which may be a typo or a URL
+ * someone else gave them, so the command doesn't send aio's login to it.
+ */
+const notSaved = (baseUrl: string) =>
+  new CommandError({
+    code: "instance-not-saved",
+    details: { baseUrl },
+    exit: "usage",
+    message: `${baseUrl} isn't a saved Commerce instance, so the command won't send your aio login to it.`,
+    next: [
+      {
+        command: ["aio", "commerce", "instance", "alias", baseUrl, "<NAME>"],
+        label: "Save it with an alias, then pass the alias",
+      },
+    ],
+  });
 
 /**
  * Base class of every command in the plugin: the base command of every `aio commerce` plugin,
@@ -83,21 +102,50 @@ export abstract class BaseCommand<
   }
 
   /**
-   * Reads the token of aio's login, starting aio's browser login on a terminal when there is none,
-   * and wraps it as the IMS credentials the SDK's clients take.
+   * The credentials the request carries, as the IMS credentials the SDK's clients take: the
+   * Authorization header of `--header`, else the token of aio's login, which is read only then and
+   * starts aio's browser login on a terminal when there is none.
    *
+   * @param instance - The instance the request goes to.
+   * @param headers - The headers of `--header`.
+   *
+   * @throws A {@link CommandError} `instance-not-saved` If aio's login would go to a PaaS instance
+   * that isn't saved on this computer.
    * @throws A {@link CommandError} `not-logged-in` If no token can be read.
    */
-  protected async readCredentials() {
+  protected async readCredentials(
+    instance: ResolvedInstance,
+    headers: Headers,
+  ) {
+    const authorization = headers.get("authorization");
+
+    if (authorization !== null) {
+      const apiKey = headers.get("x-api-key");
+      const own = {
+        Authorization: authorization,
+        ...(apiKey !== null && { "x-api-key": apiKey }),
+      };
+
+      return getForwardedImsAuthProvider({
+        from: "getter",
+        getHeaders: () => own,
+      });
+    }
+
+    // A SaaS host is always Adobe's, so only a PaaS URL can send the token anywhere else.
+    if (instance.type === "paas" && !instance.saved) {
+      throw notSaved(instance.baseUrl);
+    }
+
     const token = await this.readToken();
-    const headers = {
+    const login = {
       Authorization: `Bearer ${token}`,
       "x-api-key": AIO_API_KEYS[getCliEnv()],
     };
 
     return getForwardedImsAuthProvider({
       from: "getter",
-      getHeaders: () => headers,
+      getHeaders: () => login,
     });
   }
 }

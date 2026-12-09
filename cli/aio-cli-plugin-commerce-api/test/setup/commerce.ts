@@ -24,8 +24,11 @@ export const TOKEN = "token-1";
 /** The organization selected in aio in every test. */
 export const ORG_ID = "org-1@AdobeOrg";
 
-/** A PaaS instance's base URL. */
+/** A PaaS instance's base URL, which every test has saved with an alias. */
 export const PAAS_URL = "https://shop.example.com";
+
+/** A PaaS instance's base URL that no test saves. */
+export const UNSAVED_URL = "https://typo.example.com";
 
 /** A SaaS instance's base URL. */
 export const SAAS_URL = "https://na1.api.commerce.adobe.com/tenant-1";
@@ -35,7 +38,7 @@ export const commerce = setupServer();
 
 /**
  * Runs every test of the file against an msw server for Commerce, in a new empty folder, with
- * aio logged in, `ORG_ID` selected and no instance saved. The msw server fails a request no
+ * aio logged in, `ORG_ID` selected, no instance selected and an alias for `PAAS_URL`. The msw server fails a request no
  * handler answers.
  *
  * @returns The running test's folder, in `folder`, its aio config, in `aioConfig`, and every
@@ -59,6 +62,7 @@ export function setupCommerceTest() {
     folder = await mkdtemp(join(tmpdir(), "aio-commerce-api-"));
     process.chdir(folder);
     aioConfig = await createTempAioConfig({
+      config: { commerce: { aliases: { [ORG_ID]: { shop: PAAS_URL } } } },
       login: { token: TOKEN },
       org: { code: ORG_ID },
     });

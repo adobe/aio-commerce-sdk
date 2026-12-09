@@ -184,7 +184,7 @@ export default class Http extends BaseCommand<typeof Http> {
       this.output.log.warn("Retrying the request automatically…");
     });
     const params = {
-      auth: await this.readCredentials(),
+      auth: await this.readCredentials(instance, headers),
       fetchOptions: {
         hooks: {
           ...logHooks,

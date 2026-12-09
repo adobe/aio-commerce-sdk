@@ -28,10 +28,33 @@ function readGlobalEntry() {
 }
 
 /**
+ * The base URLs of the instances saved on this computer: the one `.aio` at `root` names, the saved
+ * default and the aliases of the org selected in aio.
+ */
+async function readSavedUrls(root: string) {
+  const entries = [
+    readAioConfig(root, KEY)?.value,
+    aioConfig.get(KEY, "global"),
+  ].flatMap((entry) =>
+    v.is(v.looseObject({ baseUrl: v.string() }), entry) ? [entry.baseUrl] : [],
+  );
+  const aliases = v.safeParse(
+    v.record(v.string(), v.string()),
+    aioConfig.get(`commerce.aliases.${await readHookOrg()}`, "global"),
+  );
+
+  return new Set<unknown>([
+    ...entries,
+    ...(aliases.success ? Object.values(aliases.output) : []),
+  ]);
+}
+
+/**
  * The `commerce:instance:resolve` hook of `@adobe/aio-cli-plugin-commerce-instance`, which this
  * repository doesn't have, taking a selector only as a base URL: the selector, else the instance
- * `.aio` at `root` names, else the saved default. The answer has the saved default in `global` unless it is the saved default. With
- * `checkOrg`, a saved instance must belong to the org selected in aio.
+ * `.aio` at `root` names, else the saved default. The answer has the saved default in `global`
+ * unless it is the saved default, and says in `saved` whether the instance is saved on this
+ * computer. With `checkOrg`, a saved instance must belong to the org selected in aio.
  */
 export default async function resolve({
   checkOrg = false,
@@ -51,9 +74,12 @@ export default async function resolve({
       });
     }
 
+    const instance = await describeInstance(selector);
+
     return {
-      ...(await describeInstance(selector)),
+      ...instance,
       global: readGlobalEntry(),
+      saved: (await readSavedUrls(root)).has(instance.baseUrl),
       source: "selector",
     };
   }
@@ -94,7 +120,7 @@ export default async function resolve({
     });
   }
 
-  const instance = { ...entry.output, source: saved.source };
+  const instance = { ...entry.output, saved: true, source: saved.source };
 
   return saved.source === "global"
     ? instance

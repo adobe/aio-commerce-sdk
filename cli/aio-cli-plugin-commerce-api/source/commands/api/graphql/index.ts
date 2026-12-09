@@ -46,6 +46,7 @@ import type {
   CommerceGraphQLError,
   GraphQLRequest,
 } from "@adobe/aio-commerce-lib-api";
+import type { ResolvedInstance } from "#lib/instance";
 
 /** Whether a document names a mutation, which may have run before the connection dropped. */
 const MUTATION = /\bmutation\b/u;
@@ -155,7 +156,7 @@ export default class GraphQL extends BaseCommand<typeof GraphQL> {
     }
 
     const storefront = instance.type === "saas" && !flags.admin;
-    const codes = await this.readStoreCodes(storefront, instance.baseUrl);
+    const codes = await this.readStoreCodes(storefront, instance, headers);
     const logHooks = createRequestHooks(this.diagnostics);
     const base = {
       baseUrl: instance.baseUrl,
@@ -178,11 +179,15 @@ export default class GraphQL extends BaseCommand<typeof GraphQL> {
     let config: CommerceGraphQLConfig = { ...base, flavor: "saas" };
 
     if (instance.type === "paas") {
-      config = { ...base, auth: await this.readCredentials(), flavor: "paas" };
+      config = {
+        ...base,
+        auth: await this.readCredentials(instance, headers),
+        flavor: "paas",
+      };
     } else if (flags.admin) {
       config = {
         ...base,
-        auth: await this.readCredentials(),
+        auth: await this.readCredentials(instance, headers),
         endpoint: "admin",
         flavor: "saas",
       };
@@ -245,13 +250,18 @@ export default class GraphQL extends BaseCommand<typeof GraphQL> {
    * instance's REST lists.
    *
    * @param storefront - Whether the request goes to the storefront API of a SaaS instance.
-   * @param baseUrl - The instance's base URL.
+   * @param instance - The instance the request goes to.
+   * @param headers - The headers of `--header`, whose Authorization the lists are read with.
    *
    * @returns The codes of the store view, its store and its website.
    * @throws A {@link CommandError} `invalid-input` If `--website` or `--store` is given for another
    * API, or the instance has no such store view.
    */
-  private async readStoreCodes(storefront: boolean, baseUrl: string) {
+  private async readStoreCodes(
+    storefront: boolean,
+    instance: ResolvedInstance,
+    headers: Headers,
+  ) {
     const { flags } = this;
     const codes = {
       store: flags.store,
@@ -283,8 +293,8 @@ export default class GraphQL extends BaseCommand<typeof GraphQL> {
     }
 
     const client = new AdobeCommerceHttpClient({
-      auth: await this.readCredentials(),
-      config: { baseUrl, flavor: "saas" },
+      auth: await this.readCredentials(instance, headers),
+      config: { baseUrl: instance.baseUrl, flavor: "saas" },
       fetchOptions: {
         hooks: createRequestHooks(this.diagnostics),
         redirect: "error",

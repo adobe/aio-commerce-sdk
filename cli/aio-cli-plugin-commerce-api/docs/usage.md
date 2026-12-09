@@ -2,6 +2,8 @@
 
 The `aio commerce api` commands send one request to a Commerce instance and print what Commerce answered. They use the instance `--instance` names, else the one the `.aio` of the current folder selects, else the default that `aio commerce instance use` selects, and the token of your aio login.
 
+Your aio login goes to a PaaS instance only when the instance is saved on this computer: selected with `aio commerce instance use`, selected by the folder's `.aio`, or named by an alias. A PaaS URL you only type fails with `instance-not-saved` before anything is sent, `--dry-run` included, so a typo or a URL someone gave you never receives your token. Save it with `aio commerce instance alias <URL> <NAME>` and pass the alias. A SaaS base URL is always on Adobe's host, so it needs no saving.
+
 ## `aio commerce api http`
 
 Sends an HTTP request to the instance's REST API. The path is relative to the REST API, so the same command works on SaaS and PaaS: a leading `/V1` is optional, and `--store-view` goes where the instance takes it, in the path on PaaS (`all` when omitted) or in the `Store` header on SaaS.
@@ -16,7 +18,7 @@ aio commerce api http GET "products?searchCriteria[pageSize]=200" --paginate
 
 - `--data` takes the body, or `@` and a file's path. It goes as JSON unless `-H, --header` sets `Content-Type`. GET and HEAD take no body.
 - The REST API of a SaaS instance answers HEAD with 405, so a HEAD request to it always fails with `commerce-request-failed`. Use GET there.
-- `-H, --header NAME:VALUE` adds a header, and can repeat. It replaces a header the command sets, `Authorization` included, so `-H "Authorization: Bearer <token>"` sends another token instead of your aio login's.
+- `-H, --header NAME:VALUE` adds a header, and can repeat. It replaces a header the command sets, `Authorization` included, so `-H "Authorization: Bearer <token>"` sends another token instead of your aio login's. The command then doesn't read your login, and sends the token to a PaaS instance that isn't saved.
 - The body prints on stdout as Commerce sent it. With `--json`, stdout holds `{ "status": 200, "body": ... }`, where `body` is the JSON Commerce sent, its text, or `null` when it was empty.
 - GET and HEAD are tried again, at most twice, after a network failure or a 408, 413, 429 or 5xx answer, honoring `Retry-After`. Other methods are sent once. Without `--json`, the first retry prints a notice on stderr. When the last try fails too, the error has a `Retries` row, and `details.retries` holds the count.
 - `--paginate` gets every page of a list, such as `products` or `orders`, by setting `searchCriteria[currentPage]`, with 100 items a page unless the path sets `searchCriteria[pageSize]`. It stops once it has `total_count` items or a page is empty, and prints one list with every item and the first page's other fields. GET only.
@@ -58,6 +60,7 @@ The response prints on stdout. With `--json`, stdout holds `{ "status": 200, "bo
 | Code | Exit | When |
 | --- | --- | --- |
 | `missing-input` | 2 | No instance is given or selected. |
+| `instance-not-saved` | 2 | Your aio login would go to a PaaS instance that isn't saved on this computer. `details.baseUrl` holds its base URL. |
 | `invalid-input` | 2 | A path outside the REST API, a header without `NAME:VALUE`, a body on GET or HEAD, `--variables` that isn't a JSON object, a field without `NAME=VALUE`, a file that can't be read, `--admin` on PaaS, `--website` or `--store` outside the SaaS storefront API, a `--store-view` the instance doesn't have, `--paginate` on a method other than GET, or a GraphQL document or answer that `--paginate` can't page. |
 | `commerce-request-failed` | 3 for a 404, else 1 | Commerce answered with an HTTP error. `details` holds the status, Commerce's message and the body. A 401 or 403 also names its possible causes, in `possibleCauses` with `--json`. |
 | `graphql-error` | 3 when the first error says not found, else 1 | The GraphQL response has errors. `details` holds the body. An error that refuses the login or the access names its possible causes, as a 401 or 403 does. |

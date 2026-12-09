@@ -14,17 +14,24 @@ import * as v from "valibot";
 
 /**
  * The instance plugin's answer to `commerce:instance:resolve`, the fields this plugin reads: the
- * instance, and whether `--instance` named it, this folder's `.aio` selects it or it is the
- * saved default. `null` when none is selected.
+ * instance, whether `--instance` named it, this folder's `.aio` selects it or it is the saved
+ * default, and whether it is saved on this computer, as a selection or an alias. `null` when none
+ * is selected.
  */
 export const ResolvedInstanceSchema = v.nullable(
   v.object({
     baseUrl: v.string(),
     name: v.optional(v.string()),
+    saved: v.boolean(),
     source: v.picklist(["selector", "local", "global"]),
     type: v.picklist(["saas", "paas"]),
   }),
 );
+
+/** An instance the resolve hook answers with. */
+export type ResolvedInstance = NonNullable<
+  v.InferOutput<typeof ResolvedInstanceSchema>
+>;
 
 /** How the context rows name where an instance came from, when `--instance` didn't name it. */
 export const SOURCES = {

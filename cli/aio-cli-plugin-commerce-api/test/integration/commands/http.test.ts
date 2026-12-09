@@ -14,8 +14,9 @@ import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import { writeAioConfig } from "@adobe/aio-cli-lib-commerce/project";
+import { createTempAioConfig } from "@adobe/aio-cli-lib-commerce/testing";
 import { delay, HttpResponse, http } from "msw";
-import { describe, expect, test } from "vitest";
+import { describe, expect, onTestFinished, test } from "vitest";
 
 import Http from "#commands/api/http";
 import { runCommand, runJson } from "#test/fixtures/run-command";
@@ -26,6 +27,7 @@ import {
   SAAS_URL,
   setupCommerceTest,
   TOKEN,
+  UNSAVED_URL,
 } from "#test/setup/commerce";
 
 const context = setupCommerceTest();
@@ -176,6 +178,53 @@ describe("commerce api http", () => {
       expect(context.requests).toStrictEqual([]);
     },
   );
+
+  test.each([{ flags: [] }, { flags: ["--dry-run"] }])(
+    "refuses to send aio's login to a PaaS URL that isn't saved, before any request: $flags",
+    async ({ flags }) => {
+      const run = await runJson(Http, [
+        "GET",
+        "orders",
+        "-i",
+        UNSAVED_URL,
+        ...flags,
+      ]);
+
+      expect(run.exitCode).toBe(2);
+      expect(run.json).toMatchObject({
+        error: {
+          code: "instance-not-saved",
+          details: { baseUrl: UNSAVED_URL },
+        },
+      });
+      expect(context.requests).toStrictEqual([]);
+    },
+  );
+
+  test("sends the Authorization of --header to a PaaS URL that isn't saved, without aio's login", async () => {
+    const loggedOut = await createTempAioConfig({
+      login: false,
+      org: { code: ORG_ID },
+    });
+
+    onTestFinished(loggedOut.cleanup);
+    serve(UNSAVED_URL, () => HttpResponse.json([]));
+
+    const run = await runJson(Http, [
+      "GET",
+      "orders",
+      "-i",
+      UNSAVED_URL,
+      "-H",
+      "Authorization: Bearer own",
+    ]);
+
+    expect(run.exitCode).toBe(0);
+
+    const [request] = context.requests;
+    expect(request?.headers.get("authorization")).toBe("Bearer own");
+    expect(request?.headers.get("x-api-key")).toBeNull();
+  });
 
   test.each([
     { causes: 0, exitCode: 3, retries: undefined, status: 404 },

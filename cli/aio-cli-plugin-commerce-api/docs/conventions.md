@@ -16,6 +16,7 @@ The `aio commerce` plugins share one set of conventions for flags, exit codes, e
 
 - Instances are selected as section 6 of the conventions says, through the instance plugin's `commerce:instance:resolve` hook, with the current folder as the folder whose `.aio` to read. A saved instance must belong to the organization selected in aio.
 - When `--instance` didn't name the instance, the command prints it as context rows on stderr before the request, with its source: `this folder's .aio` or `saved default`.
+- The login goes to a PaaS instance only when the resolve hook says it is `saved`. The check runs where the command reads the login, so it comes before any request and before `--dry-run` prints. An `Authorization` from `-H` skips the check, and the login isn't read. A SaaS base URL is always on Adobe's host, so it isn't checked.
 
 ## Names and flags
 
