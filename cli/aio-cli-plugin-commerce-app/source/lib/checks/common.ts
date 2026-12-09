@@ -77,13 +77,14 @@ export function createFailedCheck(
 }
 
 /**
- * Creates the checks `names`, skipped because an earlier check failed.
+ * Creates the checks `names`, skipped because an earlier check failed, or for `reason`.
  *
  * @param names - The checks' names.
+ * @param reason - Why they didn't run, when it isn't a failed check.
  */
-export function createSkippedChecks(names: Check["name"][]) {
+export function createSkippedChecks(names: Check["name"][], reason = SKIPPED) {
   return names.map(
-    (name) => ({ message: SKIPPED, name, status: "skipped" }) satisfies Check,
+    (name) => ({ message: reason, name, status: "skipped" }) satisfies Check,
   );
 }
 

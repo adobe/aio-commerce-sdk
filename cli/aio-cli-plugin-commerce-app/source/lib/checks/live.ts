@@ -10,7 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
-import { readWorkspace } from "#lib/aio/config";
+import { formatWorkspace, readWorkspace } from "#lib/aio/config";
 import {
   assertSameInstance,
   isSameInstance,
@@ -45,6 +45,9 @@ export type LiveDiagnosis = {
     | { kind: "not-associated" }
     | { kind: "unreadable"; error: unknown };
 };
+
+/** Why the checks that need an association are skipped without one. */
+const NO_ASSOCIATION = "the workspace has no association.";
 
 const INSTALL = OPERATIONS.install.command.split(" ");
 const UNINSTALL = OPERATIONS.uninstall.command.split(" ");
@@ -190,7 +193,7 @@ function savedInstanceCheck(
   if (!association) {
     if (saved?.source !== "local") {
       return {
-        message: "the workspace has no association.",
+        message: NO_ASSOCIATION,
         name: "aio-instance",
         status: "skipped",
       } satisfies Check;
@@ -298,7 +301,7 @@ async function diagnose(
   }
 
   checks.push({
-    message: `Workspace ${workspace.workspaceName ?? workspace.workspaceId} of project ${workspace.projectId}.`,
+    message: `Workspace ${formatWorkspace(workspace.workspaceId, workspace.workspaceName)}.`,
     name: "workspace",
     status: "passed",
   });
@@ -357,7 +360,7 @@ async function diagnose(
         status: "warning",
       },
       savedInstanceCheck(null, await readSavedOrError(readSaved), instance),
-      ...createSkippedChecks(["lifecycle"]),
+      ...createSkippedChecks(["lifecycle"], NO_ASSOCIATION),
     );
 
     return { cams: { kind: "not-associated" }, checks };
