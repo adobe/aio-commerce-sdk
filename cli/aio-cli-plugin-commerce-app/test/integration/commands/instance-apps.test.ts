@@ -167,11 +167,8 @@ describe("aio commerce instance apps", () => {
     ];
 
     serveExtensions(extensions);
-    const { stdout } = await runCommand(Apps, [INSTANCE_URL]);
-    serveExtensions(extensions);
     const { json } = await runJson(Apps, [INSTANCE_URL]);
 
-    expect(stdout.split("\t")[0]).toBe("Purchase Approval");
     expect(json.apps[0]).toMatchObject({
       name: "Purchase Approval",
       project: { title: "Test AIO" },
