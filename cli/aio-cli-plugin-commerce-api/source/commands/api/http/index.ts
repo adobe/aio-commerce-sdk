@@ -27,7 +27,7 @@ import {
   timeoutFlag,
 } from "#lib/flags";
 import { parseHeaders, setHeaders } from "#lib/headers";
-import { parseBody } from "#lib/json";
+import { formatBody, parseBody } from "#lib/json";
 import { MAX_PAGES, pageFailed, tooManyPages } from "#lib/pages";
 import {
   readInput,
@@ -48,9 +48,6 @@ import {
 import type { JsonValue } from "type-fest";
 import type { TokenSource } from "#lib/request";
 import type { RetryTracker } from "./retry";
-
-/** The newline a body ends with, which the output's own newline replaces. */
-const LAST_NEWLINE = /\n$/u;
 
 /** How often a GET or HEAD is tried again after a transient failure. */
 const RETRY_LIMIT = 2;
@@ -125,7 +122,7 @@ export default class Http extends BaseCommand<typeof Http> {
     "Send an HTTP request to a Commerce instance's REST API";
 
   public static override description =
-    "The path is relative to the REST API, so the same request works on SaaS and PaaS: a leading /V1 is optional, and the store view goes where the instance takes it, in the path on PaaS (all when --store-view is omitted) or in the Store header on SaaS. The request carries the token of your aio login. Without --instance, it goes to the instance the .aio of the current folder selects, else the default that aio commerce instance use selects. The response body prints on stdout as Commerce sent it. GET and HEAD are tried again after a transient failure; other methods are sent once.";
+    "The path is relative to the REST API, so the same request works on SaaS and PaaS: a leading /V1 is optional, and the store view goes where the instance takes it, in the path on PaaS (all when --store-view is omitted) or in the Store header on SaaS. The request carries the token of your aio login. Without --instance, it goes to the instance the .aio of the current folder selects, else the default that aio commerce instance use selects. The response body prints on stdout, a JSON body indented. GET and HEAD are tried again after a transient failure; other methods are sent once.";
 
   public static override examples = [
     "<%= config.bin %> <%= command.id %> GET products/<SKU>",
@@ -291,7 +288,7 @@ export default class Http extends BaseCommand<typeof Http> {
     });
 
     if (text !== "") {
-      this.output.print(text.replace(LAST_NEWLINE, ""));
+      this.output.print(formatBody(text));
     }
 
     return { body: parseBody(text), status };
@@ -325,7 +322,7 @@ export default class Http extends BaseCommand<typeof Http> {
       this.output.log.warn(
         "The answer isn't a list with items and total_count, so it is the only page.",
       );
-      this.output.print(first.text.replace(LAST_NEWLINE, ""));
+      this.output.print(formatBody(first.text));
       return { body: firstBody, status: first.status };
     }
 
@@ -351,7 +348,7 @@ export default class Http extends BaseCommand<typeof Http> {
     }
 
     const body = { ...firstBody, items };
-    this.output.print(JSON.stringify(body));
+    this.output.print(JSON.stringify(body, null, 2));
     return { body, status: first.status };
   }
 

@@ -14,6 +14,9 @@ import * as v from "valibot";
 
 import type { JsonObject, JsonValue } from "type-fest";
 
+/** The newline a body ends with, which the output's own newline replaces. */
+const LAST_NEWLINE = /\n$/u;
+
 /** Any JSON value. */
 export const JsonValueSchema: v.GenericSchema<JsonValue> = v.lazy(() =>
   v.union([
@@ -64,4 +67,18 @@ export function parseBody(text: string) {
 
   const json = v.safeParse(JsonTextSchema, text);
   return json.success ? json.output : text;
+}
+
+/**
+ * A response's body as human output prints it: JSON indented by two spaces, as `api graphql`
+ * prints its answer, and any other text as it came, without its last newline.
+ *
+ * @param text - The body.
+ */
+export function formatBody(text: string) {
+  const json = v.safeParse(JsonTextSchema, text);
+
+  return json.success
+    ? JSON.stringify(json.output, null, 2)
+    : text.replace(LAST_NEWLINE, "");
 }

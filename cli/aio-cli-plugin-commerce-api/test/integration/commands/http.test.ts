@@ -81,19 +81,33 @@ describe("commerce api http", () => {
     },
   );
 
-  test("prints the body on stdout as Commerce sent it", async () => {
-    serve(PAAS_URL, () => HttpResponse.text("plain\ntext\n"));
+  test.each([
+    {
+      kind: "JSON",
+      response: () => HttpResponse.json({ items: [1], total_count: 1 }),
+      stdout: '{\n  "items": [\n    1\n  ],\n  "total_count": 1\n}\n',
+    },
+    {
+      kind: "text",
+      response: () => HttpResponse.text("plain\ntext\n"),
+      stdout: "plain\ntext\n",
+    },
+  ])(
+    "prints a $kind body on stdout, JSON indented and text as Commerce sent it",
+    async ({ response, stdout }) => {
+      serve(PAAS_URL, response);
 
-    const run = await runCommand(Http, [
-      "GET",
-      "store/storeConfigs",
-      "-i",
-      PAAS_URL,
-    ]);
+      const run = await runCommand(Http, [
+        "GET",
+        "store/storeConfigs",
+        "-i",
+        PAAS_URL,
+      ]);
 
-    expect(run.exitCode).toBe(0);
-    expect(run.stdout).toBe("plain\ntext\n");
-  });
+      expect(run.exitCode).toBe(0);
+      expect(run.stdout).toBe(stdout);
+    },
+  );
 
   test("sends --data from a file as JSON, with the --header values", async () => {
     const file = join(context.folder, "order.json");
