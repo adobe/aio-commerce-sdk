@@ -10,7 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
-import { isPlainObject } from "es-toolkit";
+import isObjectLike from "es-toolkit/compat/isObjectLike";
 
 /**
  * Success operation response
@@ -84,6 +84,10 @@ export type WebhookOperationResponse<TValue = unknown> =
   | ReplaceOperation<TValue>
   | RemoveOperation;
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return isObjectLike(value) && !Array.isArray(value);
+}
+
 /**
  * Determines whether a value is a webhook operation response.
  *
@@ -93,7 +97,7 @@ export type WebhookOperationResponse<TValue = unknown> =
 export function isWebhookOperationResponse(
   body: unknown,
 ): body is WebhookOperationResponse {
-  if (!isPlainObject(body)) {
+  if (!isRecord(body)) {
     return false;
   }
 

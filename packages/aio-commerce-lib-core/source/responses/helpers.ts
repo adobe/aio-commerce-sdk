@@ -10,7 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
-import { isPlainObject } from "es-toolkit";
+import isObjectLike from "es-toolkit/compat/isObjectLike";
 
 export type HeadersRecord = Record<string, string>;
 export type BodyRecord = Record<string, unknown>;
@@ -68,21 +68,25 @@ export type ActionResponse<
   | SuccessResponse<TSuccessBody, THeaders>
   | ErrorResponse<TErrorBody, THeaders>;
 
+function isObjectRecord(value: unknown): value is Record<string, unknown> {
+  return isObjectLike(value) && !Array.isArray(value);
+}
+
 function isHeadersRecord(value: unknown): value is HeadersRecord {
   return (
     value === undefined ||
-    (isPlainObject(value) &&
+    (isObjectRecord(value) &&
       Object.values(value).every((entry) => typeof entry === "string"))
   );
 }
 
 function isBodyRecord(value: unknown): value is BodyRecord | undefined {
-  return value === undefined || isPlainObject(value);
+  return value === undefined || isObjectRecord(value);
 }
 
 function isResponsePayload(value: unknown): value is ResponsePayload {
   return (
-    isPlainObject(value) &&
+    isObjectRecord(value) &&
     typeof value.statusCode === "number" &&
     isBodyRecord(value.body) &&
     isHeadersRecord(value.headers)
@@ -107,7 +111,7 @@ export function isSuccessResponse(
   response: unknown,
 ): response is SuccessResponse {
   return (
-    isPlainObject(response) &&
+    isObjectRecord(response) &&
     response.type === "success" &&
     isResponsePayload(response)
   );
@@ -129,7 +133,7 @@ export function isSuccessResponse(
  */
 export function isErrorResponse(response: unknown): response is ErrorResponse {
   return (
-    isPlainObject(response) &&
+    isObjectRecord(response) &&
     response.type === "error" &&
     isResponsePayload(response.error)
   );

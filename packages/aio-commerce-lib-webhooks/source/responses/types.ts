@@ -11,7 +11,7 @@
  */
 
 import { HTTP_OK } from "@adobe/aio-commerce-lib-api/utils";
-import { isPlainObject } from "es-toolkit";
+import isObjectLike from "es-toolkit/compat/isObjectLike";
 
 import {
   isWebhookOperationResponse,
@@ -32,6 +32,10 @@ export type WebhookSuccessResponse = Omit<
   statusCode: typeof HTTP_OK;
 };
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return isObjectLike(value) && !Array.isArray(value);
+}
+
 /**
  * Determines whether a value is a successful SDK response containing webhook operation response body data.
  *
@@ -42,7 +46,7 @@ export function isWebhookSuccessResponse(
   response: unknown,
 ): response is WebhookSuccessResponse {
   return (
-    isPlainObject(response) &&
+    isRecord(response) &&
     response.type === "success" &&
     response.statusCode === HTTP_OK &&
     (response.body === undefined ||
