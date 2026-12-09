@@ -367,10 +367,7 @@ export abstract class LifecycleCommand<
         );
       }
 
-      this.output.receipt(started.id, [
-        ["Run", started.id],
-        ["Status", started.status],
-      ]);
+      this.printRunReceipt(started);
       this.output.next({
         command: [
           ...statusCommand(operation, started.id, association.appArgs),
@@ -388,6 +385,18 @@ export abstract class LifecycleCommand<
     });
 
     return { outcome: OUTCOMES[outcome.kind], ...settled, watcherLog };
+  }
+
+  /**
+   * Prints a run as the command's result: its id and status on a terminal, else the bare id.
+   *
+   * @param run - The run.
+   */
+  protected printRunReceipt(run: RunStatus) {
+    this.output.receipt(run.id, [
+      ["Run", run.id],
+      ["Status", run.status],
+    ]);
   }
 
   /**

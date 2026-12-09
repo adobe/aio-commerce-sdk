@@ -11,7 +11,6 @@
  */
 
 import { CommandError, commerceFlags } from "@adobe/aio-cli-lib-commerce";
-import { formatCommand } from "@adobe/aio-cli-lib-commerce/output";
 import { isRunFinished } from "@aio-commerce-sdk/cams-client";
 
 import { NOT_ASSOCIATED_MESSAGE } from "#lib/cams";
@@ -123,15 +122,19 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
       );
 
       if (!(isRunFinished(started.run) || this.flags.follow)) {
-        log.info(
-          watcherLog === undefined
-            ? `Nothing removes the association in the background. Run \`${formatCommand(againCommand(association))}\` again to keep following the run and remove the association.`
-            : `A background process removes the association once the run succeeds. Its log is ${watcherLog}.`,
-        );
-        this.output.receipt(started.run.id, [
-          ["Run", started.run.id],
-          ["Status", started.run.status],
-        ]);
+        if (watcherLog === undefined) {
+          log.info("Nothing removes the association in the background.");
+          this.output.next({
+            command: againCommand(association),
+            label: "To keep following the run and remove the association, run",
+          });
+        } else {
+          log.info(
+            `A background process removes the association once the run succeeds. Its log is ${watcherLog}.`,
+          );
+        }
+
+        this.printRunReceipt(started.run);
 
         return {
           outcome: OUTCOMES[started.kind],
@@ -209,10 +212,7 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
     );
 
     if (run) {
-      this.output.receipt(run.id, [
-        ["Run", run.id],
-        ["Status", run.status],
-      ]);
+      this.printRunReceipt(run);
     }
 
     return {
