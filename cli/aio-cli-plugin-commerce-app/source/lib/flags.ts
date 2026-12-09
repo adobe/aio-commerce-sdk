@@ -48,13 +48,13 @@ export const appFlags = {
   extension: Flags.string({
     description:
       "Act on the app with this App Management extension id, as aio commerce instance apps lists it. The instance comes from --instance, else the saved one.",
+    // One side declares it, so oclif reports the pair once.
     exclusive: ["workspace"],
     helpValue: "<id>",
   }),
   workspace: Flags.string({
     description:
       "Act on the app of this App Builder workspace id. In an app project, it must be the project's workspace.",
-    exclusive: ["extension"],
     helpValue: "<id>",
   }),
 };
