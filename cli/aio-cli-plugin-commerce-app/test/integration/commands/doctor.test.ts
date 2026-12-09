@@ -35,6 +35,8 @@ import {
 } from "#test/setup/cams";
 import { useFakePackageManager } from "#test/setup/package-manager";
 
+import type { ExtensionStatus } from "@aio-commerce-sdk/cams-client";
+
 useFakePackageManager();
 
 const cams = setupCamsTest();
@@ -69,18 +71,50 @@ describe("aio commerce app doctor", () => {
     await runCommand(Sync);
   });
 
+  /** Answers the extension of the association with `currentStatus`. */
+  const serveExtension = (currentStatus: ExtensionStatus) => () =>
+    camsServer.use(
+      createCamsHandler("get", "/v1/extensions/ext-1", () =>
+        HttpResponse.json(extension(currentStatus)),
+      ),
+    );
+
   test.each([
-    { currentStatus: "INSTALLED", lifecycle: "passed" },
-    { currentStatus: "UPGRADE_AVAILABLE", lifecycle: "warning" },
+    {
+      arrange: serveExtension("INSTALLED"),
+      association: "passed",
+      case: "an installed app",
+      instance: "passed",
+      lifecycle: "passed",
+    },
+    {
+      arrange: serveExtension("UPGRADE_AVAILABLE"),
+      association: "passed",
+      case: "an app with an upgrade available",
+      instance: "passed",
+      lifecycle: "warning",
+    },
+    {
+      arrange: serveExtension("ASSOCIATED"),
+      association: "passed",
+      case: "an associated app that isn't installed",
+      instance: "passed",
+      lifecycle: "warning",
+    },
+    {
+      arrange: () => {
+        serveNoAssociation();
+        deleteAioConfig(cams.projectDir, "commerce.instance");
+      },
+      association: "warning",
+      case: "a new app that isn't associated",
+      instance: "skipped",
+      lifecycle: "skipped",
+    },
   ] as const)(
-    "exits with 0 when no check fails ($currentStatus)",
-    async ({ currentStatus, lifecycle }) => {
-      serveAssociation();
-      camsServer.use(
-        createCamsHandler("get", "/v1/extensions/ext-1", () =>
-          HttpResponse.json(extension(currentStatus)),
-        ),
-      );
+    "exits with 0 when no check fails, for $case",
+    async ({ arrange, association, instance, lifecycle }) => {
+      await arrange();
 
       const { exitCode, json } = await runJson(Doctor, [], {
         plugins: AIO_PLUGINS,
@@ -95,8 +129,8 @@ describe("aio commerce app doctor", () => {
         { name: "plugin-app", status: "passed" },
         { name: "workspace", status: "passed" },
         { name: "login", status: "passed" },
-        { name: "association", status: "passed" },
-        { name: "aio-instance", status: "passed" },
+        { name: "association", status: association },
+        { name: "aio-instance", status: instance },
         { name: "lifecycle", status: lifecycle },
         { name: "aio-updates", status: "passed" },
       ]);
@@ -155,28 +189,6 @@ describe("aio commerce app doctor", () => {
   );
 
   test.each([
-    {
-      arrange: () => {
-        serveNoAssociation();
-        deleteAioConfig(cams.projectDir, "commerce.instance");
-      },
-      case: "the workspace has no association",
-      checks: [
-        { name: "workspace", status: "passed" },
-        { name: "login", status: "passed" },
-        {
-          name: "association",
-          next: [
-            expect.objectContaining({
-              command: ["aio", "commerce", "app", "associate"],
-            }),
-          ],
-          status: "failed",
-        },
-        { name: "aio-instance", status: "skipped" },
-        { name: "lifecycle", status: "skipped" },
-      ],
-    },
     {
       arrange: () => {
         vi.stubEnv("AIO_PROJECT_ID", undefined);

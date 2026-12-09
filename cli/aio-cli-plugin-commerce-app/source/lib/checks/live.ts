@@ -324,7 +324,7 @@ async function diagnose(
         message: NOT_ASSOCIATED_MESSAGE,
         name: "association",
         next: [ASSOCIATE],
-        status: "failed",
+        status: "warning",
       },
       await savedInstanceCheck(null, readSaved),
       ...createSkippedChecks(["lifecycle"]),
