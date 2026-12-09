@@ -269,7 +269,7 @@ Each flavor and API takes its own URL and credentials:
 
 `execute` sends the request as a POST and resolves to `{ ok: true, status, data, extensions }`, or to `{ ok: false, status, error }` with a `CommerceGraphQLError`. A network failure or a timeout throws Ky's error. The error's `code` tells what failed:
 
-- `UNAUTHENTICATED`, `UNAUTHORIZED`, `INVALID_INPUT`, `NOT_FOUND`, `ALREADY_EXISTS` or `UNKNOWN`: the response has GraphQL errors, and the code comes from the `category` extension of the first one. `errors` holds them all and `data` the partial data.
+- `UNAUTHENTICATED`, `UNAUTHORIZED`, `INVALID_INPUT`, `NOT_FOUND`, `ALREADY_EXISTS` or `UNKNOWN`: the response has GraphQL errors, and the code comes from the `category` extension of the first one, which PaaS sends, else from its `code` or its `classification` extension, which SaaS services send. `errors` holds them all and `data` the partial data.
 - `HTTP`: an HTTP error without a GraphQL response.
 - `INVALID_RESPONSE`: a successful answer that isn't a GraphQL response, such as a login page.
 
