@@ -9,25 +9,35 @@
     "includes": ["**", "!test/fixtures/**/expected"]
   },
 
-  "linter": {
-    "rules": {
-      "style": {
-        "noRestrictedImports": {
-          "level": "error",
-          "options": {
-            "paths": {
-              "@clack/prompts": {
-                "importNames": ["log"],
-                "message": "Use the command's output.log, which writes to the command's stdout and styles and wraps each message."
+  "overrides": [
+    {
+      // The code and its tests import through the package's subpath imports, never by a relative
+      // path, and log through the command's output, never clack's log.
+      "includes": ["source/**", "test/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "@clack/prompts": {
+                    "importNames": ["log"],
+                    "message": "Use the command's output.log, which writes to the command's stdout and styles and wraps each message."
+                  }
+                },
+                "patterns": [
+                  {
+                    "group": ["./**", "../**"],
+                    "message": "Import through the package's subpath imports, such as #lib/..., #commands/... or #test/..."
+                  }
+                ]
               }
             }
           }
         }
       }
-    }
-  },
-
-  "overrides": [
+    },
     {
       // Biome doesn't follow valibot's InferOutput, so it misses the refusal kinds in cams-client's
       // outcome types and reports the preview switch's refusal cases as unreachable.
@@ -48,17 +58,6 @@
         "rules": {
           "performance": {
             "noAwaitInLoops": "off"
-          }
-        }
-      }
-    },
-    {
-      // The log module is the one place that wraps clack's log.
-      "includes": ["source/lib/output/log.ts"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noRestrictedImports": "off"
           }
         }
       }

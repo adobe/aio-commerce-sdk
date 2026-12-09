@@ -2,5 +2,29 @@
   "$schema": "https://biomejs.dev/schemas/2.6.9/schema.json",
 
   "root": false,
-  "extends": "//"
+  "extends": "//",
+
+  "overrides": [
+    {
+      // The code and its tests import through the package's subpath imports, never by a relative path.
+      "includes": ["source/**", "test/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["./**", "../**"],
+                    "message": "Import through the package's subpath imports, such as #lib/..., #commands/... or #test/..."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
 }
