@@ -102,7 +102,7 @@ export default class Migrate extends BaseCommand<typeof Migrate> {
         async (packageManager, options) =>
           await packageManager.add([libApp], options),
         this.output,
-        this.diagnostics,
+        { diagnostics: this.diagnostics },
       );
       ran += 1;
     }

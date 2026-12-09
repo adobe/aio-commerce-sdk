@@ -15,7 +15,7 @@
       "repository": "adobe/commerce-checkout-starter-kit"
     },
     {
-      "description": "A template whose package-lock.json pins a lib-app without the ./project entry point.",
+      "description": "A template whose package-lock.json pins a lib-app without the ./project entry point, and whose package.json names npm as its package manager.",
       "group": "sample",
       "name": "outdated",
       "path": "apps/outdated",

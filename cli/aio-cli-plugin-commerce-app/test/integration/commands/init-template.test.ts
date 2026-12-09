@@ -11,6 +11,7 @@
  */
 
 import { existsSync, realpathSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import {
@@ -30,6 +31,7 @@ import {
 } from "#test/fixtures/github";
 import {
   APP_PROJECT,
+  FIXTURES_DIR,
   readFileTree,
   readProjectFile,
   withProject,
@@ -272,6 +274,72 @@ describe("aio commerce app init --template", () => {
       expect(stderr).toContain("3.0.0");
       await expect(readFileTree(projectDir)).resolves.toEqual({});
       await expect(packageManager.runs()).resolves.toEqual([]);
+    });
+  });
+
+  test("installs with a --package-manager that the template's lock file doesn't belong to, without that lock file, its pin or a packageManager field for another", async () => {
+    github.use(await serveCatalog(), await serveRepository(REPOSITORY));
+
+    await withTempFiles({}, async (projectDir) => {
+      const { exitCode } = await withChdir(projectDir, () =>
+        runCommand(Init, [
+          "--template",
+          "outdated",
+          "--name",
+          "My App",
+          "--pm",
+          "pnpm",
+        ]),
+      );
+
+      expect(exitCode).toBe(0);
+      const files = await readFileTree(projectDir);
+      expect(Object.keys(files)).not.toContain("package-lock.json");
+      expect(JSON.parse(files["package.json"] ?? "")).not.toHaveProperty(
+        "packageManager",
+      );
+      const runs = await packageManager.runs();
+      expect(runs.map(({ args, command }) => [command, ...args])).toEqual([
+        ["pnpm", "--version"],
+        ["pnpm", "i"],
+        ["pnpm", "i"],
+      ]);
+    });
+  });
+
+  test("installs from the template's lock file with the --package-manager it belongs to", async () => {
+    github.use(await serveCatalog(), await serveRepository(REPOSITORY));
+
+    await withTempFiles({}, async (projectDir) => {
+      const { exitCode } = await withChdir(projectDir, () =>
+        runCommand(Init, [
+          "--template",
+          "remote-only",
+          "--name",
+          "My App",
+          "--pm",
+          "npm",
+        ]),
+      );
+
+      expect(exitCode).toBe(0);
+      await expect(
+        readProjectFile(projectDir, "package-lock.json"),
+      ).resolves.toBe(
+        await readFile(
+          join(
+            FIXTURES_DIR,
+            "templates/repository/apps/payment-method/package-lock.json",
+          ),
+          "utf8",
+        ),
+      );
+      const runs = await packageManager.runs();
+      expect(runs.map(({ args, command }) => [command, ...args])).toEqual([
+        ["npm", "--version"],
+        ["npm", "i"],
+        ["npm", "i"],
+      ]);
     });
   });
 

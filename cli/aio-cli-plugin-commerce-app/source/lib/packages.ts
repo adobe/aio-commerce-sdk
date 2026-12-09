@@ -26,10 +26,21 @@ import {
 
 import type { CommandError, Diagnostics } from "@adobe/aio-cli-lib-commerce";
 import type { Output } from "@adobe/aio-cli-lib-commerce/output";
-import type { PackageManager } from "@adobe/aio-cli-lib-commerce/project";
+import type {
+  PackageManager,
+  PackageManagerName,
+} from "@adobe/aio-cli-lib-commerce/project";
 
 /** What {@link installPackages} prints with. */
 type InstallOutput = Pick<Output, "log" | "spinner" | "quiet">;
+
+/** How {@link installPackages} picks and runs the package manager. */
+type InstallOptions = {
+  /** The command's diagnostics, which log the package manager's commands. */
+  diagnostics?: Diagnostics;
+  /** The package manager to install with, else the project's. */
+  packageManager?: PackageManagerName;
+};
 
 /** The ranges `package.json` at `root` declares, by package name. */
 async function readDeclaredRanges(root: string) {
@@ -45,7 +56,7 @@ async function readDeclaredRanges(root: string) {
  * @param packages - The packages to install, by name or as `name@range`.
  * @param install - Installs them with the project's package manager, passing `options` on to it.
  * @param output - The command's output.
- * @param diagnostics - The command's diagnostics, which log the package manager's commands.
+ * @param options - The command's diagnostics, and the package manager to install with.
  *
  * @throws A {@link CommandError} If the package manager fails.
  */
@@ -57,9 +68,9 @@ export async function installPackages(
     options: { quiet: boolean },
   ) => Promise<void>,
   output: InstallOutput,
-  diagnostics?: Diagnostics,
+  options: InstallOptions = {},
 ) {
-  const packageManager = await getPackageManager(root, { diagnostics });
+  const packageManager = await getPackageManager(root, options);
   const before = await readDeclaredRanges(root);
   const requested = packages.map((spec) => {
     const at = spec.indexOf("@", 1);
@@ -90,14 +101,14 @@ export async function installPackages(
  *
  * @param root - The project root.
  * @param output - The command's output, which shows the install.
- * @param diagnostics - The command's diagnostics, which log the package manager's commands.
+ * @param options - The command's diagnostics, and the package manager to install with.
  *
  * @throws A {@link CommandError} If the package manager fails.
  */
 export async function installLibraries(
   root: string,
   output: InstallOutput,
-  diagnostics?: Diagnostics,
+  options: InstallOptions = {},
 ) {
   const missing = findInstalledPackage(root, SDK) === undefined ? [SDK] : [];
 
@@ -109,10 +120,10 @@ export async function installLibraries(
     await installPackages(
       root,
       missing,
-      async (packageManager, options) =>
-        await packageManager.add(missing, options),
+      async (packageManager, runOptions) =>
+        await packageManager.add(missing, runOptions),
       output,
-      diagnostics,
+      options,
     );
   }
 }

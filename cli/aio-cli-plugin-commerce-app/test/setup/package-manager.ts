@@ -27,11 +27,14 @@ export type PackageManagerRun = {
 };
 
 /**
- * Puts a fake npm and pnpm first on `PATH` for every test of the file. Each records its command
- * line and exits with `PACKAGE_MANAGER_EXIT_CODE` (0 by default).
+ * Puts a fake npm, pnpm, yarn and bun first on `PATH` for every test of the file. Each records its
+ * command line and exits with `PACKAGE_MANAGER_EXIT_CODE` (0 by default). `--version` prints
+ * `PACKAGE_MANAGER_VERSION` (1.0.0 by default), and the managers `PACKAGE_MANAGER_MISSING` lists,
+ * separated by commas, exit as a shell does for a command it can't find, without a record.
  *
- * @param options.install - Whether a run also installs: it links the packed lib-app into the
- * project and writes a `package.json` at the lowest version of its range for every other package.
+ * @param options.install - Whether a run also installs: it writes the package manager's lock file
+ * when there is none, links the packed lib-app into the project and writes a `package.json` at the
+ * lowest version of its range for every other package.
  *
  * @returns `runs`, which reads the running test's command lines, in order.
  */

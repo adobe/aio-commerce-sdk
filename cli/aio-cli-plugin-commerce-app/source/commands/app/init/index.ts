@@ -38,6 +38,11 @@ import {
   isValidAppName,
   renameApp,
 } from "./config";
+import {
+  NEW_LOCK_FILES,
+  PACKAGE_MANAGERS,
+  pickPackageManager,
+} from "./package-manager";
 import { ensurePackageJson, finishInit, installLibrariesOrUndo } from "./setup";
 import {
   copyTemplate,
@@ -46,6 +51,7 @@ import {
   TEMPLATE_GROUPS,
 } from "./templates";
 
+import type { PackageManagerName } from "@adobe/aio-cli-lib-commerce/project";
 import type { AppConfigFormat } from "./config";
 import type { Template, TemplateSource } from "./templates";
 
@@ -81,6 +87,7 @@ export default class Init extends BaseCommand<typeof Init> {
     "<%= config.bin %> <%= command.id %> my-app --name <NAME> --format ts --domain webhooks",
     "<%= config.bin %> <%= command.id %> --yes --name <NAME> --format ts --domain webhooks",
     "<%= config.bin %> <%= command.id %> --template payment-method --name <NAME>",
+    "<%= config.bin %> <%= command.id %> --template payment-method --name <NAME> --package-manager pnpm",
   ];
 
   public static override args = {
@@ -90,8 +97,8 @@ export default class Init extends BaseCommand<typeof Init> {
   };
 
   public static override usage = [
-    "<%= command.id %> [PATH] [--name <value>] [--format ts|esm|cjs] [--domain <value>...] [-y]",
-    "<%= command.id %> [PATH] --template <value> [--name <value>] [-y]",
+    "<%= command.id %> [PATH] [--name <value>] [--format ts|esm|cjs] [--domain <value>...] [--package-manager npm|pnpm|yarn|bun] [-y]",
+    "<%= command.id %> [PATH] --template <value> [--name <value>] [--package-manager npm|pnpm|yarn|bun] [-y]",
   ];
 
   public static override flags = {
@@ -110,6 +117,12 @@ export default class Init extends BaseCommand<typeof Init> {
       description:
         "The app's display name, of letters, numbers, spaces and hyphens. Its id is the name in kebab case.",
     }),
+    "package-manager": Flags.option({
+      aliases: ["pm"],
+      description:
+        "The package manager to install with: npm, pnpm, yarn (Yarn 1) or bun. Without it, init uses the folder's package manager, else npm.",
+      options: PACKAGE_MANAGERS,
+    })(),
     template: Flags.string({
       description:
         "The starter kit, sample or reference app to start from, by a name the description lists or as github:<owner>/<repo>/<path>. Add #<ref> for a branch, tag or commit. Without it, a terminal offers the list.",
@@ -166,10 +179,16 @@ export default class Init extends BaseCommand<typeof Init> {
     await mkdir(root, { recursive: true });
     process.chdir(root);
 
+    const packageManager = await pickPackageManager(
+      root,
+      this.flags["package-manager"],
+      this.output,
+      this.diagnostics,
+    );
     const template = await this.chooseTemplate();
 
     if (template) {
-      await this.initFromTemplate(template);
+      await this.initFromTemplate(template, packageManager);
       return;
     }
 
@@ -186,6 +205,7 @@ export default class Init extends BaseCommand<typeof Init> {
       createdPackageJson,
       this.output,
       this.diagnostics,
+      packageManager,
     );
 
     const configFile = await findAppConfigFile(root);
@@ -300,11 +320,15 @@ export default class Init extends BaseCommand<typeof Init> {
    * finishes the init.
    *
    * @param template - The template to start from.
+   * @param chosenPackageManager - The package manager to install with, else the template's.
    *
    * @throws A {@link CommandError} If the folder is in an app project, the template can't be
    * copied, or its dependencies can't be installed.
    */
-  private async initFromTemplate(template: TemplateSource) {
+  private async initFromTemplate(
+    template: TemplateSource,
+    chosenPackageManager: PackageManagerName | undefined,
+  ) {
     const root = process.cwd();
     const existingConfig = await findAppConfigFile(root);
 
@@ -319,9 +343,9 @@ export default class Init extends BaseCommand<typeof Init> {
     const name = await this.askName();
     const { log } = this.output;
 
-    const { count, url } = await this.output.spinner(
+    const { count, replacedLocks, url } = await this.output.spinner(
       `Copying the ${template.name} template`,
-      async () => await copyTemplate(template, root),
+      async () => await copyTemplate(template, root, chosenPackageManager),
     );
     log.success(
       `Copied ${count} ${count === 1 ? "file" : "files"} from ${url}.`,
@@ -329,6 +353,7 @@ export default class Init extends BaseCommand<typeof Init> {
 
     const packageManager = await getPackageManager(root, {
       diagnostics: this.diagnostics,
+      packageManager: chosenPackageManager,
     });
     await this.output.spinner(
       `Installing the template's dependencies with ${packageManager.name}`,
@@ -337,6 +362,12 @@ export default class Init extends BaseCommand<typeof Init> {
     log.success.tight(
       `Installed the template's dependencies with ${packageManager.name}.`,
     );
+
+    if (replacedLocks.length > 0) {
+      log.success.tight(
+        `Replaced the template's ${replacedLocks.join(" and ")} with ${NEW_LOCK_FILES[packageManager.name]}.`,
+      );
+    }
     const configFile = await requireAppConfigFile(root);
 
     if (!(await renameApp(configFile, name))) {

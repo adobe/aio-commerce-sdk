@@ -20,6 +20,7 @@ import Init from "#commands/app/init";
 import {
   expectProjectFiles,
   NPM_LOCK,
+  readFileTree,
   readProjectFile,
   withProject,
 } from "#test/fixtures/project";
@@ -243,6 +244,83 @@ describe("aio commerce app init", () => {
 
       expect(exitCode).toBe(1);
       await expectProjectFiles(projectDir, { "package.json": undefined });
+    });
+  });
+
+  describe("--package-manager", () => {
+    const SCRATCH_ARGS = [
+      "--name",
+      "My App",
+      "--format",
+      "ts",
+      "--domain",
+      "webhooks",
+    ];
+
+    test("installs with the package manager after reading its version", async () => {
+      await withTempFiles({}, async (projectDir) => {
+        const { exitCode } = await withChdir(projectDir, () =>
+          runCommand(Init, [...SCRATCH_ARGS, "--pm", "pnpm"]),
+        );
+
+        expect(exitCode).toBe(0);
+        await expect(packageManager.runs()).resolves.toEqual([
+          { args: ["--version"], command: "pnpm", cwd: expect.any(String) },
+          {
+            args: [
+              "add",
+              "@adobe/aio-commerce-sdk",
+              "@adobe/aio-commerce-lib-app@^3.0.0",
+            ],
+            command: "pnpm",
+            cwd: expect.any(String),
+          },
+          { args: ["i"], command: "pnpm", cwd: expect.any(String) },
+        ]);
+      });
+    });
+
+    test("keeps the package manager of the folder's lock file", async () => {
+      await withTempFiles({ "yarn.lock": "" }, async (projectDir) => {
+        const { exitCode } = await withChdir(projectDir, () =>
+          runCommand(Init, [...SCRATCH_ARGS, "--yes", "--pm", "pnpm"]),
+        );
+
+        expect(exitCode).toBe(0);
+        const runs = await packageManager.runs();
+        expect(runs.map(({ command }) => command)).toEqual(["yarn", "yarn"]);
+      });
+    });
+
+    test("exits with 1 and writes nothing when the package manager isn't installed", async () => {
+      vi.stubEnv("PACKAGE_MANAGER_MISSING", "bun");
+
+      await withTempFiles({}, async (projectDir) => {
+        const { exitCode } = await withChdir(projectDir, () =>
+          runCommand(Init, [...SCRATCH_ARGS, "--package-manager", "bun"]),
+        );
+
+        expect(exitCode).toBe(1);
+        await expect(readFileTree(projectDir)).resolves.toEqual({});
+        await expect(packageManager.runs()).resolves.toEqual([]);
+      });
+    });
+
+    test("exits with 1 and writes nothing with Yarn 2 or later", async () => {
+      vi.stubEnv("PACKAGE_MANAGER_VERSION", "4.5.0");
+
+      await withTempFiles({}, async (projectDir) => {
+        const { exitCode, stderr } = await withChdir(projectDir, () =>
+          runCommand(Init, [...SCRATCH_ARGS, "--package-manager", "yarn"]),
+        );
+
+        expect(exitCode).toBe(1);
+        expect(stderr).toContain("4.5.0");
+        await expect(readFileTree(projectDir)).resolves.toEqual({});
+        await expect(packageManager.runs()).resolves.toEqual([
+          { args: ["--version"], command: "yarn", cwd: expect.any(String) },
+        ]);
+      });
     });
   });
 

@@ -24,6 +24,7 @@ import { describeSync, syncProject } from "#lib/sync/reconcile";
 
 import type { Diagnostics } from "@adobe/aio-cli-lib-commerce";
 import type { Output } from "@adobe/aio-cli-lib-commerce/output";
+import type { PackageManagerName } from "@adobe/aio-cli-lib-commerce/project";
 
 /** The `package.json` that `init` creates in a folder without one. */
 const NEW_PACKAGE_JSON = {
@@ -132,6 +133,7 @@ export async function ensurePackageJson(root: string, log: Output["log"]) {
  * @param createdPackageJson - Whether `init` created the project's `package.json`.
  * @param output - The command's output, which shows the install.
  * @param diagnostics - The command's diagnostics, which log the package manager's commands.
+ * @param packageManager - The package manager to install with, else the project's.
  *
  * @throws A {@link CommandError} If the package manager fails, with the original error as `cause`.
  */
@@ -140,9 +142,10 @@ export async function installLibrariesOrUndo(
   createdPackageJson: boolean,
   output: Output,
   diagnostics: Diagnostics,
+  packageManager?: PackageManagerName,
 ) {
   try {
-    await installLibraries(root, output, diagnostics);
+    await installLibraries(root, output, { diagnostics, packageManager });
   } catch (error) {
     if (!createdPackageJson) {
       throw error;

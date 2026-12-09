@@ -368,7 +368,7 @@ export async function syncProject(
       async (packageManager, installOptions) =>
         await packageManager.install(installOptions),
       output,
-      diagnostics,
+      { diagnostics },
     );
   }
 

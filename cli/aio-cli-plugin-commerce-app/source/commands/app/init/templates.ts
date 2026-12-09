@@ -18,7 +18,10 @@ import { gunzipSync } from "node:zlib";
 
 import { CommandError } from "@adobe/aio-cli-lib-commerce";
 import { formatList } from "@adobe/aio-cli-lib-commerce/output";
-import { getPackageManager } from "@adobe/aio-cli-lib-commerce/project";
+import {
+  getPackageManager,
+  ProjectDraft,
+} from "@adobe/aio-cli-lib-commerce/project";
 import { stringifyError } from "@adobe/aio-commerce-lib-core/error";
 import { HTTP_NOT_FOUND } from "@adobe/aio-commerce-lib-core/responses";
 import {
@@ -34,7 +37,10 @@ import * as v from "valibot";
 import { isLibAppTooOld, LIB_APP, MINIMUM_LIB_APP_VERSION } from "#lib/project";
 import shippedCatalog from "#templates.json" with { type: "json" };
 
+import { LOCK_FILES, namedPackageManager } from "./package-manager";
+
 import type { Diagnostics } from "@adobe/aio-cli-lib-commerce";
+import type { PackageManagerName } from "@adobe/aio-cli-lib-commerce/project";
 import type { ParsedTarEntryWithData } from "modern-tar";
 
 /** The fields of a template's `package.json` that `lockparse` reads. */
@@ -353,16 +359,17 @@ async function lockedLibAppVersion(
 }
 
 /**
- * Checks that the lib-app that the lock file of the template's package manager pins is one this
- * plugin reads.
+ * Checks that the lib-app that the lock file of the package manager pins is one this plugin reads.
  *
  * @param template - The template, for the error.
+ * @param packageManager - The package manager whose lock file counts, else the template's.
  * @param files - The template's files.
  *
  * @throws A {@link CommandError} If the pinned version is older than the plugin's minimum.
  */
 async function requireUsableLockedLibApp(
   template: TemplateSource,
+  packageManager: PackageManagerName | undefined,
   files: TemplateFile[],
 ) {
   const decoder = new TextDecoder();
@@ -372,34 +379,67 @@ async function requireUsableLockedLibApp(
       .map(({ data, path }) => [path, decoder.decode(data)]),
   );
 
-  const packageManager = await detectPackageManagerOfFiles(detectionFiles);
-  const version = await lockedLibAppVersion(packageManager, detectionFiles);
+  const lockOwner =
+    packageManager ?? (await detectPackageManagerOfFiles(detectionFiles));
+  const version = await lockedLibAppVersion(lockOwner, detectionFiles);
 
   if (version && isLibAppTooOld(version)) {
     throw new CommandError({
       code: "template-incompatible",
       hint: `The template must be updated to ${LIB_APP} ${MINIMUM_LIB_APP_VERSION} or later. Pick another template, or report it at https://github.com/${template.repository}/issues.`,
-      message: `The ${template.name} template's ${packageManager} lock file pins ${LIB_APP} ${version}, and this plugin needs ${MINIMUM_LIB_APP_VERSION} or later.`,
+      message: `The ${template.name} template's ${lockOwner} lock file pins ${LIB_APP} ${version}, and this plugin needs ${MINIMUM_LIB_APP_VERSION} or later.`,
     });
   }
 }
 
 /**
- * Downloads the template from GitHub and writes its files to `root`. It checks before it writes
- * anything that the lock file of the template's package manager doesn't pin a lib-app older than
- * this plugin reads, and that no file of the template exists in `root`.
+ * Removes the `packageManager` field of `package.json` in `root` when it names another package
+ * manager.
+ *
+ * @param root - The project root.
+ * @param packageManager - The package manager the project installs with.
+ */
+async function dropOtherPackageManagerField(
+  root: string,
+  packageManager: PackageManagerName,
+) {
+  const files = new ProjectDraft(root);
+  const field = (await files.readPackageJson())?.packageManager;
+
+  if (field === undefined || namedPackageManager(field) === packageManager) {
+    return;
+  }
+
+  await files.editPackageJson((pkg) => {
+    pkg.packageManager = undefined;
+  });
+  await files.commit();
+}
+
+/**
+ * Downloads the template from GitHub and writes its files to `root`. With a package manager that no
+ * lock file of the template belongs to, it leaves those lock files out and removes a
+ * `packageManager` field that names another package manager. It checks before it writes anything
+ * that the lock file it keeps doesn't pin a lib-app older than this plugin reads, and that no file
+ * it writes exists in `root`.
  *
  * @param template - The template to download.
  * @param root - The folder to write it to.
+ * @param packageManager - The package manager the project installs with, else the template's.
  *
- * @returns How many files it wrote, and where the template lives on GitHub, for people.
+ * @returns How many files it wrote, the lock files it left out, and where the template lives on
+ * GitHub, for people.
  * @throws A {@link CommandError} If the download fails, the repository has no such folder, the lock
  * file pins a lib-app that is too old, or a file of the template already exists in `root`.
  */
-export async function copyTemplate(template: TemplateSource, root: string) {
-  const files = templateFiles(await downloadRepository(template), template);
+export async function copyTemplate(
+  template: TemplateSource,
+  root: string,
+  packageManager?: PackageManagerName,
+) {
+  const all = templateFiles(await downloadRepository(template), template);
 
-  if (files.length === 0) {
+  if (all.length === 0) {
     throw new CommandError({
       code: "template-not-found",
       exit: "not-found",
@@ -408,7 +448,18 @@ export async function copyTemplate(template: TemplateSource, root: string) {
     });
   }
 
-  await requireUsableLockedLibApp(template, files);
+  const locks = all
+    .map(({ path }) => path)
+    .filter((path) => LOCK_FILES.has(path));
+  const keepsLocks =
+    packageManager === undefined ||
+    locks.some((path) => LOCK_FILES.get(path) === packageManager);
+  const replacedLocks = keepsLocks ? [] : locks;
+  const files = all.filter(({ path }) => !replacedLocks.includes(path));
+
+  if (keepsLocks) {
+    await requireUsableLockedLibApp(template, packageManager, files);
+  }
 
   const conflicts = files
     .map(({ path }) => path)
@@ -430,5 +481,9 @@ export async function copyTemplate(template: TemplateSource, root: string) {
     }),
   );
 
-  return { count: files.length, url: templateUrl(template) };
+  if (packageManager !== undefined) {
+    await dropOtherPackageManagerField(root, packageManager);
+  }
+
+  return { count: files.length, replacedLocks, url: templateUrl(template) };
 }
