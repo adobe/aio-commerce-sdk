@@ -93,8 +93,8 @@ async function findFolderPackageManager(root: string) {
  * @param name - The package manager.
  * @param diagnostics - The command's diagnostics.
  *
- * @throws {CommandError} `install-failed` if it isn't installed.
- * @throws {CommandError} `unsupported-package-manager` for Yarn 2 or later.
+ * @throws A {@link CommandError} `package-manager-missing` If it isn't installed, or
+ * `unsupported-package-manager` If it is Yarn 2 or later.
  */
 async function requireUsablePackageManager(
   root: string,
@@ -109,7 +109,7 @@ async function requireUsablePackageManager(
 
   if (version === undefined) {
     throw new CommandError({
-      code: "install-failed",
+      code: "package-manager-missing",
       details: { packageManager: name },
       hint: `Install ${name}, or pass another --package-manager.`,
       message: `${name} isn't installed.`,
@@ -136,8 +136,8 @@ async function requireUsablePackageManager(
  * @param diagnostics - The command's diagnostics.
  *
  * @returns The package manager, or `undefined` without `--package-manager`, so init detects it.
- * @throws {CommandError} `install-failed` if the chosen package manager isn't installed.
- * @throws {CommandError} `unsupported-package-manager` if it is Yarn 2 or later.
+ * @throws A {@link CommandError} `package-manager-missing` If the chosen package manager isn't
+ * installed, or `unsupported-package-manager` If it is Yarn 2 or later.
  */
 export async function pickPackageManager(
   root: string,
