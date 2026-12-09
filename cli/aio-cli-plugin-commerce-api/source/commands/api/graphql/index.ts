@@ -47,18 +47,15 @@ import type {
   GraphQLRequest,
 } from "@adobe/aio-commerce-lib-api";
 import type { ResolvedInstance } from "#lib/instance";
-import type { TokenSource } from "#lib/request";
+import type { Refusal, TokenSource } from "#lib/request";
 
 /** Whether a document names a mutation, which may have run before the connection dropped. */
 const MUTATION = /\bmutation\b/u;
 
-/** The GraphQL error codes that mean the resource doesn't exist. */
-const NOT_FOUND_CODES = new Set(["NOT_FOUND"]);
-
-/** The HTTP status that the GraphQL error code of a refusal stands for. */
-const REFUSAL_STATUS = new Map([
-  ["UNAUTHENTICATED", 401],
-  ["UNAUTHORIZED", 403],
+/** The refusal each GraphQL error code of a refusal stands for. */
+const CODE_REFUSALS = new Map<string, Refusal>([
+  ["UNAUTHENTICATED", "unauthenticated"],
+  ["UNAUTHORIZED", "forbidden"],
 ]);
 
 /**
@@ -479,8 +476,8 @@ export default class GraphQL extends BaseCommand<typeof GraphQL> {
         service: { code, message: error.message, name: "Commerce" },
         status,
       },
-      exit: NOT_FOUND_CODES.has(code) ? "not-found" : "failed",
-      possibleCauses: refusalCauses(REFUSAL_STATUS.get(code), token),
+      exit: code === "NOT_FOUND" ? "not-found" : "failed",
+      possibleCauses: refusalCauses(CODE_REFUSALS.get(code), token),
       message: `Commerce answered with ${errors.length === 1 ? "a GraphQL error" : `${errors.length} GraphQL errors`}.`,
       rows: errors.map(({ message }) => ["Commerce", message] as const),
     });

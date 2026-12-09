@@ -36,38 +36,41 @@ export type TokenSource = "header" | "login";
 export const tokenSource = (headers: Headers): TokenSource =>
   headers.has("authorization") ? "header" : "login";
 
-/** The possible causes of a refusal, which a 401 or a 403 can't tell for sure, by token source. */
-const REFUSAL_CAUSES = {
-  header: new Map([
-    [
-      401,
-      "Is the token you gave with --header still valid, and for the organization that owns the instance?",
-    ],
-    [
-      403,
+/** Why Commerce refused a request: it didn't take the token, or the token has no access. */
+export type Refusal = "unauthenticated" | "forbidden";
+
+/** The possible causes of a refusal, which Commerce can't tell for sure, by token source. */
+const REFUSAL_CAUSES: Record<TokenSource, Record<Refusal, string>> = {
+  header: {
+    forbidden:
       "Does the token you gave with --header have access to this instance and this API?",
-    ],
-  ]),
-  login: new Map([
-    [
-      401,
+    unauthenticated:
+      "Is the token you gave with --header still valid, and for the organization that owns the instance?",
+  },
+  login: {
+    forbidden: "Does your login have access to this instance and this API?",
+    unauthenticated:
       "Is your aio login still valid, and for the organization that owns the instance?",
-    ],
-    [403, "Does your login have access to this instance and this API?"],
-  ]),
-} as const;
+  },
+};
+
+/** The refusal each HTTP status stands for. */
+const STATUS_REFUSALS = new Map<number, Refusal>([
+  [401, "unauthenticated"],
+  [403, "forbidden"],
+]);
 
 /**
- * The possible causes of a refusal, empty for any other status.
+ * The possible causes of a refusal, empty for a request that wasn't refused.
  *
- * @param status - The HTTP status, or the one a GraphQL error code stands for.
+ * @param refusal - The refusal, if any.
  * @param token - Where the request's token came from.
  */
-export function refusalCauses(status: number | undefined, token: TokenSource) {
-  const cause =
-    status === undefined ? undefined : REFUSAL_CAUSES[token].get(status);
-
-  return cause === undefined ? [] : [cause];
+export function refusalCauses(
+  refusal: Refusal | undefined,
+  token: TokenSource,
+) {
+  return refusal === undefined ? [] : [REFUSAL_CAUSES[token][refusal]];
 }
 
 /** Commerce's REST error body: a message whose %1 or %name placeholders take the parameters. */
@@ -115,7 +118,7 @@ export async function readInput(input: string, value: string) {
  * @param body - The response's body, as parsed JSON or text.
  * @returns The message, or `undefined` when the body isn't a REST error.
  */
-export function readCommerceMessage(body: JsonValue) {
+function readCommerceMessage(body: JsonValue) {
   const parsed = v.safeParse(RestErrorSchema, body);
 
   if (!parsed.success) {
@@ -152,24 +155,21 @@ function retriesFacts(retries = 0) {
  *
  * @param response - The status, its text, the body as parsed JSON or text, how often the request
  * was tried again, and where its token came from.
- * @param message - Commerce's message, when the body has one.
  */
-export function requestFailed(
-  {
-    status,
-    statusText,
-    body,
-    retries,
-    token,
-  }: {
-    status: number;
-    statusText?: string;
-    body: JsonValue;
-    retries?: number;
-    token: TokenSource;
-  },
-  message = readCommerceMessage(body),
-) {
+export function requestFailed({
+  status,
+  statusText,
+  body,
+  retries,
+  token,
+}: {
+  status: number;
+  statusText?: string;
+  body: JsonValue;
+  retries?: number;
+  token: TokenSource;
+}) {
+  const message = readCommerceMessage(body);
   const tried = retriesFacts(retries);
   const rows: Row[] = [
     ...(message === undefined ? [] : [[COMMERCE, message] as const]),
@@ -185,7 +185,7 @@ export function requestFailed(
       ...tried.details,
     },
     exit: status === 404 ? "not-found" : "failed",
-    possibleCauses: refusalCauses(status, token),
+    possibleCauses: refusalCauses(STATUS_REFUSALS.get(status), token),
     message: `Commerce answered with HTTP ${[status, statusText].filter(Boolean).join(" ")}.`,
     rows,
   });
