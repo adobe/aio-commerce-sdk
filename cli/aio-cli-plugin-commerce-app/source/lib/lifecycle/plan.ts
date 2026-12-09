@@ -43,24 +43,35 @@ export function describePlanVersions({ sourceVersion, targetVersion }: Plan) {
     .join(" to ");
 }
 
-/** What an item is, by the domain whose plan changes it. */
-const ITEM_KINDS: readonly (readonly [step: string, kind: string])[] = [
-  ["commerce", "Commerce event"],
-  ["external", "external event"],
-  ["webhooks", "webhook"],
-  ["admin-ui", "Admin UI component"],
-  ["customInstallationSteps", "installation step"],
-];
-
 const VERBS = { add: "Add", remove: "Remove", update: "Update" };
+
+/**
+ * What an item is, by a step in the path of the domain whose plan changes it, with the verbs that
+ * differ from {@link VERBS}.
+ */
+const ITEM_KINDS: readonly {
+  step: string;
+  kind: string;
+  verbs?: Partial<typeof VERBS>;
+}[] = [
+  { kind: "Commerce Event", step: "commerce" },
+  { kind: "External Event", step: "external" },
+  { kind: "Webhook", step: "webhooks" },
+  { kind: "Admin UI Component", step: "admin-ui" },
+  {
+    kind: "Installation Step",
+    step: "customInstallationSteps",
+    verbs: { add: "Run" },
+  },
+];
 
 type PlanOperation = Plan["domains"][number]["operations"][number];
 type PlanItemRef = NonNullable<PlanOperation["itemRefs"]>[number];
 
 /**
  * The line that names an item a plan changes: a verb for the kinds of its operations, what the item
- * is, its label and its description, such as `Add Commerce event Order placed: Fires when an order
- * is placed.`
+ * is, and its label and description in quotes, such as
+ * `Add Commerce Event "Order placed": "Fires when an order is placed."`
  *
  * @param path - The path of the domain whose plan changes the item.
  * @param item - The item.
@@ -71,20 +82,21 @@ function describeItem(
   { config }: PlanItemRef,
   operations: PlanOperation[],
 ) {
-  const name = config?.label ?? config?.name;
+  const name = config?.label ?? config?.name ?? config?.title;
 
   if (name === undefined) {
     return operations[0].label;
   }
 
+  const itemKind = ITEM_KINDS.find(({ step }) => path.includes(step));
+  const verbs = { ...VERBS, ...itemKind?.verbs };
   const [first, ...others] = new Set(operations.map(({ kind }) => kind));
   const verb =
     others.length === 0 && (first === "add" || first === "remove")
-      ? VERBS[first]
-      : VERBS.update;
-  const itemKind = ITEM_KINDS.find(([step]) => path.includes(step))?.[1];
-  const line = [verb, itemKind, name].filter(Boolean).join(" ");
-  return config?.description ? `${line}: ${config.description}` : line;
+      ? verbs[first]
+      : verbs.update;
+  const line = [verb, itemKind?.kind, `"${name}"`].filter(Boolean).join(" ");
+  return config?.description ? `${line}: "${config.description}"` : line;
 }
 
 /**

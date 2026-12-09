@@ -87,6 +87,7 @@ const PlanItemRefSchema = v.looseObject({
       description: ItemTextSchema,
       label: ItemTextSchema,
       name: ItemTextSchema,
+      title: ItemTextSchema,
     }),
   ),
   key: v.string(),

@@ -86,14 +86,31 @@ test("lists one line per item, with every operation that changes it folded in", 
         ],
         path: ["installation", "customInstallationSteps", "Seed data"],
       },
+      {
+        operations: [
+          {
+            itemRefs: [
+              {
+                config: { target: "sales_order_grid", title: "Orders" },
+                key: "nativeUi.replacedPages.sales_order_grid",
+              },
+            ],
+            kind: "add",
+            label: 'Add Admin UI native UI page replacement "sales_order_grid"',
+            reason: "change",
+          },
+        ],
+        path: ["installation", "admin-ui", "register-extension"],
+      },
     ]),
   );
 
   expect(listed).toEqual({
     changes: [
-      "Add Commerce event Order placed: Fires when an order is placed.",
-      "Update Commerce event Order shipped: Fires when an order ships.",
-      "Add installation step Seed data: Seeds the catalog.",
+      'Add Commerce Event "Order placed": "Fires when an order is placed."',
+      'Update Commerce Event "Order shipped": "Fires when an order ships."',
+      'Run Installation Step "Seed data": "Seeds the catalog."',
+      'Add Admin UI Component "Orders"',
     ],
     cleanup: [],
   });
@@ -130,10 +147,10 @@ test("lists an item that only drift changes as cleanup", () => {
 
   expect(listed).toEqual({
     changes: [
-      "Update Commerce event Order shipped: Fires when an order ships.",
+      'Update Commerce Event "Order shipped": "Fires when an order ships."',
     ],
     cleanup: [
-      "Update Commerce event Order placed: Fires when an order is placed.",
+      'Update Commerce Event "Order placed": "Fires when an order is placed."',
     ],
   });
 });
@@ -142,7 +159,7 @@ test.each([
   ["no item", { itemRefs: [] }],
   ["no item refs, as older plans do", {}],
   [
-    "an item without a label",
+    "an item without a config, such as a live-only resource",
     { itemRefs: [{ key: "nativeUi.replacedPages.x" }] },
   ],
 ])("lists an operation with %s by its own label", (_, refs) => {
