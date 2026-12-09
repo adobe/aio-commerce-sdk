@@ -156,6 +156,27 @@ describe("aio commerce app config set", () => {
     });
   });
 
+  test.each([
+    { keys: "https://us.example.com\r", value: "https://us.example.com" },
+    { keys: "\r", value: "https://eu.example.com" },
+  ])(
+    "saves $value when the prompt for a value the scope has gets $keys",
+    async ({ keys, value }) => {
+      vi.stubEnv("CI", undefined);
+      const requests = serveConfig();
+
+      const { exitCode } = await runCommand(ConfigSet, ["api_url"], {
+        keys,
+        terminal: true,
+      });
+
+      expect(exitCode).toBe(0);
+      await expect(readPatch(requests)).resolves.toMatchObject({
+        config: [{ name: "api_url", value }],
+      });
+    },
+  );
+
   test("fails with invalid-input when the app refuses the value", async () => {
     serveConfig();
     camsServer.use(

@@ -76,6 +76,38 @@ describe("aio commerce app init", () => {
     );
   });
 
+  test.each([
+    {
+      id: "purchase-approval",
+      keys: "Purchase Approval\r",
+      name: "Purchase Approval",
+    },
+    { id: "my-application", keys: "\r", name: "My Application" },
+  ])(
+    "names the app $name when the name prompt gets $keys",
+    async ({ id, keys, name }) => {
+      vi.stubEnv("CI", undefined);
+
+      await withTempFiles(NPM_LOCK, async (projectDir) => {
+        const { exitCode } = await withChdir(projectDir, () =>
+          runCommand(
+            Init,
+            [".", "--yes", "--format", "ts", "--domain", "webhooks"],
+            { keys, terminal: true },
+          ),
+        );
+
+        expect(exitCode).toBe(0);
+        const config = await readProjectFile(
+          projectDir,
+          "app.commerce.config.ts",
+        );
+        expect(config).toContain(`"${name}"`);
+        expect(config).toContain(`"${id}"`);
+      });
+    },
+  );
+
   test("names the checks that don't pass after it writes a config with webhooks", async () => {
     await withTempFiles(NPM_LOCK, async (projectDir) => {
       const { exitCode, stderr } = await withChdir(projectDir, () =>

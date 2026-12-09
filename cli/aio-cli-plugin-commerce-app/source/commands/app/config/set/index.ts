@@ -269,12 +269,9 @@ export default class ConfigSet extends BusinessConfigCommand<typeof ConfigSet> {
       );
     }
 
+    const shown = current === undefined ? undefined : formatValue(current);
     const answer = await this.input.ask("value", (io) =>
-      text({
-        ...io,
-        initialValue: current === undefined ? undefined : formatValue(current),
-        message,
-      }),
+      text({ ...io, defaultValue: shown, message, placeholder: shown }),
     );
 
     return this.checkText(field, answer);

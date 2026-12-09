@@ -49,6 +49,9 @@ import {
 import type { AppConfigFormat } from "./config";
 import type { Template, TemplateSource } from "./templates";
 
+/** The app's name when the prompt gets an empty answer. */
+const DEFAULT_APP_NAME = "My Application";
+
 /**
  * Whether `init` has to write an app config in the folder: it has no `package.json`, or its
  * lib-app finds no app config there. Without lib-app, only the install can tell, so it is `false`.
@@ -404,10 +407,12 @@ export default class Init extends BaseCommand<typeof Init> {
       (await this.input.ask("name", (io) =>
         text({
           ...io,
-          initialValue: "My Application",
+          defaultValue: DEFAULT_APP_NAME,
           message: "What is the name of your app?",
+          placeholder: DEFAULT_APP_NAME,
+          // An empty answer takes the default only after the validation.
           validate: (value) =>
-            isValidAppName(value ?? "")
+            isValidAppName(value || DEFAULT_APP_NAME)
               ? undefined
               : "Use letters, numbers, spaces and hyphens.",
         }),
