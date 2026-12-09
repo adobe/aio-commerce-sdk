@@ -51,11 +51,11 @@ export default class ConfigList extends BusinessConfigCommand<
     );
 
     this.output.table(
-      ["NAME", "VALUE", "FROM"],
+      ["NAME", "FROM", "VALUE"],
       sorted.map(({ name, origin, value }) => [
         name,
-        formatValue(value),
         describeOrigin(origin, scope),
+        formatValue(value),
       ]),
     );
 
