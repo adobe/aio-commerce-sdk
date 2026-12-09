@@ -38,6 +38,8 @@ import {
 } from "#test/setup/cams";
 import { useFakePackageManager } from "#test/setup/package-manager";
 
+import pluginPackage from "../../../package.json" with { type: "json" };
+
 useFakePackageManager();
 
 const cams = setupCamsTest();
@@ -125,7 +127,7 @@ describe("aio commerce app info", () => {
           {
             name: "@adobe/aio-cli-plugin-commerce-app",
             type: "core",
-            version: "0.0.0",
+            version: pluginPackage.version,
           },
         ],
       },
@@ -134,7 +136,7 @@ describe("aio commerce app info", () => {
       },
       node: process.versions.node,
       packageManager: "npm",
-      plugins: { "@adobe/aio-cli-plugin-commerce-app": "0.0.0" },
+      plugins: { "@adobe/aio-cli-plugin-commerce-app": pluginPackage.version },
     });
     expect(info.project).toEqual({
       appConfigFile: "app.commerce.config.ts",
