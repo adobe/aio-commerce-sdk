@@ -196,7 +196,7 @@ export abstract class AppCommand<
       this.printContext({
         baseUrl: instance.baseUrl,
         name,
-        source,
+        ...this.describeSource(source, resolved, options),
         workspace: this.describeWorkspace(association, options),
       });
     }
@@ -398,6 +398,31 @@ export abstract class AppCommand<
           workspaceId: workspace,
           workspaceName: undefined,
         };
+  }
+
+  /**
+   * Where the context rows say the instance came from. Outside a project, `--extension` looks in
+   * the instance the hook resolved, so it comes from there, and `--workspace` names the workspace
+   * whose association it comes from.
+   *
+   * @param source - Where the target says it came from: `--instance`, or the association.
+   * @param resolved - The instance the hook resolved, or `null` when none is saved.
+   * @param options - What `--workspace` and `--extension` name.
+   */
+  private describeSource(
+    source: "association" | "selector",
+    resolved: ResolvedInstance | null,
+    { extension, workspace }: AppOptions,
+  ) {
+    if (this.inProject || source === "selector") {
+      return { source };
+    }
+
+    if (extension !== undefined && resolved) {
+      return { source: resolved.source };
+    }
+
+    return { source, sourceWorkspace: workspace };
   }
 
   /** Whether the app comes from the console selection: outside a project, with no flag naming it. */

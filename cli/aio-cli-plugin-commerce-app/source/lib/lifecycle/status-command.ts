@@ -148,7 +148,7 @@ export abstract class RunStatusCommand extends LifecycleCommand<
 
     this.printContext({
       baseUrl: found.association.instance.baseUrl,
-      source: "association",
+      source: "removed",
       workspace: this.describeWorkspace(found.association, this.flags),
     });
 

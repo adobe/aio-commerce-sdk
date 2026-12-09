@@ -286,23 +286,35 @@ export abstract class BaseCommand<
    * first when the command names one.
    *
    * @param target - The instance, its name and where it came from, and the workspace row's value.
+   * `sourceWorkspace` is the workspace `--workspace` named, whose association the instance came
+   * from.
    */
   protected printContext({
     baseUrl,
     name,
     source,
+    sourceWorkspace,
     workspace,
   }: {
     baseUrl: string;
     name?: string;
     source: keyof typeof SOURCES | "selector";
+    sourceWorkspace?: string;
     workspace?: string;
   }) {
+    let sourceText: string | undefined;
+
+    if (sourceWorkspace !== undefined) {
+      sourceText = `associated with workspace ${sourceWorkspace}`;
+    } else if (source !== "selector") {
+      sourceText = SOURCES[source];
+    }
+
     const rows = [
       ...(workspace === undefined ? [] : [["Workspace", workspace] as const]),
-      ...(source === "selector"
+      ...(sourceText === undefined
         ? []
-        : instanceContext({ baseUrl, name, source: SOURCES[source] })),
+        : instanceContext({ baseUrl, name, source: sourceText })),
     ];
 
     if (rows.length > 0) {

@@ -47,6 +47,7 @@ export const SOURCES = {
   association: "associated with this workspace",
   global: "saved default",
   local: "associated with this workspace",
+  removed: "removed association of this workspace",
 } as const;
 
 /** A base URL as the URL standard writes it, without a trailing slash. */
