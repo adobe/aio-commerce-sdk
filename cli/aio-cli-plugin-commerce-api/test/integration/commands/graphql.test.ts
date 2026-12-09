@@ -34,12 +34,20 @@ function serve(url: string, response: () => Response) {
   commerce.use(http.post(url, response));
 }
 
-/** Answers the SaaS instance's REST lists of store views, stores and websites. */
+/**
+ * Answers the SaaS instance's REST lists of store views, stores and websites: one website, whose
+ * default store has two store views, `french` its default.
+ */
 function serveStores() {
   const lists = {
-    storeGroups: [{ code: "main_website_store", id: 1, website_id: 1 }],
-    storeViews: [{ code: "default", id: 1, store_group_id: 1, website_id: 1 }],
-    websites: [{ code: "base", id: 1 }],
+    storeGroups: [
+      { code: "main_website_store", default_store_id: 2, id: 1, website_id: 1 },
+    ],
+    storeViews: [
+      { code: "default", id: 1, store_group_id: 1, website_id: 1 },
+      { code: "french", id: 2, store_group_id: 1, website_id: 1 },
+    ],
+    websites: [{ code: "base", default_group_id: 1, id: 1 }],
   };
 
   for (const [name, list] of Object.entries(lists)) {
@@ -412,29 +420,49 @@ describe("commerce api graphql", () => {
 
   test.each([
     {
-      argv: [],
-      headers: { store: "main_website_store", website: "base" },
+      argv: ["--store-view", "default"],
+      headers: {
+        store: "main_website_store",
+        view: "default",
+        website: "base",
+      },
       lists: ["storeViews", "storeGroups", "websites"],
     },
     {
-      argv: ["--website", "other"],
-      headers: { store: "main_website_store", website: "other" },
+      argv: ["--store-view", "default", "--website", "other"],
+      headers: {
+        store: "main_website_store",
+        view: "default",
+        website: "other",
+      },
+      lists: ["storeViews", "storeGroups"],
+    },
+    {
+      argv: ["--store", "main_website_store"],
+      headers: { store: "main_website_store", view: "french", website: "base" },
+      lists: ["storeViews", "storeGroups", "websites"],
+    },
+    {
+      argv: ["--website", "base"],
+      headers: { store: "main_website_store", view: "french", website: "base" },
+      lists: ["storeViews", "storeGroups", "websites"],
+    },
+    {
+      argv: ["--store", "main_website_store", "--website", "other"],
+      headers: {
+        store: "main_website_store",
+        view: "french",
+        website: "other",
+      },
       lists: ["storeViews", "storeGroups"],
     },
   ])(
-    "--store-view $argv on a SaaS storefront reads $lists and sends the Catalog Service headers",
+    "$argv on a SaaS storefront reads $lists and sends the Catalog Service headers",
     async ({ argv, headers, lists }) => {
       serveStores();
       serve(`${SAAS_URL}/graphql`, () => HttpResponse.json({ data: { x: 1 } }));
 
-      const run = await runJson(GraphQL, [
-        QUERY,
-        "-i",
-        SAAS_URL,
-        "--store-view",
-        "default",
-        ...argv,
-      ]);
+      const run = await runJson(GraphQL, [QUERY, "-i", SAAS_URL, ...argv]);
 
       expect(run.exitCode).toBe(0);
       expect(
@@ -451,33 +479,40 @@ describe("commerce api graphql", () => {
         storeViewCode: graphql?.headers.get("magento-store-view-code"),
         websiteCode: graphql?.headers.get("magento-website-code"),
       }).toStrictEqual({
-        store: "default",
+        store: headers.view,
         storeCode: headers.store,
-        storeViewCode: "default",
+        storeViewCode: headers.view,
         websiteCode: headers.website,
       });
     },
   );
 
-  test("refuses a --store-view the SaaS instance doesn't have", async () => {
-    serveStores();
+  test.each([
+    { flag: "--store-view", input: "store-view" },
+    { flag: "--store", input: "store" },
+    { flag: "--website", input: "website" },
+  ])(
+    "refuses a $flag the SaaS instance doesn't have",
+    async ({ flag, input }) => {
+      serveStores();
 
-    const run = await runJson(GraphQL, [
-      QUERY,
-      "-i",
-      SAAS_URL,
-      "--store-view",
-      "missing",
-    ]);
+      const run = await runJson(GraphQL, [
+        QUERY,
+        "-i",
+        SAAS_URL,
+        flag,
+        "missing",
+      ]);
 
-    expect(run.exitCode).toBe(2);
-    expect(run.json).toMatchObject({
-      error: { code: "invalid-input", details: { input: "store-view" } },
-    });
-    expect(context.requests.some(({ method }) => method === "POST")).toBe(
-      false,
-    );
-  });
+      expect(run.exitCode).toBe(2);
+      expect(run.json).toMatchObject({
+        error: { code: "invalid-input", details: { input } },
+      });
+      expect(context.requests.some(({ method }) => method === "POST")).toBe(
+        false,
+      );
+    },
+  );
 
   test("--dry-run sends nothing and names the endpoint", async () => {
     const run = await runJson(GraphQL, [

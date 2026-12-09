@@ -201,6 +201,27 @@ describe("commerce api http", () => {
     },
   );
 
+  test("names a different possible cause for a 401 when the token comes from --header", async () => {
+    serve(PAAS_URL, () =>
+      HttpResponse.json({ message: "Unauthorized" }, { status: 401 }),
+    );
+
+    const login = await runJson(Http, ["GET", "orders", "-i", PAAS_URL]);
+    const header = await runJson(Http, [
+      "GET",
+      "orders",
+      "-i",
+      PAAS_URL,
+      "-H",
+      "Authorization: Bearer own",
+    ]);
+
+    expect(header.json.error.possibleCauses).toHaveLength(1);
+    expect(header.json.error.possibleCauses).not.toStrictEqual(
+      login.json.error.possibleCauses,
+    );
+  });
+
   test("sends the Authorization of --header to a PaaS URL that isn't saved, without aio's login", async () => {
     const loggedOut = await createTempAioConfig({
       login: false,

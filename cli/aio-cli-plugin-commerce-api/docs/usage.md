@@ -39,7 +39,7 @@ aio commerce api graphql @products.graphql -F search=bag -F pageSize=20 --pagina
 - `-F, --field NAME=VALUE` sets one variable and can repeat. A value that is JSON, such as `20`, `true` or `{"eq":"MB01"}`, goes as that JSON, `@` and a path as the file's text, and any other value as a string; quote a number as JSON, `-F 'sku="123"'`, to send it as a string. It overrides `--variables`.
 - `--operation NAME` picks the operation of a document with several. It replaces the `operationName` of a JSON body.
 - `-H, --header NAME:VALUE` adds a header, as for `http`, such as a customer token for the queries of a signed-in customer.
-- `--store-view CODE` sends the `Store` header. On the storefront API of a SaaS instance it also sends the Catalog Service headers that queries such as `productSearch` need: `Magento-Store-View-Code`, `Magento-Store-Code` and `Magento-Website-Code`. The command reads the codes of the store view's store and website from the instance's REST lists, with your aio login, unless `--store CODE` and `--website CODE` give them; a code you give wins. `--store` and `--website` are for the SaaS storefront API only.
+- `--store-view CODE` sends the `Store` header. On the storefront API of a SaaS instance it also sends the Catalog Service headers that queries such as `productSearch` need: `Magento-Store-View-Code`, `Magento-Store-Code` and `Magento-Website-Code`. `--store CODE` and `--website CODE` send them too, and any of the three is enough: the command reads the codes you leave out from the instance's REST lists, with your aio login. A store stands for its default store view, and a website for the default store view of its default store. A code you give wins. `--store` and `--website` are for the SaaS storefront API only.
 - `--paginate` gets every page of the first list in the answer that has `items` and `page_info { total_pages }`, such as `products`. The document declares `$currentPage` and passes it to the list's `currentPage` argument; the command sets it from 1 to `total_pages` and prints the first page's answer with every item.
 
 | Instance | API | Token |
@@ -53,7 +53,7 @@ The response prints on stdout. With `--json`, stdout holds `{ "status": 200, "bo
 ## Both commands
 
 - `--timeout <duration>` sets how long a command waits for each answer, such as `30s` or `2m`. It is 15s by default.
-- `--paginate` prints nothing until it has every page. It refuses a list of more than 1000 pages after the first page, with `too-many-pages`. When a page after the first fails, the error is that page's, and `details` also holds `page` and `rowsFetched`, the number of items the pages before it held.
+- `--paginate` prints nothing until it has every page. On a terminal, a spinner names the page it reads from the second page on. It refuses a list of more than 1000 pages after the first page, with `too-many-pages`. When a page after the first fails, the error is that page's, and `details` also holds `page` and `rowsFetched`, the number of items the pages before it held.
 
 ## Exit codes and errors
 
@@ -61,8 +61,8 @@ The response prints on stdout. With `--json`, stdout holds `{ "status": 200, "bo
 | --- | --- | --- |
 | `missing-input` | 2 | No instance is given or selected. |
 | `instance-not-saved` | 2 | Your aio login would go to a PaaS instance that isn't saved on this computer. `details.baseUrl` holds its base URL. |
-| `invalid-input` | 2 | A path outside the REST API, a header without `NAME:VALUE`, a body on GET or HEAD, `--variables` that isn't a JSON object, a field without `NAME=VALUE`, a file that can't be read, `--admin` on PaaS, `--website` or `--store` outside the SaaS storefront API, a `--store-view` the instance doesn't have, `--paginate` on a method other than GET, or a GraphQL document or answer that `--paginate` can't page. |
-| `commerce-request-failed` | 3 for a 404, else 1 | Commerce answered with an HTTP error. `details` holds the status, Commerce's message and the body. A 401 or 403 also names its possible causes, in `possibleCauses` with `--json`. |
+| `invalid-input` | 2 | A path outside the REST API, a header without `NAME:VALUE`, a body on GET or HEAD, `--variables` that isn't a JSON object, a field without `NAME=VALUE`, a file that can't be read, `--admin` on PaaS, `--website` or `--store` outside the SaaS storefront API, a `--store-view`, `--store` or `--website` the instance doesn't have, `--paginate` on a method other than GET, or a GraphQL document or answer that `--paginate` can't page. |
+| `commerce-request-failed` | 3 for a 404, else 1 | Commerce answered with an HTTP error. `details` holds the status, Commerce's message and the body. A 401 or 403 also names its possible causes, in `possibleCauses` with `--json`: about your aio login, or about the token of `-H` when it sets `Authorization`. |
 | `graphql-error` | 3 when the first error says not found, else 1 | The GraphQL response has errors. `details` holds the body. An error that refuses the login or the access names its possible causes, as a 401 or 403 does. |
 | `invalid-graphql-response` | 1 | The answer isn't a GraphQL response, such as a login page. |
 | `too-many-pages` | 1 | The list has more than 1000 pages for `--paginate`. `details.pages` holds how many. Filter the list or ask for bigger pages. |

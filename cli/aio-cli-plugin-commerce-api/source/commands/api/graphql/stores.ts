@@ -17,6 +17,7 @@ import { parseBody } from "#lib/json";
 import { requestFailed, unreachable } from "#lib/request";
 
 import type { AdobeCommerceHttpClient } from "@adobe/aio-commerce-lib-api";
+import type { TokenSource } from "#lib/request";
 
 /** The codes of a store view, its store and its website, as the user gave them. */
 export type StoreCodes = {
@@ -25,17 +26,54 @@ export type StoreCodes = {
   website?: string;
 };
 
-/** A store view in `store/storeViews`, with the ids of its store and website. */
+/** The store views in `store/storeViews`, with the ids of their store and website. */
 const StoreViewsSchema = v.array(
   v.object({
     code: v.string(),
+    id: v.number(),
     store_group_id: v.number(),
     website_id: v.number(),
   }),
 );
 
-/** A store or a website in `store/storeGroups` or `store/websites`. */
-const CodesSchema = v.array(v.object({ code: v.string(), id: v.number() }));
+/** The stores in `store/storeGroups`, with the id of their default store view. */
+const StoresSchema = v.array(
+  v.object({ code: v.string(), default_store_id: v.number(), id: v.number() }),
+);
+
+/** The websites in `store/websites`, with the id of their default store. */
+const WebsitesSchema = v.array(
+  v.object({ code: v.string(), default_group_id: v.number(), id: v.number() }),
+);
+
+/** The instance's lists of store views, stores and websites, empty when not read. */
+type StoreLists = {
+  views: v.InferOutput<typeof StoreViewsSchema>;
+  stores: v.InferOutput<typeof StoresSchema>;
+  websites: v.InferOutput<typeof WebsitesSchema>;
+};
+
+/** What each store level's flag names. */
+const LEVELS = {
+  store: "store",
+  "store-view": "store view",
+  website: "website",
+} as const;
+
+/**
+ * The error of a store level the instance doesn't have.
+ *
+ * @param input - The flag that named it.
+ * @param value - Its code.
+ */
+const unknownLevel = (input: keyof typeof LEVELS, value: string) =>
+  new CommandError({
+    code: "invalid-input",
+    details: { input, value },
+    exit: "usage",
+    hint: `Check the ${LEVELS[input]}'s code.`,
+    message: `The instance has no ${LEVELS[input]} ${value}.`,
+  });
 
 /**
  * Gets a REST list of the instance's stores.
@@ -43,14 +81,23 @@ const CodesSchema = v.array(v.object({ code: v.string(), id: v.number() }));
  * @param client - A REST client with the login.
  * @param path - The list's path, such as `store/websites`.
  * @param schema - The list's schema.
+ * @param token - Where the client's token came from.
  *
  * @returns The list, or an empty one when the answer isn't such a list.
  * @throws A {@link CommandError} `commerce-request-failed` For an HTTP error, or
  * `commerce-unreachable` When Commerce didn't answer.
  */
 async function readList<
-  Schema extends typeof StoreViewsSchema | typeof CodesSchema,
->(client: AdobeCommerceHttpClient, path: string, schema: Schema) {
+  Schema extends
+    | typeof StoreViewsSchema
+    | typeof StoresSchema
+    | typeof WebsitesSchema,
+>(
+  client: AdobeCommerceHttpClient,
+  path: string,
+  schema: Schema,
+  token: TokenSource,
+) {
   let response: Response;
   let text: string;
 
@@ -68,6 +115,7 @@ async function readList<
       body,
       status: response.status,
       statusText: response.statusText,
+      token,
     });
   }
 
@@ -76,66 +124,112 @@ async function readList<
 }
 
 /**
- * Fills in the store and website codes of a store view that the user didn't give, from the
- * instance's REST lists of store views, stores and websites. A code the user gave wins.
+ * The store view, store or website of a list that has the code the user gave.
+ *
+ * @param list - The instance's list of that level.
+ * @param input - The flag that named it.
+ * @param value - Its code.
+ *
+ * @throws A {@link CommandError} `invalid-input` If the list has no such code.
+ */
+function findLevel<Level extends { code: string }>(
+  list: readonly Level[],
+  input: keyof typeof LEVELS,
+  value: string,
+) {
+  const level = list.find(({ code }) => code === value);
+
+  if (level === undefined) {
+    throw unknownLevel(input, value);
+  }
+
+  return level;
+}
+
+/**
+ * The store view the codes stand for: the one `--store-view` names, else the default store view
+ * of the store `--store` names, else of the default store of the website `--website` names.
+ *
+ * @param codes - The codes the user gave, at least one of them.
+ * @param lists - The lists the codes need.
+ *
+ * @returns The store view, or `undefined` when a default the lists name isn't in them.
+ * @throws A {@link CommandError} `invalid-input` If the instance has no such store view, store or
+ * website.
+ */
+function findStoreView(
+  codes: StoreCodes,
+  { views, stores, websites }: StoreLists,
+) {
+  if (codes.storeView !== undefined) {
+    return findLevel(views, "store-view", codes.storeView);
+  }
+
+  const storeId =
+    codes.store === undefined
+      ? findLevel(websites, "website", codes.website ?? "").default_group_id
+      : findLevel(stores, "store", codes.store).id;
+  const store = stores.find(({ id }) => id === storeId);
+
+  return views.find(({ id }) => id === store?.default_store_id);
+}
+
+/**
+ * Fills in the codes of the store view, store and website that the user didn't give, from the
+ * instance's REST lists of store views, stores and websites, reading only the lists it needs. A
+ * store or a website stands for its default store view. A code the user gave wins.
  *
  * @param client - A REST client with the login.
- * @param codes - The codes the user gave, with the store view.
+ * @param codes - The codes the user gave, at least one of them.
+ * @param token - Where the client's token came from.
  *
- * @returns The three codes.
- * @throws A {@link CommandError} `invalid-input` If the instance has no such store view.
+ * @returns The three codes, as far as the lists name them.
+ * @throws A {@link CommandError} `invalid-input` If the instance has no such store view, store or
+ * website.
  */
 export async function inferStoreCodes(
   client: AdobeCommerceHttpClient,
-  codes: StoreCodes & { storeView: string },
+  codes: StoreCodes,
+  token: TokenSource,
 ) {
+  const readStores = codes.store === undefined || codes.storeView === undefined;
+  const readWebsites =
+    codes.website === undefined ||
+    (codes.storeView === undefined && codes.store === undefined);
   const [views, stores, websites] = await Promise.all([
-    readList(client, "store/storeViews", StoreViewsSchema),
-    codes.store === undefined
-      ? readList(client, "store/storeGroups", CodesSchema)
+    readList(client, "store/storeViews", StoreViewsSchema, token),
+    readStores
+      ? readList(client, "store/storeGroups", StoresSchema, token)
       : [],
-    codes.website === undefined
-      ? readList(client, "store/websites", CodesSchema)
+    readWebsites
+      ? readList(client, "store/websites", WebsitesSchema, token)
       : [],
   ]);
-  const view = views.find(({ code }) => code === codes.storeView);
-
-  if (view === undefined) {
-    throw new CommandError({
-      code: "invalid-input",
-      details: { input: "store-view", value: codes.storeView },
-      exit: "usage",
-      hint: "Check the store view's code, or pass --store and --website.",
-      message: `The instance has no store view ${codes.storeView}.`,
-    });
-  }
+  const view = findStoreView(codes, { stores, views, websites });
 
   return {
     store:
-      codes.store ?? stores.find(({ id }) => id === view.store_group_id)?.code,
-    storeView: codes.storeView,
+      codes.store ?? stores.find(({ id }) => id === view?.store_group_id)?.code,
+    storeView: codes.storeView ?? view?.code,
     website:
-      codes.website ?? websites.find(({ id }) => id === view.website_id)?.code,
+      codes.website ?? websites.find(({ id }) => id === view?.website_id)?.code,
   };
 }
 
 /**
- * The Catalog Service headers of a SaaS storefront request, for the codes that are set.
+ * The Catalog Service headers of a SaaS storefront request, for the codes that are set, as their
+ * names are written.
+ *
  * @param codes - The codes of the store view, its store and its website.
  */
 export function catalogHeaders(codes: StoreCodes) {
-  const headers = new Headers();
   const pairs = [
     ["Magento-Store-View-Code", codes.storeView],
     ["Magento-Store-Code", codes.store],
     ["Magento-Website-Code", codes.website],
   ] as const;
 
-  for (const [name, value] of pairs) {
-    if (value !== undefined) {
-      headers.set(name, value);
-    }
-  }
-
-  return headers;
+  return pairs.flatMap(([name, value]): [string, string][] =>
+    value === undefined ? [] : [[name, value]],
+  );
 }

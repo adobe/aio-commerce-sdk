@@ -36,17 +36,19 @@ export type RetryTracker = ReturnType<typeof trackRetries>;
  * announces the first retry of the command.
  *
  * @param announce - Called on the first retry.
- * @returns The hook and the count, which the caller sets to 0 before each request.
+ * @returns The hook, the count, which the caller sets to 0 before each request, and `announce`,
+ * which the caller can replace, such as while a spinner shows.
  */
 export function trackRetries(announce: () => void) {
   let announced = false;
   const tracker = {
+    announce,
     beforeRetry: ({ retryCount }: { retryCount: number }) => {
       tracker.count = retryCount;
 
       if (!announced) {
         announced = true;
-        announce();
+        tracker.announce();
       }
     },
     count: 0,

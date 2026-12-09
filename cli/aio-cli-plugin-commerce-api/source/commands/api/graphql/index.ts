@@ -31,9 +31,9 @@ import {
 import { parseHeaders, setHeaders } from "#lib/headers";
 import { MAX_PAGES, pageFailed, tooManyPages } from "#lib/pages";
 import {
-  ACCESS_REFUSED,
-  LOGIN_REFUSED,
+  refusalCauses,
   requestFailed,
+  tokenSource,
   unreachable,
 } from "#lib/request";
 
@@ -47,6 +47,7 @@ import type {
   GraphQLRequest,
 } from "@adobe/aio-commerce-lib-api";
 import type { ResolvedInstance } from "#lib/instance";
+import type { TokenSource } from "#lib/request";
 
 /** Whether a document names a mutation, which may have run before the connection dropped. */
 const MUTATION = /\bmutation\b/u;
@@ -54,10 +55,10 @@ const MUTATION = /\bmutation\b/u;
 /** The GraphQL error codes that mean the resource doesn't exist. */
 const NOT_FOUND_CODES = new Set(["NOT_FOUND"]);
 
-/** The possible causes of the GraphQL error codes of a refusal. */
-const REFUSAL_CAUSES = new Map([
-  ["UNAUTHENTICATED", LOGIN_REFUSED],
-  ["UNAUTHORIZED", ACCESS_REFUSED],
+/** The HTTP status that the GraphQL error code of a refusal stands for. */
+const REFUSAL_STATUS = new Map([
+  ["UNAUTHENTICATED", 401],
+  ["UNAUTHORIZED", 403],
 ]);
 
 export default class GraphQL extends BaseCommand<typeof GraphQL> {
@@ -65,7 +66,7 @@ export default class GraphQL extends BaseCommand<typeof GraphQL> {
     "Send a GraphQL request to a Commerce instance";
 
   public static override description =
-    "Sends the request as a POST to the instance's GraphQL API. On SaaS that is the storefront API, which takes no token, unless --admin picks the Admin GraphQL API, which takes the token of your aio login. On PaaS it is the instance's one GraphQL API, with the token. Without --instance, it goes to the instance the .aio of the current folder selects, else the default that aio commerce instance use selects. On the storefront API of a SaaS instance, --store-view also sends the Catalog Service headers, with the codes of its store and website, which the command reads from the instance with your aio login unless --store and --website give them. The response prints on stdout. When it has GraphQL errors, the command prints it and exits with 1. The request is sent once and never repeated.";
+    "Sends the request as a POST to the instance's GraphQL API. On SaaS that is the storefront API, which takes no token, unless --admin picks the Admin GraphQL API, which takes the token of your aio login. On PaaS it is the instance's one GraphQL API, with the token. Without --instance, it goes to the instance the .aio of the current folder selects, else the default that aio commerce instance use selects. On the storefront API of a SaaS instance, --store-view, --store and --website send the Catalog Service headers. The command reads the codes you leave out from the instance with your aio login: a store or a website stands for its default store view. The response prints on stdout. When it has GraphQL errors, the command prints it and exits with 1. The request is sent once and never repeated.";
 
   public static override examples = [
     '<%= config.bin %> <%= command.id %> "{ storeConfig { store_code } }"',
@@ -111,7 +112,7 @@ export default class GraphQL extends BaseCommand<typeof GraphQL> {
     }),
     store: Flags.string({
       description:
-        "The code of the store, the level between the website and the store view, such as main_website_store, for the Magento-Store-Code header. SaaS storefront API only.",
+        "The code of the store, the level between the website and the store view, such as main_website_store, for the Magento-Store-Code header. Without --store-view, its default store view. SaaS storefront API only.",
       helpValue: "<code>",
     }),
     "store-view": storeViewFlag,
@@ -123,7 +124,7 @@ export default class GraphQL extends BaseCommand<typeof GraphQL> {
     }),
     website: Flags.string({
       description:
-        "The code of the website, such as base, for the Magento-Website-Code header. SaaS storefront API only.",
+        "The code of the website, such as base, for the Magento-Website-Code header. Without --store-view or --store, the default store view of its default store. SaaS storefront API only.",
       helpValue: "<code>",
     }),
   };
@@ -165,7 +166,7 @@ export default class GraphQL extends BaseCommand<typeof GraphQL> {
           ...logHooks,
           beforeRequest: [
             ...logHooks.beforeRequest,
-            setHeaders(storefront ? catalogHeaders(codes) : new Headers()),
+            setHeaders(new Headers(storefront ? catalogHeaders(codes) : [])),
             setHeaders(headers),
           ],
         },
@@ -231,10 +232,12 @@ export default class GraphQL extends BaseCommand<typeof GraphQL> {
     }
 
     if (flags.paginate) {
-      return await this.executePages(client, request);
+      return await this.executePages(client, request, tokenSource(headers));
     }
 
-    const result = await this.execute(client, request);
+    const result = await this.execute(client, request, {
+      token: tokenSource(headers),
+    });
     const response = {
       data: result.data,
       ...(result.extensions && { extensions: result.extensions }),
@@ -282,13 +285,9 @@ export default class GraphQL extends BaseCommand<typeof GraphQL> {
       }
     }
 
-    const { storeView } = codes;
+    const given = Object.values(codes).filter((code) => code !== undefined);
 
-    if (
-      !storefront ||
-      storeView === undefined ||
-      (codes.store !== undefined && codes.website !== undefined)
-    ) {
+    if (!storefront || given.length === 0 || given.length === 3) {
       return codes;
     }
 
@@ -303,7 +302,7 @@ export default class GraphQL extends BaseCommand<typeof GraphQL> {
       },
     });
 
-    return await inferStoreCodes(client, { ...codes, storeView });
+    return await inferStoreCodes(client, codes, tokenSource(headers));
   }
 
   /**
@@ -312,7 +311,7 @@ export default class GraphQL extends BaseCommand<typeof GraphQL> {
    * @param client - The client of the API.
    * @param request - The document, its variables and the operation.
    * @param options - Whether an answer with GraphQL errors prints on stdout, which a page after
-   * the first doesn't, so the output is never one page of a list.
+   * the first doesn't, so the output is never one page of a list, and where the token came from.
    *
    * @throws A {@link CommandError} When Commerce didn't answer, answered with an HTTP error or
    * something else than GraphQL, or answered with GraphQL errors.
@@ -320,7 +319,10 @@ export default class GraphQL extends BaseCommand<typeof GraphQL> {
   private async execute(
     client: AdobeCommerceGraphQLClient,
     request: GraphQLRequest,
-    { printErrors = true }: { printErrors?: boolean } = {},
+    {
+      printErrors = true,
+      token,
+    }: { printErrors?: boolean; token: TokenSource },
   ) {
     let result: Awaited<ReturnType<AdobeCommerceGraphQLClient["execute"]>>;
 
@@ -333,7 +335,7 @@ export default class GraphQL extends BaseCommand<typeof GraphQL> {
     }
 
     if (!result.ok) {
-      throw this.reportFailure(result.error, { printErrors });
+      throw this.reportFailure(result.error, { printErrors, token });
     }
 
     return result;
@@ -341,10 +343,12 @@ export default class GraphQL extends BaseCommand<typeof GraphQL> {
 
   /**
    * Gets every page of the first paged list in the answer, setting `$currentPage` from 1 to the
-   * list's `page_info.total_pages`, and prints the first page's answer with every item.
+   * list's `page_info.total_pages`, and prints the first page's answer with every item. A spinner
+   * names the page from the second one on.
    *
    * @param client - The client of the API.
    * @param request - The document, its variables and the operation.
+   * @param token - Where the token came from.
    *
    * @returns The status of the first page and the answer with every item.
    * @throws A {@link CommandError} `invalid-input` If the first answer has no paged list,
@@ -354,12 +358,13 @@ export default class GraphQL extends BaseCommand<typeof GraphQL> {
   private async executePages(
     client: AdobeCommerceGraphQLClient,
     request: GraphQLRequest,
+    token: TokenSource,
   ) {
     const page = (currentPage: number) =>
       this.execute(
         client,
         { ...request, variables: { ...request.variables, currentPage } },
-        { printErrors: currentPage === 1 },
+        { printErrors: currentPage === 1, token },
       );
     const first = await page(1);
     const list = findPagedList(first.data);
@@ -381,25 +386,31 @@ export default class GraphQL extends BaseCommand<typeof GraphQL> {
 
     const items = [...list.items];
 
-    for (let current = 2; current <= list.totalPages; current += 1) {
-      let result: Awaited<ReturnType<typeof page>>;
+    if (list.totalPages > 1) {
+      await this.output.spinner("Reading page 2", async (phase) => {
+        for (let current = 2; current <= list.totalPages; current += 1) {
+          phase(`Reading page ${current}`);
 
-      try {
-        // biome-ignore lint/performance/noAwaitInLoops: Each page waits for the one before, which says whether there is another.
-        result = await page(current);
-      } catch (error) {
-        throw error instanceof CommandError
-          ? pageFailed(error, { page: current, rowsFetched: items.length })
-          : error;
-      }
+          let result: Awaited<ReturnType<typeof page>>;
 
-      const next = findPagedList(result.data);
+          try {
+            // biome-ignore lint/performance/noAwaitInLoops: Each page waits for the one before, which says whether there is another.
+            result = await page(current);
+          } catch (error) {
+            throw error instanceof CommandError
+              ? pageFailed(error, { page: current, rowsFetched: items.length })
+              : error;
+          }
 
-      if (next === undefined || next.items.length === 0) {
-        break;
-      }
+          const next = findPagedList(result.data);
 
-      items.push(...next.items);
+          if (next === undefined || next.items.length === 0) {
+            return;
+          }
+
+          items.push(...next.items);
+        }
+      });
     }
 
     const response = {
@@ -416,16 +427,17 @@ export default class GraphQL extends BaseCommand<typeof GraphQL> {
    * since its partial data is part of the result, unless `printErrors` is false.
    *
    * @param error - Why the request failed.
-   * @param options - Whether a response with GraphQL errors prints on stdout.
+   * @param options - Whether a response with GraphQL errors prints on stdout, and where the token
+   * came from.
    */
   private reportFailure(
     error: CommerceGraphQLError,
-    { printErrors }: { printErrors: boolean },
+    { printErrors, token }: { printErrors: boolean; token: TokenSource },
   ) {
     const { body, code, errors, status } = error;
 
     if (code === "HTTP") {
-      return requestFailed({ body, status });
+      return requestFailed({ body, status, token });
     }
 
     if (code === "INVALID_RESPONSE") {
@@ -442,8 +454,6 @@ export default class GraphQL extends BaseCommand<typeof GraphQL> {
       this.output.print(JSON.stringify(body, null, 2));
     }
 
-    const cause = REFUSAL_CAUSES.get(code);
-
     return new CommandError({
       code: "graphql-error",
       details: {
@@ -452,7 +462,7 @@ export default class GraphQL extends BaseCommand<typeof GraphQL> {
         status,
       },
       exit: NOT_FOUND_CODES.has(code) ? "not-found" : "failed",
-      possibleCauses: cause === undefined ? [] : [cause],
+      possibleCauses: refusalCauses(REFUSAL_STATUS.get(code), token),
       message: `Commerce answered with ${errors.length === 1 ? "a GraphQL error" : `${errors.length} GraphQL errors`}.`,
       rows: errors.map(({ message }) => ["Commerce", message] as const),
     });

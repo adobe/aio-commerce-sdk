@@ -29,7 +29,12 @@ import {
 import { parseHeaders, setHeaders } from "#lib/headers";
 import { parseBody } from "#lib/json";
 import { MAX_PAGES, pageFailed, tooManyPages } from "#lib/pages";
-import { readInput, requestFailed, unreachable } from "#lib/request";
+import {
+  readInput,
+  requestFailed,
+  tokenSource,
+  unreachable,
+} from "#lib/request";
 
 import { isListPage, pagePath } from "./paginate";
 import { MethodSchema, readErrorData, resolvePath } from "./request";
@@ -40,6 +45,8 @@ import {
   trackRetries,
 } from "./retry";
 
+import type { JsonValue } from "type-fest";
+import type { TokenSource } from "#lib/request";
 import type { RetryTracker } from "./retry";
 
 /** The newline a body ends with, which the output's own newline replaces. */
@@ -54,7 +61,8 @@ const RETRY_LIMIT = 2;
  * @param method - The client's method for the request's HTTP method.
  * @param path - The path relative to the REST API.
  * @param options - The body, whether the method changes nothing, which says whether a request
- * without an answer may have changed something, and the tracker of the client's retries.
+ * without an answer may have changed something, the tracker of the client's retries, and where
+ * the token came from.
  *
  * @returns The status and the body of a successful answer.
  * @throws A {@link CommandError} `commerce-request-failed` For an HTTP error, or
@@ -63,7 +71,12 @@ const RETRY_LIMIT = 2;
 async function send(
   method: AdobeCommerceHttpClient["get"],
   path: string,
-  options: { body?: string; retries: RetryTracker; safe: boolean },
+  options: {
+    body?: string;
+    retries: RetryTracker;
+    safe: boolean;
+    token: TokenSource;
+  },
 ) {
   let response: Response;
   let text: string;
@@ -89,13 +102,19 @@ async function send(
       retries: options.retries.count,
       status: last.status,
       statusText: last.statusText,
+      token: options.token,
     });
   }
 
   const { status, statusText } = response;
 
   if (!response.ok) {
-    throw requestFailed({ body: parseBody(text), status, statusText });
+    throw requestFailed({
+      body: parseBody(text),
+      status,
+      statusText,
+      token: options.token,
+    });
   }
 
   return { status, text };
@@ -222,6 +241,10 @@ export default class Http extends BaseCommand<typeof Http> {
             rows: [
               ["Method", args.method],
               ["URL", url],
+              // On PaaS the store view is in the URL; on SaaS it is this header.
+              ...(instance.type === "saas" && flags["store-view"] !== undefined
+                ? [["Store", flags["store-view"]] as const]
+                : []),
               ...(body === undefined
                 ? []
                 : [["Body", `${Buffer.byteLength(body)} bytes`] as const]),
@@ -254,13 +277,17 @@ export default class Http extends BaseCommand<typeof Http> {
     }[args.method];
 
     if (flags.paginate) {
-      return await this.sendPages(client.get, resolved, retries);
+      return await this.sendPages(client.get, resolved, {
+        retries,
+        token: tokenSource(headers),
+      });
     }
 
     const { status, text } = await send(method, path, {
       body,
       retries,
       safe,
+      token: tokenSource(headers),
     });
 
     if (text !== "") {
@@ -272,11 +299,12 @@ export default class Http extends BaseCommand<typeof Http> {
 
   /**
    * Gets every page of a REST list, until it has as many items as the list's `total_count` or a
-   * page is empty, and prints one list with every item and the first page's other fields.
+   * page is empty, and prints one list with every item and the first page's other fields. A
+   * spinner names the page from the second one on.
    *
    * @param get - The client's `get`.
    * @param path - The list's path relative to the REST API, with its query.
-   * @param retries - The tracker of the client's retries.
+   * @param request - The tracker of the client's retries, and where the token came from.
    *
    * @returns The status of the first page and the list.
    * @throws A {@link CommandError} `too-many-pages` If the list has more than {@link MAX_PAGES}
@@ -285,9 +313,12 @@ export default class Http extends BaseCommand<typeof Http> {
   private async sendPages(
     get: AdobeCommerceHttpClient["get"],
     path: string,
-    retries: RetryTracker,
+    request: { retries: RetryTracker; token: TokenSource },
   ) {
-    const first = await send(get, pagePath(path, 1), { retries, safe: true });
+    const first = await send(get, pagePath(path, 1), {
+      ...request,
+      safe: true,
+    });
     const firstBody = parseBody(first.text);
 
     if (!isListPage(firstBody)) {
@@ -307,15 +338,58 @@ export default class Http extends BaseCommand<typeof Http> {
     }
 
     const items = [...firstBody.items];
-    let page = firstBody;
 
-    for (
-      let current = 2;
-      current <= MAX_PAGES &&
-      items.length < firstBody.total_count &&
-      page.items.length > 0;
-      current += 1
-    ) {
+    if (pageSize > 0 && items.length < firstBody.total_count) {
+      await this.output.spinner("Reading page 2", async (phase) =>
+        this.readPages(get, path, {
+          ...request,
+          items,
+          phase,
+          total: firstBody.total_count,
+        }),
+      );
+    }
+
+    const body = { ...firstBody, items };
+    this.output.print(JSON.stringify(body));
+    return { body, status: first.status };
+  }
+
+  /**
+   * Gets the pages of a REST list after the first, until the list has `total` items or a page is
+   * empty, and adds their items to `items`. While the spinner animates, a retry renames its phase
+   * instead of printing a warning under it.
+   *
+   * @param get - The client's `get`.
+   * @param path - The list's path relative to the REST API, with its query.
+   * @param pages - The tracker of the client's retries, where the token came from, the items so
+   * far, the list's `total_count`, and the spinner's phase.
+   *
+   * @throws The error of a page that failed, with the items fetched before it.
+   */
+  private async readPages(
+    get: AdobeCommerceHttpClient["get"],
+    path: string,
+    pages: {
+      retries: RetryTracker;
+      token: TokenSource;
+      items: JsonValue[];
+      total: number;
+      phase: (message: string) => void;
+    },
+  ) {
+    const { items, phase, retries, token, total } = pages;
+    let current = 2;
+
+    if (this.output.quiet) {
+      retries.announce = () => {
+        phase(`Reading page ${current}, trying again`);
+      };
+    }
+
+    for (; current <= MAX_PAGES && items.length < total; current += 1) {
+      phase(`Reading page ${current}`);
+
       let next: Awaited<ReturnType<typeof send>>;
 
       try {
@@ -323,6 +397,7 @@ export default class Http extends BaseCommand<typeof Http> {
         next = await send(get, pagePath(path, current), {
           retries,
           safe: true,
+          token,
         });
       } catch (error) {
         throw error instanceof CommandError
@@ -330,18 +405,13 @@ export default class Http extends BaseCommand<typeof Http> {
           : error;
       }
 
-      const nextBody = parseBody(next.text);
+      const page = parseBody(next.text);
 
-      if (!isListPage(nextBody)) {
-        break;
+      if (!isListPage(page) || page.items.length === 0) {
+        return;
       }
 
-      page = nextBody;
       items.push(...page.items);
     }
-
-    const body = { ...firstBody, items };
-    this.output.print(JSON.stringify(body));
-    return { body, status: first.status };
   }
 }

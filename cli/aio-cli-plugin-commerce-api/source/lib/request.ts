@@ -25,19 +25,50 @@ const COMMERCE = "Commerce";
 /** A placeholder in Commerce's message: %1 for a list of parameters, %name for a map. */
 const PLACEHOLDER = /%(?<key>\w+)/gu;
 
-/** The possible cause of a refused login, which a 401 can't tell for sure. */
-export const LOGIN_REFUSED =
-  "Is your aio login still valid, and for the organization that owns the instance?";
+/** Where the token of a request comes from: aio's login, or an Authorization of `--header`. */
+export type TokenSource = "header" | "login";
 
-/** The possible cause of a refused access, which a 403 can't tell for sure. */
-export const ACCESS_REFUSED =
-  "Does your login have access to this instance and this API?";
+/**
+ * Where the token of a request comes from.
+ *
+ * @param headers - The headers of `--header`.
+ */
+export const tokenSource = (headers: Headers): TokenSource =>
+  headers.has("authorization") ? "header" : "login";
 
-/** The possible causes of a refusal, by HTTP status. */
-const REFUSAL_CAUSES = new Map([
-  [401, LOGIN_REFUSED],
-  [403, ACCESS_REFUSED],
-]);
+/** The possible causes of a refusal, which a 401 or a 403 can't tell for sure, by token source. */
+const REFUSAL_CAUSES = {
+  header: new Map([
+    [
+      401,
+      "Is the token you gave with --header still valid, and for the organization that owns the instance?",
+    ],
+    [
+      403,
+      "Does the token you gave with --header have access to this instance and this API?",
+    ],
+  ]),
+  login: new Map([
+    [
+      401,
+      "Is your aio login still valid, and for the organization that owns the instance?",
+    ],
+    [403, "Does your login have access to this instance and this API?"],
+  ]),
+} as const;
+
+/**
+ * The possible causes of a refusal, empty for any other status.
+ *
+ * @param status - The HTTP status, or the one a GraphQL error code stands for.
+ * @param token - Where the request's token came from.
+ */
+export function refusalCauses(status: number | undefined, token: TokenSource) {
+  const cause =
+    status === undefined ? undefined : REFUSAL_CAUSES[token].get(status);
+
+  return cause === undefined ? [] : [cause];
+}
 
 /** Commerce's REST error body: a message whose %1 or %name placeholders take the parameters. */
 const RestErrorSchema = v.object({
@@ -117,10 +148,10 @@ function retriesFacts(retries = 0) {
 /**
  * The error of a request that Commerce answered with an HTTP error: exit 3 for a 404, else 1, with
  * Commerce's own message as a row and the status and body in the details. A 401 or 403 names its
- * possible causes.
+ * possible causes, which depend on where the token came from.
  *
- * @param response - The status, its text, the body as parsed JSON or text, and how often the
- * request was tried again.
+ * @param response - The status, its text, the body as parsed JSON or text, how often the request
+ * was tried again, and where its token came from.
  * @param message - Commerce's message, when the body has one.
  */
 export function requestFailed(
@@ -129,11 +160,17 @@ export function requestFailed(
     statusText,
     body,
     retries,
-  }: { status: number; statusText?: string; body: JsonValue; retries?: number },
+    token,
+  }: {
+    status: number;
+    statusText?: string;
+    body: JsonValue;
+    retries?: number;
+    token: TokenSource;
+  },
   message = readCommerceMessage(body),
 ) {
   const tried = retriesFacts(retries);
-  const cause = REFUSAL_CAUSES.get(status);
   const rows: Row[] = [
     ...(message === undefined ? [] : [[COMMERCE, message] as const]),
     ...tried.rows,
@@ -148,7 +185,7 @@ export function requestFailed(
       ...tried.details,
     },
     exit: status === 404 ? "not-found" : "failed",
-    possibleCauses: cause === undefined ? [] : [cause],
+    possibleCauses: refusalCauses(status, token),
     message: `Commerce answered with HTTP ${[status, statusText].filter(Boolean).join(" ")}.`,
     rows,
   });
