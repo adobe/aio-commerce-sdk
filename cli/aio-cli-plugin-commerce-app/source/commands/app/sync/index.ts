@@ -105,7 +105,7 @@ export default class Sync extends BaseCommand<typeof Sync> {
       ]);
 
       if (!declared.has(scope)) {
-        this.input.require({}, [
+        throw this.input.invalid([
           { allowed: [...declared], input: "extension-point", value: scope },
         ]);
       }
