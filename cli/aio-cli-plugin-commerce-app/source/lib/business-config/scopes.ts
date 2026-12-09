@@ -52,7 +52,7 @@ function scopeSelector({ code, level }: { code: string; level: string }) {
  *
  * @returns The matching scopes, several when a code is used at several levels.
  * @throws A {@link CommandError} `scope-not-found` If no scope matches, with every scope of the
- * tree.
+ * tree in its rows and in `details.scopes`.
  *
  * @example
  * findScopes(tree, "default"); // the website and the store view whose code is "default"
@@ -85,6 +85,7 @@ export function findScopes(scopes: readonly Scope[], selector: string) {
   if (first === undefined) {
     throw new CommandError({
       code: "scope-not-found",
+      details: { scopes: all.map(scopeResult) },
       exit: "not-found",
       hint: "Pass one of these scopes to --scope.",
       message: `The app has no scope ${selector}.`,

@@ -103,6 +103,14 @@ describe("aio commerce app config list", () => {
 
     expect(exitCode).toBe(3);
     expect(json.error.code).toBe("scope-not-found");
+    expect(
+      json.error.details.scopes.map(({ id }: { id: string }) => id),
+    ).toEqual([
+      "global-id",
+      WEBSITE_ID,
+      "website-default",
+      "store-view-default",
+    ]);
     expect(camsRequests).not.toContain(`GET ${CONFIG_PATH}`);
   });
 
