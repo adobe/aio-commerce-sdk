@@ -272,8 +272,12 @@ export default class Associate extends BaseCommand<typeof Associate> {
       await this.bindInstance(baseUrl);
     } catch (error) {
       this.output.log.warn(
-        `.aio doesn't record ${this.nameInstance({ baseUrl })}, the instance this workspace is associated with. ${toCommandError(error).message} Run \`aio commerce app sync\` to record it.`,
+        `.aio doesn't record ${this.nameInstance({ baseUrl })}, the instance this workspace is associated with. ${toCommandError(error).message}`,
       );
+      this.output.next({
+        command: ["aio", "commerce", "app", "sync"],
+        label: "Record it",
+      });
     }
   }
 }

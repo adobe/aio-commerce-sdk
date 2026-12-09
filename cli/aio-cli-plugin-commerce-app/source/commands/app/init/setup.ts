@@ -82,8 +82,12 @@ export async function finishInit(
 
   if (failing.length > 0) {
     log.warn(
-      `These checks of the project don't pass yet:\n${formatList(failing.map(({ name }) => name))}\nSee what they need with \`aio commerce app doctor --local\` before you build.`,
+      `These checks of the project don't pass yet:\n${formatList(failing.map(({ name }) => name))}`,
     );
+    output.next({
+      command: ["aio", "commerce", "app", "doctor", "--local"],
+      label: "See what they need before you build",
+    });
   }
 
   log.info(

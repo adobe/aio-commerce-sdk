@@ -196,8 +196,12 @@ export abstract class AppCommand<
         !options.clearsAio
       ) {
         this.output.log.warn(
-          `This workspace is not associated with a Commerce instance, but .aio records ${this.nameInstance(resolved)}. Run \`aio commerce app sync\` to clear it from .aio.`,
+          `This workspace is not associated with a Commerce instance, but .aio records ${this.nameInstance(resolved)}.`,
         );
+        this.output.next({
+          command: ["aio", "commerce", "app", "sync"],
+          label: "Clear it from .aio",
+        });
       }
 
       return null;
@@ -493,9 +497,9 @@ export abstract class AppCommand<
 
   /**
    * Warns once when what aio saved names another instance than the associated one: in a project,
-   * the instance `.aio` records, or the saved default when `.aio` records none; everywhere, the
-   * saved default when `.aio` named the instance. It doesn't warn when `--instance` or
-   * `--extension` named the instance, since the user chose it.
+   * the instance `.aio` records, or the saved default when `.aio` records none; outside a project,
+   * the saved default. It doesn't warn when `--instance` or `--extension` named the instance, since
+   * the user chose it.
    *
    * @param instance - The associated instance.
    * @param resolved - The instance the hook resolved, or `null` when none is saved.
@@ -512,15 +516,23 @@ export abstract class AppCommand<
 
     const associated = this.nameInstance(instance);
     const differs = resolved && !isSameInstance(instance, resolved.baseUrl);
+    const recordAssociated = {
+      command: ["aio", "commerce", "app", "sync"],
+      label: "Record the associated instance in .aio",
+    };
+
     if (this.inProject && differs && resolved.source === "local") {
       this.output.log.warn(
-        `This workspace is associated with ${associated}, but .aio records ${this.nameInstance(resolved)}. Run \`aio commerce app sync\` to record the associated instance in .aio.`,
+        `This workspace is associated with ${associated}, but .aio records ${this.nameInstance(resolved)}.`,
       );
+      this.output.next(recordAssociated);
     } else if (this.inProject && differs && resolved.source === "global") {
       this.output.log.warn(
-        `This workspace is associated with ${associated}, but .aio records no instance and the saved default instance is ${this.nameInstance(resolved)}. Run \`aio commerce app sync\` to record the associated instance in .aio.`,
+        `This workspace is associated with ${associated}, but .aio records no instance and the saved default instance is ${this.nameInstance(resolved)}.`,
       );
+      this.output.next(recordAssociated);
     } else if (
+      !this.inProject &&
       resolved?.global &&
       resolved.global.baseUrl !== resolved.baseUrl
     ) {

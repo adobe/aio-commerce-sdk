@@ -11,10 +11,7 @@
  */
 
 import { CommandError } from "@adobe/aio-cli-lib-commerce";
-import {
-  formatCommand,
-  formatInstance,
-} from "@adobe/aio-cli-lib-commerce/output";
+import { formatInstance } from "@adobe/aio-cli-lib-commerce/output";
 import * as v from "valibot";
 
 import { operationCommand } from "#lib/lifecycle/run";
@@ -125,13 +122,28 @@ export function assertSameInstance(
   selected: ResolvedInstance,
   appArgs: readonly string[],
 ) {
-  const unassociate = formatCommand(operationCommand("uninstall", [], appArgs));
-
   if (!isSameInstance(associated, selected.baseUrl)) {
     throw new CommandError({
       code: "instance-mismatch",
-      hint: `Leave out --instance to use the associated instance. To move the app, run \`${unassociate}\`, then \`aio commerce app associate --instance <instance>\`.`,
+      hint: "Leave out --instance to use the associated instance.",
       message: `The workspace is associated with ${nameInstance(associated, selected)}, not ${nameInstance(selected, selected)}.`,
+      next: [
+        {
+          command: operationCommand("uninstall", [], appArgs),
+          label: "To move the app, uninstall it and remove the association",
+        },
+        {
+          command: [
+            "aio",
+            "commerce",
+            "app",
+            "associate",
+            "--instance",
+            "<instance>",
+          ],
+          label: "Then associate the workspace with the other instance",
+        },
+      ],
     });
   }
 }

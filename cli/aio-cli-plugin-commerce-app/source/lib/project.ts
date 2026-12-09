@@ -110,8 +110,14 @@ async function createLibAppNotInstalledError(dir: string) {
   if (!(await declaresLibApp(root))) {
     return new CommandError({
       code: "lib-app-not-installed",
-      hint: `Run \`aio commerce app init\`, or add ${LIB_APP}@${LIB_APP_INSTALL_RANGE} with the project's package manager.`,
+      hint: `Add ${LIB_APP}@${LIB_APP_INSTALL_RANGE} with the project's package manager.`,
       message: `The project has no ${LIB_APP} installed.`,
+      next: [
+        {
+          command: ["aio", "commerce", "app", "init"],
+          label: "Or set up the project",
+        },
+      ],
     });
   }
 

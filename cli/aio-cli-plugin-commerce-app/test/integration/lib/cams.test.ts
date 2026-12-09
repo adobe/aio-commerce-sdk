@@ -223,7 +223,7 @@ describe("the commands that call CAMS", () => {
     expect(stderr).toContain("aio commerce app sync");
   });
 
-  test("warn once when the saved default is another instance than the associated one, unless --instance names it", async () => {
+  test("don't warn about another saved default when .aio or --instance names the associated instance", async () => {
     await bindProject(cams.projectDir);
     await cams.aioConfig.write({
       commerce: {
@@ -237,11 +237,10 @@ describe("the commands that call CAMS", () => {
       ),
     );
 
-    const { exitCode, stderr } = await runCommand(InstallStatus, ["run-1"]);
+    const recorded = await runCommand(InstallStatus, ["run-1"]);
 
-    expect(exitCode).toBe(0);
-    expect(stderr.split(OTHER_URL)).toHaveLength(2);
-    expect(stderr).not.toContain("aio commerce app sync");
+    expect(recorded.exitCode).toBe(0);
+    expect(recorded.stderr).not.toContain(OTHER_URL);
 
     const named = await runCommand(InstallStatus, [
       "run-1",
