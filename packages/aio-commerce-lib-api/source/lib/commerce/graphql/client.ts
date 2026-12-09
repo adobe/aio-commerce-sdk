@@ -10,6 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
+import { parseBody } from "#utils/http/body";
 import { createKy, optionallyExtendKy } from "#utils/http/ky";
 
 import { buildAuthBeforeRequestHook } from "../helpers";
@@ -92,20 +93,6 @@ function getGraphQLUrl(config: CommerceGraphQLConfig) {
 
   url.pathname += config.endpoint === "admin" ? "admin/graphql" : "graphql";
   return url.toString();
-}
-
-/**
- * Parses a response's body as JSON.
- * @param text - The body.
- * @returns The JSON, or the text when it isn't JSON.
- */
-function parseBody(text: string): JsonValue {
-  try {
-    const json: JsonValue = JSON.parse(text);
-    return json;
-  } catch {
-    return text;
-  }
 }
 
 /**

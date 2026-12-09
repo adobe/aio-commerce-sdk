@@ -12,6 +12,8 @@
 
 import { HTTPError } from "ky";
 
+import { parseBody } from "#utils/http/body";
+
 /**
  * Unwraps a ky `HTTPError` to produce a human-readable string that includes the
  * HTTP status and the message extracted from the response body.
@@ -46,7 +48,7 @@ export async function unwrapHttpError(error: unknown): Promise<string> {
   }
 
   const message = extractJsonMessage(
-    typeof data === "string" ? parseJson(data) : data,
+    typeof data === "string" ? parseBody(data) : data,
   );
 
   if (message) {
@@ -54,15 +56,6 @@ export async function unwrapHttpError(error: unknown): Promise<string> {
   }
 
   return `${statusPrefix} — ${typeof data === "string" ? data : JSON.stringify(data)}`;
-}
-
-/** Parses a body as JSON, or gives `undefined` when it isn't JSON. */
-function parseJson(text: string): unknown {
-  try {
-    return JSON.parse(text) as unknown;
-  } catch {
-    // Not JSON: the caller shows the text as it is.
-  }
 }
 
 function interpolateParameters(message: string, parameters: unknown[]): string {
