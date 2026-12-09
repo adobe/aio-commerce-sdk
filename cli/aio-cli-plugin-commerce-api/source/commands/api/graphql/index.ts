@@ -61,6 +61,21 @@ const REFUSAL_STATUS = new Map([
   ["UNAUTHORIZED", 403],
 ]);
 
+/**
+ * The token a request carries, as a `--dry-run` shows it: the Authorization of `--header`, which
+ * goes with every request, else aio's login when the API takes it, else none.
+ *
+ * @param headers - The headers of `--header`.
+ * @param config - The client's config.
+ */
+function describeToken(headers: Headers, config: CommerceGraphQLConfig) {
+  if (tokenSource(headers) === "header") {
+    return "the one --header gives";
+  }
+
+  return config.auth === undefined ? "none" : "your aio login";
+}
+
 export default class GraphQL extends BaseCommand<typeof GraphQL> {
   public static override summary =
     "Send a GraphQL request to a Commerce instance";
@@ -209,7 +224,7 @@ export default class GraphQL extends BaseCommand<typeof GraphQL> {
             resource: "request",
             rows: [
               ["URL", client.url],
-              ["Token", config.auth === undefined ? "none" : "your aio login"],
+              ["Token", describeToken(headers, config)],
               ["Body", `${Buffer.byteLength(JSON.stringify(request))} bytes`],
               ...catalogHeaders(storefront ? codes : {}),
               ...(flags.paginate
