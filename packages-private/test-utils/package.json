@@ -29,7 +29,7 @@
     "typecheck": "tsc --noEmit && echo '✅ No type errors found.'"
   },
   "dependencies": {
-    "@adobe/aio-cli-lib-commerce": "^1.0.0-alpha-20261209092327",
+    "@adobe/aio-cli-lib-commerce": "^1.0.0-alpha-20261209095615",
     "@adobe/aio-lib-core-config": "catalog:",
     "type-fest": "catalog:",
     "valibot": "catalog:"
