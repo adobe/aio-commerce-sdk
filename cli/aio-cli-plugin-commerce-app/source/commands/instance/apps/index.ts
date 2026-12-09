@@ -90,16 +90,36 @@ const ContentSchema = v.union([
 ]);
 
 /**
- * The Developer Console page of a project, or `undefined` when CAMS didn't send its ids or aio
- * targets the stage environment, whose Console URL the plugin doesn't know.
+ * The Developer Console page of a project, or of one of its workspaces, or `undefined` when CAMS
+ * didn't send the ids or aio targets the stage environment, which the links leave out. The org in
+ * the URL is the Console's own id, which CAMS keeps in the project, not the IMS org code.
  *
  * @param project - The project as CAMS keeps it.
+ * @param workspaceId - The workspace, for its page instead of the project's.
  */
-function consoleProjectUrl(project: Extension["configuration"]["project"]) {
+function consoleUrl(
+  project: Extension["configuration"]["project"],
+  workspaceId?: string,
+) {
   const { id, orgId } = project ?? {};
+  const page =
+    workspaceId === undefined
+      ? "overview"
+      : `workspaces/${workspaceId}/details`;
+
   return id === undefined || orgId === undefined || getCliEnv() === "stage"
     ? undefined
-    : `https://developer.adobe.com/console/projects/${orgId}/${id}/overview`;
+    : `https://developer.adobe.com/console/projects/${orgId}/${id}/${page}`;
+}
+
+/**
+ * A cell linked to `href` where the terminal shows links.
+ *
+ * @param text - The cell's text.
+ * @param href - The URL, or `undefined` for plain text.
+ */
+function linkCell(text: string, href: string | undefined) {
+  return href === undefined ? text : ({ href, text } satisfies Cell);
 }
 
 /**
@@ -127,18 +147,6 @@ function toApp({
     version: currentVersion,
     workspace: { id: scope.workspaceId, name: scope.workspaceName },
   };
-}
-
-/**
- * The cell of an extension's project: its title, linked to its Console page where the terminal
- * shows links.
- *
- * @param project - The project as CAMS keeps it.
- */
-function projectCell(project: Extension["configuration"]["project"]) {
-  const text = project?.title ?? project?.name ?? project?.id ?? "";
-  const href = consoleProjectUrl(project);
-  return href === undefined ? text : ({ href, text } satisfies Cell);
 }
 
 export default class Apps extends BaseCommand<typeof Apps> {
@@ -248,8 +256,11 @@ export default class Apps extends BaseCommand<typeof Apps> {
         app.extensionId,
         statusCell(app.status),
         app.version,
-        projectCell(project),
-        app.workspace.name,
+        linkCell(
+          project?.title ?? project?.name ?? project?.id ?? "",
+          consoleUrl(project),
+        ),
+        linkCell(app.workspace.name, consoleUrl(project, app.workspace.id)),
         app.workspace.id,
         DOMAINS.filter(({ word }) => app.domains.includes(word))
           .map(({ label }) => label)
