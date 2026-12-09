@@ -170,7 +170,7 @@ export default class Http extends BaseCommand<typeof Http> {
     const body =
       flags.data === undefined
         ? undefined
-        : await readInput("--data", flags.data);
+        : await readInput("data", flags.data);
 
     if (body !== undefined && safe) {
       throw new CommandError({

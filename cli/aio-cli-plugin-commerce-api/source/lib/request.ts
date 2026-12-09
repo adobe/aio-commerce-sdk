@@ -81,7 +81,7 @@ const RestErrorSchema = v.object({
 /**
  * Reads an input that is either the value itself or `@` and the path of a file that holds it.
  *
- * @param input - The name of the flag or argument, for the error.
+ * @param input - The name of the flag or argument, for the error's details.
  * @param value - What the user gave.
  *
  * @throws A {@link CommandError} `invalid-input` If the file can't be read.
@@ -101,7 +101,7 @@ export async function readInput(input: string, value: string) {
         code: "invalid-input",
         details: { input, value },
         exit: "usage",
-        message: `Can't read ${path}, the file ${input} names.`,
+        message: `Can't read ${path}.`,
         rows: [["Error", stringifyError(error)]],
       },
       { cause: error },
