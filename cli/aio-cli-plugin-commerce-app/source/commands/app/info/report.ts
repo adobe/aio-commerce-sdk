@@ -87,17 +87,13 @@ function appRows({ appConfig, project }: Facts): Row[] {
     ];
   }
 
-  const { counts, domains, metadata } = appConfig;
+  const { domains, metadata } = appConfig;
   return [
     ["Name", `${metadata.displayName} (${metadata.id})`],
     ["Version", metadata.version],
     ["Root", root],
     ["Config", config],
     ["Domains", domains.join(", ") || "none"],
-    [
-      "Lists",
-      lines(Object.entries(counts).map(([path, count]) => `${path} ${count}`)),
-    ],
   ];
 }
 
