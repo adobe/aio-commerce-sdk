@@ -274,7 +274,7 @@ export default class Apps extends BaseCommand<typeof Apps> {
           "instance",
           "apps",
           "open",
-          ...(selector === undefined ? [] : ["-i", selector]),
+          ...(selector === undefined ? [] : [selector]),
         ],
         label: "Manage the apps in the App Management UI",
       });

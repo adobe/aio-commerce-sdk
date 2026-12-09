@@ -207,10 +207,7 @@ describe("aio commerce instance apps open", () => {
       url: "https://experience.adobe.com/#/@org-1%40AdobeOrg/commerce/app-management/aHR0cHM6Ly9ldTEuYXBpLmNvbW1lcmNlLmFkb2JlLmNvbS9CbWZDVnhlVXh3MlRreFF3dkE1V3BSL2Vudi9zYWFz",
     },
   ])("prints the App Management UI of $instance", async ({ instance, url }) => {
-    const { exitCode, stdout } = await runCommand(AppsOpen, [
-      "--instance",
-      instance,
-    ]);
+    const { exitCode, stdout } = await runCommand(AppsOpen, [instance]);
 
     expect(exitCode).toBe(0);
     expect(stdout).toBe(`${url}\n`);
@@ -222,7 +219,6 @@ describe("aio commerce instance apps configure", () => {
   test("prints the configuration page of the extension", async () => {
     const { exitCode, stdout } = await runCommand(AppsConfigure, [
       "ext-1",
-      "--instance",
       INSTANCE_URL,
     ]);
 

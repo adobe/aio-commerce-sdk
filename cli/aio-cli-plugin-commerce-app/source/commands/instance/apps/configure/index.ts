@@ -14,18 +14,17 @@ import { Args } from "@oclif/core";
 
 import { appManagementUrl } from "#lib/app-management";
 import { BaseCommand } from "#lib/command";
-import { instanceFlag } from "#lib/flags";
 
 export default class AppsConfigure extends BaseCommand<typeof AppsConfigure> {
   public static override summary =
     "Open the configuration of an app in the App Management UI";
 
   public static override description =
-    "Opens the configuration page of the app with this extension id in the App Management UI of the instance, in Experience Cloud. The instance is --instance, else the one this folder's .aio selects, else the saved default. It opens the browser only on a terminal and always prints the URL.";
+    "Opens the configuration page of the app with this extension id in the App Management UI of the instance, in Experience Cloud. The instance is INSTANCE, else the one this folder's .aio selects, else the saved default. It opens the browser only on a terminal and always prints the URL.";
 
   public static override examples = [
     "<%= config.bin %> <%= command.id %> <EXTENSION_ID>",
-    "<%= config.bin %> <%= command.id %> <EXTENSION_ID> --instance <INSTANCE>",
+    "<%= config.bin %> <%= command.id %> <EXTENSION_ID> <INSTANCE>",
   ];
 
   public static override args = {
@@ -34,15 +33,16 @@ export default class AppsConfigure extends BaseCommand<typeof AppsConfigure> {
         "The app's App Management extension id, as aio commerce instance apps lists it.",
       required: true,
     }),
+    instance: Args.string({
+      description: "The instance's base URL, tenant id or alias.",
+    }),
   };
-
-  public static override flags = { instance: instanceFlag };
 
   protected override readonly project = "none";
 
   public async run() {
     const extensionId = this.args["extension-id"];
-    const resolved = await this.requireSelectedInstance(this.flags.instance);
+    const resolved = await this.requireSelectedInstance(this.args.instance);
     const orgId = resolved.orgId ?? (await this.readSelectedOrg());
 
     await this.openInBrowser(

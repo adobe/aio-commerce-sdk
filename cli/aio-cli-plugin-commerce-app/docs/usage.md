@@ -54,8 +54,8 @@ These commands also run outside an app project, for an app deployed from elsewhe
 
 Three commands open the App Management UI in Experience Cloud, in the instance's IMS organization. Each opens the browser only on a terminal and always prints the URL on stdout.
 
-- `aio commerce instance apps open` (alias `aio commerce instance apps manage`) opens the UI for an instance: `--instance`, else the one the instance plugin selects for the folder.
-- `aio commerce instance apps configure <EXTENSION_ID>` opens the configuration page of the app with that extension id on the same instance.
+- `aio commerce instance apps open [INSTANCE]` (alias `aio commerce instance apps manage`) opens the UI for an instance: the argument, else the one the instance plugin selects for the folder.
+- `aio commerce instance apps configure <EXTENSION_ID> [INSTANCE]` opens the configuration page of the app with that extension id on the instance, chosen the same way.
 - `aio commerce app config open` opens the configuration page of the app project's app, on the instance its workspace is associated with.
 
 ## App Builder hooks
