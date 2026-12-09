@@ -11,6 +11,7 @@
  */
 
 import { commerceFlags, getCliEnv } from "@adobe/aio-cli-lib-commerce";
+import { statusCell } from "@adobe/aio-cli-lib-commerce/output";
 import { EXTENSION_STATUSES } from "@aio-commerce-sdk/cams-client";
 import { Args, Flags } from "@oclif/core";
 import * as v from "valibot";
@@ -18,8 +19,10 @@ import * as v from "valibot";
 import { createInstanceClient } from "#lib/cams";
 import { BaseCommand } from "#lib/command";
 
+import { statusRole } from "./statuses";
+
 import type { Cell } from "@adobe/aio-cli-lib-commerce/output";
-import type { Extension, ExtensionStatus } from "@aio-commerce-sdk/cams-client";
+import type { Extension } from "@aio-commerce-sdk/cams-client";
 
 /** A status as `--status` takes it, such as `upgrade-available` for `UPGRADE_AVAILABLE`. */
 function toWord(status: string) {
@@ -28,41 +31,6 @@ function toWord(status: string) {
 
 /** The statuses `--status` takes. */
 const STATUS_WORDS = EXTENSION_STATUSES.map(toWord);
-
-/**
- * The cell of a status, colored as `instance list` colors states: installed and upgraded green,
- * failed and partly installed red, running and upgrade available yellow, the rest muted.
- *
- * @param status - The extension's status, or `null` when CAMS sent none.
- */
-function statusCell(status: ExtensionStatus | null) {
-  switch (status) {
-    case "INSTALLED":
-    case "UPGRADE_SUCCEEDED": {
-      return { text: status, token: "success" } satisfies Cell;
-    }
-
-    case "PARTIALLY_INSTALLED":
-    case "UPGRADE_FAILED": {
-      return { text: status, token: "error" } satisfies Cell;
-    }
-
-    case "INSTALLING":
-    case "UNINSTALLING":
-    case "UPGRADE_AVAILABLE":
-    case "UPGRADING": {
-      return { text: status, token: "warning" } satisfies Cell;
-    }
-
-    case null: {
-      return { text: "unknown", token: "muted" } satisfies Cell;
-    }
-
-    default: {
-      return { text: status, token: "muted" } satisfies Cell;
-    }
-  }
-}
 
 /** The domains an app can use: the key of its app config, its `--json` word and its label. */
 const DOMAINS = [
@@ -233,7 +201,7 @@ export default class Apps extends BaseCommand<typeof Apps> {
       listed.map(({ app, project }) => [
         app.name,
         app.extensionId,
-        statusCell(app.status),
+        statusCell(app.status ?? "unknown", statusRole(app.status)),
         app.version,
         linkCell(
           project?.title ?? project?.name ?? project?.id ?? "",
