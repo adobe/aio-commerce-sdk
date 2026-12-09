@@ -188,6 +188,20 @@ describe("aio commerce app sync", () => {
         AIO_RELOAD_ENV_ON_PRE_HOOKS: "pre-app-build,pre-app-run,pre-app-dev",
         FOO: "bar",
       });
+      // The updated variable keeps its line, and the added one goes last.
+      await expect(
+        readProjectFile(projectDir, ".env").then((source) =>
+          (source ?? "")
+            .split("\n")
+            .filter((line) => line !== "")
+            .map((line) => line.split("=")[0]),
+        ),
+      ).resolves.toEqual([
+        "AIO_FAIL_ON_HOOK_ERROR",
+        "AIO_RELOAD_CONFIG_ON_PRE_HOOKS",
+        "FOO",
+        "AIO_RELOAD_ENV_ON_PRE_HOOKS",
+      ]);
     });
   });
 

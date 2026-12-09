@@ -323,7 +323,7 @@ describe.each([
 
         expect(exitCode).toBe(0);
         await expectProjectFiles(projectDir, {
-          ".env": ["FOO=bar", 'NODE_ENV="development"', ""].join("\n"),
+          ".env": ["NODE_ENV=development", "FOO=bar", ""].join("\n"),
         });
       },
     );

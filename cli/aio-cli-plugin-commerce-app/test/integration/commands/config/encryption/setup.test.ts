@@ -21,6 +21,8 @@ import { APP_PROJECT, readFileTree, withProject } from "#test/fixtures/project";
 import { runCommand } from "#test/fixtures/run-command";
 
 const NEW_KEY_LINE = /^AIO_COMMERCE_CONFIG_ENCRYPTION_KEY="[\da-f]{64}"$/u;
+// A replaced value keeps its line and its quoting.
+const REPLACED_KEY_LINE = /^AIO_COMMERCE_CONFIG_ENCRYPTION_KEY=[\da-f]{64}$/u;
 
 describe("aio commerce app config encryption setup", () => {
   beforeEach(() => {
@@ -63,8 +65,8 @@ describe("aio commerce app config encryption setup", () => {
         );
         expect(lines).toEqual([
           "FOO=bar",
+          expect.stringMatching(REPLACED_KEY_LINE),
           "BAZ=1",
-          expect.stringMatching(NEW_KEY_LINE),
           "",
         ]);
       },
