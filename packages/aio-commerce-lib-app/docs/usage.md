@@ -640,6 +640,7 @@ export default defineCustomInstallationStep(async (config, context) => {
 
 - Scripts **must** use `export default` to export the main function (named exports like `export { run }` are not supported)
 - Scripts are executed **sequentially** in the order defined in the configuration
+- Scripts run after eventing, webhooks and Admin UI are set up, so they can rely on them. The same applies to upgrades and uninstallations: each script's `uninstall` runs after the eventing, webhooks and Admin UI registrations are removed. If any of these steps fails, no script runs.
 - If any script throws an error, the entire installation fails and subsequent scripts are not executed
 - If you retry a failed installation, upgrade or uninstallation, the scripts that already succeeded don't run again. A script interrupted before it finished, for example by a timeout, runs again.
 - Scripts have access to the complete app configuration and can use it to make decisions
@@ -1314,7 +1315,7 @@ Each attempt links to the rest of the trail:
 - `previousAttemptId` and `previousPlanId` name the attempt and the plan it replaced.
 - `plan` is the plan the attempt executes, in the same shape `POST /plan` returns for review: its versions, its `upgradeMode` (the `metadata.upgradeMode` of the target config for an upgrade, `null` otherwise), the operations to run per domain, the items each one changes, the `changes` per domain and the planning issues. Every domain has `changes`, empty when there are none. They list the items the target config adds, updates or removes compared with the installed config. They do not depend on the live state, so an item that is already live still appears. It is on every answer that carries an attempt, including the `attempt` of a `409` and of a failed run.
 - `plan.source.snapshotId` names the snapshot the attempt started from (for an app installed with only business configuration, the baseline the app writes when the upgrade starts), and `result.snapshotId` the one a successful attempt produced. Snapshots live in the app's file storage under `lifecycle-app-state-snapshot`, and each one records the `attemptId` that produced it.
-- `step` lists every step with its `status`, and `startedAt` and `completedAt` once it ran, so an expired attempt shows which step hung.
+- `step` lists every step with its `status`, and `startedAt` and `completedAt` once it ran, so an expired attempt shows which step hung. A step that failed itself also has its own `error`, so you can read every failure when branches fail at the same time. `error` on the attempt is still the first failure.
 - `activations.start` and `activations.execution` are the OpenWhisk activations that started and executed the attempt.
 
 To read the logs of a failed attempt, pass its execution activation to the CLI:
