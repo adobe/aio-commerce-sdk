@@ -228,6 +228,53 @@ describe("aio commerce app init --template", () => {
     });
   });
 
+  test("downloads the template at the ref --ref names", async () => {
+    github.use(
+      await serveCatalog(),
+      await serveRepository(REPOSITORY, { ref: "aio-commerce-cli" }),
+    );
+
+    await withTempFiles({}, async (projectDir) => {
+      const { exitCode } = await withChdir(projectDir, () =>
+        runCommand(Init, [
+          "--template",
+          "remote-only",
+          "--ref",
+          "aio-commerce-cli",
+          "--name",
+          "My App",
+        ]),
+      );
+
+      expect(exitCode).toBe(0);
+      await expect(
+        readProjectFile(projectDir, "src/validate-payment.js"),
+      ).resolves.toContain("export function main()");
+    });
+  });
+
+  test("exits with 2 and writes nothing when --ref and the ref after # differ", async () => {
+    github.use(await serveCatalog());
+
+    await withTempFiles({}, async (projectDir) => {
+      const { exitCode, stderr } = await withChdir(projectDir, () =>
+        runCommand(Init, [
+          "--template",
+          "remote-only#main",
+          "--ref",
+          "aio-commerce-cli",
+          "--name",
+          "My App",
+        ]),
+      );
+
+      expect(exitCode).toBe(2);
+      expect(stderr).toContain("--ref");
+      expect(stderr).toContain("aio-commerce-cli");
+      await expect(readFileTree(projectDir)).resolves.toEqual({});
+    });
+  });
+
   test("downloads a folder of any GitHub repository after github:, without reading the catalog", async () => {
     github.use(await serveRepository("my-org/my-fork", { ref: "v1.2.0" }));
 

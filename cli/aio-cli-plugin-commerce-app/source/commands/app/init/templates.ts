@@ -147,6 +147,22 @@ function findTemplate(catalog: Template[], name: string) {
 }
 
 /**
+ * Splits a `--template` value into the template and the ref after `#`.
+ *
+ * @param value - The value of `--template`.
+ */
+export function splitTemplateRef(value: string) {
+  const separator = value.indexOf("#");
+
+  return separator === -1
+    ? { ref: undefined, spec: value }
+    : {
+        ref: value.slice(separator + 1) || undefined,
+        spec: value.slice(0, separator),
+      };
+}
+
+/**
  * Resolves the template that a `--template` value names: `<name>` of the catalog, or
  * `github:<owner>/<repo>/<path>` for a folder of any GitHub repository, either one with `#<ref>`
  * for a branch, tag or commit.
@@ -161,10 +177,7 @@ export async function resolveTemplate(
   value: string,
   diagnostics: Diagnostics,
 ): Promise<TemplateSource> {
-  const separator = value.indexOf("#");
-  const spec = separator === -1 ? value : value.slice(0, separator);
-  const ref =
-    separator === -1 ? undefined : value.slice(separator + 1) || undefined;
+  const { ref, spec } = splitTemplateRef(value);
 
   if (!spec.startsWith(GITHUB_PREFIX)) {
     return {

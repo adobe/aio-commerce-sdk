@@ -48,6 +48,7 @@ import {
   copyTemplate,
   loadTemplateCatalog,
   resolveTemplate,
+  splitTemplateRef,
   TEMPLATE_GROUPS,
 } from "./templates";
 
@@ -88,6 +89,7 @@ export default class Init extends BaseCommand<typeof Init> {
     "<%= config.bin %> <%= command.id %> --yes --name <NAME> --format ts --domain webhooks",
     "<%= config.bin %> <%= command.id %> --template payment-method --name <NAME>",
     "<%= config.bin %> <%= command.id %> --template payment-method --name <NAME> --package-manager pnpm",
+    "<%= config.bin %> <%= command.id %> --ref <BRANCH>",
   ];
 
   public static override args = {
@@ -98,7 +100,7 @@ export default class Init extends BaseCommand<typeof Init> {
 
   public static override usage = [
     "<%= command.id %> [PATH] [--name <value>] [--format ts|esm|cjs] [--domain <value>...] [--package-manager npm|pnpm|yarn|bun] [-y]",
-    "<%= command.id %> [PATH] --template <value> [--name <value>] [--package-manager npm|pnpm|yarn|bun] [-y]",
+    "<%= command.id %> [PATH] --template <value> [--ref <branch|tag|commit>] [--name <value>] [--package-manager npm|pnpm|yarn|bun] [-y]",
   ];
 
   public static override flags = {
@@ -123,6 +125,12 @@ export default class Init extends BaseCommand<typeof Init> {
         "The package manager to install with: npm, pnpm, yarn (Yarn 1) or bun. Without it, init uses the folder's package manager, else npm.",
       options: PACKAGE_MANAGERS,
     })(),
+    ref: Flags.string({
+      description:
+        "The branch, tag or commit of the template's repository to start from, for the template --template names or the one you pick.",
+      exclusive: ["domain", "format"],
+      helpValue: "<branch|tag|commit>",
+    }),
     template: Flags.string({
       description:
         "The starter kit, sample or reference app to start from, by a name the description lists or as github:<owner>/<repo>/<path>. Add #<ref> for a branch, tag or commit. Without it, a terminal offers the list.",
@@ -133,16 +141,22 @@ export default class Init extends BaseCommand<typeof Init> {
   protected override readonly project = "none";
 
   public async run() {
-    const { name } = this.flags;
+    const { name, ref } = this.flags;
     const { path } = this.args;
+    const templateRef =
+      this.flags.template === undefined
+        ? undefined
+        : splitTemplateRef(this.flags.template).ref;
 
     // Without a terminal no prompt changes the folder, so this is the folder init sets up.
-    this.input.require(
-      await this.requiredAnswers(resolve(path ?? ".")),
-      name === undefined || isValidAppName(name)
+    this.input.require(await this.requiredAnswers(resolve(path ?? ".")), [
+      ...(name === undefined || isValidAppName(name)
         ? []
-        : [{ input: "name", value: name }],
-    );
+        : [{ input: "name", value: name }]),
+      ...(ref === undefined || templateRef === undefined || ref === templateRef
+        ? []
+        : [{ allowed: [templateRef], input: "ref", value: ref }]),
+    ]);
 
     const root = resolve(
       path ?? (this.input.interactive ? await this.askFolder() : "."),
@@ -249,10 +263,10 @@ export default class Init extends BaseCommand<typeof Init> {
    * @param root - The folder `init` sets up.
    */
   private async requiredAnswers(root: string) {
-    const { domain, format, name, template } = this.flags;
+    const { domain, format, name, ref, template } = this.flags;
 
-    if (template !== undefined) {
-      return { name };
+    if (template !== undefined || ref !== undefined) {
+      return { name, template };
     }
 
     return (await needsAppConfig(root)) ? { domain, format, name } : {};
@@ -260,21 +274,24 @@ export default class Init extends BaseCommand<typeof Init> {
 
   /**
    * Picks the template: the one `--template` names, else on a terminal outside an app project the
-   * one the user picks.
+   * one the user picks, at the ref `--ref` names. With `--ref`, the terminal offers only templates,
+   * also inside an app project, which the template then refuses.
    *
    * @returns The template, or `undefined` to start from scratch.
    */
-  private async chooseTemplate() {
-    const { domain, format, template } = this.flags;
+  private async chooseTemplate(): Promise<TemplateSource | undefined> {
+    const { domain, format, ref, template } = this.flags;
 
     if (template !== undefined) {
-      return await resolveTemplate(template, this.diagnostics);
+      const resolved = await resolveTemplate(template, this.diagnostics);
+      return { ...resolved, ref: resolved.ref ?? ref };
     }
 
     if (
       domain !== undefined ||
       format ||
-      (await findAppConfigFile(process.cwd())) !== null ||
+      (ref === undefined &&
+        (await findAppConfigFile(process.cwd())) !== null) ||
       !this.input.interactive
     ) {
       return;
@@ -285,11 +302,15 @@ export default class Init extends BaseCommand<typeof Init> {
         ...io,
         message: "How do you want to start?",
         options: [
-          {
-            hint: "Pick the config file's format and domains",
-            label: "From scratch",
-            value: "scratch",
-          },
+          ...(ref === undefined
+            ? [
+                {
+                  hint: "Pick the config file's format and domains",
+                  label: "From scratch",
+                  value: "scratch" as const,
+                },
+              ]
+            : []),
           ...TEMPLATE_GROUPS,
         ],
       }),
@@ -300,7 +321,7 @@ export default class Init extends BaseCommand<typeof Init> {
     }
 
     const catalog = await loadTemplateCatalog(this.diagnostics);
-    return await this.input.ask("template", (io) =>
+    const picked = await this.input.ask("template", (io) =>
       select<Template>({
         ...io,
         message: "Which one do you want to start from?",
@@ -313,6 +334,8 @@ export default class Init extends BaseCommand<typeof Init> {
           })),
       }),
     );
+
+    return { ...picked, ref };
   }
 
   /**
