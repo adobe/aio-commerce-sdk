@@ -11,7 +11,11 @@
  */
 
 import { readWorkspace } from "#lib/aio/config";
-import { assertSameInstance, isSameInstance } from "#lib/aio/instance";
+import {
+  assertSameInstance,
+  isSameInstance,
+  nameInstance,
+} from "#lib/aio/instance";
 import { readAssociation } from "#lib/associations";
 import { CAMS_NAME, NOT_ASSOCIATED_MESSAGE } from "#lib/cams";
 import {
@@ -138,10 +142,16 @@ function lifecycleCheck({ currentStatus, currentVersion }: Extension) {
 /**
  * The `association` check: the workspace is associated with the instance `--instance` names, when
  * given.
+ *
+ * @param association - The workspace's association.
+ * @param instance - The instance `--instance` names, if any.
+ * @param saved - The instance `.aio` or the saved default selects, which may name the associated
+ * instance.
  */
 function associationCheck(
   association: Association,
-  instance?: ResolvedInstance | null,
+  instance: ResolvedInstance | null | undefined,
+  saved: ResolvedInstance | null,
 ) {
   try {
     if (instance) {
@@ -151,9 +161,10 @@ function associationCheck(
     return createFailedCheck("association", error);
   }
 
-  const { baseUrl, env } = association.instance;
+  const { env } = association.instance;
+  const name = nameInstance(association.instance, instance, saved);
   return {
-    message: `Associated with ${baseUrl} (${env}).`,
+    message: `Associated with ${env === "saas" ? "SaaS" : "PaaS"} instance ${name}.`,
     name: "association",
     status: "passed",
   } satisfies Check;
@@ -162,16 +173,18 @@ function associationCheck(
 /**
  * The `aio-instance` check: the project's `.aio` records the instance the workspace is associated
  * with, and none when the workspace is not associated. `aio commerce app sync` fixes it.
+ *
+ * @param association - The workspace's association, or `null` when it has none.
+ * @param saved - The instance `.aio` or the saved default selects, or the error reading it.
+ * @param instance - The instance `--instance` names, if any, which may name the associated one.
  */
-async function savedInstanceCheck(
+function savedInstanceCheck(
   association: Association | null,
-  readSaved: () => Promise<ResolvedInstance | null>,
+  saved: ResolvedInstance | null | { error: unknown },
+  instance?: ResolvedInstance | null,
 ) {
-  let saved: ResolvedInstance | null;
-  try {
-    saved = await readSaved();
-  } catch (error) {
-    return createFailedCheck("aio-instance", error);
+  if (saved !== null && "error" in saved) {
+    return createFailedCheck("aio-instance", saved.error);
   }
 
   if (!association) {
@@ -182,20 +195,20 @@ async function savedInstanceCheck(
 
     return {
       fix: SYNC_FIX,
-      message: `.aio records ${saved.baseUrl}, but the workspace is not associated with a Commerce instance.`,
+      message: `.aio records ${nameInstance(saved, saved)}, but the workspace is not associated with a Commerce instance.`,
       name: "aio-instance",
       status: "failed",
     } satisfies Check;
   }
 
-  const { baseUrl } = association.instance;
+  const associated = nameInstance(association.instance, instance, saved);
 
   if (
     saved?.source === "local" &&
     isSameInstance(association.instance, saved.baseUrl)
   ) {
     return {
-      message: `.aio records ${baseUrl}.`,
+      message: `.aio records ${associated}.`,
       name: "aio-instance",
       status: "passed",
     } satisfies Check;
@@ -203,15 +216,29 @@ async function savedInstanceCheck(
 
   const recorded =
     saved?.source === "local"
-      ? `records ${saved.baseUrl}`
+      ? `records ${nameInstance(saved, saved)}`
       : "records no instance";
 
   return {
     fix: SYNC_FIX,
-    message: `.aio ${recorded}, but the workspace is associated with ${baseUrl}.`,
+    message: `.aio ${recorded}, but the workspace is associated with ${associated}.`,
     name: "aio-instance",
     status: "failed",
   } satisfies Check;
+}
+
+/**
+ * Reads the instance `.aio` or the saved default selects, keeping the error for the `aio-instance`
+ * check.
+ */
+async function readSavedOrError(
+  readSaved: () => Promise<ResolvedInstance | null>,
+): Promise<ResolvedInstance | null | { error: unknown }> {
+  try {
+    return await readSaved();
+  } catch (error) {
+    return { error };
+  }
 }
 
 /**
@@ -326,19 +353,26 @@ async function diagnose(
         next: [ASSOCIATE],
         status: "warning",
       },
-      await savedInstanceCheck(null, readSaved),
+      savedInstanceCheck(null, await readSavedOrError(readSaved), instance),
       ...createSkippedChecks(["lifecycle"]),
     );
 
     return { cams: { kind: "not-associated" }, checks };
   }
 
+  const durationMs = Math.round(performance.now() - started);
+  const saved = await readSavedOrError(readSaved);
+
   checks.push(
     {
-      ...associationCheck(association, instance),
-      durationMs: Math.round(performance.now() - started),
+      ...associationCheck(
+        association,
+        instance,
+        saved !== null && "error" in saved ? null : saved,
+      ),
+      durationMs,
     },
-    await savedInstanceCheck(association, readSaved),
+    savedInstanceCheck(association, saved, instance),
   );
 
   started = performance.now();

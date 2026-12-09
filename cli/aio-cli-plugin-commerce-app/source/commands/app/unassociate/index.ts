@@ -188,7 +188,7 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
               runId: run?.id,
               service: cause.details?.service,
             },
-            message: `The app is uninstalled from ${instance.baseUrl}, but the association ${extensionId} is still there.`,
+            message: `The app is uninstalled from ${this.nameInstance(instance)}, but the association ${extensionId} is still there.`,
             next: [
               {
                 command: againCommand(association),
@@ -204,7 +204,7 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
     await this.clearAio();
     log.success(
       removed.kind === "unassociated"
-        ? `Uninstalled the app from ${instance.baseUrl} and removed the association ${extensionId}.`
+        ? `Uninstalled the app from ${this.nameInstance(instance)} and removed the association ${extensionId}.`
         : NOT_ASSOCIATED_MESSAGE,
     );
 
@@ -278,7 +278,11 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
 
     if (planId === undefined) {
       const step = {
-        ...createStartStep("uninstall", association),
+        ...createStartStep(
+          "uninstall",
+          association,
+          this.nameInstance(association.instance),
+        ),
         effects: [`It then removes the association ${extensionId}.`],
       };
 

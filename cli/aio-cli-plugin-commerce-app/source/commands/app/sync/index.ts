@@ -31,7 +31,7 @@ import type { ProjectDescription } from "@adobe/aio-commerce-lib-app/project";
 
 /** The change sync makes in the project's `.aio`: the instance to record, or `null` to clear `recorded`. */
 type AioChange =
-  | { baseUrl: string; recorded: string | null }
+  | { baseUrl: string; name: string; recorded: string | null }
   | { baseUrl: null; recorded: string };
 
 /** The verb that `--dry-run` uses for each kind of change of a file. */
@@ -46,8 +46,10 @@ const FILE_ACTIONS = {
  * Describes a change of `.aio`: what happened, what didn't when the change failed, and what
  * `--dry-run` would do.
  */
-function describeAioChange({ baseUrl, recorded }: AioChange) {
-  if (baseUrl === null) {
+function describeAioChange(change: AioChange) {
+  const { recorded } = change;
+
+  if (change.baseUrl === null) {
     const reason = "this workspace is not associated with a Commerce instance";
     return {
       done: `Cleared ${recorded} from .aio, since ${reason}`,
@@ -58,9 +60,9 @@ function describeAioChange({ baseUrl, recorded }: AioChange) {
 
   const reason = "the instance this workspace is associated with";
   return {
-    done: `Recorded ${baseUrl} in .aio, ${reason}`,
-    failed: `.aio doesn't record ${baseUrl}, ${reason}.`,
-    planned: `Would record ${baseUrl} in .aio, ${reason}.`,
+    done: `Recorded ${change.name} in .aio, ${reason}`,
+    failed: `.aio doesn't record ${change.name}, ${reason}.`,
+    planned: `Would record ${change.name} in .aio, ${reason}.`,
   };
 }
 
@@ -253,16 +255,23 @@ export default class Sync extends BaseCommand<typeof Sync> {
     }
 
     const saved = await this.resolveInstanceOrWarn();
-    const recorded = saved?.source === "local" ? saved.baseUrl : null;
+    const recorded = saved?.source === "local" ? saved : null;
+    const recordedName = recorded && this.nameInstance(recorded);
 
     if (!association) {
-      return recorded === null ? undefined : { baseUrl: null, recorded };
+      return recordedName === null
+        ? undefined
+        : { baseUrl: null, recorded: recordedName };
     }
 
     const { instance } = association;
-    return recorded !== null && isSameInstance(instance, recorded)
+    return recorded !== null && isSameInstance(instance, recorded.baseUrl)
       ? undefined
-      : { baseUrl: instance.baseUrl, recorded };
+      : {
+          baseUrl: instance.baseUrl,
+          name: this.nameInstance(instance),
+          recorded: recordedName,
+        };
   }
 
   /**

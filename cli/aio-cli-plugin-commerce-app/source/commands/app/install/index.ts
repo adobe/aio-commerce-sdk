@@ -117,7 +117,11 @@ export default class Install extends LifecycleCommand<typeof Install> {
       );
     }
 
-    const step = createStartStep("install", association);
+    const step = createStartStep(
+      "install",
+      association,
+      this.nameInstance(association.instance),
+    );
 
     // A preview stores a plan, so a command that can't ask refuses before it.
     if (!this.input.interactive) {

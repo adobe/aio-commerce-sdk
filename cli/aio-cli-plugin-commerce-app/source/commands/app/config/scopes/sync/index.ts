@@ -47,7 +47,7 @@ export default class ConfigScopesSync extends BusinessConfigCommand<
     const instance = await this.requireInstance(this.flags.instance);
     const client = await this.openBusinessConfig(workspace);
     const { scopes, synced } = await this.output.spinner(
-      `Syncing the scopes of ${instance.baseUrl}`,
+      `Syncing the scopes of ${this.nameInstance(instance)}`,
       async () => await client.syncCommerceScopes(instance),
     );
 
@@ -59,7 +59,9 @@ export default class ConfigScopesSync extends BusinessConfigCommand<
       });
     }
 
-    this.output.log.success(`Synced the scopes of ${instance.baseUrl}.`);
+    this.output.log.success(
+      `Synced the scopes of ${this.nameInstance(instance)}.`,
+    );
 
     for (const line of formatScopeTree(scopes)) {
       this.output.print(line);

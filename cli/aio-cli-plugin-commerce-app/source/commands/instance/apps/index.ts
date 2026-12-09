@@ -220,7 +220,7 @@ export default class Apps extends BaseCommand<typeof Apps> {
       this.diagnostics,
     );
     const extensions = await this.output.spinner(
-      `Listing the apps on ${instance.baseUrl}`,
+      `Listing the apps on ${this.nameInstance(resolved)}`,
       async () => await client.getAllExtensions(),
     );
     const { status } = this.flags;
@@ -272,7 +272,9 @@ export default class Apps extends BaseCommand<typeof Apps> {
     );
 
     if (extensions.length === 0) {
-      output.log.info(`No app is associated with ${resolved.baseUrl}.`);
+      output.log.info(
+        `No app is associated with ${this.nameInstance(resolved)}.`,
+      );
       output.next({
         command: [
           "aio",
@@ -285,7 +287,9 @@ export default class Apps extends BaseCommand<typeof Apps> {
         label: "To associate one, run",
       });
     } else if (apps.length === 0) {
-      output.log.info(`No app on ${resolved.baseUrl} has these statuses.`);
+      output.log.info(
+        `No app on ${this.nameInstance(resolved)} has these statuses.`,
+      );
     }
 
     return {

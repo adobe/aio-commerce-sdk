@@ -104,7 +104,11 @@ export default class Upgrade extends LifecycleCommand<typeof Upgrade> {
       );
     }
 
-    const step = createStartStep("upgrade", association);
+    const step = createStartStep(
+      "upgrade",
+      association,
+      this.nameInstance(association.instance),
+    );
 
     // A preview stores a plan, so a command that can't ask refuses before it.
     if (!this.input.interactive) {

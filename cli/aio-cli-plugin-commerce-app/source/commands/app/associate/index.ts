@@ -147,7 +147,7 @@ export default class Associate extends BaseCommand<typeof Associate> {
 
     if (this.flags["dry-run"]) {
       const preview = await this.output.spinner(
-        `Checking the association with ${instance.baseUrl}`,
+        `Checking the association with ${this.nameInstance(instance)}`,
         async () => await client.previewAssociation(params),
       );
 
@@ -177,7 +177,7 @@ export default class Associate extends BaseCommand<typeof Associate> {
     }
 
     const created = await this.output.spinner(
-      `Associating this workspace with ${instance.baseUrl}`,
+      `Associating this workspace with ${this.nameInstance(instance)}`,
       async () => await client.createAssociation(params),
     );
 
@@ -200,9 +200,11 @@ export default class Associate extends BaseCommand<typeof Associate> {
       };
     }
 
-    log.success(`${instance.baseUrl} is now associated with this workspace.`);
+    log.success(
+      `${this.nameInstance(instance)} is now associated with this workspace.`,
+    );
     this.output.receipt(created.association.id, [
-      ["Instance", instance.baseUrl],
+      ["Instance", this.nameInstance(instance)],
       ["Association", created.association.id],
     ]);
 
@@ -270,7 +272,7 @@ export default class Associate extends BaseCommand<typeof Associate> {
       await this.bindInstance(baseUrl);
     } catch (error) {
       this.output.log.warn(
-        `.aio doesn't record ${baseUrl}, the instance this workspace is associated with. ${toCommandError(error).message} Run \`aio commerce app sync\` to record it.`,
+        `.aio doesn't record ${this.nameInstance({ baseUrl })}, the instance this workspace is associated with. ${toCommandError(error).message} Run \`aio commerce app sync\` to record it.`,
       );
     }
   }

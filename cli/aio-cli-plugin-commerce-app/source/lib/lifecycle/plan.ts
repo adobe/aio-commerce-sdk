@@ -89,12 +89,14 @@ export function describePlan(plan: Plan) {
  *
  * @param operation - The operation to start.
  * @param association - The association of the app.
+ * @param instanceName - The associated instance as messages name it.
  */
 export function createStartStep(
   operation: LifecycleOperation,
   association: Association,
+  instanceName: string,
 ) {
-  const { appArgs, instance } = association;
+  const { appArgs } = association;
   const preview = formatCommand(
     operationCommand(operation, ["preview"], appArgs),
   );
@@ -107,6 +109,6 @@ export function createStartStep(
         label: `Review a plan with \`${preview}\`, then start it`,
       },
     ],
-    target: `the app on ${instance.baseUrl}`,
+    target: `the app on ${instanceName}`,
   };
 }
