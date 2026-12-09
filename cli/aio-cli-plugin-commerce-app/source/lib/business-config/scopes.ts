@@ -38,6 +38,11 @@ export const ScopeSchema: v.GenericSchema<Scope> = v.object({
   label: v.string(),
 });
 
+/** A scope as a `--json` result names it, without its children. */
+export function scopeResult({ code, id, label, level }: Scope) {
+  return { code, id, label, level };
+}
+
 /** The `--scope` value that names a scope: its code, after its level when they differ. */
 function scopeSelector({ code, level }: { code: string; level: string }) {
   return level === code ? code : `${level}:${code}`;
@@ -120,9 +125,4 @@ export function describeOrigin(
   return origin.level === DEFAULT_ORIGIN_LEVEL
     ? "default"
     : scopeSelector(origin);
-}
-
-/** A scope as a `--json` result names it, without its children. */
-export function scopeResult({ code, id, label, level }: Scope) {
-  return { code, id, label, level };
 }
