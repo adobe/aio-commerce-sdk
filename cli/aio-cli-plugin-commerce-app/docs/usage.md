@@ -33,6 +33,7 @@ The app's business configuration is the values of the fields `businessConfig.sch
 - `aio commerce app config list` shows the values at a scope, each with where it comes from. `aio commerce app config get <KEY>` prints one value alone, for scripts.
 - `aio commerce app config set <KEY> <VALUE>` saves a value at a scope. A boolean takes `true` or `false`, a list one of its options' values, a multiple list one VALUE per option, and a `url`, `email` or `tel` field a URL, an email address or a phone number. `-` as VALUE reads one value from stdin, which keeps a secret out of the shell history. Without VALUE, a terminal asks for it, masked for a password.
 - `aio commerce app config unset <KEY>` removes the scope's own value, so that the scope inherits it again. It asks first.
+- `aio commerce app config open` opens the app's configuration page in the App Management UI.
 - `aio commerce app config scopes list` shows the app's scope tree. `aio commerce app config scopes sync` saves the instance's websites, stores and store views as the app's Commerce scopes, under the `commerce` scope, and `aio commerce app config scopes unsync` removes them. Run sync again after the instance's websites or store views change.
 
 `--scope` takes a scope's id, its code, or `<level>:<code>` when several scopes share the code, and is `global` by default. A scope shows as its code when its level is the same, such as `global`, and as `<level>:<code>` otherwise. The fields depend on the instance's type, saas or paas, so the commands need an instance: `--instance`, else the one the app project is associated with, else the saved default. Password values never print: the app returns them masked.
@@ -50,6 +51,12 @@ A start leaves a background process that follows the run after the command ends,
 These commands also run outside an app project, for an app deployed from elsewhere. There they act on the app that `--extension <id>` names on the instance `--instance` or the saved default selects, else on the app of the workspace `--workspace <id>` names, else on the app of the workspace `aio console workspace select` selects. `associate` takes the workspace from `--project <id>` and `--workspace <id>` together, else from that console selection. Outside a project nothing reads or writes `.aio`, and the commands they print name the workspace with `--workspace`. Without a terminal, none of them acts on the console selection: pass `--workspace` or `--extension`, and to `associate` `--project` and `--workspace`.
 
 `aio commerce instance apps [INSTANCE]` lists every app associated with an instance, sorted by name, with its extension id, status, version, Developer Console project and workspace, workspace id, and the domains its app config uses: Eventing, Webhooks, Admin UI and Business configuration. On a terminal that shows links, the project and the workspace link to their Console pages, except on aio's stage environment. `--json` has the same data, with the domains as `eventing`, `webhooks`, `admin-ui` and `business-config`. The instance is the argument, else the one the instance plugin selects for the folder. `--status` keeps the apps with the given statuses, such as `installed,upgrade-available`. The plugin adds this command to the instance plugin's `aio commerce instance` topic, since it lists what the Commerce App Management Service knows about the instance.
+
+Three commands open the App Management UI in Experience Cloud, in the instance's IMS organization. Each opens the browser only on a terminal and always prints the URL on stdout.
+
+- `aio commerce instance apps open` (alias `aio commerce instance apps manage`) opens the UI for an instance: `--instance`, else the one the instance plugin selects for the folder.
+- `aio commerce instance apps configure <EXTENSION_ID>` opens the configuration page of the app with that extension id on the same instance.
+- `aio commerce app config open` opens the configuration page of the app project's app, on the instance its workspace is associated with.
 
 ## App Builder hooks
 

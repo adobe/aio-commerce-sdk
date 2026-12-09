@@ -15,8 +15,10 @@ import { HttpResponse } from "msw";
 import { describe, expect, test } from "vitest";
 
 import Apps from "#commands/instance/apps";
+import AppsConfigure from "#commands/instance/apps/configure";
+import AppsOpen from "#commands/instance/apps/open";
 import { extension, INSTANCE_URL, ORG_ID } from "#test/fixtures/cams";
-import { runJson } from "#test/fixtures/run-command";
+import { runCommand, runJson } from "#test/fixtures/run-command";
 import { camsRequests, camsServer, setupCamsTest } from "#test/setup/cams";
 
 import type { ExtensionStatus } from "@aio-commerce-sdk/cams-client";
@@ -191,5 +193,42 @@ describe("aio commerce instance apps", () => {
     expect(exitCode).toBe(2);
     expect(json.error.code).toBe("missing-input");
     expect(camsRequests).toEqual([]);
+  });
+});
+
+describe("aio commerce instance apps open", () => {
+  test.each([
+    {
+      instance: INSTANCE_URL,
+      url: "https://experience.adobe.com/#/@org-1%40AdobeOrg/commerce/app-management/aHR0cHM6Ly9jb21tZXJjZS5leGFtcGxlLmNvbS9lbnYvcGFhcw==",
+    },
+    {
+      instance: "https://eu1.api.commerce.adobe.com/BmfCVxeUxw2TkxQwvA5WpR",
+      url: "https://experience.adobe.com/#/@org-1%40AdobeOrg/commerce/app-management/aHR0cHM6Ly9ldTEuYXBpLmNvbW1lcmNlLmFkb2JlLmNvbS9CbWZDVnhlVXh3MlRreFF3dkE1V3BSL2Vudi9zYWFz",
+    },
+  ])("prints the App Management UI of $instance", async ({ instance, url }) => {
+    const { exitCode, stdout } = await runCommand(AppsOpen, [
+      "--instance",
+      instance,
+    ]);
+
+    expect(exitCode).toBe(0);
+    expect(stdout).toBe(`${url}\n`);
+    expect(camsRequests).toEqual([]);
+  });
+});
+
+describe("aio commerce instance apps configure", () => {
+  test("prints the configuration page of the extension", async () => {
+    const { exitCode, stdout } = await runCommand(AppsConfigure, [
+      "ext-1",
+      "--instance",
+      INSTANCE_URL,
+    ]);
+
+    expect(exitCode).toBe(0);
+    expect(stdout).toBe(
+      "https://experience.adobe.com/#/@org-1%40AdobeOrg/commerce/app-management/aHR0cHM6Ly9jb21tZXJjZS5leGFtcGxlLmNvbS9lbnYvcGFhcw==/configure/ext-1\n",
+    );
   });
 });

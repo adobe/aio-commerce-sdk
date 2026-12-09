@@ -258,6 +258,40 @@ export abstract class BaseCommand<
   }
 
   /**
+   * Resolves the instance an `aio commerce instance` command acts on, as {@link resolveInstance}
+   * does with the organization checked, and prints it as context unless `selector` named it.
+   *
+   * @param selector - What the instance argument or `--instance` names.
+   *
+   * @throws A {@link CommandError} `missing-input` If no instance is saved for the folder or as the
+   * default, or what {@link resolveInstance} throws.
+   */
+  protected async requireSelectedInstance(selector: string | undefined) {
+    const resolved = await this.resolveInstance(selector, { checkOrg: true });
+
+    if (!resolved) {
+      throw new CommandError({
+        code: "missing-input",
+        exit: "usage",
+        hint: "No instance is saved for this folder or as the default.",
+        message: "Missing <instance>.",
+        next: [
+          {
+            command: ["aio", "commerce", "instance", "list"],
+            label: "To see the instances, run",
+          },
+        ],
+      });
+    }
+
+    if (selector === undefined) {
+      this.printContext(resolved);
+    }
+
+    return resolved;
+  }
+
+  /**
    * Names an instance in a message, a prompt, a receipt or a spinner: its alias, else its name, with
    * its tenant id for SaaS or its base URL for PaaS, when the instance plugin resolved it for the
    * command, else its base URL alone.

@@ -10,11 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
-import {
-  CommandError,
-  commerceFlags,
-  getCliEnv,
-} from "@adobe/aio-cli-lib-commerce";
+import { commerceFlags, getCliEnv } from "@adobe/aio-cli-lib-commerce";
 import { EXTENSION_STATUSES } from "@aio-commerce-sdk/cams-client";
 import { Args, Flags } from "@oclif/core";
 import * as v from "valibot";
@@ -189,29 +185,9 @@ export default class Apps extends BaseCommand<typeof Apps> {
   public async run() {
     const { output } = this;
     const selector = this.args.instance;
-    const resolved = await this.resolveInstance(selector, { checkOrg: true });
-
-    if (!resolved) {
-      throw new CommandError({
-        code: "missing-input",
-        exit: "usage",
-        hint: "No instance is saved for this folder or as the default.",
-        message: "Missing <instance>.",
-        next: [
-          {
-            command: ["aio", "commerce", "instance", "list"],
-            label: "To see the instances, run",
-          },
-        ],
-      });
-    }
-
+    const resolved = await this.requireSelectedInstance(selector);
     const instance = { baseUrl: resolved.baseUrl, env: resolved.type };
     this.instance = instance;
-
-    if (selector === undefined) {
-      this.printContext(resolved);
-    }
 
     const client = createInstanceClient(
       { orgId: await this.readSelectedOrg() },
@@ -290,6 +266,18 @@ export default class Apps extends BaseCommand<typeof Apps> {
       output.log.info(
         `No app on ${this.nameInstance(resolved)} has these statuses.`,
       );
+    } else {
+      output.next({
+        command: [
+          "aio",
+          "commerce",
+          "instance",
+          "apps",
+          "open",
+          ...(selector === undefined ? [] : ["-i", selector]),
+        ],
+        label: "Manage the apps in the App Management UI",
+      });
     }
 
     return {
