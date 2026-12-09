@@ -111,7 +111,7 @@ function assertIncludeEntry(
   if (!isInclude) {
     throw new CommandError({
       code: "invalid-extension-point-entry",
-      hint: `Move its settings to ${extConfigPath} and leave only \`$include: ${extConfigPath}\` for it in ${APP_CONFIG_PATH}.`,
+      hint: `Move its settings to ${extConfigPath} and leave only $include: ${extConfigPath} for it in ${APP_CONFIG_PATH}.`,
       message: `${APP_CONFIG_PATH} must include ${extConfigPath} for ${extensionPointId}, and nothing else.`,
     });
   }

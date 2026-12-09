@@ -89,7 +89,7 @@ export async function readActionUrls() {
   if (config === undefined || scopeTree === undefined) {
     throw new CommandError({
       code: "business-config-missing",
-      hint: "Add `businessConfig` to app.commerce.config, then run `aio commerce app sync` and `aio app deploy`.",
+      hint: "Add businessConfig to app.commerce.config, then run `aio commerce app sync` and `aio app deploy`.",
       message: "The app has no business configuration.",
     });
   }
