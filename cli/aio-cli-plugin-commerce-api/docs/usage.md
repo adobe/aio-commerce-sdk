@@ -58,7 +58,7 @@ The response prints on stdout. With `--json`, stdout holds `{ "status": 200, "bo
 | `missing-input` | 2 | No instance is given or selected. |
 | `invalid-input` | 2 | A path outside the REST API, a header without `NAME:VALUE`, a body on GET or HEAD, `--variables` that isn't a JSON object, a field without `NAME=VALUE`, a file that can't be read, `--admin` on PaaS, `--paginate` on a method other than GET, or a GraphQL document or answer that `--paginate` can't page. |
 | `commerce-request-failed` | 3 for a 404, else 1 | Commerce answered with an HTTP error. `details` holds the status, Commerce's message and the body. |
-| `graphql-error` | 3 when the first error's category is not found, else 1 | The GraphQL response has errors. `details` holds the body. |
+| `graphql-error` | 3 when the first error says not found, else 1 | The GraphQL response has errors. `details` holds the body. |
 | `invalid-graphql-response` | 1 | The answer isn't a GraphQL response, such as a login page. |
 | `too-many-pages` | 1 | The list has more than 1000 pages for `--paginate`. `details.pages` holds how many. Filter the list or ask for bigger pages. |
 | `commerce-unreachable` | 1 | No answer: a network failure, running out of `--timeout`, or a redirect, which the commands never follow. After a request that may change something, check its effect before you send it again. |

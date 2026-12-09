@@ -26,13 +26,59 @@ import type {
 } from "./types";
 
 /** The codes of Commerce's GraphQL error categories, from the `category` extension of an error. */
-const CATEGORY_CODES: Record<string, CommerceGraphQLErrorCode> = {
+const CATEGORY_CODES: Partial<Record<string, CommerceGraphQLErrorCode>> = {
   "graphql-already-exists": "ALREADY_EXISTS",
   "graphql-authentication": "UNAUTHENTICATED",
   "graphql-authorization": "UNAUTHORIZED",
   "graphql-input": "INVALID_INPUT",
   "graphql-no-such-entity": "NOT_FOUND",
 };
+
+/** The codes of the `code` extension, which the GraphQL services of a SaaS instance send. */
+const EXTENSION_CODES: Partial<Record<string, CommerceGraphQLErrorCode>> = {
+  BAD_USER_INPUT: "INVALID_INPUT",
+  FORBIDDEN: "UNAUTHORIZED",
+  GRAPHQL_PARSE_FAILED: "INVALID_INPUT",
+  GRAPHQL_VALIDATION_FAILED: "INVALID_INPUT",
+  NOT_FOUND: "NOT_FOUND",
+  UNAUTHENTICATED: "UNAUTHENTICATED",
+};
+
+/** The codes of the `classification` extension, which SaaS services built on graphql-java send. */
+const CLASSIFICATION_CODES: Partial<Record<string, CommerceGraphQLErrorCode>> =
+  {
+    BAD_REQUEST: "INVALID_INPUT",
+    InvalidSyntax: "INVALID_INPUT",
+    NOT_FOUND: "NOT_FOUND",
+    PERMISSION_DENIED: "UNAUTHORIZED",
+    UNAUTHENTICATED: "UNAUTHENTICATED",
+    ValidationError: "INVALID_INPUT",
+  };
+
+/**
+ * Reads the code of a GraphQL error from its `category` extension, which PaaS sends, else its
+ * `code`, else its `classification`, which SaaS services send.
+ *
+ * @param error - The first error of the response.
+ * @returns The code of the first of these extensions with a known value, or `UNKNOWN`.
+ */
+function readErrorCode(error: GraphQLResponseError) {
+  const fields = [
+    [error.extensions?.category, CATEGORY_CODES],
+    [error.extensions?.code, EXTENSION_CODES],
+    [error.extensions?.classification, CLASSIFICATION_CODES],
+  ] as const;
+
+  for (const [value, codes] of fields) {
+    const code = typeof value === "string" ? codes[value] : undefined;
+
+    if (code !== undefined) {
+      return code;
+    }
+  }
+
+  return "UNKNOWN";
+}
 
 /**
  * Gets the URL of the GraphQL API a configuration names: `graphql` under the base URL, or
@@ -220,10 +266,7 @@ function readResult(
     };
   }
 
-  const category = first.extensions?.category;
-  const code =
-    (typeof category === "string" ? CATEGORY_CODES[category] : undefined) ??
-    "UNKNOWN";
+  const code = readErrorCode(first);
 
   return {
     error: new CommerceGraphQLError(first.message, {

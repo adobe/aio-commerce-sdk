@@ -140,6 +140,31 @@ describe("AdobeCommerceGraphQLClient", () => {
 
   test.each([
     {
+      extensions: { code: "GRAPHQL_VALIDATION_FAILED" },
+      code: "INVALID_INPUT",
+    },
+    { extensions: { classification: "NOT_FOUND" }, code: "NOT_FOUND" },
+  ])(
+    "fails with $code from the code or classification of an error without a category",
+    async ({ extensions, code }) => {
+      answer(`${SAAS_URL}/graphql`, () =>
+        HttpResponse.json({
+          data: null,
+          errors: [{ extensions, message: "Commerce refused the query." }],
+        }),
+      );
+
+      const result = await new AdobeCommerceGraphQLClient({
+        baseUrl: SAAS_URL,
+        flavor: "saas",
+      }).execute({ query: QUERY });
+
+      expect(!result.ok && result.error).toMatchObject({ code });
+    },
+  );
+
+  test.each([
+    {
       code: "HTTP",
       response: () => new HttpResponse("Bad gateway", { status: 502 }),
       status: 502,

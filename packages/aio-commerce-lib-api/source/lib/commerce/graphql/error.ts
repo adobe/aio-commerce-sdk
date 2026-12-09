@@ -18,7 +18,8 @@ import type { GraphQLResponseError } from "./types";
 
 /**
  * Defines why a Commerce GraphQL request failed. A GraphQL error takes its code from the `category`
- * extension of the response's first error. `HTTP` is an HTTP error without a GraphQL response, and
+ * extension of the response's first error, which PaaS sends, else from its `code` or
+ * `classification` extension, which SaaS services send. `HTTP` is an HTTP error without a GraphQL response, and
  * `INVALID_RESPONSE` a successful answer that isn't a GraphQL response, such as a login page.
  */
 export type CommerceGraphQLErrorCode =
