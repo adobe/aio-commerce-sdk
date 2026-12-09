@@ -16,7 +16,7 @@ import {
 } from "@aio-commerce-sdk/test-utils/filesystem";
 import { describe, expect, test, vi } from "vitest";
 
-import Init from "#commands/app/init";
+import Init from "#commands/app/init/index";
 import {
   expectProjectFiles,
   NPM_LOCK,

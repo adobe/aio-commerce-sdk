@@ -12,10 +12,9 @@
 
 import { commerceFlags } from "@adobe/aio-cli-lib-commerce";
 
+import { readFacts, Unreadable } from "#commands/app/info/facts";
+import { printReport } from "#commands/app/info/report";
 import { BaseCommand } from "#lib/command";
-
-import { readFacts, Unreadable } from "./facts";
-import { printReport } from "./report";
 
 export default class Info extends BaseCommand<typeof Info> {
   public static override summary =

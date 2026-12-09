@@ -22,7 +22,7 @@ import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
 
-import Init from "#commands/app/init";
+import Init from "#commands/app/init/index";
 import {
   CATALOG_URL,
   ESCAPED_FILE,

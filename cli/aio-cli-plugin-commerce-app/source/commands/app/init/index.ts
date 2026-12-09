@@ -22,6 +22,29 @@ import {
 import { multiselect, select, text } from "@clack/prompts";
 import { Args, Flags } from "@oclif/core";
 
+import {
+  APP_CONFIG_FORMATS,
+  CONFIG_NAME,
+  createAppConfig,
+  isValidAppName,
+  renameApp,
+} from "#commands/app/init/config";
+import {
+  NEW_LOCK_FILES,
+  pickPackageManager,
+} from "#commands/app/init/package-manager";
+import {
+  ensurePackageJson,
+  finishInit,
+  installLibrariesOrUndo,
+} from "#commands/app/init/setup";
+import {
+  copyTemplate,
+  loadTemplateCatalog,
+  resolveTemplate,
+  splitTemplateRef,
+  TEMPLATE_GROUPS,
+} from "#commands/app/init/templates";
 import { BaseCommand } from "#lib/command";
 import {
   findAppConfigFile,
@@ -34,26 +57,9 @@ import {
 } from "#lib/project";
 import shippedCatalog from "#templates.json" with { type: "json" };
 
-import {
-  APP_CONFIG_FORMATS,
-  CONFIG_NAME,
-  createAppConfig,
-  isValidAppName,
-  renameApp,
-} from "./config";
-import { NEW_LOCK_FILES, pickPackageManager } from "./package-manager";
-import { ensurePackageJson, finishInit, installLibrariesOrUndo } from "./setup";
-import {
-  copyTemplate,
-  loadTemplateCatalog,
-  resolveTemplate,
-  splitTemplateRef,
-  TEMPLATE_GROUPS,
-} from "./templates";
-
 import type { PackageManagerName } from "@adobe/aio-cli-lib-commerce/project";
-import type { AppConfigFormat } from "./config";
-import type { Template, TemplateSource } from "./templates";
+import type { AppConfigFormat } from "#commands/app/init/config";
+import type { Template, TemplateSource } from "#commands/app/init/templates";
 
 /** The app's name when the prompt gets an empty answer. */
 const DEFAULT_APP_NAME = "My Application";

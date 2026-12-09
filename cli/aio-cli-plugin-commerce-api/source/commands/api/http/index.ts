@@ -20,6 +20,17 @@ import { Args, Flags } from "@oclif/core";
 import { isHTTPError } from "ky";
 import * as v from "valibot";
 
+import { isListPage, pagePath } from "#commands/api/http/paginate";
+import {
+  MethodSchema,
+  readErrorData,
+  resolvePath,
+} from "#commands/api/http/request";
+import {
+  RETRY_STATUSES,
+  SAFE_METHODS,
+  trackRetries,
+} from "#commands/api/http/retry";
 import { BaseCommand } from "#lib/command";
 import { headerFlag, storeViewFlag, timeoutFlag } from "#lib/flags";
 import { parseHeaders, setHeaders } from "#lib/headers";
@@ -33,13 +44,9 @@ import {
   unreachable,
 } from "#lib/request";
 
-import { isListPage, pagePath } from "./paginate";
-import { MethodSchema, readErrorData, resolvePath } from "./request";
-import { RETRY_STATUSES, SAFE_METHODS, trackRetries } from "./retry";
-
 import type { JsonValue } from "type-fest";
+import type { RetryTracker } from "#commands/api/http/retry";
 import type { TokenSource } from "#lib/request";
-import type { RetryTracker } from "./retry";
 
 /** How often a GET or HEAD is tried again after a transient failure. */
 const RETRY_LIMIT = 2;

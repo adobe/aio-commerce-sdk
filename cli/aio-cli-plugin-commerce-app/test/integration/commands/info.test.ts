@@ -20,8 +20,9 @@ import {
 import { HttpResponse } from "msw";
 import { beforeEach, describe, expect, inject, test, vi } from "vitest";
 
-import Info from "#commands/app/info";
-import Sync from "#commands/app/sync";
+import Info from "#commands/app/info/index";
+import Sync from "#commands/app/sync/index";
+import pluginPackage from "#package.json" with { type: "json" };
 import { extension, INSTANCE_URL, ORG_ID, run } from "#test/fixtures/cams";
 import {
   APP_PROJECT,
@@ -37,8 +38,6 @@ import {
   setupCamsTest,
 } from "#test/setup/cams";
 import { useFakePackageManager } from "#test/setup/package-manager";
-
-import pluginPackage from "../../../package.json" with { type: "json" };
 
 useFakePackageManager();
 

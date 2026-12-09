@@ -22,7 +22,7 @@ import {
 } from "@aio-commerce-sdk/test-utils/filesystem";
 import { beforeEach, describe, expect, inject, test, vi } from "vitest";
 
-import Sync from "#commands/app/sync";
+import Sync from "#commands/app/sync/index";
 import { installOldLibApp } from "#test/fixtures/lib-app";
 import {
   APP_PROJECT,

@@ -16,9 +16,9 @@ import { join } from "node:path";
 import { HttpResponse, http } from "msw";
 import { describe, expect, test } from "vitest";
 
-import ConfigScopesList from "#commands/app/config/scopes/list";
-import ConfigScopesSync from "#commands/app/config/scopes/sync";
-import ConfigScopesUnsync from "#commands/app/config/scopes/unsync";
+import ConfigScopesList from "#commands/app/config/scopes/list/index";
+import ConfigScopesSync from "#commands/app/config/scopes/sync/index";
+import ConfigScopesUnsync from "#commands/app/config/scopes/unsync/index";
 import { INSTANCE_URL, ORG_ID } from "#test/fixtures/cams";
 import { runJson } from "#test/fixtures/run-command";
 import {

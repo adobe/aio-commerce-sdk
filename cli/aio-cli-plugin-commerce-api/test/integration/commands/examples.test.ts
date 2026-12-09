@@ -13,8 +13,8 @@
 import { Flags, Parser } from "@oclif/core";
 import { expect, test } from "vitest";
 
-import GraphQL from "#commands/api/graphql";
-import Http from "#commands/api/http";
+import GraphQL from "#commands/api/graphql/index";
+import Http from "#commands/api/http/index";
 
 import type { Command } from "@oclif/core";
 

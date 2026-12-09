@@ -18,7 +18,7 @@ import {
 } from "@aio-commerce-sdk/test-utils/filesystem";
 import { describe, expect, test } from "vitest";
 
-import Migrate from "#commands/app/migrate";
+import Migrate from "#commands/app/migrate/index";
 import { installOldLibApp } from "#test/fixtures/lib-app";
 import {
   APP_PROJECT,

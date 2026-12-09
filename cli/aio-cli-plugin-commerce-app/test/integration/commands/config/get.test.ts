@@ -12,7 +12,7 @@
 
 import { describe, expect, test } from "vitest";
 
-import ConfigGet from "#commands/app/config/get";
+import ConfigGet from "#commands/app/config/get/index";
 import { runCommand, runJson } from "#test/fixtures/run-command";
 import {
   serveConfig,

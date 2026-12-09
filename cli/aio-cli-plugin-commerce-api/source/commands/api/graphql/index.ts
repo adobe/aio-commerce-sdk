@@ -21,6 +21,13 @@ import {
 } from "@adobe/aio-commerce-lib-api";
 import { Args, Flags } from "@oclif/core";
 
+import {
+  CURRENT_PAGE,
+  findPagedList,
+  withItems,
+} from "#commands/api/graphql/paginate";
+import { readRequest } from "#commands/api/graphql/request";
+import { catalogHeaders, inferStoreCodes } from "#commands/api/graphql/stores";
 import { BaseCommand } from "#lib/command";
 import { headerFlag, storeViewFlag, timeoutFlag } from "#lib/flags";
 import { parseHeaders, setHeaders } from "#lib/headers";
@@ -32,10 +39,6 @@ import {
   tokenSource,
   unreachable,
 } from "#lib/request";
-
-import { CURRENT_PAGE, findPagedList, withItems } from "./paginate";
-import { readRequest } from "./request";
-import { catalogHeaders, inferStoreCodes } from "./stores";
 
 import type {
   CommerceGraphQLConfig,

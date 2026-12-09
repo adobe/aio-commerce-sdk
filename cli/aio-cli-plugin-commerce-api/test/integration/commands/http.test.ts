@@ -18,7 +18,7 @@ import { createTempAioConfig } from "@adobe/aio-cli-lib-commerce/testing";
 import { delay, HttpResponse, http } from "msw";
 import { describe, expect, onTestFinished, test } from "vitest";
 
-import Http from "#commands/api/http";
+import Http from "#commands/api/http/index";
 import { runCommand, runJson } from "#test/fixtures/run-command";
 import {
   commerce,

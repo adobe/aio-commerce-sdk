@@ -14,9 +14,9 @@ import { createCamsHandler } from "@aio-commerce-sdk/cams-client/testing";
 import { HttpResponse } from "msw";
 import { describe, expect, test } from "vitest";
 
-import Apps from "#commands/instance/apps";
-import AppsConfigure from "#commands/instance/apps/configure";
-import AppsOpen from "#commands/instance/apps/open";
+import AppsConfigure from "#commands/instance/apps/configure/index";
+import Apps from "#commands/instance/apps/index";
+import AppsOpen from "#commands/instance/apps/open/index";
 import { extension, INSTANCE_URL, ORG_ID } from "#test/fixtures/cams";
 import { runCommand, runJson } from "#test/fixtures/run-command";
 import { camsRequests, camsServer, setupCamsTest } from "#test/setup/cams";

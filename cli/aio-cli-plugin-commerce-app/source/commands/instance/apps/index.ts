@@ -20,10 +20,9 @@ import { EXTENSION_STATUSES } from "@aio-commerce-sdk/cams-client";
 import { Args, Flags } from "@oclif/core";
 import * as v from "valibot";
 
+import { STABLE_STATUSES, statusRole } from "#commands/instance/apps/statuses";
 import { createInstanceClient } from "#lib/cams";
 import { BaseCommand } from "#lib/command";
-
-import { STABLE_STATUSES, statusRole } from "./statuses";
 
 import type { Cell } from "@adobe/aio-cli-lib-commerce/output";
 import type { Extension } from "@aio-commerce-sdk/cams-client";

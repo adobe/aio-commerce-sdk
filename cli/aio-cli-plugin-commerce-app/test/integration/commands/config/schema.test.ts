@@ -12,7 +12,7 @@
 
 import { describe, expect, test } from "vitest";
 
-import ConfigSchema from "#commands/app/config/schema";
+import ConfigSchema from "#commands/app/config/schema/index";
 import { runJson } from "#test/fixtures/run-command";
 import {
   SCHEMA,

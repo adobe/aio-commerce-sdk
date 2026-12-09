@@ -22,7 +22,7 @@ import {
 import { Flags, Parser } from "@oclif/core";
 import { describe, expect, test } from "vitest";
 
-import Info from "#commands/app/info";
+import Info from "#commands/app/info/index";
 import { runJson } from "#test/fixtures/run-command";
 
 import type { Command } from "@oclif/core";

@@ -10,10 +10,10 @@
  * governing permissions and limitations under the License.
  */
 
-import { Unreadable } from "./facts";
+import { Unreadable } from "#commands/app/info/facts";
 
 import type { Output, Row } from "@adobe/aio-cli-lib-commerce/output";
-import type { Facts } from "./facts";
+import type { Facts } from "#commands/app/info/facts";
 
 /** The value of a fact that could not be read. */
 function unknown({ error }: Unreadable) {

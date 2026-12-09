@@ -17,7 +17,7 @@ import {
 import { HttpResponse } from "msw";
 import { describe, expect, onTestFinished, test, vi } from "vitest";
 
-import Watch from "#commands/app/watch";
+import Watch from "#commands/app/watch/index";
 import { extension, run } from "#test/fixtures/cams";
 import { runCommand, settle } from "#test/fixtures/run-command";
 import {

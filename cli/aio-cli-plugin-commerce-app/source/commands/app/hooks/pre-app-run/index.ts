@@ -10,7 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
-import PreAppDev from "#commands/app/hooks/pre-app-dev";
+import PreAppDev from "#commands/app/hooks/pre-app-dev/index";
 
 export default class PreAppRun extends PreAppDev {
   public static override summary =

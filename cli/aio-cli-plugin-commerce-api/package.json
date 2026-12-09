@@ -21,7 +21,6 @@
   "type": "module",
   "imports": {
     "#*": "./source/*.ts",
-    "#commands/*": "./source/commands/*/index.ts",
     "#test/*": "./test/*.ts"
   },
   "files": [

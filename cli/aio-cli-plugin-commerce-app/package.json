@@ -21,7 +21,7 @@
   "type": "module",
   "imports": {
     "#*": "./source/*.ts",
-    "#commands/*": "./source/commands/*/index.ts",
+    "#package.json": "./package.json",
     "#templates.json": "./templates.json",
     "#test/*": "./test/*.ts"
   },

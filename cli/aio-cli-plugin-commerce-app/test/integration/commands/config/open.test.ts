@@ -12,7 +12,7 @@
 
 import { describe, expect, test } from "vitest";
 
-import ConfigOpen from "#commands/app/config/open";
+import ConfigOpen from "#commands/app/config/open/index";
 import { runCommand } from "#test/fixtures/run-command";
 import {
   setupBusinessConfigTest,

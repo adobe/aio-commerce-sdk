@@ -34,10 +34,12 @@ import { unpackTar } from "modern-tar";
 import { LOCKS } from "package-manager-detector/constants";
 import * as v from "valibot";
 
+import {
+  LOCK_FILES,
+  namedPackageManager,
+} from "#commands/app/init/package-manager";
 import { isLibAppTooOld, LIB_APP, MINIMUM_LIB_APP_VERSION } from "#lib/project";
 import shippedCatalog from "#templates.json" with { type: "json" };
-
-import { LOCK_FILES, namedPackageManager } from "./package-manager";
 
 import type { Diagnostics } from "@adobe/aio-cli-lib-commerce";
 import type { PackageManagerName } from "@adobe/aio-cli-lib-commerce/project";

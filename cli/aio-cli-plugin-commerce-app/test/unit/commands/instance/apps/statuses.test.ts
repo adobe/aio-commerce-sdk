@@ -12,7 +12,7 @@
 
 import { expect, test } from "vitest";
 
-import { statusRole } from "../../../../../source/commands/instance/apps/statuses";
+import { statusRole } from "#commands/instance/apps/statuses";
 
 test.each([
   ["INSTALLED", "success"],
