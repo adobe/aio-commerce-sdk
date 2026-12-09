@@ -216,7 +216,7 @@ export default class Sync extends BaseCommand<typeof Sync> {
             ]
           : []),
       ],
-      target: { file: root, instance: null, org: null },
+      target: { folder: root, instance: null, org: null },
     });
   }
 

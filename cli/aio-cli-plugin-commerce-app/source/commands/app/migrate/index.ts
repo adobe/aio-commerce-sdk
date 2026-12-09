@@ -73,7 +73,7 @@ export default class Migrate extends BaseCommand<typeof Migrate> {
 
       return this.preview({
         changes,
-        target: { file: this.projectRoot, instance: null, org: null },
+        target: { folder: this.projectRoot, instance: null, org: null },
       });
     }
 
