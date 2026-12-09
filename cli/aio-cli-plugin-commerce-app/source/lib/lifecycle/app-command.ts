@@ -24,6 +24,7 @@ import { readAssociation, readAssociationById } from "#lib/associations";
 import { ASSOCIATE_HINT, CAMS_NAME, NOT_ASSOCIATED_MESSAGE } from "#lib/cams";
 import { BaseCommand } from "#lib/command";
 
+import type { Diagnostics } from "@adobe/aio-cli-lib-commerce";
 import type { CommerceInstance } from "@aio-commerce-sdk/cams-client";
 import type { Command } from "@oclif/core";
 import type { ResolvedInstance } from "#lib/aio/instance";
@@ -40,19 +41,33 @@ export type AppOptions = {
  * Reads the association that `--extension` names on the instance, as {@link readAssociationById}
  * does, reporting CAMS's 404 as `extension-not-found`.
  *
- * @param instanceName - The instance as messages name it.
- * @param args - What {@link readAssociationById} takes.
+ * @param read - What {@link readAssociationById} takes, and the instance as messages name it.
  *
  * @throws A {@link CommandError} `extension-not-found` If the instance has no such extension.
  */
-async function readExtension(
-  instanceName: string,
-  ...args: Parameters<typeof readAssociationById>
-) {
-  const [extensionId, , instance] = args;
-
+async function readExtension({
+  diagnostics,
+  extensionId,
+  getToken,
+  instance,
+  instanceName,
+  orgId,
+}: {
+  diagnostics: Diagnostics;
+  extensionId: string;
+  getToken: () => Promise<string>;
+  instance: CommerceInstance;
+  instanceName: string;
+  orgId: string;
+}) {
   try {
-    return await readAssociationById(...args);
+    return await readAssociationById(
+      extensionId,
+      orgId,
+      instance,
+      getToken,
+      diagnostics,
+    );
   } catch (error) {
     if (
       !(error instanceof CamsClientError && error.status === HTTP_NOT_FOUND)
@@ -410,14 +425,14 @@ export abstract class AppCommand<
       association = await this.output.spinner(
         `Reading the extension ${extension}`,
         async () =>
-          await readExtension(
-            this.nameInstance(resolved),
-            extension,
-            orgId,
-            { baseUrl: resolved.baseUrl, env: resolved.type },
+          await readExtension({
+            diagnostics: this.diagnostics,
+            extensionId: extension,
             getToken,
-            this.diagnostics,
-          ),
+            instance: { baseUrl: resolved.baseUrl, env: resolved.type },
+            instanceName: this.nameInstance(resolved),
+            orgId,
+          }),
       );
     } else {
       throw new CommandError({
