@@ -83,12 +83,22 @@ async function readExtension(...args: Parameters<typeof readAssociationById>) {
   }
 }
 
-/** Creates the `not-associated` error of a command that needs an association the workspace lacks. */
-export function createNotAssociatedError() {
+/**
+ * Creates the `not-associated` error of a command that needs an association the workspace lacks.
+ * CAMS answers the same for a workspace id it doesn't know, so when `--workspace` named the
+ * workspace it asks whether the id is right.
+ *
+ * @param workspaceId - What `--workspace` named outside an app project, if anything.
+ */
+export function createNotAssociatedError(workspaceId?: string) {
   return new CommandError({
     code: "not-associated",
     hint: ASSOCIATE_HINT,
     message: NOT_ASSOCIATED_MESSAGE,
+    possibleCauses:
+      workspaceId === undefined
+        ? []
+        : [`Is ${workspaceId} the workspace's id?`],
   });
 }
 
@@ -222,7 +232,7 @@ export abstract class AppCommand<
     const association = await this.findAssociation(options);
 
     if (!association) {
-      throw createNotAssociatedError();
+      throw createNotAssociatedError(this.namedWorkspace(options));
     }
 
     return association;
@@ -398,6 +408,15 @@ export abstract class AppCommand<
           workspaceId: workspace,
           workspaceName: undefined,
         };
+  }
+
+  /**
+   * The workspace id `--workspace` names outside an app project, for the errors that question it.
+   *
+   * @param options - What `--workspace` names.
+   */
+  protected namedWorkspace({ workspace }: AppOptions) {
+    return this.inProject ? undefined : workspace;
   }
 
   /**

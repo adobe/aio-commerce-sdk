@@ -142,7 +142,7 @@ export abstract class RunStatusCommand extends LifecycleCommand<
         notFound ??
         (named.length > 0
           ? createRunNotFoundError(operation, runId, named[0].appArgs)
-          : createNotAssociatedError())
+          : createNotAssociatedError(this.namedWorkspace(this.flags)))
       );
     }
 

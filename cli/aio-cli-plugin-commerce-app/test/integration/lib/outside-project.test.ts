@@ -144,6 +144,23 @@ describe("the lifecycle commands outside an app project", () => {
     );
   });
 
+  test("ask whether the --workspace id is right when the workspace has no association", async () => {
+    camsServer.use(
+      createCamsHandler("get", "/v1/workspaces/ws-9/extensions", () =>
+        HttpResponse.json([]),
+      ),
+    );
+
+    const { exitCode, json } = await runJson(InstallStatus, [
+      "--workspace",
+      "ws-9",
+    ]);
+
+    expect(exitCode).toBe(1);
+    expect(json.error.code).toBe("not-associated");
+    expect(json.error.possibleCauses).toHaveLength(1);
+  });
+
   test("exit with 2 before a start on the console selection when there is no terminal", async () => {
     serveWorkspaces();
 
