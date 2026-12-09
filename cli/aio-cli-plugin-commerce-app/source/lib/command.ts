@@ -17,7 +17,11 @@ import { CamsClientError } from "@aio-commerce-sdk/cams-client";
 import { isHTTPError } from "ky";
 import * as v from "valibot";
 
-import { ResolvedInstanceSchema, SOURCES } from "#lib/aio/instance";
+import {
+  nameInstance,
+  ResolvedInstanceSchema,
+  SOURCES,
+} from "#lib/aio/instance";
 import { CAMS_NAME } from "#lib/cams";
 import { ENCRYPTION_KEY_ENV_VAR } from "#lib/encryption";
 import { enterProject, isInProject } from "#lib/project";
@@ -192,6 +196,11 @@ export abstract class BaseCommand<
    */
   protected instance?: CommerceInstance;
 
+  /** The instances the instance plugin resolved for the command, which {@link nameInstance} names. */
+  private readonly resolvedInstances: NonNullable<
+    v.InferOutput<typeof ResolvedInstanceSchema>
+  >[] = [];
+
   protected override mapError = (error: Error) =>
     toCamsCommandError(error, this.instance?.env);
 
@@ -234,12 +243,29 @@ export abstract class BaseCommand<
     selector?: string,
     options: { checkOrg?: boolean } = {},
   ) {
-    return await this.runHook({
+    const resolved = await this.runHook({
       answer: ResolvedInstanceSchema,
       event: "commerce:instance:resolve",
       options: { checkOrg: options.checkOrg, root: this.projectRoot, selector },
       provider: COMMERCE_PLUGIN,
     });
+
+    if (resolved) {
+      this.resolvedInstances.push(resolved);
+    }
+
+    return resolved;
+  }
+
+  /**
+   * Names an instance in a message, a prompt, a receipt or a spinner: its alias, else its name, with
+   * its tenant id for SaaS or its base URL for PaaS, when the instance plugin resolved it for the
+   * command, else its base URL alone.
+   *
+   * @param instance - The instance, such as the one the workspace is associated with.
+   */
+  protected nameInstance(instance: { baseUrl: string }) {
+    return nameInstance(instance, ...this.resolvedInstances);
   }
 
   /**
