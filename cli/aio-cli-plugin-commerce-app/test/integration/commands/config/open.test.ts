@@ -14,9 +14,13 @@ import { describe, expect, test } from "vitest";
 
 import ConfigOpen from "#commands/app/config/open";
 import { runCommand } from "#test/fixtures/run-command";
-import { serveAssociation, setupCamsTest } from "#test/setup/cams";
+import {
+  setupBusinessConfigTest,
+  WEBSITE_ID,
+} from "#test/setup/business-config";
+import { serveAssociation } from "#test/setup/cams";
 
-setupCamsTest();
+setupBusinessConfigTest();
 
 describe("aio commerce app config open", () => {
   test("prints the configuration page of the project's app on its associated instance", async () => {
@@ -27,6 +31,20 @@ describe("aio commerce app config open", () => {
     expect(exitCode).toBe(0);
     expect(stdout).toBe(
       "https://experience.adobe.com/#/@org-1%40AdobeOrg/commerce/app-management/aHR0cHM6Ly9jb21tZXJjZS5leGFtcGxlLmNvbS9lbnYvcGFhcw==/configure/ext-1\n",
+    );
+  });
+
+  test("opens the page at the scope --scope names", async () => {
+    serveAssociation();
+
+    const { exitCode, stdout } = await runCommand(ConfigOpen, [
+      "--scope",
+      "website:base",
+    ]);
+
+    expect(exitCode).toBe(0);
+    expect(stdout).toBe(
+      `https://experience.adobe.com/#/@org-1%40AdobeOrg/commerce/app-management/aHR0cHM6Ly9jb21tZXJjZS5leGFtcGxlLmNvbS9lbnYvcGFhcw==/configure/ext-1?scope=${WEBSITE_ID}\n`,
     );
   });
 });

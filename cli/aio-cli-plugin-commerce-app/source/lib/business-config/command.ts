@@ -15,13 +15,12 @@ import { Flags } from "@oclif/core";
 
 import { readWorkspace } from "#lib/aio/config";
 import {
-  createBusinessConfigClient,
-  readActionUrls,
+  openBusinessConfig,
   toBusinessConfigError,
 } from "#lib/business-config/api";
 import {
   describeScope,
-  findScopes,
+  findScope,
   scopeResult,
 } from "#lib/business-config/scopes";
 import { BaseCommand } from "#lib/command";
@@ -35,6 +34,13 @@ import type { Scope } from "#lib/business-config/scopes";
 /** The `--scope` value of the global scope, the root of the scope tree. */
 const GLOBAL_SCOPE = "global";
 
+/** `--scope` without a default, for a command that acts on no scope without it. */
+export const scopeFlag = Flags.string({
+  description:
+    "The scope, given by its id, its code, or <level>:<code> when several scopes share the code.",
+  helpValue: "<scope>",
+});
+
 /** The flags every `config` command that reads the deployed app takes. */
 export const businessConfigFlags = {
   instance: Flags.string({
@@ -43,12 +49,7 @@ export const businessConfigFlags = {
       "The instance whose type, saas or paas, picks the fields, given by its base URL, tenant id or alias.",
     helpValue: "<instance>",
   }),
-  scope: Flags.string({
-    default: GLOBAL_SCOPE,
-    description:
-      "The scope, given by its id, its code, or <level>:<code> when several scopes share the code.",
-    helpValue: "<scope>",
-  }),
+  scope: { ...scopeFlag, default: GLOBAL_SCOPE },
 };
 
 /**
@@ -140,12 +141,9 @@ export abstract class BusinessConfigCommand<
    * @param workspace - The project's workspace.
    */
   protected async openBusinessConfig(workspace: Workspace) {
-    return createBusinessConfigClient({
-      diagnostics: this.diagnostics,
-      orgId: workspace.orgId,
-      token: await this.readToken(),
-      urls: await readActionUrls(),
-    });
+    return await openBusinessConfig(workspace, this.diagnostics, () =>
+      this.readToken(),
+    );
   }
 
   /**
@@ -176,20 +174,11 @@ export abstract class BusinessConfigCommand<
       "Reading the app's scope tree",
       async (phase) => {
         const tree = await client.readScopeTree();
-        const selector = selectors.scope ?? GLOBAL_SCOPE;
-        const [scope, ...others] = findScopes(tree, selector);
-
-        if (others.length > 0) {
-          throw this.input.invalid([
-            {
-              allowed: [scope, ...others].map(
-                (match) => `${match.level}:${match.code}`,
-              ),
-              input: "scope",
-              value: selector,
-            },
-          ]);
-        }
+        const scope = findScope(
+          tree,
+          selectors.scope ?? GLOBAL_SCOPE,
+          this.input,
+        );
 
         phase("Reading the app's business configuration");
         const { schema, values } = await client.readConfig(

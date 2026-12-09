@@ -24,6 +24,7 @@ import { APP_CONFIG_PATH } from "#lib/files";
 
 import type { Diagnostics } from "@adobe/aio-cli-lib-commerce";
 import type { CommerceEnv } from "@adobe/aio-commerce-lib-core/commerce";
+import type { Workspace } from "#lib/aio/config";
 import type { Value } from "#lib/business-config/fields";
 
 /** How errors name the actions that serve the app's business configuration. */
@@ -174,6 +175,27 @@ export function createBusinessConfigClient(options: {
       await client.patch(urls.config, { json: { config, scopeId } });
     },
   };
+}
+
+/**
+ * Creates the client of the business configuration actions of the app deployed in the
+ * workspace, with the user's token.
+ *
+ * @param workspace - The project's workspace.
+ * @param diagnostics - The command's diagnostics, which log each request.
+ * @param readToken - Reads the user's token.
+ */
+export async function openBusinessConfig(
+  workspace: Pick<Workspace, "orgId">,
+  diagnostics: Diagnostics,
+  readToken: () => Promise<string>,
+) {
+  return createBusinessConfigClient({
+    diagnostics,
+    orgId: workspace.orgId,
+    token: await readToken(),
+    urls: await readActionUrls(),
+  });
 }
 
 /**

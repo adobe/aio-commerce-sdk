@@ -33,7 +33,7 @@ The app's business configuration is the values of the fields `businessConfig.sch
 - `aio commerce app config list` shows the values at a scope, each with where it comes from. `aio commerce app config get <KEY>` prints one value alone, for scripts.
 - `aio commerce app config set <KEY> <VALUE>` saves a value at a scope. A boolean takes `true` or `false`, a list one of its options' values, a multiple list one VALUE per option, and a `url`, `email` or `tel` field a URL, an email address or a phone number. `-` as VALUE reads one value from stdin, which keeps a secret out of the shell history. Without VALUE, a terminal asks for it, masked for a password.
 - `aio commerce app config unset <KEY>` removes the scope's own value, so that the scope inherits it again. It asks first.
-- `aio commerce app config open` opens the app's configuration page in the App Management UI.
+- `aio commerce app config open` opens the app's configuration page in the App Management UI, at the scope `--scope` names, else at the page's default.
 - `aio commerce app config scopes list` shows the app's scope tree. `aio commerce app config scopes sync` saves the instance's websites, stores and store views as the app's Commerce scopes, under the `commerce` scope, and `aio commerce app config scopes unsync` removes them. Run sync again after the instance's websites or store views change.
 
 `--scope` takes a scope's id, its code, or `<level>:<code>` when several scopes share the code, and is `global` by default. A scope shows as its code when its level is the same, such as `global`, and as `<level>:<code>` otherwise. The fields depend on the instance's type, saas or paas, so the commands need an instance: `--instance`, else the one the app project is associated with, else the saved default. Password values never print: the app returns them masked.
@@ -56,7 +56,7 @@ Three commands open the App Management UI in Experience Cloud, in the instance's
 
 - `aio commerce instance apps open [INSTANCE]` (alias `aio commerce instance apps manage`) opens the UI for an instance: the argument, else the one the instance plugin selects for the folder.
 - `aio commerce instance apps configure <EXTENSION_ID> [INSTANCE]` opens the configuration page of the app with that extension id on the instance, chosen the same way.
-- `aio commerce app config open` opens the configuration page of the app project's app, on the instance its workspace is associated with.
+- `aio commerce app config open [--scope <scope>]` opens the configuration page of the app project's app, on the instance its workspace is associated with, at the scope `--scope` names.
 
 ## App Builder hooks
 

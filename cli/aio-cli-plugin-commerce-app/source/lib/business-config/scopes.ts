@@ -13,6 +13,8 @@
 import { CommandError } from "@adobe/aio-cli-lib-commerce";
 import * as v from "valibot";
 
+import type { Input } from "@adobe/aio-cli-lib-commerce";
+
 /** The origin level of a value that comes from the schema's default. */
 const DEFAULT_ORIGIN_LEVEL = "system";
 
@@ -100,6 +102,38 @@ export function findScopes(scopes: readonly Scope[], selector: string) {
 
   const found: [Scope, ...Scope[]] = [first, ...rest];
   return found;
+}
+
+/**
+ * Finds the one scope of the tree that the `--scope` value names, as {@link findScopes} does.
+ *
+ * @param scopes - The roots of the scope tree.
+ * @param selector - The `--scope` value.
+ * @param input - The command's input, for the error of a value that names several scopes.
+ *
+ * @throws A {@link CommandError} `scope-not-found` If no scope matches, or `invalid-input` with
+ * the `<level>:<code>` of each match if several do.
+ */
+export function findScope(
+  scopes: readonly Scope[],
+  selector: string,
+  input: Input,
+) {
+  const [scope, ...others] = findScopes(scopes, selector);
+
+  if (others.length > 0) {
+    throw input.invalid([
+      {
+        allowed: [scope, ...others].map(
+          (match) => `${match.level}:${match.code}`,
+        ),
+        input: "scope",
+        value: selector,
+      },
+    ]);
+  }
+
+  return scope;
 }
 
 /** How a scope shows to people: the `--scope` value that names it, then its label. */

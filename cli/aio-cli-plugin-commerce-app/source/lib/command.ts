@@ -135,7 +135,7 @@ function findSchemaIssues(error: Error) {
  *
  * @returns The command error, or `undefined` when the error is not a failed call to CAMS.
  */
-function toCamsCommandError(error: Error, commerceEnv?: CommerceEnv) {
+export function toCamsCommandError(error: Error, commerceEnv?: CommerceEnv) {
   // ky's retry hook gets ky's own error, before the client reads CAMS's answer from it.
   if (isHTTPError(error)) {
     const { status, statusText } = error.response;
