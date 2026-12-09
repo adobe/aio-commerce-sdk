@@ -34,9 +34,35 @@ function serve(url: string, response: () => Response) {
   commerce.use(http.post(url, response));
 }
 
+/** Answers the SaaS instance's REST lists of store views, stores and websites. */
+function serveStores() {
+  const lists = {
+    storeGroups: [{ code: "main_website_store", id: 1, website_id: 1 }],
+    storeViews: [{ code: "default", id: 1, store_group_id: 1, website_id: 1 }],
+    websites: [{ code: "base", id: 1 }],
+  };
+
+  for (const [name, list] of Object.entries(lists)) {
+    commerce.use(
+      http.get(`${SAAS_URL}/V1/store/${name}`, () => HttpResponse.json(list)),
+    );
+  }
+}
+
 describe("commerce api graphql", () => {
   test.each([
-    { argv: ["-i", SAAS_URL], authorization: null, url: `${SAAS_URL}/graphql` },
+    {
+      argv: [
+        "-i",
+        SAAS_URL,
+        "--store",
+        "main_website_store",
+        "--website",
+        "base",
+      ],
+      authorization: null,
+      url: `${SAAS_URL}/graphql`,
+    },
     {
       argv: ["-i", SAAS_URL, "--admin"],
       authorization: `Bearer ${TOKEN}`,
@@ -52,7 +78,12 @@ describe("commerce api graphql", () => {
       HttpResponse.json({ data: { storeConfig: { store_code: "default" } } }),
     );
 
-    const run = await runJson(GraphQL, [QUERY, "--store", "default", ...argv]);
+    const run = await runJson(GraphQL, [
+      QUERY,
+      "--store-view",
+      "default",
+      ...argv,
+    ]);
 
     expect(run.exitCode).toBe(0);
     expect(run.json).toStrictEqual({
@@ -331,6 +362,7 @@ describe("commerce api graphql", () => {
       error: {
         code: "graphql-error",
         details: { body, service: { code: "UNAUTHORIZED" } },
+        possibleCauses: [expect.any(String)],
       },
     });
   });
@@ -358,12 +390,93 @@ describe("commerce api graphql", () => {
     },
   );
 
-  test("refuses --admin on a PaaS instance before any request", async () => {
-    const run = await runJson(GraphQL, [QUERY, "-i", PAAS_URL, "--admin"]);
+  test.each([
+    { argv: ["-i", PAAS_URL, "--admin"], input: "admin" },
+    { argv: ["-i", PAAS_URL, "--website", "base"], input: "website" },
+    {
+      argv: ["-i", SAAS_URL, "--admin", "--store", "main_website_store"],
+      input: "store",
+    },
+  ])(
+    "refuses --$input for $argv before any request",
+    async ({ argv, input }) => {
+      const run = await runJson(GraphQL, [QUERY, ...argv]);
+
+      expect(run.exitCode).toBe(2);
+      expect(run.json).toMatchObject({
+        error: { code: "invalid-input", details: { input } },
+      });
+      expect(context.requests).toStrictEqual([]);
+    },
+  );
+
+  test.each([
+    {
+      argv: [],
+      headers: { store: "main_website_store", website: "base" },
+      lists: ["storeViews", "storeGroups", "websites"],
+    },
+    {
+      argv: ["--website", "other"],
+      headers: { store: "main_website_store", website: "other" },
+      lists: ["storeViews", "storeGroups"],
+    },
+  ])(
+    "--store-view $argv on a SaaS storefront reads $lists and sends the Catalog Service headers",
+    async ({ argv, headers, lists }) => {
+      serveStores();
+      serve(`${SAAS_URL}/graphql`, () => HttpResponse.json({ data: { x: 1 } }));
+
+      const run = await runJson(GraphQL, [
+        QUERY,
+        "-i",
+        SAAS_URL,
+        "--store-view",
+        "default",
+        ...argv,
+      ]);
+
+      expect(run.exitCode).toBe(0);
+      expect(
+        context.requests
+          .filter(({ method }) => method === "GET")
+          .map(({ url }) => new URL(url).pathname.split("/").at(-1))
+          .sort(),
+      ).toStrictEqual([...lists].sort());
+
+      const graphql = context.requests.find(({ method }) => method === "POST");
+      expect({
+        store: graphql?.headers.get("store"),
+        storeCode: graphql?.headers.get("magento-store-code"),
+        storeViewCode: graphql?.headers.get("magento-store-view-code"),
+        websiteCode: graphql?.headers.get("magento-website-code"),
+      }).toStrictEqual({
+        store: "default",
+        storeCode: headers.store,
+        storeViewCode: "default",
+        websiteCode: headers.website,
+      });
+    },
+  );
+
+  test("refuses a --store-view the SaaS instance doesn't have", async () => {
+    serveStores();
+
+    const run = await runJson(GraphQL, [
+      QUERY,
+      "-i",
+      SAAS_URL,
+      "--store-view",
+      "missing",
+    ]);
 
     expect(run.exitCode).toBe(2);
-    expect(run.json).toMatchObject({ error: { code: "invalid-input" } });
-    expect(context.requests).toStrictEqual([]);
+    expect(run.json).toMatchObject({
+      error: { code: "invalid-input", details: { input: "store-view" } },
+    });
+    expect(context.requests.some(({ method }) => method === "POST")).toBe(
+      false,
+    );
   });
 
   test("--dry-run sends nothing and names the endpoint", async () => {

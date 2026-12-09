@@ -15,17 +15,31 @@ import {
   commerceFlags,
   createRequestHooks,
 } from "@adobe/aio-cli-lib-commerce";
-import { AdobeCommerceGraphQLClient } from "@adobe/aio-commerce-lib-api";
+import {
+  AdobeCommerceGraphQLClient,
+  AdobeCommerceHttpClient,
+} from "@adobe/aio-commerce-lib-api";
 import { Args, Flags } from "@oclif/core";
 
 import { BaseCommand } from "#lib/command";
-import { headerFlag, instanceFlag, storeFlag, timeoutFlag } from "#lib/flags";
+import {
+  headerFlag,
+  instanceFlag,
+  storeViewFlag,
+  timeoutFlag,
+} from "#lib/flags";
 import { parseHeaders, setHeaders } from "#lib/headers";
 import { MAX_PAGES, pageFailed, tooManyPages } from "#lib/pages";
-import { requestFailed, unreachable } from "#lib/request";
+import {
+  ACCESS_REFUSED,
+  LOGIN_REFUSED,
+  requestFailed,
+  unreachable,
+} from "#lib/request";
 
 import { CURRENT_PAGE, findPagedList, withItems } from "./paginate";
 import { readRequest } from "./request";
+import { catalogHeaders, inferStoreCodes } from "./stores";
 
 import type {
   CommerceGraphQLConfig,
@@ -39,16 +53,22 @@ const MUTATION = /\bmutation\b/u;
 /** The GraphQL error codes that mean the resource doesn't exist. */
 const NOT_FOUND_CODES = new Set(["NOT_FOUND"]);
 
+/** The possible causes of the GraphQL error codes of a refusal. */
+const REFUSAL_CAUSES = new Map([
+  ["UNAUTHENTICATED", LOGIN_REFUSED],
+  ["UNAUTHORIZED", ACCESS_REFUSED],
+]);
+
 export default class GraphQL extends BaseCommand<typeof GraphQL> {
   public static override summary =
     "Send a GraphQL request to a Commerce instance";
 
   public static override description =
-    "Sends the request as a POST to the instance's GraphQL API. On SaaS that is the storefront API, which takes no token, unless --admin picks the Admin GraphQL API, which takes the token of your aio login. On PaaS it is the instance's one GraphQL API, with the token. Without --instance, it goes to the instance the .aio of the current folder selects, else the default that aio commerce instance use selects. The response prints on stdout. When it has GraphQL errors, the command prints it and exits with 1. The request is sent once and never repeated.";
+    "Sends the request as a POST to the instance's GraphQL API. On SaaS that is the storefront API, which takes no token, unless --admin picks the Admin GraphQL API, which takes the token of your aio login. On PaaS it is the instance's one GraphQL API, with the token. Without --instance, it goes to the instance the .aio of the current folder selects, else the default that aio commerce instance use selects. On the storefront API of a SaaS instance, --store-view also sends the Catalog Service headers, with the codes of its store and website, which the command reads from the instance with your aio login unless --store and --website give them. The response prints on stdout. When it has GraphQL errors, the command prints it and exits with 1. The request is sent once and never repeated.";
 
   public static override examples = [
     '<%= config.bin %> <%= command.id %> "{ storeConfig { store_code } }"',
-    "<%= config.bin %> <%= command.id %> @<FILE> --store <CODE>",
+    "<%= config.bin %> <%= command.id %> @<FILE> --store-view <CODE>",
     '<%= config.bin %> <%= command.id %> @<FILE> --variables \'{"sku":"<SKU>"}\'',
     "<%= config.bin %> <%= command.id %> @<FILE> -F sku=<SKU> -F pageSize=20 --paginate",
     "<%= config.bin %> <%= command.id %> @<FILE> --admin --instance <INSTANCE>",
@@ -88,12 +108,22 @@ export default class GraphQL extends BaseCommand<typeof GraphQL> {
       description:
         "Get every page of a list, such as products, and print one list with every item. The document declares $currentPage, passes it to the list's currentPage argument, and selects page_info { total_pages } next to items.",
     }),
-    store: storeFlag,
+    store: Flags.string({
+      description:
+        "The code of the store, the level between the website and the store view, such as main_website_store, for the Magento-Store-Code header. SaaS storefront API only.",
+      helpValue: "<code>",
+    }),
+    "store-view": storeViewFlag,
     timeout: timeoutFlag,
     variables: Flags.string({
       description:
         "The values of the document's variables, as a JSON object, or @ and the path of a file that holds one. They override the variables of a JSON body.",
       helpValue: "<json>",
+    }),
+    website: Flags.string({
+      description:
+        "The code of the website, such as base, for the Magento-Website-Code header. SaaS storefront API only.",
+      helpValue: "<code>",
     }),
   };
 
@@ -124,19 +154,25 @@ export default class GraphQL extends BaseCommand<typeof GraphQL> {
       });
     }
 
+    const storefront = instance.type === "saas" && !flags.admin;
+    const codes = await this.readStoreCodes(storefront, instance.baseUrl);
     const logHooks = createRequestHooks(this.diagnostics);
     const base = {
       baseUrl: instance.baseUrl,
       fetchOptions: {
         hooks: {
           ...logHooks,
-          beforeRequest: [...logHooks.beforeRequest, setHeaders(headers)],
+          beforeRequest: [
+            ...logHooks.beforeRequest,
+            setHeaders(storefront ? catalogHeaders(codes) : new Headers()),
+            setHeaders(headers),
+          ],
         },
         redirect: "error",
         retry: 0,
         timeout: flags.timeout,
       },
-      store: flags.store,
+      store: codes.storeView,
     } as const;
 
     let config: CommerceGraphQLConfig = { ...base, flavor: "saas" };
@@ -169,6 +205,7 @@ export default class GraphQL extends BaseCommand<typeof GraphQL> {
               ["URL", client.url],
               ["Token", config.auth === undefined ? "none" : "your aio login"],
               ["Body", `${Buffer.byteLength(JSON.stringify(request))} bytes`],
+              ...catalogHeaders(storefront ? codes : {}),
               ...(flags.paginate
                 ? [["Pages", "every page, from currentPage 1"] as const]
                 : []),
@@ -200,6 +237,63 @@ export default class GraphQL extends BaseCommand<typeof GraphQL> {
 
     this.output.print(JSON.stringify(response, null, 2));
     return { body: response, status: result.status };
+  }
+
+  /**
+   * Checks `--website` and `--store`, which only the storefront API of a SaaS instance takes, and
+   * fills in the codes of the store view's store and website that the user didn't give, from the
+   * instance's REST lists.
+   *
+   * @param storefront - Whether the request goes to the storefront API of a SaaS instance.
+   * @param baseUrl - The instance's base URL.
+   *
+   * @returns The codes of the store view, its store and its website.
+   * @throws A {@link CommandError} `invalid-input` If `--website` or `--store` is given for another
+   * API, or the instance has no such store view.
+   */
+  private async readStoreCodes(storefront: boolean, baseUrl: string) {
+    const { flags } = this;
+    const codes = {
+      store: flags.store,
+      storeView: flags["store-view"],
+      website: flags.website,
+    };
+
+    for (const input of ["website", "store"] as const) {
+      const value = flags[input];
+
+      if (!storefront && value !== undefined) {
+        throw new CommandError({
+          code: "invalid-input",
+          details: { input, value },
+          exit: "usage",
+          message: `--${input} is for the storefront API of a SaaS instance, so it can't go with --admin or a PaaS instance.`,
+        });
+      }
+    }
+
+    const { storeView } = codes;
+
+    if (
+      !storefront ||
+      storeView === undefined ||
+      (codes.store !== undefined && codes.website !== undefined)
+    ) {
+      return codes;
+    }
+
+    const client = new AdobeCommerceHttpClient({
+      auth: await this.readCredentials(),
+      config: { baseUrl, flavor: "saas" },
+      fetchOptions: {
+        hooks: createRequestHooks(this.diagnostics),
+        redirect: "error",
+        throwHttpErrors: false,
+        timeout: flags.timeout,
+      },
+    });
+
+    return await inferStoreCodes(client, { ...codes, storeView });
   }
 
   /**
@@ -338,6 +432,8 @@ export default class GraphQL extends BaseCommand<typeof GraphQL> {
       this.output.print(JSON.stringify(body, null, 2));
     }
 
+    const cause = REFUSAL_CAUSES.get(code);
+
     return new CommandError({
       code: "graphql-error",
       details: {
@@ -346,6 +442,7 @@ export default class GraphQL extends BaseCommand<typeof GraphQL> {
         status,
       },
       exit: NOT_FOUND_CODES.has(code) ? "not-found" : "failed",
+      possibleCauses: cause === undefined ? [] : [cause],
       message: `Commerce answered with ${errors.length === 1 ? "a GraphQL error" : `${errors.length} GraphQL errors`}.`,
       rows: errors.map(({ message }) => ["Commerce", message] as const),
     });

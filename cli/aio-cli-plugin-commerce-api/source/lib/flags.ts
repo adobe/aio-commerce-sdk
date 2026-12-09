@@ -20,8 +20,8 @@ export const instanceFlag = Flags.string({
   helpValue: "<instance>",
 });
 
-/** `--store`, the store view the request is for. */
-export const storeFlag = Flags.string({
+/** `--store-view`, the store view the request is for. */
+export const storeViewFlag = Flags.string({
   description:
     "The code of the store view the request is for, such as default.",
   helpValue: "<code>",

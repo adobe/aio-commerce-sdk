@@ -51,3 +51,17 @@ export function isJsonObject(
 ): value is JsonObject {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
+
+/**
+ * Parses a response's body: its JSON, its text when it isn't JSON, or `null` when it is empty.
+ *
+ * @param text - The body.
+ */
+export function parseBody(text: string) {
+  if (text === "") {
+    return null;
+  }
+
+  const json = v.safeParse(JsonTextSchema, text);
+  return json.success ? json.output : text;
+}

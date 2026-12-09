@@ -5,7 +5,7 @@ The `aio commerce` plugins share one set of conventions for flags, exit codes, e
 ## Results
 
 - The result is the response: its body on stdout as Commerce sent it, or `{ status, body }` with `--json`. A response with GraphQL errors still prints on stdout, since its partial data is part of it, and the command exits with 1.
-- An error keeps Commerce's own message as a detail row, and the status and body in `details`.
+- An error keeps Commerce's own message as a detail row, and the status and body in `details`. A 401, a 403, and a GraphQL error that refuses the login or the access only guess their cause, so they name it as a question in `possibleCauses`, with no next step.
 
 ## Dry runs and confirmations
 
@@ -22,7 +22,8 @@ The `aio commerce` plugins share one set of conventions for flags, exit codes, e
 These add to section 9 of the conventions.
 
 - Verbs: the commands are named for the protocol they speak, `http` and `graphql`, as tools that send what the user writes.
-- Flags: `--data`, `-H, --header` (repeatable), `--store`, `--paginate` and `--timeout`, and on `graphql`, `--admin`, `-F, --field` (repeatable), `--variables` and `--operation`. `-H` and `-F` are the plugin's only short options besides `-i`, named after `gh api`'s, as the commands copy it.
+- Flags: `--data`, `-H, --header` (repeatable), `--store-view`, `--paginate` and `--timeout`, and on `graphql`, `--admin`, `--store`, `--website`, `-F, --field` (repeatable), `--variables` and `--operation`. `-H` and `-F` are the plugin's only short options besides `-i`, named after `gh api`'s, as the commands copy it.
+- The store levels take the Admin's names: `--website`, `--store` for the level between the website and the store view, and `--store-view`. `--store-view` is the code Commerce's `Store` header and the REST path take.
 - `--timeout <duration>` takes no `--follow`: these commands wait for one answer, which section 4 of the conventions allows. Running out of time is `commerce-unreachable`, exit 1.
 - `--paginate` keeps `gh api`'s name, not `--all`. It is opt-in: without it, a command sends one request.
 

@@ -43,7 +43,7 @@ describe("commerce api http", () => {
         "products/MB01",
         "--instance",
         PAAS_URL,
-        "--store",
+        "--store-view",
         "default",
       ],
       store: null,
@@ -55,7 +55,7 @@ describe("commerce api http", () => {
         "/V1/products/MB01",
         "--instance",
         SAAS_URL,
-        "--store",
+        "--store-view",
         "default",
       ],
       store: "default",
@@ -178,13 +178,14 @@ describe("commerce api http", () => {
   );
 
   test.each([
-    { exitCode: 3, retries: undefined, status: 404 },
-    { exitCode: 1, retries: undefined, status: 403 },
+    { causes: 0, exitCode: 3, retries: undefined, status: 404 },
+    { causes: 1, exitCode: 1, retries: undefined, status: 401 },
+    { causes: 1, exitCode: 1, retries: undefined, status: 403 },
     // A GET is retried on 503, so the error comes from the last response.
-    { exitCode: 1, retries: 2, status: 503 },
+    { causes: 0, exitCode: 1, retries: 2, status: 503 },
   ])(
     "fails with commerce-request-failed and exit $exitCode on HTTP $status, with Commerce's message",
-    async ({ exitCode, retries, status }) => {
+    async ({ causes, exitCode, retries, status }) => {
       const body = {
         message: 'The "%1" product doesn\'t exist.',
         parameters: ["MB01"],
@@ -208,6 +209,7 @@ describe("commerce api http", () => {
         },
       });
       expect(run.json.error.details.retries).toBe(retries);
+      expect(run.json.error.possibleCauses ?? []).toHaveLength(causes);
     },
   );
 

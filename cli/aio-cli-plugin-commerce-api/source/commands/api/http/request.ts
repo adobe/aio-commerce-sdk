@@ -13,7 +13,7 @@
 import { CommandError } from "@adobe/aio-cli-lib-commerce";
 import * as v from "valibot";
 
-import { JsonTextSchema, JsonValueSchema } from "#lib/json";
+import { JsonValueSchema, parseBody } from "#lib/json";
 
 /** The methods `http` sends, in any case. */
 export const MethodSchema = v.pipe(
@@ -57,20 +57,6 @@ export function resolvePath(path: string, root: string) {
   }
 
   return url.href.slice(root.length);
-}
-
-/**
- * Parses a response's body: its JSON, its text when it isn't JSON, or `null` when it is empty.
- *
- * @param text - The body.
- */
-export function parseBody(text: string) {
-  if (text === "") {
-    return null;
-  }
-
-  const json = v.safeParse(JsonTextSchema, text);
-  return json.success ? json.output : text;
 }
 
 /**

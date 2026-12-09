@@ -4,17 +4,18 @@ The `aio commerce api` commands send one request to a Commerce instance and prin
 
 ## `aio commerce api http`
 
-Sends an HTTP request to the instance's REST API. The path is relative to the REST API, so the same command works on SaaS and PaaS: a leading `/V1` is optional, and `--store` goes where the instance takes it, in the path on PaaS (`all` when omitted) or in the `Store` header on SaaS.
+Sends an HTTP request to the instance's REST API. The path is relative to the REST API, so the same command works on SaaS and PaaS: a leading `/V1` is optional, and `--store-view` goes where the instance takes it, in the path on PaaS (`all` when omitted) or in the `Store` header on SaaS.
 
 ```bash
 aio commerce api http GET products/MB01
 aio commerce api http GET "orders?searchCriteria[pageSize]=10" --json
-aio commerce api http POST orders --data @order.json --store default
+aio commerce api http POST orders --data @order.json --store-view default
 aio commerce api http DELETE products/MB01 --dry-run
 aio commerce api http GET "products?searchCriteria[pageSize]=200" --paginate
 ```
 
 - `--data` takes the body, or `@` and a file's path. It goes as JSON unless `-H, --header` sets `Content-Type`. GET and HEAD take no body.
+- The REST API of a SaaS instance answers HEAD with 405, so a HEAD request to it always fails with `commerce-request-failed`. Use GET there.
 - `-H, --header NAME:VALUE` adds a header, and can repeat. It replaces a header the command sets, `Authorization` included, so `-H "Authorization: Bearer <token>"` sends another token instead of your aio login's.
 - The body prints on stdout as Commerce sent it. With `--json`, stdout holds `{ "status": 200, "body": ... }`, where `body` is the JSON Commerce sent, its text, or `null` when it was empty.
 - GET and HEAD are tried again, at most twice, after a network failure or a 408, 413, 429 or 5xx answer, honoring `Retry-After`. Other methods are sent once. Without `--json`, the first retry prints a notice on stderr. When the last try fails too, the error has a `Retries` row, and `details.retries` holds the count.
@@ -26,7 +27,7 @@ Sends a GraphQL request as a POST. The argument is the document, a JSON body wit
 
 ```bash
 aio commerce api graphql "{ storeConfig { store_code } }"
-aio commerce api graphql @product-query.json --store default
+aio commerce api graphql @product-query.json --store-view default
 aio commerce api graphql @orders.graphql --admin --instance https://na1.api.commerce.adobe.com/<tenant-id>
 aio commerce api graphql @product.graphql --variables '{"sku":"MB01"}'
 aio commerce api graphql @products.graphql -F search=bag -F pageSize=20 --paginate
@@ -36,6 +37,7 @@ aio commerce api graphql @products.graphql -F search=bag -F pageSize=20 --pagina
 - `-F, --field NAME=VALUE` sets one variable and can repeat. A value that is JSON, such as `20`, `true` or `{"eq":"MB01"}`, goes as that JSON, `@` and a path as the file's text, and any other value as a string; quote a number as JSON, `-F 'sku="123"'`, to send it as a string. It overrides `--variables`.
 - `--operation NAME` picks the operation of a document with several. It replaces the `operationName` of a JSON body.
 - `-H, --header NAME:VALUE` adds a header, as for `http`, such as a customer token for the queries of a signed-in customer.
+- `--store-view CODE` sends the `Store` header. On the storefront API of a SaaS instance it also sends the Catalog Service headers that queries such as `productSearch` need: `Magento-Store-View-Code`, `Magento-Store-Code` and `Magento-Website-Code`. The command reads the codes of the store view's store and website from the instance's REST lists, with your aio login, unless `--store CODE` and `--website CODE` give them; a code you give wins. `--store` and `--website` are for the SaaS storefront API only.
 - `--paginate` gets every page of the first list in the answer that has `items` and `page_info { total_pages }`, such as `products`. The document declares `$currentPage` and passes it to the list's `currentPage` argument; the command sets it from 1 to `total_pages` and prints the first page's answer with every item.
 
 | Instance | API | Token |
@@ -56,9 +58,9 @@ The response prints on stdout. With `--json`, stdout holds `{ "status": 200, "bo
 | Code | Exit | When |
 | --- | --- | --- |
 | `missing-input` | 2 | No instance is given or selected. |
-| `invalid-input` | 2 | A path outside the REST API, a header without `NAME:VALUE`, a body on GET or HEAD, `--variables` that isn't a JSON object, a field without `NAME=VALUE`, a file that can't be read, `--admin` on PaaS, `--paginate` on a method other than GET, or a GraphQL document or answer that `--paginate` can't page. |
-| `commerce-request-failed` | 3 for a 404, else 1 | Commerce answered with an HTTP error. `details` holds the status, Commerce's message and the body. |
-| `graphql-error` | 3 when the first error says not found, else 1 | The GraphQL response has errors. `details` holds the body. |
+| `invalid-input` | 2 | A path outside the REST API, a header without `NAME:VALUE`, a body on GET or HEAD, `--variables` that isn't a JSON object, a field without `NAME=VALUE`, a file that can't be read, `--admin` on PaaS, `--website` or `--store` outside the SaaS storefront API, a `--store-view` the instance doesn't have, `--paginate` on a method other than GET, or a GraphQL document or answer that `--paginate` can't page. |
+| `commerce-request-failed` | 3 for a 404, else 1 | Commerce answered with an HTTP error. `details` holds the status, Commerce's message and the body. A 401 or 403 also names its possible causes, in `possibleCauses` with `--json`. |
+| `graphql-error` | 3 when the first error says not found, else 1 | The GraphQL response has errors. `details` holds the body. An error that refuses the login or the access names its possible causes, as a 401 or 403 does. |
 | `invalid-graphql-response` | 1 | The answer isn't a GraphQL response, such as a login page. |
 | `too-many-pages` | 1 | The list has more than 1000 pages for `--paginate`. `details.pages` holds how many. Filter the list or ask for bigger pages. |
 | `commerce-unreachable` | 1 | No answer: a network failure, running out of `--timeout`, or a redirect, which the commands never follow. After a request that may change something, check its effect before you send it again. |

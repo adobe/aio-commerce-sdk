@@ -20,13 +20,19 @@ import { Args, Flags } from "@oclif/core";
 import * as v from "valibot";
 
 import { BaseCommand } from "#lib/command";
-import { headerFlag, instanceFlag, storeFlag, timeoutFlag } from "#lib/flags";
+import {
+  headerFlag,
+  instanceFlag,
+  storeViewFlag,
+  timeoutFlag,
+} from "#lib/flags";
 import { parseHeaders, setHeaders } from "#lib/headers";
+import { parseBody } from "#lib/json";
 import { MAX_PAGES, pageFailed, tooManyPages } from "#lib/pages";
 import { readInput, requestFailed, unreachable } from "#lib/request";
 
 import { isListPage, pagePath } from "./paginate";
-import { MethodSchema, parseBody, readErrorData, resolvePath } from "./request";
+import { MethodSchema, readErrorData, resolvePath } from "./request";
 import {
   RETRY_STATUSES,
   RetriedResponseSchema,
@@ -100,11 +106,11 @@ export default class Http extends BaseCommand<typeof Http> {
     "Send an HTTP request to a Commerce instance's REST API";
 
   public static override description =
-    "The path is relative to the REST API, so the same request works on SaaS and PaaS: a leading /V1 is optional, and the store view goes where the instance takes it, in the path on PaaS (all when --store is omitted) or in the Store header on SaaS. The request carries the token of your aio login. Without --instance, it goes to the instance the .aio of the current folder selects, else the default that aio commerce instance use selects. The response body prints on stdout as Commerce sent it. GET and HEAD are tried again after a transient failure; other methods are sent once.";
+    "The path is relative to the REST API, so the same request works on SaaS and PaaS: a leading /V1 is optional, and the store view goes where the instance takes it, in the path on PaaS (all when --store-view is omitted) or in the Store header on SaaS. The request carries the token of your aio login. Without --instance, it goes to the instance the .aio of the current folder selects, else the default that aio commerce instance use selects. The response body prints on stdout as Commerce sent it. GET and HEAD are tried again after a transient failure; other methods are sent once.";
 
   public static override examples = [
     "<%= config.bin %> <%= command.id %> GET products/<SKU>",
-    "<%= config.bin %> <%= command.id %> POST orders --data @<FILE> --store <CODE>",
+    "<%= config.bin %> <%= command.id %> POST orders --data @<FILE> --store-view <CODE>",
     "<%= config.bin %> <%= command.id %> DELETE products/<SKU> --instance <INSTANCE> --dry-run",
     '<%= config.bin %> <%= command.id %> GET "products?searchCriteria[pageSize]=200" --paginate',
   ];
@@ -137,7 +143,7 @@ export default class Http extends BaseCommand<typeof Http> {
       description:
         "Get every page of a list, such as products or orders, by setting searchCriteria[currentPage], with 100 items a page unless the path sets searchCriteria[pageSize], and print one list with every item. GET only.",
     }),
-    store: storeFlag,
+    "store-view": storeViewFlag,
     timeout: timeoutFlag,
   };
 
@@ -192,7 +198,10 @@ export default class Http extends BaseCommand<typeof Http> {
         timeout: flags.timeout,
       },
     } as const;
-    const config = { baseUrl: instance.baseUrl, storeViewCode: flags.store };
+    const config = {
+      baseUrl: instance.baseUrl,
+      storeViewCode: flags["store-view"],
+    };
     const client = new AdobeCommerceHttpClient(
       instance.type === "saas"
         ? { ...params, config: { ...config, flavor: "saas" } }
