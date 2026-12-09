@@ -13,11 +13,7 @@
 import * as v from "valibot";
 
 /** A value of the business configuration: text, a boolean, or the values of a multiple list. */
-export const ValueSchema = v.union([
-  v.string(),
-  v.boolean(),
-  v.array(v.string()),
-]);
+const ValueSchema = v.union([v.string(), v.boolean(), v.array(v.string())]);
 
 /** A value of the business configuration. */
 export type Value = v.InferOutput<typeof ValueSchema>;
