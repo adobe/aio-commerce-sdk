@@ -99,6 +99,26 @@ export abstract class BusinessConfigCommand<
   protected override mapError = toBusinessConfigError;
 
   /**
+   * The instance whose type picks the fields, resolved as {@link requireSelectedInstance} does
+   * without the organization check. With none, `missing-input` also suggests associating the app.
+   *
+   * @param selector - What `--instance` names.
+   *
+   * @throws A {@link CommandError} `missing-input` If no instance is given, associated or saved.
+   */
+  protected async requireConfigInstance(selector: string | undefined) {
+    return await this.requireSelectedInstance(selector, {
+      checkOrg: false,
+      next: [
+        {
+          command: ["aio", "commerce", "app", "associate"],
+          label: "Associate the app with an instance",
+        },
+      ],
+    });
+  }
+
+  /**
    * Creates the client of the business configuration actions of the app deployed in the
    * workspace, with the user's token.
    *
@@ -128,9 +148,7 @@ export abstract class BusinessConfigCommand<
     scope?: string;
   }) {
     const workspace = readWorkspace();
-    const instance = await this.requireSelectedInstance(selectors.instance, {
-      checkOrg: false,
-    });
+    const instance = await this.requireConfigInstance(selectors.instance);
     const client = await this.openBusinessConfig(workspace);
 
     return await this.output.spinner(

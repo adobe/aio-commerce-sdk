@@ -27,6 +27,7 @@ import { CAMS_NAME } from "#lib/cams";
 import { ENCRYPTION_KEY_ENV_VAR } from "#lib/encryption";
 import { enterProject, isInProject } from "#lib/project";
 
+import type { InstanceRequest } from "@adobe/aio-cli-lib-commerce";
 import type { CommerceEnv } from "@adobe/aio-commerce-lib-core/commerce";
 import type { CommerceInstance } from "@aio-commerce-sdk/cams-client";
 import type { Command } from "@oclif/core";
@@ -305,14 +306,15 @@ export abstract class BaseCommand<
    *
    * @param selector - What the instance argument or `--instance` names.
    * @param options - `checkOrg` whether a saved instance must belong to the organization selected
-   * in aio, and `context` whether core prints the instance, both on by default.
+   * in aio, and `context` whether core prints the instance, both on by default, and `next`, the
+   * command's own steps for `missing-input`.
    *
    * @throws A {@link CommandError} `missing-input` If no instance is given, selected or saved, or
    * the error the hook threw.
    */
   protected async requireSelectedInstance(
     selector: string | undefined,
-    options: { checkOrg?: boolean; context?: boolean } = {},
+    options: Omit<InstanceRequest<unknown>, "answer" | "root"> = {},
   ) {
     const resolved = await this.requireInstance(selector, {
       ...options,

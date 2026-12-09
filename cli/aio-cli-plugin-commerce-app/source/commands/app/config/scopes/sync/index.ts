@@ -44,9 +44,7 @@ export default class ConfigScopesSync extends BusinessConfigCommand<
 
   public async run() {
     const workspace = readWorkspace();
-    const instance = await this.requireSelectedInstance(this.flags.instance, {
-      checkOrg: false,
-    });
+    const instance = await this.requireConfigInstance(this.flags.instance);
     const client = await this.openBusinessConfig(workspace);
     const { scopes, synced } = await this.output.spinner(
       `Syncing the scopes of ${this.nameInstance(instance)}`,
