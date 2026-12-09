@@ -10,11 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
-import {
-  CommandError,
-  CommerceCommand,
-  getCliEnv,
-} from "@adobe/aio-cli-lib-commerce";
+import { CommandError, CommerceCommand } from "@adobe/aio-cli-lib-commerce";
 import { instanceContext } from "@adobe/aio-cli-lib-commerce/output";
 import { getForwardedImsAuthProvider } from "@adobe/aio-commerce-lib-auth";
 
@@ -25,12 +21,6 @@ import type { ResolvedInstance } from "#lib/instance";
 
 /** The plugin that brings the instance plugin, whose hook resolves the instance. */
 const COMMERCE_PLUGIN = "@adobe/aio-cli-plugin-commerce";
-
-/** The API key of aio's own login, which Commerce checks against the token. */
-const AIO_API_KEYS = {
-  prod: "aio-cli-console-auth",
-  stage: "aio-cli-console-auth-stage",
-} as const;
 
 /**
  * The error for a PaaS instance the user typed but never saved, which may be a typo or a URL
@@ -137,11 +127,7 @@ export abstract class BaseCommand<
       throw notSaved(instance.baseUrl);
     }
 
-    const token = await this.readToken();
-    const login = {
-      Authorization: `Bearer ${token}`,
-      "x-api-key": AIO_API_KEYS[getCliEnv()],
-    };
+    const login = await this.readLoginHeaders();
 
     return getForwardedImsAuthProvider({
       from: "getter",
