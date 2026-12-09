@@ -59,7 +59,7 @@
         "description": "Manage Commerce instances and the apps that extend them"
       },
       "commerce:api": {
-        "description": "Send requests to a Commerce instance's APIs"
+        "description": "Call a Commerce instance's REST and GraphQL APIs"
       }
     }
   },
