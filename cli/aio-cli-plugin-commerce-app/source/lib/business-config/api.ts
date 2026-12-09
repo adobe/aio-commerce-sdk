@@ -13,6 +13,13 @@
 import { load } from "@adobe/aio-cli-lib-app-config";
 import { CommandError, createRequestHooks } from "@adobe/aio-cli-lib-commerce";
 import { stringifyError } from "@adobe/aio-commerce-lib-core/error";
+import {
+  HTTP_BAD_REQUEST,
+  HTTP_FORBIDDEN,
+  HTTP_INTERNAL_SERVER_ERROR,
+  HTTP_NOT_FOUND,
+  HTTP_UNAUTHORIZED,
+} from "@adobe/aio-commerce-lib-core/responses";
 import { utils } from "@adobe/aio-lib-runtime";
 import ky, { isHTTPError, SchemaValidationError } from "ky";
 import * as v from "valibot";
@@ -233,7 +240,7 @@ export function toBusinessConfigError(error: Error) {
     name: BUSINESS_CONFIG_NAME,
   };
 
-  if (status === 400) {
+  if (status === HTTP_BAD_REQUEST) {
     const issues = body.success
       ? body.output.issues?.map((issue) => issue.message)
       : undefined;
@@ -250,7 +257,7 @@ export function toBusinessConfigError(error: Error) {
     );
   }
 
-  if (status === 401 || status === 403) {
+  if (status === HTTP_UNAUTHORIZED || status === HTTP_FORBIDDEN) {
     return new CommandError(
       {
         code: "business-config-access-denied",
@@ -265,7 +272,7 @@ export function toBusinessConfigError(error: Error) {
     );
   }
 
-  if (status === 404) {
+  if (status === HTTP_NOT_FOUND) {
     return new CommandError(
       {
         code: "business-config-not-deployed",
@@ -283,7 +290,7 @@ export function toBusinessConfigError(error: Error) {
       code: "business-config-request-failed",
       details: { service },
       message: `The ${BUSINESS_CONFIG_NAME} answered with HTTP ${status}.`,
-      retryable: status >= 500 || status === 429,
+      retryable: status >= HTTP_INTERNAL_SERVER_ERROR || status === 429,
     },
     { cause: error },
   );
