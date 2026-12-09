@@ -121,6 +121,20 @@ describe("aio commerce instance apps", () => {
     ).toEqual(["ext-1", "ext-2"]);
   });
 
+  test("--status names a value it doesn't take as typed", async () => {
+    const { exitCode, json } = await runJson(Apps, [
+      INSTANCE_URL,
+      "--status",
+      "installed,BAD",
+    ]);
+
+    expect(exitCode).toBe(2);
+    expect(json.error.details.invalid).toMatchObject([
+      { input: "status", value: "BAD" },
+    ]);
+    expect(camsRequests).toEqual([]);
+  });
+
   test("exits with 0 and no app when none is associated", async () => {
     serveExtensions([]);
 

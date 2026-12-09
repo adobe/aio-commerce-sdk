@@ -104,8 +104,12 @@ export default class Apps extends BaseCommand<typeof Apps> {
       description: "Show only apps with these statuses, separated by commas.",
       multiple: true,
       options: STATUS_WORDS,
-      // A status copied from the output, such as UPGRADE_AVAILABLE, names its word.
-      parse: (input) => Promise.resolve(toWord(input)),
+      // A status copied from the output, such as UPGRADE_AVAILABLE, names its word. Any other value
+      // stays as typed, so the error names it that way.
+      parse: (input) =>
+        Promise.resolve(
+          STATUS_WORDS.find((word) => word === toWord(input)) ?? input,
+        ),
     }),
   };
 
