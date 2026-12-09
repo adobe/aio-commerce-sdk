@@ -76,22 +76,28 @@ describe("aio commerce instance apps", () => {
     expect(json).toEqual({
       apps: [
         {
+          domains: ["business-config"],
           extensionId: "ext-3",
           name: "Loyalty",
+          project: { id: "project-1" },
           status: "ASSOCIATED",
           version: extension("ASSOCIATED").currentVersion,
           workspace: { id: "ws-3", name: "QA" },
         },
         {
+          domains: ["business-config"],
           extensionId: "ext-1",
           name: "Purchase rules",
+          project: { id: "project-1" },
           status: "INSTALLED",
           version: extension("INSTALLED").currentVersion,
           workspace: { id: "ws-1", name: "Stage" },
         },
         {
+          domains: ["business-config"],
           extensionId: "ext-2",
           name: "Tax sync",
+          project: { id: "project-1" },
           status: "UPGRADE_AVAILABLE",
           version: extension("UPGRADE_AVAILABLE").currentVersion,
           workspace: { id: "ws-2", name: "Prod" },
@@ -101,6 +107,41 @@ describe("aio commerce instance apps", () => {
     });
     expect(received()?.headers.get("x-ac-url")).toBe(INSTANCE_URL);
     expect(received()?.headers.get("x-org-id")).toBe(ORG_ID);
+  });
+
+  test("names the app's project and the domains its app config has content for", async () => {
+    const base = app("ext-1", "Purchase rules", "INSTALLED");
+    serveExtensions([
+      {
+        ...base,
+        configuration: {
+          ...base.configuration,
+          appConfig: {
+            adminUi: { menu: {} },
+            businessConfig: {},
+            eventing: { commerce: [] },
+            webhooks: [],
+          },
+          project: {
+            id: "project-1",
+            name: "purchaserules",
+            orgId: "1234",
+            title: "Purchase Rules",
+          },
+        },
+      },
+    ]);
+
+    const { json } = await runJson(Apps, [INSTANCE_URL]);
+
+    expect(json.apps[0]).toMatchObject({
+      domains: ["eventing", "admin-ui"],
+      project: {
+        id: "project-1",
+        name: "purchaserules",
+        title: "Purchase Rules",
+      },
+    });
   });
 
   test("--status keeps the apps with those statuses, also as the output writes them", async () => {

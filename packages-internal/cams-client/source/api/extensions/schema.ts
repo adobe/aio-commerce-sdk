@@ -70,14 +70,32 @@ export const AppConfigSchema = v.looseObject({
   metadata: v.optional(AppMetadataSchema),
 });
 
+/**
+ * The Developer Console project of an extension, as CAMS keeps it. `orgId` is the Console's own id
+ * of the organization, not the IMS org code.
+ */
+const ConsoleProjectSchema = v.looseObject({
+  id: v.optional(v.string()),
+  name: v.optional(v.string()),
+  orgId: v.optional(v.string()),
+  title: v.optional(v.string()),
+});
+
+/** The Developer Console workspace of an extension, as CAMS keeps it. */
+const ConsoleWorkspaceSchema = v.looseObject({
+  id: v.optional(v.string()),
+  name: v.optional(v.string()),
+  title: v.optional(v.string()),
+});
+
 /** The schema of {@link Extension}. */
 export const ExtensionSchema = v.object({
   configuration: v.object({
     appConfig: v.nullable(AppConfigSchema),
     icon: v.nullable(v.string()),
-    project: v.unknown(),
+    project: v.nullish(ConsoleProjectSchema),
     status: v.array(StatusEntrySchema),
-    workspace: v.unknown(),
+    workspace: v.nullish(ConsoleWorkspaceSchema),
   }),
   createdAt: v.nullable(v.string()),
   currentStatus: v.nullable(v.picklist(EXTENSION_STATUSES)),

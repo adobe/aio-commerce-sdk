@@ -10,9 +10,14 @@
  * governing permissions and limitations under the License.
  */
 
-import { CommandError, commerceFlags } from "@adobe/aio-cli-lib-commerce";
+import {
+  CommandError,
+  commerceFlags,
+  getCliEnv,
+} from "@adobe/aio-cli-lib-commerce";
 import { EXTENSION_STATUSES } from "@aio-commerce-sdk/cams-client";
 import { Args, Flags } from "@oclif/core";
+import * as v from "valibot";
 
 import { createInstanceClient } from "#lib/cams";
 import { BaseCommand } from "#lib/command";
@@ -63,19 +68,77 @@ function statusCell(status: ExtensionStatus | null) {
   }
 }
 
+/** The domains an app can use: the key of its app config, its `--json` word and its label. */
+const DOMAINS = [
+  { key: "eventing", label: "Eventing", word: "eventing" },
+  { key: "webhooks", label: "Webhooks", word: "webhooks" },
+  { key: "adminUi", label: "Admin UI", word: "admin-ui" },
+  {
+    key: "businessConfig",
+    label: "Business configuration",
+    word: "business-config",
+  },
+] as const;
+
+/** An app config's section with content: a list or an object that isn't empty. */
+const ContentSchema = v.union([
+  v.pipe(v.array(v.unknown()), v.minLength(1)),
+  v.pipe(
+    v.record(v.string(), v.unknown()),
+    v.check((section) => Object.keys(section).length > 0),
+  ),
+]);
+
+/**
+ * The Developer Console page of a project, or `undefined` when CAMS didn't send its ids or aio
+ * targets the stage environment, whose Console URL the plugin doesn't know.
+ *
+ * @param project - The project as CAMS keeps it.
+ */
+function consoleProjectUrl(project: Extension["configuration"]["project"]) {
+  const { id, orgId } = project ?? {};
+  return id === undefined || orgId === undefined || getCliEnv() === "stage"
+    ? undefined
+    : `https://developer.adobe.com/console/projects/${orgId}/${id}/overview`;
+}
+
 /**
  * An extension as the command reports it.
  *
  * @param extension - The extension, which is the app's association with the instance.
  */
-function toApp({ currentStatus, currentVersion, id, scope, title }: Extension) {
+function toApp({
+  configuration,
+  currentStatus,
+  currentVersion,
+  id,
+  scope,
+  title,
+}: Extension) {
+  const { appConfig, project } = configuration;
   return {
+    domains: DOMAINS.filter(({ key }) =>
+      v.is(ContentSchema, appConfig?.[key]),
+    ).map(({ word }) => word),
     extensionId: id,
     name: title,
+    project: { id: project?.id, name: project?.name, title: project?.title },
     status: currentStatus,
     version: currentVersion,
     workspace: { id: scope.workspaceId, name: scope.workspaceName },
   };
+}
+
+/**
+ * The cell of an extension's project: its title, linked to its Console page where the terminal
+ * shows links.
+ *
+ * @param project - The project as CAMS keeps it.
+ */
+function projectCell(project: Extension["configuration"]["project"]) {
+  const text = project?.title ?? project?.name ?? project?.id ?? "";
+  const href = consoleProjectUrl(project);
+  return href === undefined ? text : ({ href, text } satisfies Cell);
 }
 
 export default class Apps extends BaseCommand<typeof Apps> {
@@ -150,14 +213,18 @@ export default class Apps extends BaseCommand<typeof Apps> {
     );
     const extensions = await client.getAllExtensions();
     const { status } = this.flags;
-    const apps = extensions
+    const listed = extensions
       .filter(
         ({ currentStatus }) =>
           status === undefined ||
           (currentStatus !== null && status.includes(toWord(currentStatus))),
       )
-      .map(toApp)
-      .toSorted((left, right) => left.name.localeCompare(right.name));
+      .toSorted((left, right) => left.title.localeCompare(right.title))
+      .map((extension) => ({
+        app: toApp(extension),
+        project: extension.configuration.project,
+      }));
+    const apps = listed.map(({ app }) => app);
 
     this.diagnostics.debug("Filtered the apps", {
       listed: apps.length,
@@ -166,13 +233,27 @@ export default class Apps extends BaseCommand<typeof Apps> {
     });
 
     output.table(
-      ["NAME", "STATUS", "VERSION", "WORKSPACE", "WORKSPACE ID"],
-      apps.map((app) => [
+      [
+        "NAME",
+        "EXTENSION ID",
+        "STATUS",
+        "VERSION",
+        "PROJECT",
+        "WORKSPACE",
+        "WORKSPACE ID",
+        "DOMAINS",
+      ],
+      listed.map(({ app, project }) => [
         app.name,
+        app.extensionId,
         statusCell(app.status),
         app.version,
+        projectCell(project),
         app.workspace.name,
         app.workspace.id,
+        DOMAINS.filter(({ word }) => app.domains.includes(word))
+          .map(({ label }) => label)
+          .join(", "),
       ]),
     );
 
