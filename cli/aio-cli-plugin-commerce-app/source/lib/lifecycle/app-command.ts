@@ -538,13 +538,9 @@ export abstract class AppCommand<
         `This workspace is associated with ${associated}, but .aio records no instance and the saved default instance is ${this.nameInstance(resolved)}.`,
       );
       this.output.next(recordAssociated);
-    } else if (
-      !this.inProject &&
-      resolved?.global &&
-      resolved.global.baseUrl !== resolved.baseUrl
-    ) {
+    } else if (!this.inProject && differs && resolved.source === "global") {
       this.output.log.warn(
-        `This workspace is associated with ${associated}, but the saved default instance is ${this.nameInstance(resolved.global)}.`,
+        `This workspace is associated with ${associated}, but the saved default instance is ${this.nameInstance(resolved)}.`,
       );
     }
   }

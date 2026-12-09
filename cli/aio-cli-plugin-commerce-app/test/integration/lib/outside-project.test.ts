@@ -26,8 +26,8 @@ import Associate from "#commands/app/associate";
 import Install from "#commands/app/install";
 import InstallStatus from "#commands/app/install/status";
 import Unassociate from "#commands/app/unassociate";
-import { extension, INSTANCE_URL, run } from "#test/fixtures/cams";
-import { runJson } from "#test/fixtures/run-command";
+import { extension, INSTANCE_URL, ORG_ID, run } from "#test/fixtures/cams";
+import { runCommand, runJson } from "#test/fixtures/run-command";
 import {
   camsRequests,
   camsServer,
@@ -35,7 +35,7 @@ import {
   setupCamsTest,
 } from "#test/setup/cams";
 
-setupCamsTest();
+const cams = setupCamsTest();
 
 /** The extension `ext-3` of a workspace, on `INSTANCE_URL`. */
 function workspaceExtension(workspaceId: string, workspaceName: string) {
@@ -110,6 +110,30 @@ describe("the lifecycle commands outside an app project", () => {
     expect(exitCode).toBe(0);
     expect(json.target.workspace).toEqual(workspace);
     expect(camsRequests[0]).toBe(request);
+  });
+
+  test("warn when the saved default is another instance than the associated one", async () => {
+    const other = "https://other.example.com";
+    await cams.aioConfig.write({
+      commerce: { instance: { baseUrl: other, orgId: ORG_ID, type: "paas" } },
+    });
+    serveWorkspaces();
+    camsServer.use(
+      createCamsHandler(
+        "post",
+        "/v1/extensions/ext-3/installation/run-1/sync",
+        () => HttpResponse.json(run("run-1", "in-progress")),
+      ),
+    );
+
+    const { exitCode, stderr } = await runCommand(InstallStatus, [
+      "run-1",
+      "--workspace",
+      "ws-3",
+    ]);
+
+    expect(exitCode).toBe(0);
+    expect(stderr).toContain(other);
   });
 
   test("exit with 2 for --extension without an instance to look in", async () => {
