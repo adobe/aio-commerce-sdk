@@ -74,8 +74,31 @@ export const PlanningIssueSchema = v.looseObject({
   severity: v.optional(v.picklist(ISSUE_SEVERITIES)),
 });
 
-/** An operation a plan runs: a change the app config asks for, or the cleanup of what drifted from it. */
+/** A text of an item's config, left out when it isn't a string. */
+const ItemTextSchema = v.fallback(v.optional(v.string()), undefined);
+
+/**
+ * An item of the app config that an operation changes, such as a Commerce event. Operations of one
+ * domain with the same `key` change the same item.
+ */
+const PlanItemRefSchema = v.looseObject({
+  config: v.optional(
+    v.looseObject({
+      description: ItemTextSchema,
+      label: ItemTextSchema,
+      name: ItemTextSchema,
+    }),
+  ),
+  key: v.string(),
+});
+
+/**
+ * An operation a plan runs: a change the app config asks for, or the cleanup of what drifted from it.
+ * Plans stored by older versions of lib-app may lack `itemRefs`.
+ */
 const PlanOperationSchema = v.looseObject({
+  itemRefs: v.optional(v.array(PlanItemRefSchema)),
+  kind: v.optional(v.string()),
   label: v.string(),
   reason: v.picklist(["change", "drift"]),
 });

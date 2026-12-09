@@ -43,20 +43,93 @@ export function describePlanVersions({ sourceVersion, targetVersion }: Plan) {
     .join(" to ");
 }
 
+/** What an item is, by the domain whose plan changes it. */
+const ITEM_KINDS: readonly (readonly [step: string, kind: string])[] = [
+  ["commerce", "Commerce event"],
+  ["external", "external event"],
+  ["webhooks", "webhook"],
+  ["admin-ui", "Admin UI component"],
+  ["customInstallationSteps", "installation step"],
+];
+
+const VERBS = { add: "Add", remove: "Remove", update: "Update" };
+
+type PlanOperation = Plan["domains"][number]["operations"][number];
+type PlanItemRef = NonNullable<PlanOperation["itemRefs"]>[number];
+
 /**
- * The labels of the operations a plan runs: the changes the app config asks for, and the cleanup
- * of what drifted from it.
+ * The line that names an item a plan changes: a verb for the kinds of its operations, what the item
+ * is, its label and its description, such as `Add Commerce event Order placed: Fires when an order
+ * is placed.`
+ *
+ * @param path - The path of the domain whose plan changes the item.
+ * @param item - The item.
+ * @param operations - The operations that change it.
+ */
+function describeItem(
+  path: string[],
+  { config }: PlanItemRef,
+  operations: PlanOperation[],
+) {
+  const name = config?.label ?? config?.name;
+
+  if (name === undefined) {
+    return operations[0].label;
+  }
+
+  const [first, ...others] = new Set(operations.map(({ kind }) => kind));
+  const verb =
+    others.length === 0 && (first === "add" || first === "remove")
+      ? VERBS[first]
+      : VERBS.update;
+  const itemKind = ITEM_KINDS.find(([step]) => path.includes(step))?.[1];
+  const line = [verb, itemKind, name].filter(Boolean).join(" ");
+  return config?.description ? `${line}: ${config.description}` : line;
+}
+
+/**
+ * The lines of a plan for review: the changes the app config asks for, and the cleanup of what
+ * drifted from it. Each line names one item of the app config, such as a Commerce event, with
+ * every operation that changes it, such as its metadata and its subscription. An item goes under
+ * cleanup when only drift changes it. An operation that names no item keeps its own label.
  *
  * @param plan - The plan.
  */
 export function listPlanOperations({ domains }: Plan) {
-  const operations = domains.flatMap((domain) => domain.operations);
-  const labelsOf = (reason: "change" | "drift") =>
-    operations
-      .filter((operation) => operation.reason === reason)
-      .map(({ label }) => label);
+  const changes: string[] = [];
+  const cleanup: string[] = [];
 
-  return { changes: labelsOf("change"), cleanup: labelsOf("drift") };
+  for (const { operations, path } of domains) {
+    const items = new Map<
+      string,
+      { item: PlanItemRef; operations: PlanOperation[] }
+    >();
+
+    for (const operation of operations) {
+      const itemRefs = operation.itemRefs ?? [];
+
+      if (itemRefs.length === 0) {
+        (operation.reason === "drift" ? cleanup : changes).push(
+          operation.label,
+        );
+      }
+
+      for (const item of itemRefs) {
+        const entry = items.get(item.key) ?? { item, operations: [] };
+        entry.operations.push(operation);
+        items.set(item.key, entry);
+      }
+    }
+
+    for (const { item, operations: itemOperations } of items.values()) {
+      const drift = itemOperations.every(({ reason }) => reason === "drift");
+      (drift ? cleanup : changes).push(
+        describeItem(path, item, itemOperations),
+      );
+    }
+  }
+
+  return { changes, cleanup };
 }
 
 /**
