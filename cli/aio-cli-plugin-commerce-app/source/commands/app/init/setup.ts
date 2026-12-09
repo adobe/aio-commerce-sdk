@@ -10,10 +10,15 @@
  * governing permissions and limitations under the License.
  */
 
+import { rm } from "node:fs/promises";
+import { join } from "node:path";
+
+import { CommandError } from "@adobe/aio-cli-lib-commerce";
 import { formatList } from "@adobe/aio-cli-lib-commerce/output";
 import { ProjectDraft } from "@adobe/aio-cli-lib-commerce/project";
 
 import { runLocalChecks } from "#lib/checks/local";
+import { installLibraries } from "#lib/packages";
 import { describeProject } from "#lib/project";
 import { describeSync, syncProject } from "#lib/sync/reconcile";
 
@@ -113,4 +118,51 @@ export async function ensurePackageJson(root: string, log: Output["log"]) {
   await files.commit();
   log.success.tight("Created package.json.");
   return true;
+}
+
+/**
+ * Installs the SDK and lib-app, and when the install fails, removes the `package.json` that `init`
+ * created, which the error's hint then says.
+ *
+ * @param root - The project root.
+ * @param createdPackageJson - Whether `init` created the project's `package.json`.
+ * @param output - The command's output, which shows the install.
+ * @param diagnostics - The command's diagnostics, which log the package manager's commands.
+ *
+ * @throws A {@link CommandError} If the package manager fails, with the original error as `cause`.
+ */
+export async function installLibrariesOrUndo(
+  root: string,
+  createdPackageJson: boolean,
+  output: Output,
+  diagnostics: Diagnostics,
+) {
+  try {
+    await installLibraries(root, output, diagnostics);
+  } catch (error) {
+    if (!createdPackageJson) {
+      throw error;
+    }
+
+    await rm(join(root, "package.json"));
+
+    const failure = CommandError.from(error);
+    const note = "Removed the package.json that init created.";
+    throw new CommandError(
+      {
+        code: failure.code,
+        details: failure.details,
+        exit: failure.exit,
+        hint: failure.hint === undefined ? note : `${failure.hint} ${note}`,
+        message: failure.message,
+        next: failure.next,
+        possibleCauses: failure.possibleCauses,
+        processOutput: failure.processOutput,
+        retryAfterMs: failure.retryAfterMs,
+        retryable: failure.retryable,
+        rows: failure.rows,
+      },
+      { cause: error },
+    );
+  }
 }

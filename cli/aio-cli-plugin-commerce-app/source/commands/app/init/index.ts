@@ -11,7 +11,7 @@
  */
 
 import { existsSync } from "node:fs";
-import { mkdir, readdir, rm } from "node:fs/promises";
+import { mkdir, readdir } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 
 import { CommandError, commerceFlags } from "@adobe/aio-cli-lib-commerce";
@@ -20,7 +20,6 @@ import { multiselect, select, text } from "@clack/prompts";
 import { Args, Flags } from "@oclif/core";
 
 import { BaseCommand } from "#lib/command";
-import { installLibraries } from "#lib/packages";
 import {
   findAppConfigFile,
   hasUsableLibApp,
@@ -39,7 +38,7 @@ import {
   isValidAppName,
   renameApp,
 } from "./config";
-import { ensurePackageJson, finishInit } from "./setup";
+import { ensurePackageJson, finishInit, installLibrariesOrUndo } from "./setup";
 import {
   copyTemplate,
   loadTemplateCatalog,
@@ -179,16 +178,12 @@ export default class Init extends BaseCommand<typeof Init> {
     const { log } = this.output;
     const createdPackageJson = await ensurePackageJson(root, log);
 
-    try {
-      await installLibraries(root, this.output, this.diagnostics);
-    } catch (error) {
-      if (createdPackageJson) {
-        await rm(join(root, "package.json"));
-        log.info("Removed the package.json that init created.");
-      }
-
-      throw error;
-    }
+    await installLibrariesOrUndo(
+      root,
+      createdPackageJson,
+      this.output,
+      this.diagnostics,
+    );
 
     const configFile = await findAppConfigFile(root);
 
