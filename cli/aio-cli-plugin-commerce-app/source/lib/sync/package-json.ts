@@ -11,6 +11,7 @@
  */
 
 import { formatCommand } from "@adobe/aio-cli-lib-commerce/output";
+import { SUPPORTED_MANAGERS } from "@adobe/aio-cli-lib-commerce/project";
 import { set } from "es-toolkit/compat";
 import { resolveCommand } from "package-manager-detector";
 
@@ -40,9 +41,6 @@ export function getNeededPackageNames(needs: PackageNeeds[]) {
   ];
 }
 
-/** The package managers that can run a project's scripts. */
-const PACKAGE_MANAGERS = ["npm", "pnpm", "yarn", "bun"] as const;
-
 /**
  * Puts `command`, which runs a script, in a command chain: in place of the command that runs the
  * same script with another package manager, else at the end.
@@ -57,7 +55,7 @@ function putScriptRun(
   script: string,
 ) {
   const runs = new Set(
-    PACKAGE_MANAGERS.map((agent) => {
+    SUPPORTED_MANAGERS.map((agent) => {
       const resolved = resolveCommand(agent, "run", [script]);
       return resolved && formatCommand([resolved.command, ...resolved.args]);
     }),

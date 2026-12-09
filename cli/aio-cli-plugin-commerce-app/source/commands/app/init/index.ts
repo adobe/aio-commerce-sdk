@@ -15,7 +15,10 @@ import { mkdir, readdir } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 
 import { CommandError, commerceFlags } from "@adobe/aio-cli-lib-commerce";
-import { getPackageManager } from "@adobe/aio-cli-lib-commerce/project";
+import {
+  getPackageManager,
+  SUPPORTED_MANAGERS,
+} from "@adobe/aio-cli-lib-commerce/project";
 import { multiselect, select, text } from "@clack/prompts";
 import { Args, Flags } from "@oclif/core";
 
@@ -38,11 +41,7 @@ import {
   isValidAppName,
   renameApp,
 } from "./config";
-import {
-  NEW_LOCK_FILES,
-  PACKAGE_MANAGERS,
-  pickPackageManager,
-} from "./package-manager";
+import { NEW_LOCK_FILES, pickPackageManager } from "./package-manager";
 import { ensurePackageJson, finishInit, installLibrariesOrUndo } from "./setup";
 import {
   copyTemplate,
@@ -123,7 +122,7 @@ export default class Init extends BaseCommand<typeof Init> {
       aliases: ["pm"],
       description:
         "The package manager to install with: npm, pnpm, yarn (Yarn 1) or bun. Without it, init uses the folder's package manager, else npm. Alias: --pm.",
-      options: PACKAGE_MANAGERS,
+      options: SUPPORTED_MANAGERS,
     })(),
     ref: Flags.string({
       description:

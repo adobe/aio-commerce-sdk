@@ -18,20 +18,13 @@ import { emphasize } from "@adobe/aio-cli-lib-commerce/output";
 import {
   getPackageManager,
   ProjectDraft,
+  SUPPORTED_MANAGERS,
 } from "@adobe/aio-cli-lib-commerce/project";
 import { coerce } from "semver";
 
 import type { Diagnostics } from "@adobe/aio-cli-lib-commerce";
 import type { Output } from "@adobe/aio-cli-lib-commerce/output";
 import type { PackageManagerName } from "@adobe/aio-cli-lib-commerce/project";
-
-/** The package managers `--package-manager` takes. */
-export const PACKAGE_MANAGERS = [
-  "npm",
-  "pnpm",
-  "yarn",
-  "bun",
-] as const satisfies readonly PackageManagerName[];
 
 /** The lock files of the package managers init installs with, and the manager of each. */
 // Not package-manager-detector's LOCKS, which also maps pnpm-workspace.yaml, a file init must keep.
@@ -60,7 +53,7 @@ export const NEW_LOCK_FILES = {
  */
 export function namedPackageManager(field: string | undefined) {
   const name = field?.split("@")[0];
-  return PACKAGE_MANAGERS.find((manager) => manager === name);
+  return SUPPORTED_MANAGERS.find((manager) => manager === name);
 }
 
 /**
