@@ -148,15 +148,23 @@ export default class Init extends BaseCommand<typeof Init> {
         ? undefined
         : splitTemplateRef(this.flags.template).ref;
 
+    if (ref !== undefined && templateRef !== undefined && ref !== templateRef) {
+      throw new CommandError({
+        code: "invalid-input",
+        details: { invalid: [{ input: "ref", value: ref }], missing: [] },
+        exit: "usage",
+        hint: "Give the ref in one place only.",
+        message: `--ref ${ref} conflicts with the #${templateRef} in --template.`,
+      });
+    }
+
     // Without a terminal no prompt changes the folder, so this is the folder init sets up.
-    this.input.require(await this.requiredAnswers(resolve(path ?? ".")), [
-      ...(name === undefined || isValidAppName(name)
+    this.input.require(
+      await this.requiredAnswers(resolve(path ?? ".")),
+      name === undefined || isValidAppName(name)
         ? []
-        : [{ input: "name", value: name }]),
-      ...(ref === undefined || templateRef === undefined || ref === templateRef
-        ? []
-        : [{ allowed: [templateRef], input: "ref", value: ref }]),
-    ]);
+        : [{ input: "name", value: name }],
+    );
 
     const root = resolve(
       path ?? (this.input.interactive ? await this.askFolder() : "."),
