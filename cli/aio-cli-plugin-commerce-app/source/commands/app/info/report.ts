@@ -25,10 +25,10 @@ function lines(items: string[]) {
   return items.join("\n") || "none";
 }
 
-/** The rows of the plugins, aio, Node, the package manager and the project's libraries. */
-function versionRows({ versions }: Facts): Row[] {
+/** The rows of the plugins, aio, Node and the package manager, then of the project's libraries. */
+function versionRows({ versions }: Facts): Row[][] {
   const { aio, libraries, node, packageManager, plugins } = versions;
-  return [
+  const tools: Row[] = [
     [
       "Plugins",
       lines(
@@ -51,21 +51,23 @@ function versionRows({ versions }: Facts): Row[] {
         ? unknown(packageManager)
         : packageManager,
     ],
-    [
-      "Libraries",
-      libraries instanceof Unreadable
-        ? unknown(libraries)
-        : lines(
-            Object.entries(libraries).map(
-              ([name, version]) => `${name} ${version}`,
-            ),
-          ),
-    ],
   ];
+  const projectLibraries: Row = [
+    "Libraries",
+    libraries instanceof Unreadable
+      ? unknown(libraries)
+      : lines(
+          Object.entries(libraries).map(
+            ([name, version]) => `${name} ${version}`,
+          ),
+        ),
+  ];
+
+  return [tools, [projectLibraries]];
 }
 
-/** The rows of the app's identity, the project's root and its app config. */
-function appRows({ appConfig, project }: Facts): Row[] {
+/** The rows of the app's identity, then of the project's root and its app config. */
+function appRows({ appConfig, project }: Facts): Row[][] {
   const { appConfigFile, format, root } = project;
   const config =
     appConfigFile instanceof Unreadable
@@ -74,31 +76,39 @@ function appRows({ appConfig, project }: Facts): Row[] {
 
   if (appConfigFile instanceof Unreadable) {
     return [
-      ["Root", root],
-      ["Config", config],
+      [
+        ["Root", root],
+        ["Config", config],
+      ],
     ];
   }
 
   if (appConfig instanceof Unreadable) {
     return [
-      ["Root", root],
-      ["Config", config],
-      ["App", unknown(appConfig)],
+      [
+        ["Root", root],
+        ["Config", config],
+        ["App", unknown(appConfig)],
+      ],
     ];
   }
 
   const { domains, metadata } = appConfig;
   return [
-    ["Name", `${metadata.displayName} (${metadata.id})`],
-    ["Version", metadata.version],
-    ["Root", root],
-    ["Config", config],
-    ["Domains", domains.join(", ") || "none"],
+    [
+      ["Name", `${metadata.displayName} (${metadata.id})`],
+      ["Version", metadata.version],
+    ],
+    [
+      ["Root", root],
+      ["Config", config],
+      ["Domains", domains.join(", ") || "none"],
+    ],
   ];
 }
 
-/** The rows of the App Builder workspace and its extension points' actions. */
-function appBuilderRows({ appBuilder }: Facts): Row[] {
+/** The rows of the App Builder workspace, then of each extension point and its actions. */
+function appBuilderRows({ appBuilder }: Facts): Row[][] {
   const { extensionPoints, workspace } = appBuilder;
   let rows: Row[];
 
@@ -115,12 +125,12 @@ function appBuilderRows({ appBuilder }: Facts): Row[] {
   }
 
   if (extensionPoints instanceof Unreadable) {
-    return [...rows, ["Extensions", unknown(extensionPoints)]];
+    return [rows, [["Extensions", unknown(extensionPoints)]]];
   }
 
   return [
-    ...rows,
-    ...extensionPoints.flatMap(({ id, packages }): Row[] => [
+    rows,
+    ...extensionPoints.map(({ id, packages }): Row[] => [
       ["Extension point", id],
       [
         "Actions",
@@ -137,21 +147,23 @@ function appBuilderRows({ appBuilder }: Facts): Row[] {
   ];
 }
 
-/** The rows of the association, the app's status and its latest runs. */
-function camsRows({ cams }: Facts): Row[] {
+/** The rows of the association, then of the app's status and its latest runs. */
+function camsRows({ cams }: Facts): Row[][] {
   if (cams instanceof Unreadable) {
     return [
       [
-        "Association",
-        cams.error.code === "workspace-not-selected"
-          ? "unknown without a workspace"
-          : unknown(cams),
+        [
+          "Association",
+          cams.error.code === "workspace-not-selected"
+            ? "unknown without a workspace"
+            : unknown(cams),
+        ],
       ],
     ];
   }
 
   if (!cams.associated) {
-    return [["Association", "not associated"]];
+    return [[["Association", "not associated"]]];
   }
 
   const { extensionId, instance, latestRuns, status, version } = cams;
@@ -172,22 +184,28 @@ function camsRows({ cams }: Facts): Row[] {
   }
 
   return [
-    ["Association", extensionId],
-    ["Instance", `${instance.baseUrl} (${instance.type})`],
-    ["Status", status ?? "unknown"],
-    ["Version", version ?? "unknown"],
-    ["Latest runs", lines(runs)],
+    [
+      ["Association", extensionId],
+      ["Instance", `${instance.baseUrl} (${instance.type})`],
+    ],
+    [
+      ["Status", status ?? "unknown"],
+      ["Version", version ?? "unknown"],
+      ["Latest runs", lines(runs)],
+    ],
   ];
 }
 
-/** The rows of the doctor summary and the checks that didn't pass. */
-function doctorRows({ doctor: { counts, problems } }: Facts): Row[] {
+/** The row of the doctor summary, then the rows of the checks that didn't pass. */
+function doctorRows({ doctor: { counts, problems } }: Facts): Row[][] {
   return [
     [
-      "Checks",
-      `${counts.passed} passed, ${counts.warning} warned, ${counts.failed} failed, ${counts.skipped} skipped`,
+      [
+        "Checks",
+        `${counts.passed} passed, ${counts.warning} warned, ${counts.failed} failed, ${counts.skipped} skipped`,
+      ],
     ],
-    ...problems.map(
+    problems.map(
       ({ message, name, status }): Row => [
         name,
         `${status === "failed" ? "Failed" : "Warning"}. ${message}`,
@@ -204,7 +222,7 @@ function doctorRows({ doctor: { counts, problems } }: Facts): Row[] {
  * @param output - The command's output.
  */
 export function printReport(facts: Facts, output: Output) {
-  const sections: [string, Row[]][] = [
+  const sections: [string, Row[][]][] = [
     ["Versions", versionRows(facts)],
     ["App", appRows(facts)],
     ["App Builder", appBuilderRows(facts)],
@@ -212,8 +230,8 @@ export function printReport(facts: Facts, output: Output) {
     ["Doctor", doctorRows(facts)],
   ];
 
-  for (const [index, [title, rows]] of sections.entries()) {
+  for (const [index, [title, groups]] of sections.entries()) {
     output.print(index === 0 ? title : `\n${title}`);
-    output.rows(rows);
+    output.rows(...groups.filter((rows) => rows.length > 0));
   }
 }
