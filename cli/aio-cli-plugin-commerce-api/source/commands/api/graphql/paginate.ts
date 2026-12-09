@@ -10,7 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
-import { isPlainObject } from "es-toolkit";
+import { isJsonObject } from "#lib/json";
 
 import type { JsonValue } from "type-fest";
 
@@ -32,10 +32,10 @@ type PagedList = {
  * @param path - The keys that lead from `data` to the value.
  */
 export function findPagedList(
-  value: unknown,
+  value: JsonValue | undefined,
   path: readonly string[] = [],
 ): PagedList | undefined {
-  if (!isPlainObject(value)) {
+  if (!isJsonObject(value)) {
     return;
   }
 
@@ -43,7 +43,7 @@ export function findPagedList(
 
   if (
     Array.isArray(items) &&
-    isPlainObject(pageInfo) &&
+    isJsonObject(pageInfo) &&
     typeof pageInfo.total_pages === "number"
   ) {
     return { items: [...items], path, totalPages: pageInfo.total_pages };
@@ -66,11 +66,11 @@ export function findPagedList(
  * @param items - The items to put in the list.
  */
 export function withItems(
-  value: unknown,
+  value: JsonValue,
   path: readonly string[],
   items: JsonValue[],
-): unknown {
-  if (!isPlainObject(value)) {
+): JsonValue {
+  if (!isJsonObject(value)) {
     return value;
   }
 

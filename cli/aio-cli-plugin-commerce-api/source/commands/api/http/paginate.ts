@@ -10,7 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
-import { isPlainObject } from "es-toolkit";
+import { isJsonObject } from "#lib/json";
 
 import type { JsonObject, JsonValue } from "type-fest";
 
@@ -44,9 +44,9 @@ export function pagePath(path: string, page: number) {
  * Checks whether a body is a page of a REST list, with `items` and `total_count`.
  * @param body - The parsed body.
  */
-export function isListPage(body: unknown): body is ListPage {
+export function isListPage(body: JsonValue): body is ListPage {
   return (
-    isPlainObject(body) &&
+    isJsonObject(body) &&
     Array.isArray(body.items) &&
     typeof body.total_count === "number"
   );
