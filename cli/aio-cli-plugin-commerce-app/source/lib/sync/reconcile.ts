@@ -274,6 +274,7 @@ export async function planSync(
   }));
 
   const variables: Record<string, string> = {};
+  const updatedVariables: string[] = [];
 
   if (options.scope === undefined) {
     const current = await readDotEnv(root);
@@ -281,8 +282,14 @@ export async function planSync(
     for (const [name, needed] of Object.entries(description.env)) {
       const value = addMissingHooks(current[name], needed);
 
-      if (value !== undefined) {
-        variables[name] = value;
+      if (value === undefined) {
+        continue;
+      }
+
+      variables[name] = value;
+
+      if (current[name] !== undefined) {
+        updatedVariables.push(name);
       }
     }
   }
@@ -306,6 +313,7 @@ export async function planSync(
     missingPackages,
     needsEncryptionKey:
       description.after.encryptionKey && existingKey === undefined,
+    updatedVariables,
     variables,
   };
 }
@@ -322,8 +330,8 @@ export async function planSync(
  * install, `scope` the extension point a hook runs for, as in {@link reconcileProject}, and
  * `diagnostics` the command's, which log the package manager's commands.
  *
- * @returns The changed files, the installed packages, the variables it set and whether it added
- * a new encryption key.
+ * @returns The changed files, the installed packages, the variables it set, which of them the
+ * project set already, and whether it added a new encryption key.
  * @throws A {@link CommandError} If a project file can't take what the project needs, the existing
  * encryption key is invalid, the install fails or the app config can't be bundled.
  */
@@ -378,6 +386,9 @@ export async function syncProject(
     changes: plan.changes,
     installed: plan.missingPackages,
     newEncryptionKey: plan.needsEncryptionKey,
+    updatedVariables: variables.filter((name) =>
+      plan.updatedVariables.includes(name),
+    ),
     variables,
   };
 }
@@ -393,7 +404,7 @@ export async function syncProject(
  * @returns The receipt, or `undefined` when none of that changed.
  */
 export function describeSync(
-  { changes, variables }: SyncResult,
+  { changes, updatedVariables, variables }: SyncResult,
   more: readonly string[] = [],
 ) {
   const byKind = Object.groupBy(changes, ({ change }) => change);
@@ -418,9 +429,19 @@ export function describeSync(
     );
   }
 
-  if (variables.length > 0) {
+  const addedVariables = variables.filter(
+    (name) => !updatedVariables.includes(name),
+  );
+
+  if (addedVariables.length > 0) {
     lines.push(
-      `Added ${countItems(variables, "variable")} the hooks need\n${formatList(variables, { limit: LIST_LIMIT })}`,
+      `Added ${countItems(addedVariables, "variable")} the hooks need\n${formatList(addedVariables, { limit: LIST_LIMIT })}`,
+    );
+  }
+
+  if (updatedVariables.length > 0) {
+    lines.push(
+      `Set ${countItems(updatedVariables, "variable")} the hooks need\n${formatList(updatedVariables, { limit: LIST_LIMIT })}`,
     );
   }
 

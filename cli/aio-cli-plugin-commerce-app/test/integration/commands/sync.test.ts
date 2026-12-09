@@ -163,6 +163,22 @@ describe("aio commerce app sync", () => {
         FOO: "bar",
       });
 
+      const preview = await runJson(Sync, ["--dry-run"]);
+
+      expect(
+        preview.json.changes
+          .filter(({ resource }: { resource: string }) =>
+            resource.startsWith("AIO_"),
+          )
+          .map(
+            ({ action, resource }: { action: string; resource: string }) =>
+              `${action} ${resource}`,
+          ),
+      ).toEqual([
+        "update AIO_RELOAD_CONFIG_ON_PRE_HOOKS",
+        "add AIO_RELOAD_ENV_ON_PRE_HOOKS",
+      ]);
+
       const { exitCode } = await runCommand(Sync);
 
       expect(exitCode).toBe(0);

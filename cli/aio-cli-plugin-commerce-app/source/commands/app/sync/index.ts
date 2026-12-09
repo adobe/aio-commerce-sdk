@@ -182,11 +182,19 @@ export default class Sync extends BaseCommand<typeof Sync> {
           resource: name,
           summary: `Would install ${name} with ${packageManager.name}.`,
         })),
-        ...Object.entries(plan.variables).map(([name, value]) => ({
-          action: "add",
-          resource: name,
-          summary: `Would add ${name}=${value}, which the hooks need.`,
-        })),
+        ...Object.entries(plan.variables).map(([name, value]) =>
+          plan.updatedVariables.includes(name)
+            ? {
+                action: "update",
+                resource: name,
+                summary: `Would set ${name}=${value}, which the hooks need.`,
+              }
+            : {
+                action: "add",
+                resource: name,
+                summary: `Would add ${name}=${value}, which the hooks need.`,
+              },
+        ),
         ...(plan.needsEncryptionKey
           ? [
               {
