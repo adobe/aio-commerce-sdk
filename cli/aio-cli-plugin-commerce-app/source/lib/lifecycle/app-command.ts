@@ -27,6 +27,7 @@ import { BaseCommand } from "#lib/command";
 import type { Diagnostics } from "@adobe/aio-cli-lib-commerce";
 import type { CommerceInstance } from "@aio-commerce-sdk/cams-client";
 import type { Command } from "@oclif/core";
+import type { Workspace } from "#lib/aio/config";
 import type { ResolvedInstance } from "#lib/aio/instance";
 import type { Association } from "#lib/cams";
 
@@ -324,12 +325,9 @@ export abstract class AppCommand<
       });
     }
 
-    // A login may print, so it runs before the spinner starts.
-    await getToken();
-
-    const association = await this.output.spinner(
-      "Reading the workspace's association",
-      async () => await readAssociation(workspace, getToken, this.diagnostics),
+    const association = await this.readWorkspaceAssociation(
+      workspace,
+      getToken,
     );
 
     if (extension !== undefined && association?.extensionId !== extension) {
@@ -396,6 +394,25 @@ export abstract class AppCommand<
   }
 
   /**
+   * Reads the workspace's association, with a spinner, after reading the token.
+   *
+   * @param workspace - The workspace.
+   * @param getToken - Reads the user's access token.
+   */
+  private async readWorkspaceAssociation(
+    workspace: Workspace,
+    getToken: () => Promise<string>,
+  ) {
+    // A login may print, so it runs before the spinner starts.
+    await getToken();
+
+    return await this.output.spinner(
+      "Reading the workspace's association",
+      async () => await readAssociation(workspace, getToken, this.diagnostics),
+    );
+  }
+
+  /**
    * Reads the association outside an app project: by `--extension` on the resolved instance, else
    * by `--workspace`, else by the console selection.
    *
@@ -410,13 +427,9 @@ export abstract class AppCommand<
     let association: Association | null;
 
     if (extension === undefined) {
-      const named = await this.readNamedWorkspace(workspace);
-
-      // A login may print, so it runs before the spinner starts.
-      await getToken();
-      association = await this.output.spinner(
-        "Reading the workspace's association",
-        async () => await readAssociation(named, getToken, this.diagnostics),
+      association = await this.readWorkspaceAssociation(
+        await this.readNamedWorkspace(workspace),
+        getToken,
       );
     } else if (resolved) {
       const orgId = await this.readSelectedOrg();
