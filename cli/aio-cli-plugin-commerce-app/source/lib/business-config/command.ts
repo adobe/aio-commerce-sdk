@@ -99,6 +99,56 @@ export abstract class BusinessConfigCommand<
   protected override mapError = toBusinessConfigError;
 
   /**
+   * Resolves the instance the command acts on, and prints it as context unless `--instance` named
+   * it.
+   *
+   * @param selector - What `--instance` names.
+   * @param hint - Why the command needs an instance, for the error when none resolves.
+   *
+   * @throws A {@link CommandError} `missing-input` If no instance resolves.
+   */
+  protected async requireInstance(selector?: string, hint?: string) {
+    const instance = await this.resolveInstance(selector);
+
+    if (instance === null) {
+      throw new CommandError({
+        code: "missing-input",
+        exit: "usage",
+        hint,
+        message: "No Commerce instance is associated with the app or selected.",
+        next: [
+          {
+            command: ["aio", "commerce", "app", "associate"],
+            label: "Associate the app with an instance",
+          },
+          {
+            command: [...this.input.command, "--instance", "<INSTANCE>"],
+            label: "Or name one",
+          },
+        ],
+      });
+    }
+
+    this.printContext(instance);
+    return instance;
+  }
+
+  /**
+   * Creates the client of the business configuration actions of the app deployed in the
+   * workspace, with the user's token.
+   *
+   * @param workspace - The project's workspace.
+   */
+  protected async openBusinessConfig(workspace: Workspace) {
+    return createBusinessConfigClient({
+      diagnostics: this.diagnostics,
+      orgId: workspace.orgId,
+      token: await this.readToken(),
+      urls: await readActionUrls(),
+    });
+  }
+
+  /**
    * Reads the business configuration of the app deployed in the project's workspace: the schema,
    * with the fields of the instance's type, and the values at the scope. It prints the instance as
    * context first, unless `--instance` named it.
@@ -116,35 +166,11 @@ export abstract class BusinessConfigCommand<
     scope?: string;
   }) {
     const workspace = readWorkspace();
-    const instance = await this.resolveInstance(selectors.instance);
-
-    if (instance === null) {
-      throw new CommandError({
-        code: "missing-input",
-        exit: "usage",
-        hint: "The instance's type, saas or paas, picks the fields of the configuration.",
-        message: "No Commerce instance is associated with the app or selected.",
-        next: [
-          {
-            command: ["aio", "commerce", "app", "associate"],
-            label: "Associate the app with an instance",
-          },
-          {
-            command: [...this.input.command, "--instance", "<INSTANCE>"],
-            label: "Or name one",
-          },
-        ],
-      });
-    }
-
-    this.printContext(instance);
-
-    const client = createBusinessConfigClient({
-      diagnostics: this.diagnostics,
-      orgId: workspace.orgId,
-      token: await this.readToken(),
-      urls: await readActionUrls(),
-    });
+    const instance = await this.requireInstance(
+      selectors.instance,
+      "The instance's type, saas or paas, picks the fields of the configuration.",
+    );
+    const client = await this.openBusinessConfig(workspace);
 
     return await this.output.spinner(
       "Reading the app's scope tree",

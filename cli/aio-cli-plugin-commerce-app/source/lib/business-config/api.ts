@@ -31,12 +31,18 @@ const BUSINESS_CONFIG_NAME = "app's business configuration";
 
 const ScopeTreeSchema = v.object({ scopes: v.array(ScopeSchema) });
 
+const SyncedScopeTreeSchema = v.object({
+  ...ScopeTreeSchema.entries,
+  synced: v.boolean(),
+});
+
 const ConfigSchema = v.object({
   schema: v.array(FieldSchema),
   values: v.object({ config: v.array(ConfigValueSchema) }),
 });
 
 const ErrorBodySchema = v.object({
+  error: v.optional(v.string()),
   issues: v.optional(v.array(v.object({ message: v.string() }))),
   message: v.optional(v.string()),
 });
@@ -117,6 +123,33 @@ export function createBusinessConfigClient(options: {
     },
 
     /**
+     * Saves the websites, stores and store views of a Commerce instance as the app's Commerce
+     * scopes, and reads the scope tree back.
+     *
+     * @param instance - The instance's base URL and deployment type.
+     *
+     * @returns The roots of the scope tree, and `synced` false when the app kept the Commerce
+     * scopes it had.
+     */
+    syncCommerceScopes: async (instance: {
+      baseUrl: string;
+      type: CommerceEnv;
+    }) =>
+      await client
+        .post(`${urls.scopeTree}/commerce`, {
+          json: {
+            commerceBaseUrl: instance.baseUrl,
+            commerceEnv: instance.type,
+          },
+        })
+        .json(SyncedScopeTreeSchema),
+
+    /** Removes the app's Commerce scopes from its scope tree. */
+    unsyncCommerceScopes: async () => {
+      await client.delete(`${urls.scopeTree}/commerce`);
+    },
+
+    /**
      * Reads the schema and the values at a scope. Password values come masked.
      *
      * @param scopeId - The scope's id.
@@ -171,7 +204,12 @@ export function toBusinessConfigError(error: Error) {
   const { status } = error.response;
   const body = v.safeParse(ErrorBodySchema, error.data);
   const message = body.success ? body.output.message : undefined;
-  const service = { code: String(status), message, name: BUSINESS_CONFIG_NAME };
+  // A failed scope sync answers a generic message, with the reason in `error`.
+  const service = {
+    code: String(status),
+    message: (body.success ? body.output.error : undefined) ?? message,
+    name: BUSINESS_CONFIG_NAME,
+  };
 
   if (status === 400) {
     const issues = body.success

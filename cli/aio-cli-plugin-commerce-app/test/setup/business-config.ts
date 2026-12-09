@@ -18,6 +18,9 @@ import { bindProject, camsServer, setupCamsTest } from "#test/setup/cams";
 
 const ACTIONS_URL = "https://ns-1.adobeioruntime.net/api/v1/web/app-management";
 
+/** The URL of the deployed `scope-tree` action of the test project. */
+export const SCOPE_TREE_URL = `${ACTIONS_URL}/scope-tree`;
+
 /** The URL of the deployed `config` action of the test project. */
 export const CONFIG_URL = `${ACTIONS_URL}/config`;
 
@@ -135,9 +138,7 @@ export function setupBusinessConfigTest() {
     await bindProject(cams.projectDir);
     vi.stubEnv("AIO_RUNTIME_NAMESPACE", "ns-1");
     camsServer.use(
-      http.get(`${ACTIONS_URL}/scope-tree`, () =>
-        HttpResponse.json({ scopes: SCOPES }),
-      ),
+      http.get(SCOPE_TREE_URL, () => HttpResponse.json({ scopes: SCOPES })),
     );
   });
 

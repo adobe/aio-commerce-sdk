@@ -33,8 +33,9 @@ The app's business configuration is the values of the fields `businessConfig.sch
 - `aio commerce app config list` shows the values at a scope, each with where it comes from. `aio commerce app config get <KEY>` prints one value alone, for scripts.
 - `aio commerce app config set <KEY> <VALUE>` saves a value at a scope. A boolean takes `true` or `false`, a list one of its options' values, a multiple list one VALUE per option, and a `url`, `email` or `tel` field a URL, an email address or a phone number. `-` as VALUE reads one value from stdin, which keeps a secret out of the shell history. Without VALUE, a terminal asks for it, masked for a password.
 - `aio commerce app config unset <KEY>` removes the scope's own value, so that the scope inherits it again. It asks first.
+- `aio commerce app config scopes list` shows the app's scope tree. `aio commerce app config scopes sync` saves the instance's websites, stores and store views as the app's Commerce scopes, under the `commerce` scope, and `aio commerce app config scopes unsync` removes them. Run sync again after the instance's websites or store views change.
 
-`--scope` takes a scope's id, its code, or `<level>:<code>` when several scopes share the code, and is `global` by default. The fields depend on the instance's type, saas or paas, so the commands need an instance: `--instance`, else the one the app project is associated with, else the saved default. Password values never print: the app returns them masked.
+`--scope` takes a scope's id, its code, or `<level>:<code>` when several scopes share the code, and is `global` by default. A scope shows as its code when its level is the same, such as `global`, and as `<level>:<code>` otherwise. The fields depend on the instance's type, saas or paas, so the commands need an instance: `--instance`, else the one the app project is associated with, else the saved default. Password values never print: the app returns them masked.
 
 ## Associate and install
 
