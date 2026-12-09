@@ -127,17 +127,33 @@ export default class Associate extends BaseCommand<typeof Associate> {
       projectId: workspace.projectId,
       workspaceId: workspace.workspaceId,
     };
-    const name = this.nameInstance(resolved);
     const target = {
       instance: {
         baseUrl: resolved.baseUrl,
-        name: name === resolved.baseUrl ? undefined : name,
+        name: resolved.name,
         type: resolved.type,
       },
       org: workspace.orgId,
       source: resolved.source,
       workspace: { id: workspace.workspaceId, name: workspace.workspaceName },
     };
+    const label = this.nameInstance(resolved);
+    // People read the instance as messages name it; `--json` keeps the instance's own name.
+    const previewAssociation = (
+      changes: Parameters<typeof this.preview>[0]["changes"],
+    ) => ({
+      ...this.preview({
+        changes,
+        target: {
+          ...target,
+          instance: {
+            ...target.instance,
+            name: label === resolved.baseUrl ? undefined : label,
+          },
+        },
+      }),
+      target,
+    });
 
     this.printContext({
       ...resolved,
@@ -157,16 +173,13 @@ export default class Associate extends BaseCommand<typeof Associate> {
       );
 
       if (preview.canAssociate) {
-        return this.preview({
-          changes: [
-            {
-              action: "create",
-              resource: "association",
-              summary: "Would associate the workspace with this instance.",
-            },
-          ],
-          target,
-        });
+        return previewAssociation([
+          {
+            action: "create",
+            resource: "association",
+            summary: "Would associate the workspace with this instance.",
+          },
+        ]);
       }
 
       if (preview.reasonCode !== "duplicate-association") {
@@ -178,7 +191,7 @@ export default class Associate extends BaseCommand<typeof Associate> {
       }
 
       log.info(ALREADY_ASSOCIATED);
-      return this.preview({ changes: [], target });
+      return previewAssociation([]);
     }
 
     const created = await this.output.spinner(

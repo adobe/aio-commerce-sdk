@@ -250,7 +250,7 @@ describe("aio commerce app associate", () => {
   });
 
   test("--dry-run checks the association with the service and creates nothing", async () => {
-    await saveDefaultInstance(SAAS_DEFAULT);
+    await saveDefaultInstance({ ...SAAS_DEFAULT, name: "Sandbox" });
     camsServer.use(
       createCamsHandler("post", "/v1/extensions/association/preview", () =>
         HttpResponse.json({
@@ -282,7 +282,7 @@ describe("aio commerce app associate", () => {
       ],
       dryRun: true,
       target: {
-        instance: { baseUrl: SAAS_URL, type: "saas" },
+        instance: { baseUrl: SAAS_URL, name: "Sandbox", type: "saas" },
         org: ORG_ID,
         source: "global",
         workspace: { id: "ws-1", name: "Stage" },
