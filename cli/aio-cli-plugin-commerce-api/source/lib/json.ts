@@ -13,7 +13,7 @@
 import { isPlainObject } from "es-toolkit";
 import * as v from "valibot";
 
-import type { JsonObject, JsonValue } from "type-fest";
+import type { JsonValue } from "type-fest";
 
 /** The newline a body ends with, which the output's own newline replaces. */
 const LAST_NEWLINE = /\n$/u;
@@ -42,14 +42,6 @@ export const JsonRecordSchema = v.pipe(
   v.custom<object>((input) => isPlainObject(input)),
   v.record(v.string(), JsonValueSchema),
 );
-
-/**
- * es-toolkit's `isPlainObject` for a JSON value. Its own guard narrows to any record, which keeps
- * JSON arrays in the narrowed type.
- */
-export const isJsonObject = isPlainObject as (
-  value: JsonValue | undefined,
-) => value is JsonObject;
 
 /**
  * Parses a response's body: its JSON, its text when it isn't JSON, or `null` when it is empty.
