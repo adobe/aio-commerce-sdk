@@ -145,7 +145,7 @@ function associationCheck(
 ) {
   try {
     if (instance) {
-      assertSameInstance(association.instance, instance);
+      assertSameInstance(association.instance, instance, association.appArgs);
     }
   } catch (error) {
     return createFailedCheck("association", error);

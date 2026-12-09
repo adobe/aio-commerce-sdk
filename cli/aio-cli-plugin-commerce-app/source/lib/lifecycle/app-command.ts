@@ -181,7 +181,7 @@ export abstract class AppCommand<
     const { instance } = association;
 
     if (resolved?.source === "selector") {
-      assertSameInstance(instance, resolved);
+      assertSameInstance(instance, resolved, association.appArgs);
     }
 
     this.warnAboutSavedInstance(instance, resolved);

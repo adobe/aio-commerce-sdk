@@ -11,7 +11,10 @@
  */
 
 import { CommandError } from "@adobe/aio-cli-lib-commerce";
+import { formatCommand } from "@adobe/aio-cli-lib-commerce/output";
 import * as v from "valibot";
+
+import { operationCommand } from "#lib/lifecycle/run";
 
 import type { CommerceInstance } from "@aio-commerce-sdk/cams-client";
 
@@ -72,17 +75,21 @@ export function isSameInstance(associated: CommerceInstance, baseUrl: string) {
  *
  * @param associated - The associated instance, with its URL as CAMS sent it.
  * @param selected - The instance that `--instance` names, as the instance plugin resolved it.
+ * @param appArgs - The association's `appArgs`.
  *
  * @throws A {@link CommandError} If `--instance` names another instance.
  */
 export function assertSameInstance(
   associated: CommerceInstance,
   selected: ResolvedInstance,
+  appArgs: readonly string[],
 ) {
+  const unassociate = formatCommand(operationCommand("uninstall", [], appArgs));
+
   if (!isSameInstance(associated, selected.baseUrl)) {
     throw new CommandError({
       code: "instance-mismatch",
-      hint: "Leave out --instance to use the associated instance. To move the app, run `aio commerce app unassociate`, then `aio commerce app associate --instance <instance>`.",
+      hint: `Leave out --instance to use the associated instance. To move the app, run \`${unassociate}\`, then \`aio commerce app associate --instance <instance>\`.`,
       message: `The workspace is associated with ${associated.baseUrl}, not ${selected.baseUrl}.`,
     });
   }

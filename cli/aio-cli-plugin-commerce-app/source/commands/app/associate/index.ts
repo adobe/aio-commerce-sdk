@@ -11,6 +11,7 @@
  */
 
 import { CommandError, commerceFlags } from "@adobe/aio-cli-lib-commerce";
+import { formatCommand } from "@adobe/aio-cli-lib-commerce/output";
 import { Flags } from "@oclif/core";
 
 import {
@@ -21,6 +22,7 @@ import {
 import { createInstanceClient } from "#lib/cams";
 import { BaseCommand, toCommandError } from "#lib/command";
 import { instanceFlag } from "#lib/flags";
+import { operationCommand } from "#lib/lifecycle/run";
 
 import type { Workspace } from "#lib/aio/config";
 
@@ -32,15 +34,19 @@ const ALREADY_ASSOCIATED =
  *
  * @param code - CAMS's code for the refusal.
  * @param message - CAMS's message, when it sent one.
+ * @param appArgs - The flags that name the workspace outside an app project.
  */
 function createAssociationRefusedError(
   code: string,
   message: string | undefined,
+  appArgs: readonly string[],
 ) {
+  const unassociate = formatCommand(operationCommand("uninstall", [], appArgs));
+
   if (code === "workspace-already-associated") {
     return new CommandError({
       code,
-      hint: "Run `aio commerce app unassociate` first, then associate the app again.",
+      hint: `Run \`${unassociate}\` first, then associate the app again.`,
       message:
         message ||
         "The workspace is already associated with another Commerce instance.",
@@ -92,6 +98,9 @@ export default class Associate extends BaseCommand<typeof Associate> {
   public async run() {
     const { log } = this.output;
     const workspace = await this.readTargetWorkspace();
+    const appArgs = this.inProject
+      ? []
+      : ["--workspace", workspace.workspaceId];
     const resolved = await this.resolveInstance(this.flags.instance, {
       checkOrg: true,
     });
@@ -153,6 +162,7 @@ export default class Associate extends BaseCommand<typeof Associate> {
         throw createAssociationRefusedError(
           preview.reasonCode,
           preview.message,
+          appArgs,
         );
       }
 
@@ -163,7 +173,11 @@ export default class Associate extends BaseCommand<typeof Associate> {
     const created = await client.createAssociation(params);
 
     if (created.kind === "workspace-already-associated") {
-      throw createAssociationRefusedError(created.kind, created.message);
+      throw createAssociationRefusedError(
+        created.kind,
+        created.message,
+        appArgs,
+      );
     }
 
     await this.recordInstance(instance.baseUrl);
