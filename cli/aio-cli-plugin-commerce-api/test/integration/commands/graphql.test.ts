@@ -57,6 +57,31 @@ function serveStores() {
   }
 }
 
+/** Answers the paged products query with one item on page 1, of `totalPages`, and an error after. */
+function servePagedProducts(totalPages: number) {
+  commerce.use(
+    http.post(`${PAAS_URL}/graphql`, async ({ request }) => {
+      const { variables } = (await request.json()) as {
+        variables: { currentPage: number };
+      };
+
+      return variables.currentPage === 1
+        ? HttpResponse.json({
+            data: {
+              products: {
+                items: [{ sku: "MB01" }],
+                page_info: { total_pages: totalPages },
+              },
+            },
+          })
+        : HttpResponse.json({ data: null, errors: [{ message: "Gone." }] });
+    }),
+  );
+}
+
+const PAGED_QUERY =
+  "query ($currentPage: Int) { products(currentPage: $currentPage) { items { sku } page_info { total_pages } } }";
+
 describe("commerce api graphql", () => {
   test.each([
     {
@@ -294,50 +319,39 @@ describe("commerce api graphql", () => {
     expect(context.requests).toHaveLength(3);
   });
 
-  test.each([
-    {
-      code: "graphql-error",
-      details: { page: 2, rowsFetched: 1 },
-      requests: 2,
-      totalPages: 3,
-    },
-    {
-      code: "too-many-pages",
-      details: { pages: 1001 },
-      requests: 1,
-      totalPages: 1001,
-    },
-  ])(
-    "--paginate fails with $code for a list of $totalPages pages whose second page fails",
-    async ({ code, details, requests, totalPages }) => {
-      const query =
-        "query ($currentPage: Int) { products(currentPage: $currentPage) { items { sku } page_info { total_pages } } }";
-      commerce.use(
-        http.post(`${PAAS_URL}/graphql`, async ({ request }) => {
-          const { variables } = (await request.json()) as {
-            variables: { currentPage: number };
-          };
+  test("--paginate fails with the error of the second page and the items before it", async () => {
+    servePagedProducts(3);
 
-          return variables.currentPage === 1
-            ? HttpResponse.json({
-                data: {
-                  products: {
-                    items: [{ sku: "MB01" }],
-                    page_info: { total_pages: totalPages },
-                  },
-                },
-              })
-            : HttpResponse.json({ data: null, errors: [{ message: "Gone." }] });
-        }),
-      );
+    const run = await runJson(GraphQL, [
+      PAGED_QUERY,
+      "-i",
+      PAAS_URL,
+      "--paginate",
+    ]);
 
-      const run = await runJson(GraphQL, [query, "-i", PAAS_URL, "--paginate"]);
+    expect(run.exitCode).toBe(1);
+    expect(run.json).toMatchObject({
+      error: { code: "graphql-error", details: { page: 2, rowsFetched: 1 } },
+    });
+    expect(context.requests).toHaveLength(2);
+  });
 
-      expect(run.exitCode).toBe(1);
-      expect(run.json).toMatchObject({ error: { code, details } });
-      expect(context.requests).toHaveLength(requests);
-    },
-  );
+  test("--paginate refuses a list of more than 1000 pages after the first page", async () => {
+    servePagedProducts(1001);
+
+    const run = await runJson(GraphQL, [
+      PAGED_QUERY,
+      "-i",
+      PAAS_URL,
+      "--paginate",
+    ]);
+
+    expect(run.exitCode).toBe(1);
+    expect(run.json).toMatchObject({
+      error: { code: "too-many-pages", details: { pages: 1001 } },
+    });
+    expect(context.requests).toHaveLength(1);
+  });
 
   test("refuses --paginate for a document without $currentPage before any request", async () => {
     const run = await runJson(GraphQL, [QUERY, "-i", PAAS_URL, "--paginate"]);

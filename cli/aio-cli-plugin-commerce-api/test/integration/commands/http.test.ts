@@ -319,11 +319,17 @@ describe("commerce api http", () => {
   );
 
   test.each([
-    { path: "products?searchCriteria[pageSize]=2", pageSize: "2", pages: 2 },
-    { path: "products", pageSize: "100", pages: 1 },
+    {
+      path: "products?searchCriteria[pageSize]=2",
+      queries: [
+        ["1", "2"],
+        ["2", "2"],
+      ],
+    },
+    { path: "products", queries: [["1", "100"]] },
   ])(
-    "--paginate gets $pages page(s) of $path and prints one list",
-    async ({ path, pageSize, pages }) => {
+    "--paginate gets every page of $path and prints one list",
+    async ({ path, queries }) => {
       const skus = ["MB01", "MB02", "MB03"];
       commerce.use(
         http.get(`${PAAS_URL}/rest/all/V1/products`, ({ request }) => {
@@ -349,8 +355,8 @@ describe("commerce api http", () => {
       expect(run.exitCode).toBe(0);
       expect(run.json).toStrictEqual({
         body: {
-          items: skus.map((sku) => ({ sku })),
-          total_count: skus.length,
+          items: [{ sku: "MB01" }, { sku: "MB02" }, { sku: "MB03" }],
+          total_count: 3,
         },
         status: 200,
       });
@@ -362,12 +368,7 @@ describe("commerce api http", () => {
             query.get("searchCriteria[pageSize]"),
           ];
         }),
-      ).toStrictEqual(
-        Array.from({ length: pages }, (_, index) => [
-          String(index + 1),
-          pageSize,
-        ]),
-      );
+      ).toStrictEqual(queries);
     },
   );
 
