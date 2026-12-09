@@ -21,7 +21,6 @@ import {
 } from "#lib/aio/config";
 import { createInstanceClient } from "#lib/cams";
 import { BaseCommand, toCommandError } from "#lib/command";
-import { instanceFlag } from "#lib/flags";
 import { operationCommand } from "#lib/lifecycle/run";
 
 import type { Workspace } from "#lib/aio/config";
@@ -78,7 +77,7 @@ export default class Associate extends BaseCommand<typeof Associate> {
   public static override flags = {
     ...commerceFlags.json,
     ...commerceFlags.dryRun,
-    instance: instanceFlag,
+    ...commerceFlags.instance,
     project: Flags.string({
       dependsOn: ["workspace"],
       description:

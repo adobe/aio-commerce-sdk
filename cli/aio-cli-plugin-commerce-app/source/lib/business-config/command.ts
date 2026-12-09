@@ -10,7 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
-import { CommandError } from "@adobe/aio-cli-lib-commerce";
+import { CommandError, commerceFlags } from "@adobe/aio-cli-lib-commerce";
 import { Flags } from "@oclif/core";
 
 import { readWorkspace } from "#lib/aio/config";
@@ -43,12 +43,11 @@ export const scopeFlag = Flags.string({
 
 /** The flags every `config` command that reads the deployed app takes. */
 export const businessConfigFlags = {
-  instance: Flags.string({
-    char: "i",
+  instance: {
+    ...commerceFlags.instance.instance,
     description:
       "The instance whose type, saas or paas, picks the fields, given by its base URL, tenant id or alias.",
-    helpValue: "<instance>",
-  }),
+  },
   scope: { ...scopeFlag, default: GLOBAL_SCOPE },
 };
 
