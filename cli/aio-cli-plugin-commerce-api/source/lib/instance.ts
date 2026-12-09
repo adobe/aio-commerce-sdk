@@ -36,5 +36,5 @@ export type ResolvedInstance = NonNullable<
 /** How the context rows name where an instance came from, when `--instance` didn't name it. */
 export const SOURCES = {
   global: "saved default",
-  local: "this project",
+  local: "selected by this project",
 } as const;
