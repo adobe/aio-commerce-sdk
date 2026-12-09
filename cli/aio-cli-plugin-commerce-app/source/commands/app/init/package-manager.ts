@@ -14,6 +14,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 
 import { CommandError } from "@adobe/aio-cli-lib-commerce";
+import { emphasize } from "@adobe/aio-cli-lib-commerce/output";
 import {
   getPackageManager,
   ProjectDraft,
@@ -120,7 +121,7 @@ async function requireUsablePackageManager(
       code: "unsupported-package-manager",
       details: { packageManager: name, version },
       hint: "Pass npm, pnpm or bun with --package-manager, or switch to Yarn 1.",
-      message: `init doesn't support Yarn ${version} yet, only Yarn 1.`,
+      message: `init doesn't support Yarn ${emphasize(version)} yet, only Yarn 1.`,
     });
   }
 }

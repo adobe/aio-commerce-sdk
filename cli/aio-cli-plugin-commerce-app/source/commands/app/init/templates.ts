@@ -17,7 +17,7 @@ import { dirname, isAbsolute, join, normalize } from "node:path";
 import { gunzipSync } from "node:zlib";
 
 import { CommandError } from "@adobe/aio-cli-lib-commerce";
-import { formatList } from "@adobe/aio-cli-lib-commerce/output";
+import { emphasize, formatList } from "@adobe/aio-cli-lib-commerce/output";
 import {
   getPackageManager,
   ProjectDraft,
@@ -399,8 +399,8 @@ async function requireUsableLockedLibApp(
   if (version && isLibAppTooOld(version)) {
     throw new CommandError({
       code: "template-incompatible",
-      hint: `The template must be updated to ${LIB_APP} ${MINIMUM_LIB_APP_VERSION} or later. Pick another template, or report it at https://github.com/${template.repository}/issues.`,
-      message: `The ${template.name} template's ${lockOwner} lock file pins ${LIB_APP} ${version}, and this plugin needs ${MINIMUM_LIB_APP_VERSION} or later.`,
+      hint: `The template must be updated to ${LIB_APP} ${emphasize(MINIMUM_LIB_APP_VERSION)} or later. Pick another template, or report it at https://github.com/${template.repository}/issues.`,
+      message: `The ${template.name} template's ${lockOwner} lock file pins ${LIB_APP} ${emphasize(version)}, and this plugin needs ${emphasize(MINIMUM_LIB_APP_VERSION)} or later.`,
     });
   }
 }

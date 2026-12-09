@@ -14,6 +14,7 @@ import { createRequire } from "node:module";
 import { dirname, relative } from "node:path";
 
 import { CommandError } from "@adobe/aio-cli-lib-commerce";
+import { emphasize } from "@adobe/aio-cli-lib-commerce/output";
 import {
   findInstalledPackage,
   getPackageManager,
@@ -181,11 +182,11 @@ export async function loadLibApp(root: string) {
   if (isLibAppTooOld(libApp.version)) {
     throw new CommandError({
       code: "lib-app-too-old",
-      message: `The project's ${LIB_APP} ${libApp.version} is too old for this command.`,
+      message: `The project's ${LIB_APP} ${emphasize(libApp.version)} is too old for this command.`,
       next: [
         {
           command: ["aio", "commerce", "app", "migrate"],
-          label: `Upgrade it to ${MINIMUM_LIB_APP_VERSION} or later`,
+          label: `Upgrade it to ${emphasize(MINIMUM_LIB_APP_VERSION)} or later`,
         },
       ],
     });

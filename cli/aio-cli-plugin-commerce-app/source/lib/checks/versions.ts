@@ -11,6 +11,7 @@
  */
 
 import { createRequestHooks } from "@adobe/aio-cli-lib-commerce";
+import { emphasize } from "@adobe/aio-cli-lib-commerce/output";
 import { stringifyError } from "@adobe/aio-commerce-lib-core/error";
 import { parseOrThrow } from "@aio-commerce-sdk/runtime-utils/valibot";
 import ky from "ky";
@@ -65,7 +66,7 @@ export function checkPluginAppVersion(config: Config) {
 
   if (lt(version, MINIMUM_PLUGIN_APP_VERSION)) {
     return {
-      message: `${PLUGIN_APP} ${version} ignores the hook variables, so the build goes on when a hook fails. The hooks need ${MINIMUM_PLUGIN_APP_VERSION} or later.`,
+      message: `${PLUGIN_APP} ${emphasize(version)} ignores the hook variables, so the build goes on when a hook fails. The hooks need ${emphasize(MINIMUM_PLUGIN_APP_VERSION)} or later.`,
       name: "plugin-app",
       next: [UPDATE_AIO],
       status: "failed",
@@ -73,7 +74,7 @@ export function checkPluginAppVersion(config: Config) {
   }
 
   return {
-    message: `${PLUGIN_APP} ${version} reads the hook variables.`,
+    message: `${PLUGIN_APP} ${emphasize(version)} reads the hook variables.`,
     name: "plugin-app",
     status: "passed",
   } satisfies Check;
@@ -133,7 +134,8 @@ export async function checkLatestVersions(
     behind = versions
       .filter(({ latest, version }) => lt(version, latest))
       .map(
-        ({ latest, name, version }) => `${name} ${version} is behind ${latest}`,
+        ({ latest, name, version }) =>
+          `${name} ${emphasize(version)} is behind ${emphasize(latest)}`,
       );
   } catch (error) {
     return {

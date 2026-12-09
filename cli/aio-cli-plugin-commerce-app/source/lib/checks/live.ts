@@ -10,6 +10,8 @@
  * governing permissions and limitations under the License.
  */
 
+import { emphasize } from "@adobe/aio-cli-lib-commerce/output";
+
 import { formatWorkspace, readWorkspace } from "#lib/aio/config";
 import {
   assertSameInstance,
@@ -135,7 +137,7 @@ function lifecycleCheck({ currentStatus, currentVersion }: Extension) {
 
   const { message, next, status } = LIFECYCLE[currentStatus];
   return {
-    message: `${message} Version ${currentVersion}.`,
+    message: `${message} Version ${emphasize(currentVersion)}.`,
     name: "lifecycle",
     next,
     status,

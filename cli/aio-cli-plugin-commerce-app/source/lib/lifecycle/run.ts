@@ -11,7 +11,7 @@
  */
 
 import { CommandError } from "@adobe/aio-cli-lib-commerce";
-import { formatCommand } from "@adobe/aio-cli-lib-commerce/output";
+import { emphasize, formatCommand } from "@adobe/aio-cli-lib-commerce/output";
 import { isRunFinished } from "@aio-commerce-sdk/cams-client";
 
 import type { Row } from "@adobe/aio-cli-lib-commerce/output";
@@ -125,7 +125,7 @@ export function describeRun(
 ) {
   const verb = isRunFinished(run) ? "" : "is ";
   const noun = operation ? `${OPERATIONS[operation].noun} ` : "";
-  return `The ${noun}run ${run.id} ${verb}${run.status}.`;
+  return `The ${noun}run ${emphasize(run.id)} ${verb}${run.status}.`;
 }
 
 /**
@@ -139,7 +139,7 @@ export function describeRunEnd(operation: LifecycleOperation, run: RunStatus) {
   const version = run.result?.appVersion;
   return version === undefined
     ? describeRun(operation, run)
-    : `${describeRun(operation, run)} The app is now at version ${version}.`;
+    : `${describeRun(operation, run)} The app is now at version ${emphasize(version)}.`;
 }
 
 /** The deepest step of a run's tree that failed. */
