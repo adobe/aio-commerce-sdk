@@ -64,7 +64,7 @@
     }
   },
   "dependencies": {
-    "@adobe/aio-cli-lib-commerce": "^1.0.0-alpha-20261209154244",
+    "@adobe/aio-cli-lib-commerce": "^1.0.0-alpha-20261209163003",
     "@adobe/aio-lib-core-auth": "^1.2.0",
     "@adobe/aio-lib-ims": "catalog:",
     "@oclif/core": "^4.14.0",
