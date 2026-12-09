@@ -514,6 +514,29 @@ describe("commerce api graphql", () => {
     },
   );
 
+  test("fails as an unexpected error when a store list isn't one", async () => {
+    serveStores();
+    commerce.use(
+      http.get(`${SAAS_URL}/V1/store/storeViews`, () =>
+        HttpResponse.json({ items: [] }),
+      ),
+    );
+
+    const run = await runJson(GraphQL, [
+      QUERY,
+      "-i",
+      SAAS_URL,
+      "--store-view",
+      "default",
+    ]);
+
+    expect(run.exitCode).toBe(1);
+    expect(run.json.error.code).toBe("unexpected-error");
+    expect(context.requests.some(({ method }) => method === "POST")).toBe(
+      false,
+    );
+  });
+
   test("--dry-run sends nothing and names the endpoint", async () => {
     const run = await runJson(GraphQL, [
       QUERY,

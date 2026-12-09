@@ -317,7 +317,10 @@ export default class GraphQL extends BaseCommand<typeof GraphQL> {
       },
     });
 
-    return await inferStoreCodes(client, codes, tokenSource(headers));
+    return await inferStoreCodes(client, codes, {
+      diagnostics: this.diagnostics,
+      token: tokenSource(headers),
+    });
   }
 
   /**

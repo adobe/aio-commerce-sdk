@@ -16,6 +16,7 @@ import * as v from "valibot";
 import { parseBody } from "#lib/json";
 import { requestFailed, unreachable } from "#lib/request";
 
+import type { Diagnostics } from "@adobe/aio-cli-lib-commerce";
 import type { AdobeCommerceHttpClient } from "@adobe/aio-commerce-lib-api";
 import type { TokenSource } from "#lib/request";
 
@@ -81,11 +82,12 @@ const unknownLevel = (input: keyof typeof LEVELS, value: string) =>
  * @param client - A REST client with the login.
  * @param path - The list's path, such as `store/websites`.
  * @param schema - The list's schema.
- * @param token - Where the client's token came from.
+ * @param request - Where the client's token came from, and the command's diagnostics, which get
+ * the issues of an answer that isn't such a list.
  *
- * @returns The list, or an empty one when the answer isn't such a list.
  * @throws A {@link CommandError} `commerce-request-failed` For an HTTP error, or
- * `commerce-unreachable` When Commerce didn't answer.
+ * `commerce-unreachable` When Commerce didn't answer, else a `ValiError` When the answer isn't
+ * such a list, which the command reports as an unexpected error.
  */
 async function readList<
   Schema extends
@@ -96,7 +98,7 @@ async function readList<
   client: AdobeCommerceHttpClient,
   path: string,
   schema: Schema,
-  token: TokenSource,
+  { diagnostics, token }: { diagnostics: Diagnostics; token: TokenSource },
 ) {
   let response: Response;
   let text: string;
@@ -120,7 +122,16 @@ async function readList<
   }
 
   const list = v.safeParse(schema, body);
-  return list.success ? list.output : [];
+
+  if (!list.success) {
+    diagnostics.debug("A store list didn't match its schema", {
+      issues: v.flatten(list.issues).nested,
+      path,
+    });
+    throw new v.ValiError(list.issues);
+  }
+
+  return list.output;
 }
 
 /**
@@ -181,7 +192,7 @@ function findStoreView(
  *
  * @param client - A REST client with the login.
  * @param codes - The codes the user gave, at least one of them.
- * @param token - Where the client's token came from.
+ * @param request - Where the client's token came from, and the command's diagnostics.
  *
  * @returns The three codes, as far as the lists name them.
  * @throws A {@link CommandError} `invalid-input` If the instance has no such store view, store or
@@ -190,19 +201,19 @@ function findStoreView(
 export async function inferStoreCodes(
   client: AdobeCommerceHttpClient,
   codes: StoreCodes,
-  token: TokenSource,
+  request: { diagnostics: Diagnostics; token: TokenSource },
 ) {
   const readStores = codes.store === undefined || codes.storeView === undefined;
   const readWebsites =
     codes.website === undefined ||
     (codes.storeView === undefined && codes.store === undefined);
   const [views, stores, websites] = await Promise.all([
-    readList(client, "store/storeViews", StoreViewsSchema, token),
+    readList(client, "store/storeViews", StoreViewsSchema, request),
     readStores
-      ? readList(client, "store/storeGroups", StoresSchema, token)
+      ? readList(client, "store/storeGroups", StoresSchema, request)
       : [],
     readWebsites
-      ? readList(client, "store/websites", WebsitesSchema, token)
+      ? readList(client, "store/websites", WebsitesSchema, request)
       : [],
   ]);
   const view = findStoreView(codes, { stores, views, websites });
