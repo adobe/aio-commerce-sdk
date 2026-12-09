@@ -38,6 +38,7 @@
 - HTTP client: ky
 - TypeScript strict mode; run `pnpm typecheck` to verify
 - Auto-fixed on commit via lint-staged (`pnpm check:ci`)
+- Generic helpers (type guards like "is a plain object", object and array utilities): use es-toolkit's version if it has one. Otherwise, search the repo for an existing helper before writing one, and keep one shared copy. Never write the same small helper again under another name.
 
 ### Package Conventions
 
