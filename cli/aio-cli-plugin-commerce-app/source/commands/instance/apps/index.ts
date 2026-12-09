@@ -10,7 +10,11 @@
  * governing permissions and limitations under the License.
  */
 
-import { commerceFlags, getCliEnv } from "@adobe/aio-cli-lib-commerce";
+import {
+  commerceFlags,
+  getCliEnv,
+  withHiddenOptions,
+} from "@adobe/aio-cli-lib-commerce";
 import { statusCell } from "@adobe/aio-cli-lib-commerce/output";
 import { EXTENSION_STATUSES } from "@aio-commerce-sdk/cams-client";
 import { Args, Flags } from "@oclif/core";
@@ -19,7 +23,7 @@ import * as v from "valibot";
 import { createInstanceClient } from "#lib/cams";
 import { BaseCommand } from "#lib/command";
 
-import { statusRole } from "./statuses";
+import { STABLE_STATUSES, statusRole } from "./statuses";
 
 import type { Cell } from "@adobe/aio-cli-lib-commerce/output";
 import type { Extension } from "@aio-commerce-sdk/cams-client";
@@ -31,6 +35,9 @@ function toWord(status: string) {
 
 /** The statuses `--status` takes. */
 const STATUS_WORDS = EXTENSION_STATUSES.map(toWord);
+
+/** The statuses `--status` lists: the ones CAMS stores. */
+const LISTED_WORDS = STABLE_STATUSES.map(toWord);
 
 /** The domains an app can use: the key of its app config, its `--json` word and its label. */
 const DOMAINS = [
@@ -123,7 +130,7 @@ export default class Apps extends BaseCommand<typeof Apps> {
 
   public static override examples = [
     "<%= config.bin %> <%= command.id %>",
-    "<%= config.bin %> <%= command.id %> <INSTANCE> --status installed,upgrade-available",
+    "<%= config.bin %> <%= command.id %> <INSTANCE> --status installed,partially-installed",
   ];
 
   public static override args = {
@@ -134,18 +141,22 @@ export default class Apps extends BaseCommand<typeof Apps> {
 
   public static override flags = {
     ...commerceFlags.json,
-    status: Flags.string({
-      delimiter: ",",
-      description: "Show only apps with these statuses, separated by commas.",
-      multiple: true,
-      options: STATUS_WORDS,
-      // A status copied from the output, such as UPGRADE_AVAILABLE, names its word. Any other value
-      // stays as typed, so the error names it that way.
-      parse: (input) =>
-        Promise.resolve(
-          STATUS_WORDS.find((word) => word === toWord(input)) ?? input,
-        ),
-    }),
+    status: withHiddenOptions(
+      Flags.string({
+        delimiter: ",",
+        description: "Show only apps with these statuses, separated by commas.",
+        multiple: true,
+        options: LISTED_WORDS,
+        // A status copied from the output, such as UPGRADE_AVAILABLE, names its word. Any other
+        // value stays as typed, so the error names it that way.
+        parse: (input) =>
+          Promise.resolve(
+            STATUS_WORDS.find((word) => word === toWord(input)) ?? input,
+          ),
+      }),
+      // Rows an old CAMS migration backfilled can still hold these.
+      STATUS_WORDS.filter((word) => !LISTED_WORDS.includes(word)),
+    ),
   };
 
   protected override readonly project = "none";
