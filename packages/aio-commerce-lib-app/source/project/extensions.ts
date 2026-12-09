@@ -36,12 +36,14 @@ import type { ActionNeeds, ExtensionNeeds } from "./types";
 
 /**
  * The variables that make aio fail the build when the `pre-app-build` hook fails, and reload the app
- * config and the environment after it, so the build uses what the hook wrote.
+ * config and the environment after the hooks, so the command uses what a hook wrote. aio reads each
+ * value as a comma-separated list of hook names. It reloads after `pre-app-build` and `pre-app-run`;
+ * it doesn't reload after `pre-app-dev` yet, so that name takes effect once aio does.
  */
 export const HOOK_VARIABLES = {
   AIO_FAIL_ON_HOOK_ERROR: "pre-app-build",
-  AIO_RELOAD_CONFIG_ON_PRE_HOOKS: "pre-app-build",
-  AIO_RELOAD_ENV_ON_PRE_HOOKS: "pre-app-build",
+  AIO_RELOAD_CONFIG_ON_PRE_HOOKS: "pre-app-build,pre-app-run,pre-app-dev",
+  AIO_RELOAD_ENV_ON_PRE_HOOKS: "pre-app-build,pre-app-run,pre-app-dev",
 };
 
 /** The input that gives an action its log level. */

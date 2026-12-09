@@ -226,6 +226,29 @@ function countItems(items: readonly unknown[], noun: string) {
 export type SyncResult = AsyncReturnType<typeof syncProject>;
 
 /**
+ * The value a hook variable needs, as a list of hooks: lib-app's list when the project doesn't set
+ * the variable, else the project's list with the hooks it lacks added at the end.
+ *
+ * @param current - The project's value, if it sets one.
+ * @param needed - The comma-separated hooks lib-app needs in the variable.
+ *
+ * @returns The value, or `undefined` when the project's value lists every hook already.
+ */
+function addMissingHooks(current: string | undefined, needed: string) {
+  if (current === undefined) {
+    return needed;
+  }
+
+  const hooks = current
+    .split(",")
+    .map((hook) => hook.trim())
+    .filter((hook) => hook !== "");
+  const missing = needed.split(",").filter((hook) => !hooks.includes(hook));
+
+  return missing.length === 0 ? undefined : [...hooks, ...missing].join(",");
+}
+
+/**
  * Works out what a sync would change in the project, without changing anything: the files, the
  * packages to install, the variables the hooks need and whether the encryption key is missing.
  *
@@ -250,15 +273,18 @@ export async function planSync(
     path,
   }));
 
-  let variables: Record<string, string> = {};
+  const variables: Record<string, string> = {};
 
   if (options.scope === undefined) {
     const current = await readDotEnv(root);
-    variables = Object.fromEntries(
-      Object.entries(description.env).filter(
-        ([name]) => current[name] === undefined,
-      ),
-    );
+
+    for (const [name, needed] of Object.entries(description.env)) {
+      const value = addMissingHooks(current[name], needed);
+
+      if (value !== undefined) {
+        variables[name] = value;
+      }
+    }
   }
 
   const missingPackages = await findMissingPackages(
@@ -296,7 +322,7 @@ export async function planSync(
  * install, `scope` the extension point a hook runs for, as in {@link reconcileProject}, and
  * `diagnostics` the command's, which log the package manager's commands.
  *
- * @returns The changed files, the installed packages, the variables it added and whether it added
+ * @returns The changed files, the installed packages, the variables it set and whether it added
  * a new encryption key.
  * @throws A {@link CommandError} If a project file can't take what the project needs, the existing
  * encryption key is invalid, the install fails or the app config can't be bundled.

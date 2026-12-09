@@ -155,10 +155,11 @@ describe("aio commerce app sync", () => {
     });
   });
 
-  test("adds the hook variables the project lacks and keeps the values it sets", async () => {
+  test("adds the hook variables and hooks the project lacks and keeps the values it sets", async () => {
     await withProject(APP_PROJECT, async (projectDir) => {
       await writeDotEnv(projectDir, {
         AIO_FAIL_ON_HOOK_ERROR: "pre-app-build,post-app-deploy",
+        AIO_RELOAD_CONFIG_ON_PRE_HOOKS: "pre-app-build",
         FOO: "bar",
       });
 
@@ -167,8 +168,8 @@ describe("aio commerce app sync", () => {
       expect(exitCode).toBe(0);
       await expect(readDotEnv(projectDir)).resolves.toEqual({
         AIO_FAIL_ON_HOOK_ERROR: "pre-app-build,post-app-deploy",
-        AIO_RELOAD_CONFIG_ON_PRE_HOOKS: "pre-app-build",
-        AIO_RELOAD_ENV_ON_PRE_HOOKS: "pre-app-build",
+        AIO_RELOAD_CONFIG_ON_PRE_HOOKS: "pre-app-build,pre-app-run,pre-app-dev",
+        AIO_RELOAD_ENV_ON_PRE_HOOKS: "pre-app-build,pre-app-run,pre-app-dev",
         FOO: "bar",
       });
     });

@@ -39,7 +39,7 @@ The `init` command will:
 - Install required dependencies (`@adobe/aio-commerce-lib-app`, `@adobe/aio-commerce-sdk`, and `@adobe/aio-commerce-lib-config` when business configuration is enabled)
 - For a TypeScript config, add missing `webpack-config.cjs` and root `tsconfig.json` files and install `typescript`, `ts-loader`, `@tsconfig/bases`, and `@types/node` as development dependencies
 - For a TypeScript config, add or extend the `typecheck` package script to check generated actions and TypeScript Admin UI source
-- Set `AIO_FAIL_ON_HOOK_ERROR`, `AIO_RELOAD_CONFIG_ON_PRE_HOOKS` and `AIO_RELOAD_ENV_ON_PRE_HOOKS` to `pre-app-build` in `.env`, as `aio commerce app sync` also does, so `aio app build` reloads the config and the environment after the `pre-app-build` hook and fails when the hook fails
+- Set `AIO_FAIL_ON_HOOK_ERROR` to `pre-app-build`, and `AIO_RELOAD_CONFIG_ON_PRE_HOOKS` and `AIO_RELOAD_ENV_ON_PRE_HOOKS` to `pre-app-build,pre-app-run,pre-app-dev`, in `.env`, as `aio commerce app sync` also does, so `aio app build` fails when the `pre-app-build` hook fails, and aio reloads the config and the environment after the hooks
 - Generate all required artifacts (`commerce/configuration/1` resources are only generated when `businessConfig` is defined in your config)
 - Update your `app.config.yaml` and `install.yaml` with the appropriate extension references, including `commerce/configuration/1` only when applicable
 

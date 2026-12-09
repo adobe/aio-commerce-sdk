@@ -59,12 +59,12 @@ These commands also run outside an app project, for an app deployed from elsewhe
 - `pre-app-dev` and `pre-app-run` prepare `.env` for a local run.
 - `post-app-deploy` plans an upgrade of the installed app to the deployed version. When the app's config sets automatic upgrades, it starts the upgrade and follows it; when the run takes too long, it leaves it to a background process and names the command that keeps following. Otherwise it prints the commands that review and start the upgrade. When the app is not associated or not installed, it names the command that does it and the App Management UI.
 
-The hooks need a recent `@adobe/aio-cli-plugin-app`, which reloads the app config and the environment after a `pre-app-build` hook and fails the build when that hook fails; `doctor` checks its version. Three variables turn that on, and `init` and `sync` add each one the project's `.env` doesn't set:
+The hooks need a recent `@adobe/aio-cli-plugin-app`, which reloads the app config and the environment after the `pre-app-build` and `pre-app-run` hooks and fails the build when `pre-app-build` fails; `doctor` checks its version. Three variables turn that on, each a comma-separated list of hooks. `init` and `sync` add each variable the project's `.env` doesn't set, and the hooks missing from one it sets. `pre-app-dev` takes effect once aio reloads after that hook.
 
 ```bash
 AIO_FAIL_ON_HOOK_ERROR=pre-app-build
-AIO_RELOAD_CONFIG_ON_PRE_HOOKS=pre-app-build
-AIO_RELOAD_ENV_ON_PRE_HOOKS=pre-app-build
+AIO_RELOAD_CONFIG_ON_PRE_HOOKS=pre-app-build,pre-app-run,pre-app-dev
+AIO_RELOAD_ENV_ON_PRE_HOOKS=pre-app-build,pre-app-run,pre-app-dev
 ```
 
 Every machine that runs `aio app build`, `aio app run` or `aio app deploy` needs this plugin, CI included. With `adobe/aio-apps-action`, install it before the build, next to the `oauth_sts` step, and set the variables when `.env` is not in the repository:
@@ -81,8 +81,8 @@ Every machine that runs `aio app build`, `aio app run` or `aio app deploy` needs
   uses: adobe/aio-apps-action@4.1.0
   env:
     AIO_FAIL_ON_HOOK_ERROR: pre-app-build
-    AIO_RELOAD_CONFIG_ON_PRE_HOOKS: pre-app-build
-    AIO_RELOAD_ENV_ON_PRE_HOOKS: pre-app-build
+    AIO_RELOAD_CONFIG_ON_PRE_HOOKS: pre-app-build,pre-app-run,pre-app-dev
+    AIO_RELOAD_ENV_ON_PRE_HOOKS: pre-app-build,pre-app-run,pre-app-dev
   with:
     command: deploy
     # ...
