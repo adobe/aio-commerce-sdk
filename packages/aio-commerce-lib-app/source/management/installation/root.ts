@@ -48,15 +48,6 @@ function createDefaultStages(
   ];
 }
 
-/** Names of the default child steps, grouped into the stages they run in. */
-export function getDefaultStageNames(
-  config: CommerceAppConfigOutputModel,
-): string[][] {
-  return createDefaultStages(config).map((stage) =>
-    stage.map((step) => step.name),
-  );
-}
-
 /**
  * Creates the default child steps built-in in the library with dynamic children based on the
  * config, in the order of their stages (see `createDefaultStages`).
@@ -84,12 +75,14 @@ export function createRootInstallationStep(
     forLifecycle?: boolean;
   } = {},
 ): BranchStep {
+  const stages = createDefaultStages(
+    config,
+    executedCustomInstallationSteps,
+    forLifecycle,
+  );
+
   return defineBranchStep({
-    children: createDefaultChildSteps(
-      config,
-      executedCustomInstallationSteps,
-      forLifecycle,
-    ),
+    children: stages.flat(),
     meta: {
       install: {
         description: "App installation workflow",
@@ -105,5 +98,6 @@ export function createRootInstallationStep(
       },
     },
     name: "installation",
+    stages: stages.map((stage) => stage.map((step) => step.name)),
   });
 }

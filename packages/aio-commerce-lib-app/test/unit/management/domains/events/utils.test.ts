@@ -794,6 +794,36 @@ describe("stored events data", () => {
     });
   });
 
+  test("keeps both updates when Commerce and external providers are stored at the same time", async () => {
+    const { storeEventProviders, pruneStoredEventProviders, configMocks } =
+      await importUtilsWithConfigMocks();
+
+    let stored: unknown = {
+      providers: { old: { events: {}, id: "io-old" } },
+    };
+    configMocks.getSystemConfigByKey.mockImplementation(async () => {
+      const read = stored;
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      return read;
+    });
+    configMocks.setSystemConfigByKey.mockImplementation(async (_, value) => {
+      stored = value;
+    });
+
+    await Promise.all([
+      storeEventProviders({ commerce: { events: {}, id: "io-commerce" } }),
+      storeEventProviders({ external: { events: {}, id: "io-external" } }),
+      pruneStoredEventProviders(["old"]),
+    ]);
+
+    expect(stored).toEqual({
+      providers: {
+        commerce: { events: {}, id: "io-commerce" },
+        external: { events: {}, id: "io-external" },
+      },
+    });
+  });
+
   test("stores nothing when given no providers", async () => {
     const { storeEventProviders, configMocks } =
       await importUtilsWithConfigMocks();

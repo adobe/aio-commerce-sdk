@@ -58,12 +58,6 @@ export type LifecycleBaselineProvider = {
 /** Dependencies shared by lifecycle orchestration operations. */
 export type LifecycleRuntime = {
   rootStep: BranchStep;
-
-  /**
-   * Names of the root step's children grouped into the stages they run in. Defaults to every
-   * child running in declared order.
-   */
-  rootStages?: readonly (readonly string[])[];
   lifecycleContext: LifecycleContext;
   stateStore: LifecycleStore<OrchestrationState>;
   snapshotStore: LifecycleStore<AppStateSnapshot>;

@@ -41,4 +41,5 @@ export const eventingStep = defineBranchStep({
     },
   },
   name: "eventing",
+  stages: [["commerce", "external"]],
 });
