@@ -34,18 +34,6 @@ import type { AdminUi } from "#config/schema/admin-ui";
 import type { CommerceAppConfigOutputModel } from "#config/schema/app";
 import type { ActionNeeds, ExtensionNeeds } from "./types";
 
-/**
- * The variables that make aio fail the build when the `pre-app-build` hook fails, and reload the app
- * config and the environment after the hooks, so the command uses what a hook wrote. aio reads each
- * value as a comma-separated list of hook names. It reloads after `pre-app-build` and `pre-app-run`;
- * it doesn't reload after `pre-app-dev` yet, so that name takes effect once aio does.
- */
-export const HOOK_VARIABLES = {
-  AIO_FAIL_ON_HOOK_ERROR: "pre-app-build",
-  AIO_RELOAD_CONFIG_ON_PRE_HOOKS: "pre-app-build,pre-app-run,pre-app-dev",
-  AIO_RELOAD_ENV_ON_PRE_HOOKS: "pre-app-build,pre-app-run,pre-app-dev",
-};
-
 /** The input that gives an action its log level. */
 const LOG_LEVEL_INPUT = "LOG_LEVEL";
 /** The value of {@link LOG_LEVEL_INPUT}, read from the environment. */
@@ -63,21 +51,6 @@ type ActionOptions = {
 
 /** A generated runtime action: what its `ext.config.yaml` entry needs, and its file content. */
 type GeneratedAction = { needs: ActionNeeds; content: string };
-
-/**
- * Hook commands for an extension point.
- *
- * @param id - The extension point id, such as `commerce/extensibility/1`.
- * @param hooks - The App Builder hooks it needs, such as `pre-app-build`.
- */
-function hookCommands(id: string, hooks: string[]) {
-  return Object.fromEntries(
-    hooks.map((hook) => [
-      hook,
-      `aio commerce app hooks ${hook} --extension-point ${id}`,
-    ]),
-  );
-}
 
 /**
  * A generated runtime action.
@@ -122,12 +95,10 @@ function action(
  * An extension point that holds generated actions, and the files of those actions by path.
  *
  * @param id - The extension point id, such as `commerce/extensibility/1`.
- * @param hooks - The App Builder hooks it needs, such as `pre-app-build`.
  * @param generatedActions - The generated actions by name.
  */
 function actionsExtension(
   id: string,
-  hooks: string[],
   generatedActions: Record<string, GeneratedAction>,
 ) {
   const actions: Record<string, ActionNeeds> = {};
@@ -141,7 +112,6 @@ function actionsExtension(
   const extension: ExtensionNeeds = {
     extConfigPath: getExtConfigPath(id),
     extensionPointId: id,
-    hooks: hookCommands(id, hooks),
     packages: {
       [PACKAGE_NAME]: {
         actions,
@@ -169,26 +139,22 @@ export function describeExtensibilityExtension(
   config: CommerceAppConfigOutputModel,
   needsEncryptionKey: boolean,
 ) {
-  return actionsExtension(
-    EXTENSIBILITY_EXTENSION_POINT_ID,
-    ["pre-app-build", "post-app-deploy"],
-    {
-      "app-config": action("app-config", APP_CONFIG_ACTION_TEMPLATE),
-      association: action("association", ASSOCIATION_ACTION_TEMPLATE, {
-        imsCredentials: true,
-      }),
-      installation: action("installation", renderInstallationAction(config), {
-        encryptionKey: needsEncryptionKey,
-        imsCredentials: true,
-        timeout: 600_000,
-      }),
-    },
-  );
+  return actionsExtension(EXTENSIBILITY_EXTENSION_POINT_ID, {
+    "app-config": action("app-config", APP_CONFIG_ACTION_TEMPLATE),
+    association: action("association", ASSOCIATION_ACTION_TEMPLATE, {
+      imsCredentials: true,
+    }),
+    installation: action("installation", renderInstallationAction(config), {
+      encryptionKey: needsEncryptionKey,
+      imsCredentials: true,
+      timeout: 600_000,
+    }),
+  });
 }
 
 /** The configuration extension point, which serves the business configuration. */
 export function describeConfigurationExtension() {
-  return actionsExtension(CONFIGURATION_EXTENSION_POINT_ID, ["pre-app-build"], {
+  return actionsExtension(CONFIGURATION_EXTENSION_POINT_ID, {
     config: action("config", CONFIG_ACTION_TEMPLATE, { encryptionKey: true }),
     "scope-tree": action("scope-tree", SCOPE_TREE_ACTION_TEMPLATE),
   });
@@ -204,7 +170,6 @@ export function describeBackendUiExtension(adminUi: AdminUi) {
   const extension: ExtensionNeeds = {
     extConfigPath: getExtConfigPath(id),
     extensionPointId: id,
-    hooks: hookCommands(id, ["pre-app-build", "pre-app-dev", "pre-app-run"]),
     packages: {},
     view: [],
     workerProcess: [

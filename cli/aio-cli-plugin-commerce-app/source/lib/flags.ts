@@ -13,19 +13,10 @@
 import { commerceFlags } from "@adobe/aio-cli-lib-commerce";
 import { Flags } from "@oclif/core";
 
-const EXTENSION_POINT_DESCRIPTION =
-  "Update only this extension point, such as commerce/extensibility/1, and the shared files. Every extension point by default.";
-
-/** The `--extension-point` flag of commands run by hand; hooks use {@link hookExtensionPointFlag}. */
+/** The `--extension-point` flag. */
 export const extensionPointFlag = Flags.string({
-  description: EXTENSION_POINT_DESCRIPTION,
-  helpValue: "<id>",
-});
-
-/** `--extension-point` of a hook, which App Builder sets through `EXTENSION`. */
-export const hookExtensionPointFlag = Flags.string({
-  description: EXTENSION_POINT_DESCRIPTION,
-  env: "EXTENSION",
+  description:
+    "Update only this extension point, such as commerce/extensibility/1, and the shared files. Every extension point by default.",
   helpValue: "<id>",
 });
 

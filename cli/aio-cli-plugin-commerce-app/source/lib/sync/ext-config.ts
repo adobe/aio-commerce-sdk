@@ -10,11 +10,8 @@
  * governing permissions and limitations under the License.
  */
 
-import { CommandError } from "@adobe/aio-cli-lib-commerce";
 import { ensureYamlNode } from "@adobe/aio-cli-lib-commerce/project";
 import { isMap, isScalar, YAMLMap, YAMLSeq } from "yaml";
-
-import { appendCommand } from "#lib/sync/command-chain";
 
 import type {
   ActionNeeds,
@@ -22,9 +19,6 @@ import type {
   RuntimePackageNeeds,
 } from "@adobe/aio-commerce-lib-app/project";
 import type { Document, Pair } from "yaml";
-
-/** A hook that runs a script file instead of a command. */
-const SCRIPT_HOOK = /^\S+\.[cm]?[jt]s$/u;
 
 /**
  * Reads the `inputs` map of an action or package definition into a plain object, so a sync keeps
@@ -65,38 +59,6 @@ function getExistingString(key: string, existing?: YAMLMap) {
  */
 export function getPairKey(pair: Pair) {
   return String(isScalar(pair.key) ? pair.key.value : pair.key);
-}
-
-/**
- * Adds each hook command to the chain the hook already runs.
- *
- * @throws A {@link CommandError} If a hook runs a script file, which a command can't join.
- */
-function setHooks(doc: Document, path: string, hooks: Record<string, string>) {
-  const names = Object.keys(hooks);
-
-  if (names.length === 0) {
-    return;
-  }
-
-  const map = ensureYamlNode(doc, ["hooks"], new YAMLMap(), {
-    blankLineBefore: true,
-    comment: `The [${names.join(", ")}] hooks run the aio commerce app plugin. Do not remove them.`,
-  });
-
-  for (const [name, command] of Object.entries(hooks)) {
-    const current = (getExistingString(name, map) ?? "").trim();
-
-    if (SCRIPT_HOOK.test(current)) {
-      throw new CommandError({
-        code: "hook-conflict",
-        hint: `Turn the hook into a command, such as \`node ${current}\`, so \`${command}\` can join it.`,
-        message: `The ${name} hook in ${path} runs a script file.`,
-      });
-    }
-
-    map.set(name, appendCommand(current, command));
-  }
 }
 
 /** Sets the exact `workerProcess` list, and seeds `view` when it is empty. */
@@ -230,21 +192,13 @@ function setPackages(
  * what the user added.
  *
  * @param doc - The `ext.config.yaml` document.
- * @param path - The path of the file, for errors.
  * @param needs - What the extension point needs.
- *
- * @throws A {@link CommandError} If a hook runs a script file.
  */
-export function reconcileExtConfig(
-  doc: Document,
-  path: string,
-  needs: ExtensionNeeds,
-) {
+export function reconcileExtConfig(doc: Document, needs: ExtensionNeeds) {
   if (needs.web !== undefined && !doc.has("web")) {
     doc.add(doc.createPair("web", needs.web));
   }
 
-  setHooks(doc, path, needs.hooks);
   setOperations(doc, needs);
   setPackages(doc, needs.packages);
 }

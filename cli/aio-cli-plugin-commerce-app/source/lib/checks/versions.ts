@@ -25,11 +25,8 @@ import type { Check } from "#lib/checks/common";
 /** The package of the aio CLI. */
 const AIO_CLI = "@adobe/aio-cli";
 
-/** The aio plugin of the `aio app` commands, which runs the hooks. */
+/** The aio plugin of the `aio app` commands. */
 const PLUGIN_APP = "@adobe/aio-cli-plugin-app";
-
-/** The first plugin-app release that reads the hook variables. */
-const MINIMUM_PLUGIN_APP_VERSION = "15.0.0";
 
 /** How to update the aio CLI and the plugins it ships with. */
 const UPDATE_AIO = {
@@ -45,40 +42,6 @@ const REGISTRY_TIMEOUT_MS = 5000;
 
 /** The manifest of a package's latest version, as the npm registry sends it. */
 const LatestManifestSchema = v.object({ version: v.string() });
-
-/**
- * The `plugin-app` check: the aio CLI runs a plugin-app that reads the hook variables, so a failing
- * `pre-app-build` hook fails the build.
- *
- * @param config - The configuration of the running CLI, with its plugins.
- */
-export function checkPluginAppVersion(config: Config) {
-  const version = config.plugins.get(PLUGIN_APP)?.version;
-
-  if (version === undefined) {
-    return {
-      message: `aio has no ${PLUGIN_APP}, which builds and deploys the app and runs its hooks.`,
-      name: "plugin-app",
-      next: [UPDATE_AIO],
-      status: "failed",
-    } satisfies Check;
-  }
-
-  if (lt(version, MINIMUM_PLUGIN_APP_VERSION)) {
-    return {
-      message: `${PLUGIN_APP} ${emphasize(version)} ignores the hook variables, so the build goes on when a hook fails. The hooks need ${emphasize(MINIMUM_PLUGIN_APP_VERSION)} or later.`,
-      name: "plugin-app",
-      next: [UPDATE_AIO],
-      status: "failed",
-    } satisfies Check;
-  }
-
-  return {
-    message: `${PLUGIN_APP} ${emphasize(version)} reads the hook variables.`,
-    name: "plugin-app",
-    status: "passed",
-  } satisfies Check;
-}
 
 /**
  * Reads the version of a package's latest release from the npm registry.
@@ -159,7 +122,7 @@ export async function checkLatestVersions(
 
   return {
     durationMs,
-    message: `${behind.join(", and ")}. Some features may depend on the latest versions, such as the hook variables, which need ${PLUGIN_APP} ${MINIMUM_PLUGIN_APP_VERSION} or later.`,
+    message: `${behind.join(", and ")}. Some features may depend on the latest versions.`,
     name: "aio-updates",
     next: [UPDATE_AIO],
     status: "warning",

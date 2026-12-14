@@ -18,7 +18,6 @@ import { GENERATED_PACKAGE } from "#lib/aio/app-config";
 import { APP_CONFIG_PATH } from "#lib/files";
 import { extensionIncludes } from "#lib/sync/app-config";
 import { COMMAND_SEPARATOR, splitCommands } from "#lib/sync/command-chain";
-import { getPairKey } from "#lib/sync/ext-config";
 
 import type { CommandError } from "@adobe/aio-cli-lib-commerce";
 import type { Document, YAMLMap } from "yaml";
@@ -80,51 +79,59 @@ function replaceCommands(chain: string, text: string, replacement?: string) {
 }
 
 /**
- * Replaces each hook command of the binary in the `hooks` map of `owner` with the plugin's command
- * for the same hook and extension point.
+ * Removes each hook command of the binary from the `hooks` map of `owner`, deleting any hook left
+ * empty and the `hooks` map itself when no hook remains.
  *
  * @param owner - An `ext.config.yaml`, or an extension point's entry in `app.config.yaml`.
- * @param extensionPointId - The extension point the hooks belong to.
  */
-function moveHooks(owner: Document | YAMLMap, extensionPointId: string) {
+function removeHooks(owner: Document | YAMLMap) {
   const hooks = owner.get("hooks");
 
   if (!isMap(hooks)) {
     return;
   }
 
-  for (const pair of hooks.items) {
+  let changed = false;
+
+  for (const pair of [...hooks.items]) {
     const chain = isScalar(pair.value) ? pair.value.value : pair.value;
 
     if (!v.is(v.string(), chain)) {
       continue;
     }
 
-    const hook = getPairKey(pair);
-    const moved = replaceCommands(
-      chain,
-      BIN_HOOKS,
-      `aio commerce app hooks ${hook} --extension-point ${extensionPointId}`,
-    );
+    const kept = replaceCommands(chain, BIN_HOOKS);
 
-    if (moved !== chain) {
-      hooks.set(pair.key, moved);
+    if (kept === chain) {
+      continue;
     }
+
+    changed = true;
+
+    if (kept === "") {
+      hooks.delete(pair.key);
+    } else {
+      hooks.set(pair.key, kept);
+    }
+  }
+
+  if (changed && hooks.items.length === 0) {
+    owner.delete("hooks");
   }
 }
 
 /**
- * Moves the hooks of each extension point, in its `ext.config.yaml` or in its entry in
- * `app.config.yaml`, from the binary to the plugin's hook commands.
+ * Removes the binary's hook commands from each extension point, in its `ext.config.yaml` or in its
+ * entry in `app.config.yaml`.
  */
-async function moveHookCommands(files: ProjectDraft) {
+async function removeHookCommands(files: ProjectDraft) {
   const includes = await files.editYaml(APP_CONFIG_PATH, (doc) => {
     const extensions = doc.get("extensions");
 
     if (isMap(extensions)) {
       for (const pair of extensions.items) {
         if (isMap(pair.value)) {
-          moveHooks(pair.value, getPairKey(pair));
+          removeHooks(pair.value);
         }
       }
     }
@@ -132,10 +139,10 @@ async function moveHookCommands(files: ProjectDraft) {
     return extensionIncludes(doc);
   });
 
-  for (const { id, include } of includes) {
+  for (const { include } of includes) {
     if (include !== undefined) {
       // biome-ignore lint/performance/noAwaitInLoops: The edits share one draft, which reads each file once.
-      await files.editYaml(include, (doc) => moveHooks(doc, id));
+      await files.editYaml(include, removeHooks);
     }
   }
 }
@@ -233,10 +240,10 @@ async function replaceGenerateScripts(files: ProjectDraft) {
 /** The migrations of the project's files, in the order `migrate` runs them. */
 export const MIGRATIONS: Migration[] = [
   {
-    done: "Moved the hooks to `aio commerce app hooks`",
-    migrate: moveHookCommands,
+    done: "Removed the `aio-commerce-lib-app hooks` commands",
+    migrate: removeHookCommands,
     name: "hook-commands",
-    planned: "Would move the hooks to `aio commerce app hooks`",
+    planned: "Would remove the `aio-commerce-lib-app hooks` commands",
   },
   {
     done: "Removed the AIO_COMMERCE_AUTH_IMS_* and LOG_LEVEL inputs that lib-app no longer gives its actions",

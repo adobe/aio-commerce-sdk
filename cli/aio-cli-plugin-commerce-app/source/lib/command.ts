@@ -15,6 +15,7 @@ import { instanceContext } from "@adobe/aio-cli-lib-commerce/output";
 import { CommerceSdkValidationError } from "@adobe/aio-commerce-lib-core/error";
 import { HTTP_NOT_FOUND } from "@adobe/aio-commerce-lib-core/responses";
 import { CamsClientError } from "@aio-commerce-sdk/cams-client";
+import { Config, Errors } from "@oclif/core";
 import { isHTTPError } from "ky";
 import * as v from "valibot";
 
@@ -30,7 +31,7 @@ import { enterProject, isInProject } from "#lib/project";
 import type { InstanceRequest } from "@adobe/aio-cli-lib-commerce";
 import type { CommerceEnv } from "@adobe/aio-commerce-lib-core/commerce";
 import type { CommerceInstance } from "@aio-commerce-sdk/cams-client";
-import type { Command } from "@oclif/core";
+import type { Command, Hook } from "@oclif/core";
 import type { ResolvedInstance } from "#lib/aio/instance";
 
 /** The plugin that brings the instance plugin, whose hooks resolve and bind instances. */
@@ -269,6 +270,11 @@ export abstract class BaseCommand<
     }
   }
 
+  /** Runs this command inside an oclif hook without reloading the CLI config. */
+  public async execute() {
+    return await this._run();
+  }
+
   /**
    * Resolves an instance with the instance plugin's `commerce:instance:resolve` hook: the one
    * `selector` names, else the one the `.aio` at the project's root names, else the saved default.
@@ -453,5 +459,52 @@ export abstract class BaseCommand<
       options: { baseUrl, root: this.projectRoot },
       provider: COMMERCE_PLUGIN,
     });
+  }
+}
+
+/**
+ * Runs a hook command class inside an oclif hook, restoring the working directory and turning any
+ * failure into an oclif exit error so `config.runHook` aborts the command that triggered the hook.
+ *
+ * @param CommandClass - The hook command class to run.
+ * @param hook - The oclif hook context.
+ */
+export async function runHookCommand(
+  CommandClass: new (
+    argv: string[],
+    config: Config,
+  ) => BaseCommand<typeof Command>,
+  hook: Hook.Context,
+) {
+  const startDir = process.cwd();
+  const config =
+    hook.config instanceof Config
+      ? hook.config
+      : await Config.load(hook.config);
+
+  try {
+    await new CommandClass([], config).execute();
+  } catch (error) {
+    if (error instanceof Errors.ExitError) {
+      const code = error.oclif.exit ?? 1;
+
+      if (code !== 0) {
+        hook.exit(code);
+      }
+
+      return;
+    }
+
+    hook.error(error instanceof Error ? error : String(error), { exit: 1 });
+  } finally {
+    if (process.cwd() !== startDir) {
+      process.chdir(startDir);
+    }
+  }
+
+  if (typeof process.exitCode === "number" && process.exitCode !== 0) {
+    const code = process.exitCode;
+    process.exitCode = undefined;
+    hook.exit(code);
   }
 }

@@ -10,12 +10,21 @@
  * governing permissions and limitations under the License.
  */
 
-// Stands in for the detached watcher: records its arguments and environment to WATCHER_RECORD.
+// Stands in for the detached watcher: records its arguments, environment and pid to
+// WATCHER_RECORD, then stays alive until terminated or the safety timer expires.
 
 import { renameSync, writeFileSync } from "node:fs";
 
 const record = process.env.WATCHER_RECORD;
-const launch = { args: process.argv.slice(2), env: process.env };
+const launch = {
+  args: process.argv.slice(2),
+  env: process.env,
+  pid: process.pid,
+};
 
 writeFileSync(`${record}.tmp`, JSON.stringify(launch));
 renameSync(`${record}.tmp`, record);
+
+setTimeout(() => {
+  process.exit(0);
+}, 15_000);

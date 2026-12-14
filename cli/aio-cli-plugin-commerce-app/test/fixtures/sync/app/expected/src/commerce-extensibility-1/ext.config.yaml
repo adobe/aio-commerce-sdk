@@ -1,9 +1,4 @@
 
-# The [pre-app-build, post-app-deploy] hooks run the aio commerce app plugin. Do not remove them.
-hooks:
-  pre-app-build: aio commerce app hooks pre-app-build --extension-point commerce/extensibility/1
-  post-app-deploy: aio commerce app hooks post-app-deploy --extension-point commerce/extensibility/1
-
 operations:
   # These worker processes definitions are auto-generated. Do not remove or manually edit.
   workerProcess:

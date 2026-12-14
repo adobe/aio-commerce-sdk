@@ -16,7 +16,7 @@ The commands that read or write the project use the project's own `@adobe/aio-co
 - `aio commerce app init --template <template>` starts from an App Management starter kit, sample or reference app instead. It downloads the template from GitHub, installs its dependencies at the versions it declares, names the app and finishes as `init` does. It writes nothing when the folder is already in an app project, when a file of the template would be overwritten, or when the template pins a lib-app this plugin can't read. `init --help` lists the templates the plugin ships with; the plugin reads the current list from the SDK repository. A template can also come from any GitHub folder, such as a fork, and from a branch, tag or commit, given after `#` or with `--ref`.
 - `aio commerce app init --ref <branch|tag|commit>` takes the template that `--template` names, or the one picked on the terminal, from that branch, tag or commit of its repository. With `--ref`, the terminal offers only templates, and without a terminal `--template` is required. A ref after `#` that differs from `--ref` is refused.
 - `aio commerce app init --package-manager <npm|pnpm|yarn|bun>` (or `--pm`) installs with that package manager instead of the folder's. It fails with `package-manager-missing` when that package manager isn't installed, and with `unsupported-package-manager` for Yarn 2 or later, which it doesn't support yet. With a template whose lock file belongs to another package manager, it leaves that lock file out, removes a `packageManager` field of `package.json` that names another package manager, and installs from `package.json`. In a folder that already uses another package manager, through its lock file or the `packageManager` field, it warns and keeps that one.
-- `aio commerce app sync` updates the project's files to what `app.commerce.config` needs: the generated files, the extension points' `ext.config.yaml`, `app.config.yaml`, `install.yaml`, `package.json` and the `.env` variables the hooks need, keeping what you added to them. It installs the packages it declared, makes App Builder's webpack build compile TypeScript actions, and creates the encryption key when a config field is a password. It also records the associated instance in `.aio`. It is safe to run at any time, and `--dry-run` shows what it would change.
+- `aio commerce app sync` updates the project's files to what `app.commerce.config` needs: the generated files, the extension points' `ext.config.yaml`, `app.config.yaml`, `install.yaml`, and `package.json`, keeping what you added to them. It installs the packages it declared, makes App Builder's webpack build compile TypeScript actions, and creates the encryption key when a config field is a password. It also records the associated instance in `.aio`. It is safe to run at any time, and `--dry-run` shows what it would change.
 - `aio commerce app migrate` moves a project set up with the old `aio-commerce-lib-app` binary to this plugin, and upgrades the project's lib-app to the version the plugin needs. It runs each migration whose old state it finds and names it, so it is safe to run again. Run `sync` after it.
 - `aio commerce app doctor` checks the project: its files first, then, unless `--local` is given, the workspace, the login, the association and the installation, and whether aio is up to date. A check that `sync` or `migrate` fixes says so, and the summary names the command that fixes them. It never opens a browser to log in, and runs without the project's dependencies installed.
 - `aio commerce app info` shows what someone who helps with a problem needs: the versions of the plugins, Node, aio and the project's Commerce packages, the project and its config without any value, the App Builder workspace and extension points, the association with its latest runs, and a summary of `doctor`.
@@ -62,21 +62,13 @@ Three commands open the App Management UI in Experience Cloud, in the instance's
 
 ## App Builder hooks
 
-`sync` adds the plugin's hooks to the `ext.config.yaml` of each extension point, next to any command the hook already runs. They are hidden commands that only App Builder runs, for one extension point or for all of them.
+The plugin registers oclif `prerun` and `postrun` hooks that run automatically in Commerce app projects when you run App Builder commands, with no hook entries needed in `ext.config.yaml`.
 
-- `pre-app-build` runs `sync` for the extension point, then the checks of `doctor --local` that `sync` can't fix, and fails the build when one fails. It also prepares the `.env` values the build needs, and warns about actions that still read deprecated inputs. When it passes, it prints one line on stderr with how many files `sync` changed and how many checks passed.
-- `pre-app-dev` and `pre-app-run` prepare `.env` for a local run.
-- `post-app-deploy` plans an upgrade of the installed app to the deployed version. When the app's config sets automatic upgrades, it starts the upgrade and follows it; when the run takes too long, it leaves it to a background process and names the command that keeps following. Otherwise it prints the commands that review and start the upgrade. When the app is not associated or not installed, it names the command that does it and the App Management UI.
+- Before `aio app build` and `aio app deploy` (skipped with `--no-build`), `prerun` runs `sync` for the project, prepares the `.env` values the build needs, warns about actions that still read deprecated inputs, and runs the action reference checks, aborting the build when a check fails. When it passes, it prints one line on stderr with how many files `sync` changed and how many checks passed.
+- Before `aio app dev` and `aio app run`, `prerun` sets `NODE_ENV=development` in `.env` for a local run.
+- After `aio app deploy` (skipped when both `--no-actions` and `--no-web-assets` are passed), `postrun` plans an upgrade of the installed app to the deployed version. When the app's config sets automatic upgrades, it starts the upgrade and follows it; when the run takes too long, it leaves it to a background process and names the command that keeps following. Otherwise it prints the commands that review and start the upgrade. When the app is not associated or not installed, it names the command that does it and the App Management UI.
 
-The hooks need a recent `@adobe/aio-cli-plugin-app`, which reloads the app config and the environment after the `pre-app-build` and `pre-app-run` hooks and fails the build when `pre-app-build` fails; `doctor` checks its version. Three variables turn that on, each a comma-separated list of hooks. `init` and `sync` add each variable the project's `.env` doesn't set, and the hooks missing from one it sets. `pre-app-dev` takes effect once aio reloads after that hook.
-
-```bash
-AIO_FAIL_ON_HOOK_ERROR=pre-app-build
-AIO_RELOAD_CONFIG_ON_PRE_HOOKS=pre-app-build,pre-app-run,pre-app-dev
-AIO_RELOAD_ENV_ON_PRE_HOOKS=pre-app-build,pre-app-run,pre-app-dev
-```
-
-Every machine that runs `aio app build`, `aio app run` or `aio app deploy` needs this plugin, CI included. With `adobe/aio-apps-action`, install it before the build, next to the `oauth_sts` step, and set the variables when `.env` is not in the repository:
+Every machine that runs `aio app build`, `aio app run` or `aio app deploy` needs this plugin, CI included. With `adobe/aio-apps-action`, install it before the build, next to the `oauth_sts` step:
 
 ```yaml
 - name: Install the aio commerce plugin
@@ -88,10 +80,6 @@ Every machine that runs `aio app build`, `aio app run` or `aio app deploy` needs
     # ...
 - name: Build and deploy
   uses: adobe/aio-apps-action@4.1.0
-  env:
-    AIO_FAIL_ON_HOOK_ERROR: pre-app-build
-    AIO_RELOAD_CONFIG_ON_PRE_HOOKS: pre-app-build,pre-app-run,pre-app-dev
-    AIO_RELOAD_ENV_ON_PRE_HOOKS: pre-app-build,pre-app-run,pre-app-dev
   with:
     command: deploy
     # ...

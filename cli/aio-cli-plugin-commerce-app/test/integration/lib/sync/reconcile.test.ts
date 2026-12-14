@@ -31,8 +31,6 @@ import type { Reconciliation } from "#lib/sync/reconcile";
 import type { WebpackTypeScript } from "#lib/sync/webpack";
 
 const EXT_CONFIG = "src/commerce-extensibility-1/ext.config.yaml";
-const HOOK =
-  "aio commerce app hooks pre-app-build --extension-point commerce/extensibility/1";
 
 const { "webpack-config.cjs": NEW_WEBPACK_CONFIG } =
   await fixtureFiles("sync/app/expected");
@@ -40,7 +38,6 @@ const { "webpack-config.cjs": NEW_WEBPACK_CONFIG } =
 const EXTENSIBILITY: ExtensionNeeds = {
   extConfigPath: EXT_CONFIG,
   extensionPointId: "commerce/extensibility/1",
-  hooks: { "pre-app-build": HOOK },
   packages: {
     "app-management": {
       actions: {
@@ -64,7 +61,6 @@ const EXTENSIBILITY: ExtensionNeeds = {
 const BACKEND_UI: ExtensionNeeds = {
   extConfigPath: "src/commerce-backend-ui-2/ext.config.yaml",
   extensionPointId: "commerce/backend-ui/2",
-  hooks: {},
   packages: {},
   view: ["index.html"],
   web: "web-src",
@@ -183,36 +179,7 @@ describe("reconcileProject", () => {
     });
   });
 
-  test("joins a hook that runs a script through a command", async () => {
-    await reconcile(
-      {
-        "src/commerce-extensibility-1/ext.config.yaml": [
-          "hooks:",
-          "  pre-app-build: node scripts/check.js",
-          "",
-        ].join("\n"),
-      },
-      { extensions: [EXTENSIBILITY] },
-      async (projectDir) => {
-        await expect(
-          readProjectFile(projectDir, EXT_CONFIG),
-        ).resolves.toContain(`pre-app-build: node scripts/check.js && ${HOOK}`);
-      },
-    );
-  });
-
   test.each<{ case: string; code: string; files: Record<string, string> }>([
-    {
-      case: "a hook runs a script file",
-      code: "hook-conflict",
-      files: {
-        "src/commerce-extensibility-1/ext.config.yaml": [
-          "hooks:",
-          "  pre-app-build: ./hooks/build.js",
-          "",
-        ].join("\n"),
-      },
-    },
     {
       case: "app.config.yaml declares a needed extension point inline",
       code: "invalid-extension-point-entry",
@@ -294,7 +261,7 @@ describe("reconcileProject", () => {
         ].join("\n"),
         "src/commerce-extensibility-1/ext.config.yaml": [
           "hooks:",
-          "  pre-app-build: aio commerce app hooks pre-app-build --extension-point commerce/extensibility/1",
+          "  pre-app-build: echo building",
           "",
         ].join("\n"),
       },

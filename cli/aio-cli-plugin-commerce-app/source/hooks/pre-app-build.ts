@@ -21,66 +21,40 @@ import {
 import { GROUPS, labelChecks } from "#lib/checks/common";
 import { checkActionReferences } from "#lib/checks/references";
 import { BaseCommand } from "#lib/command";
-import { APP_CONFIG_PATH } from "#lib/files";
-import { hookExtensionPointFlag } from "#lib/flags";
 import { describeProject } from "#lib/project";
 import { syncProject } from "#lib/sync/reconcile";
 
 import type { ExtensionNeeds } from "@adobe/aio-commerce-lib-app/project";
 
-/** The extension point whose actions read the IMS credentials from legacy inputs. */
-const EXTENSIBILITY_EXTENSION_POINT_ID = "commerce/extensibility/1";
-
 export default class PreAppBuild extends BaseCommand<typeof PreAppBuild> {
-  public static override hidden = true;
-  public static override summary =
-    "Prepare the app project for App Builder's build, from the pre-app-build hook";
-
-  public static override description =
-    "Runs sync for the extension point, then checks what sync can't fix and exits with 1 when a check fails. For commerce/extensibility/1 it also copies the workspace's OAuth Server-to-Server credential to the legacy AIO_COMMERCE_AUTH_IMS_* variables and warns about the actions that still have one of those inputs, and when the Admin UI has a view it sets NODE_ENV=production in .env.";
-
-  public static override flags = { "extension-point": hookExtensionPointFlag };
-
   public async run() {
     const root = this.projectRoot;
-    const scope = this.flags["extension-point"];
     const { log } = this.output;
     const description = await describeProject(root);
     const synced = await syncProject(root, description, {
       diagnostics: this.diagnostics,
       output: this.output,
-      scope,
     });
 
-    const inScope = ({ extensionPointId }: { extensionPointId: string }) =>
-      scope === undefined || extensionPointId === scope;
-    const extensions = description.extensions.filter(inScope);
+    await this.syncLegacyImsCredentials(description.extensions);
 
-    if (scope !== undefined && extensions.length === 0) {
-      log.warn.tight(
-        `app.commerce.config doesn't need the ${scope} extension point anymore. Remove it from ${APP_CONFIG_PATH}.`,
-      );
-    }
-
-    if (scope === undefined || scope === EXTENSIBILITY_EXTENSION_POINT_ID) {
-      await this.syncLegacyImsCredentials(extensions);
-    }
-
-    if (extensions.some(({ view }) => view.length > 0)) {
+    if (description.extensions.some(({ view }) => view.length > 0)) {
       await writeDotEnv(root, { NODE_ENV: "production" });
     }
 
-    const actionReferences = description.actionReferences.filter(inScope);
-    const references = await checkActionReferences(root, actionReferences);
+    const references = await checkActionReferences(
+      root,
+      description.actionReferences,
+    );
 
     if (references.status !== "passed") {
       this.output.checks(labelChecks(GROUPS.local, [references]));
       this.failWith();
+      return;
     }
 
-    const changed =
-      synced.changes.length + (synced.variables.length > 0 ? 1 : 0);
-    const checked = actionReferences.length;
+    const changed = synced.changes.length;
+    const checked = description.actionReferences.length;
     const parts = [
       changed === 0
         ? "Files up to date"
@@ -90,9 +64,7 @@ export default class PreAppBuild extends BaseCommand<typeof PreAppBuild> {
         : [`${checked} ${checked === 1 ? "check" : "checks"} passed`]),
     ];
 
-    log.success.tight(
-      scope === undefined ? parts.join(", ") : `${scope}: ${parts.join(", ")}`,
-    );
+    log.success.tight(parts.join(", "));
   }
 
   /**

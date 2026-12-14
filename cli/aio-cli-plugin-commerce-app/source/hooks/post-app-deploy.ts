@@ -17,7 +17,6 @@ import {
 import { emphasize } from "@adobe/aio-cli-lib-commerce/output";
 
 import { NOT_ASSOCIATED_MESSAGE } from "#lib/cams";
-import { hookExtensionPointFlag } from "#lib/flags";
 import { LifecycleCommand } from "#lib/lifecycle/command";
 import { describePlanVersions } from "#lib/lifecycle/plan";
 import {
@@ -40,14 +39,6 @@ export default class PostAppDeploy extends LifecycleCommand<
   typeof PostAppDeploy
 > {
   public static override enableJsonFlag = false;
-  public static override hidden = true;
-  public static override summary =
-    "Upgrade the app after App Builder deploys it, from the post-app-deploy hook";
-
-  public static override description =
-    `Plans an upgrade of the installed app to the deployed version. When metadata.upgradeMode is auto, it starts the upgrade and follows it until it ends; when it is manual, the plan waits for aio commerce app upgrade. It does nothing when the app is not associated or installed, or already up to date. On stage, ${SKIP_VARIABLE} skips it.`;
-
-  public static override flags = { "extension-point": hookExtensionPointFlag };
 
   protected override readonly project = "required";
 
@@ -205,7 +196,7 @@ export default class PostAppDeploy extends LifecycleCommand<
     }
 
     log.info.tight(`App upgrade started (run ${emphasize(started.run.id)}).`);
-    const watcherLog = this.startWatcher(association, "upgrade", started.run);
+    const watcher = this.startWatcher(association, "upgrade", started.run);
 
     const { state, timedOut } = await this.followRun(
       association,
@@ -218,13 +209,14 @@ export default class PostAppDeploy extends LifecycleCommand<
         ],
         // In CI no watcher can take the run over, so the hook follows it to the end there.
         timeoutMs:
-          watcherLog === undefined ? undefined : DEFAULT_FOLLOW_TIMEOUT_MS,
-        watcherLog,
+          watcher === undefined ? undefined : DEFAULT_FOLLOW_TIMEOUT_MS,
+        watcher,
       },
     );
 
     // Core already said that following stopped, where the watcher logs and how to continue.
     if (!timedOut) {
+      watcher?.cancel();
       log.success.tight(describeRunEnd("upgrade", state));
     }
   }

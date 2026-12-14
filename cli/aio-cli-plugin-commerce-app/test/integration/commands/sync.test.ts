@@ -15,7 +15,6 @@ import { rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
-import { readDotEnv, writeDotEnv } from "@adobe/aio-cli-lib-commerce/project";
 import {
   withChdir,
   withTempFiles,
@@ -137,8 +136,6 @@ describe("aio commerce app sync", () => {
         await fixtureFiles("sync/app/expected"),
       );
       expect(Object.keys(await readFileTree(projectDir))).toEqual([
-        // The dot-env file with the hook variables, which a test of its own covers.
-        expect.any(String),
         "app.commerce.config.ts",
         "app.config.yaml",
         "install.yaml",
@@ -174,56 +171,6 @@ describe("aio commerce app sync", () => {
         JSON.parse((await readProjectFile(projectDir, "package.json")) ?? "")
           .scripts.typecheck,
       ).toBe("pnpm run typecheck:actions");
-    });
-  });
-
-  test("adds the hook variables and hooks the project lacks and keeps the values it sets", async () => {
-    await withProject(APP_PROJECT, async (projectDir) => {
-      await writeDotEnv(projectDir, {
-        AIO_FAIL_ON_HOOK_ERROR: "pre-app-build,post-app-deploy",
-        AIO_RELOAD_CONFIG_ON_PRE_HOOKS: "pre-app-build",
-        FOO: "bar",
-      });
-
-      const preview = await runJson(Sync, ["--dry-run"]);
-
-      expect(
-        preview.json.changes
-          .filter(({ resource }: { resource: string }) =>
-            resource.startsWith("AIO_"),
-          )
-          .map(
-            ({ action, resource }: { action: string; resource: string }) =>
-              `${action} ${resource}`,
-          ),
-      ).toEqual([
-        "update AIO_RELOAD_CONFIG_ON_PRE_HOOKS",
-        "add AIO_RELOAD_ENV_ON_PRE_HOOKS",
-      ]);
-
-      const { exitCode } = await runCommand(Sync);
-
-      expect(exitCode).toBe(0);
-      await expect(readDotEnv(projectDir)).resolves.toEqual({
-        AIO_FAIL_ON_HOOK_ERROR: "pre-app-build,post-app-deploy",
-        AIO_RELOAD_CONFIG_ON_PRE_HOOKS: "pre-app-build,pre-app-run,pre-app-dev",
-        AIO_RELOAD_ENV_ON_PRE_HOOKS: "pre-app-build,pre-app-run,pre-app-dev",
-        FOO: "bar",
-      });
-      // The updated variable keeps its line, and the added one goes last.
-      await expect(
-        readProjectFile(projectDir, ".env").then((source) =>
-          (source ?? "")
-            .split("\n")
-            .filter((line) => line !== "")
-            .map((line) => line.split("=")[0]),
-        ),
-      ).resolves.toEqual([
-        "AIO_FAIL_ON_HOOK_ERROR",
-        "AIO_RELOAD_CONFIG_ON_PRE_HOOKS",
-        "FOO",
-        "AIO_RELOAD_ENV_ON_PRE_HOOKS",
-      ]);
     });
   });
 
@@ -263,11 +210,7 @@ describe("aio commerce app sync", () => {
           "ts-loader",
         ],
         outcome: "synced",
-        variables: [
-          "AIO_FAIL_ON_HOOK_ERROR",
-          "AIO_RELOAD_CONFIG_ON_PRE_HOOKS",
-          "AIO_RELOAD_ENV_ON_PRE_HOOKS",
-        ],
+        variables: [],
       });
 
       const before = await readFileTree(projectDir);
@@ -312,9 +255,6 @@ describe("aio commerce app sync", () => {
         "install @types/node",
         "install typescript",
         "install ts-loader",
-        "add AIO_FAIL_ON_HOOK_ERROR",
-        "add AIO_RELOAD_CONFIG_ON_PRE_HOOKS",
-        "add AIO_RELOAD_ENV_ON_PRE_HOOKS",
       ]);
       await expect(readFileTree(projectDir)).resolves.toEqual(APP_PROJECT);
       await expect(packageManager.runs()).resolves.toEqual([]);

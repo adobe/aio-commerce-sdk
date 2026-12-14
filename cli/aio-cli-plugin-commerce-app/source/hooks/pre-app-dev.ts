@@ -13,18 +13,8 @@
 import { writeDotEnv } from "@adobe/aio-cli-lib-commerce/project";
 
 import { BaseCommand } from "#lib/command";
-import { hookExtensionPointFlag } from "#lib/flags";
 
 export default class PreAppDev extends BaseCommand<typeof PreAppDev> {
-  public static override hidden = true;
-  public static override summary =
-    "Prepare the app project for aio app dev, from the pre-app-dev hook";
-
-  public static override description =
-    "Sets NODE_ENV=development in .env, so the web build bundles React for development after a build set it to production.";
-
-  public static override flags = { "extension-point": hookExtensionPointFlag };
-
   public async run() {
     await writeDotEnv(this.projectRoot, { NODE_ENV: "development" });
   }

@@ -10,9 +10,6 @@
  * governing permissions and limitations under the License.
  */
 
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
-
 import {
   createCamsHandler,
   createCamsProblem,
@@ -30,8 +27,8 @@ import {
   ORG_ID,
   run,
 } from "#test/fixtures/cams";
-import { FIXTURES_DIR } from "#test/fixtures/project";
 import { runCommand, runJson } from "#test/fixtures/run-command";
+import { isProcessRunning, withWatcher } from "#test/fixtures/watcher";
 import {
   bindProject,
   camsRequests,
@@ -60,9 +57,6 @@ const UNASSOCIATED = {
   appCleanup: "DONE",
   extension: extension("UNASSOCIATED"),
 };
-
-/** The script that stands in for the plugin's binary when the command starts the watcher. */
-const RECORD_LAUNCH = join(FIXTURES_DIR, "watcher/record-launch.mjs");
 
 function serveDeletion() {
   camsServer.use(
@@ -293,47 +287,69 @@ describe("aio commerce app unassociate", () => {
   });
 
   test("--no-follow leaves the run and the association to the watcher", async () => {
-    const record = join(cams.projectDir, "watcher-launch.json");
-    vi.stubEnv("AIO_LOG_LEVEL", "debug");
-    vi.stubEnv("CI", undefined);
-    vi.stubEnv("DEBUG", "1");
-    vi.stubEnv("WATCHER_RECORD", record);
-    serveAssociation();
-    servePlannedStart();
+    await withWatcher(cams.projectDir, async ({ waitForLaunch }) => {
+      vi.stubEnv("AIO_LOG_LEVEL", "debug");
+      vi.stubEnv("DEBUG", "1");
+      serveAssociation();
+      servePlannedStart();
 
-    // The plugin starts the watcher with its own binary, which it reads from `process.argv`.
-    const [, binary] = process.argv;
-    process.argv[1] = RECORD_LAUNCH;
-    const { exitCode, json } = await runJson(Unassociate, [
-      "-y",
-      "--no-follow",
-    ]).finally(() => {
-      process.argv[1] = binary;
-    });
+      const { exitCode, json } = await runJson(Unassociate, [
+        "-y",
+        "--no-follow",
+      ]);
 
-    expect(exitCode).toBe(0);
-    expect(json).toEqual({
-      outcome: "started",
-      run: run("run-1", "pending"),
-      target: ASSOCIATED_TARGET,
-      watcherLog: expect.stringMatching(WATCHER_LOG),
+      expect(exitCode).toBe(0);
+      expect(json).toEqual({
+        outcome: "started",
+        run: run("run-1", "pending"),
+        target: ASSOCIATED_TARGET,
+        watcherLog: expect.stringMatching(WATCHER_LOG),
+      });
+      expect(camsRequests).toEqual([WORKSPACE, PREVIEW, START]);
+      const { args, env, pid } = await waitForLaunch();
+      expect(args).toEqual([
+        "commerce",
+        "app",
+        "watch",
+        "uninstall",
+        "run-1",
+        "--workspace",
+        "ws-1",
+      ]);
+      expect(env).toMatchObject({ CI: "true" });
+      expect(env).not.toHaveProperty("AIO_LOG_LEVEL");
+      expect(env).not.toHaveProperty("DEBUG");
+      expect(isProcessRunning(pid)).toBe(true);
     });
-    expect(camsRequests).toEqual([WORKSPACE, PREVIEW, START]);
-    const { args, env } = JSON.parse(
-      await vi.waitFor(() => readFile(record, "utf8"), { timeout: 5000 }),
-    );
-    expect(args).toEqual([
-      "commerce",
-      "app",
-      "watch",
-      "uninstall",
-      "run-1",
-      "--workspace",
-      "ws-1",
-    ]);
-    expect(env).toMatchObject({ CI: "true" });
-    expect(env).not.toHaveProperty("AIO_LOG_LEVEL");
-    expect(env).not.toHaveProperty("DEBUG");
+  });
+
+  test("cancels the watcher after the uninstallation succeeds and the association is removed", async () => {
+    await withWatcher(cams.projectDir, async ({ waitForLaunch }) => {
+      serveAssociation();
+      servePlannedStart();
+      camsServer.use(
+        createCamsHandler("post", SYNC_PATH, async () => {
+          await waitForLaunch();
+          return HttpResponse.json(run("run-1", "succeeded"));
+        }),
+      );
+      serveDeletion();
+
+      const { exitCode, json } = await runJson(Unassociate, ["-y"]);
+      const { pid } = await waitForLaunch();
+
+      expect(exitCode).toBe(0);
+      expect(json).toEqual({
+        appCleanup: "DONE",
+        extensionId: "ext-1",
+        outcome: "unassociated",
+        run: run("run-1", "succeeded"),
+        target: ASSOCIATED_TARGET,
+      });
+      await vi.waitFor(() => {
+        expect(isProcessRunning(pid)).toBe(false);
+      });
+    });
   });
 });
 

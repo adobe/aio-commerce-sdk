@@ -51,6 +51,13 @@ import type {
 import type { Command } from "@oclif/core";
 import type { Association } from "#lib/cams";
 
+/** A started detached watcher returned by `spawnDetached`. */
+export type Watcher = {
+  cancel: () => void;
+  logPath: string;
+  pid: number;
+};
+
 /**
  * The `outcome` of the `--json` result of the lifecycle commands, for each way the command ends: a
  * new run is `started`, a run in progress that the command joins and an app that is already where
@@ -166,13 +173,13 @@ export abstract class LifecycleCommand<
    * @param operation - The operation of the run.
    * @param run - The run to follow.
    *
-   * @returns The path of the watcher's log, or `undefined` when no watcher started.
+   * @returns The started watcher, or `undefined` when no watcher started.
    */
   protected startWatcher(
     association: Association,
     operation: LifecycleOperation,
     run: RunStatus,
-  ) {
+  ): Watcher | undefined {
     if (isRunFinished(run) || process.env.CI) {
       return;
     }
@@ -196,7 +203,7 @@ export abstract class LifecycleCommand<
     }
 
     this.diagnostics.debug(`The watcher logs to ${watcher.logPath}`);
-    return watcher.logPath;
+    return watcher;
   }
 
   /**
@@ -206,9 +213,9 @@ export abstract class LifecycleCommand<
    * @param operation - The operation of the run.
    * @param run - The run to follow.
    * @param options - `resume`, the command that continues following when the follow stops before
-   * the end, `watcherLog`, the log of the watcher that keeps following, `retry`, how ky retries
-   * each sync in place of core's foreground budget, and `timeoutMs`, how long a command without
-   * `--timeout` follows.
+   * the end, `watcher`, the watcher that keeps following, `retry`, how ky retries each sync in
+   * place of core's foreground budget, and `timeoutMs`, how long a command without `--timeout`
+   * follows.
    *
    * @returns The run as it ended, or its latest state with `timedOut` when the timeout passed first.
    * @throws A {@link CommandError} If the run failed, or syncing it failed.
@@ -219,11 +226,13 @@ export abstract class LifecycleCommand<
     run: RunStatus,
     options: Pick<
       FollowOperation<RunStatus>,
-      "resume" | "retry" | "timeoutMs" | "watcherLog"
-    >,
+      "resume" | "retry" | "timeoutMs"
+    > & { watcher?: Watcher },
   ) {
+    const { watcher, ...followOptions } = options;
     const isDone = (state: RunStatus) => {
       if (state.status === "failed") {
+        watcher?.cancel();
         throw createRunFailedError(operation, state, association.appArgs);
       }
 
@@ -236,7 +245,7 @@ export abstract class LifecycleCommand<
 
     const { syncRun } = getRunCalls(association, operation);
     return await this.follow({
-      ...options,
+      ...followOptions,
       activity: `waiting for the ${OPERATIONS[operation].noun} run ${run.id}`,
       // The outcome prints once after the steps end, so the progress never states it.
       describe: (state) => [
@@ -252,6 +261,7 @@ export abstract class LifecycleCommand<
           { extensionId: association.extensionId, runId: run.id },
           readOptions,
         ),
+      watcherLog: watcher?.logPath,
     });
   }
 
@@ -262,8 +272,8 @@ export abstract class LifecycleCommand<
    * @param association - The association whose app runs the operation.
    * @param operation - The operation of the run.
    * @param run - The run to print or follow.
-   * @param options - `follow`, whether to follow it, and `watcherLog`, the log of the watcher that
-   * keeps following.
+   * @param options - `follow`, whether to follow it, and `watcher`, the watcher that keeps
+   * following.
    *
    * @returns The run, as it ended when the command followed it, and with `--follow` whether the
    * timeout passed first.
@@ -273,7 +283,7 @@ export abstract class LifecycleCommand<
     association: Association,
     operation: LifecycleOperation,
     run: RunStatus,
-    options: { follow: boolean; watcherLog?: string },
+    options: { follow: boolean; watcher?: Watcher },
   ) {
     const resume = statusCommand(operation, run.id, association.appArgs);
     const { output } = this;
@@ -283,7 +293,7 @@ export abstract class LifecycleCommand<
         association,
         operation,
         run,
-        { resume: [...resume, "--follow"], watcherLog: options.watcherLog },
+        { resume: [...resume, "--follow"], watcher: options.watcher },
       );
 
       if (!timedOut) {
@@ -316,8 +326,9 @@ export abstract class LifecycleCommand<
 
   /**
    * Prints the run that a start began, or the one in progress that it was refused for, and
-   * returns it as the command's result. It leaves the watcher behind to follow the run after the
-   * command ends, and with `--follow` it waits for the end first.
+   * returns it as the command's result. It starts the watcher in case the command stops before the
+   * run ends, and with `--follow` it waits for the end first and cancels the watcher once the run
+   * finishes.
    *
    * @param association - The association whose app runs the operation.
    * @param operation - The operation that started.
@@ -354,9 +365,11 @@ export abstract class LifecycleCommand<
       );
     }
 
-    const watcherLog = this.startWatcher(association, operation, started);
+    const watcher = this.startWatcher(association, operation, started);
 
     if (!(follow || isRunFinished(started))) {
+      const watcherLog = watcher?.logPath;
+
       if (watcherLog) {
         log.info.tight(
           `A background process follows the run. Its log is ${watcherLog}.`,
@@ -381,10 +394,18 @@ export abstract class LifecycleCommand<
 
     const settled = await this.settleRun(association, operation, started, {
       follow,
-      watcherLog,
+      watcher,
     });
 
-    return { outcome: OUTCOMES[outcome.kind], ...settled, watcherLog };
+    if (!settled.timedOut) {
+      watcher?.cancel();
+    }
+
+    return {
+      outcome: OUTCOMES[outcome.kind],
+      ...settled,
+      watcherLog: settled.timedOut ? watcher?.logPath : undefined,
+    };
   }
 
   /**

@@ -123,10 +123,9 @@ describe("aio commerce app doctor", () => {
       expect(exitCode).toBe(0);
       expect(
         json.checks.filter((check: { name: string }) =>
-          [...LIVE_CHECKS, "plugin-app", "aio-updates"].includes(check.name),
+          [...LIVE_CHECKS, "aio-updates"].includes(check.name),
         ),
       ).toMatchObject([
-        { name: "plugin-app", status: "passed" },
         { name: "workspace", status: "passed" },
         { name: "login", status: "passed" },
         { name: "association", status: association },

@@ -23,7 +23,6 @@ import type { ProjectDescription } from "@adobe/aio-commerce-lib-app/project";
 export const EMPTY_DESCRIPTION: ProjectDescription = {
   actionReferences: [],
   after: { encryptionKey: false },
-  env: {},
   extensions: [],
   files: { generated: {}, obsolete: [], scaffolds: [] },
   package: {},

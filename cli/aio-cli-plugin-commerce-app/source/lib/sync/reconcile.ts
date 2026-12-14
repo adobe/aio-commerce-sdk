@@ -18,8 +18,6 @@ import {
   findMissingPackages,
   getPackageManager,
   ProjectDraft,
-  readDotEnv,
-  writeDotEnv,
 } from "@adobe/aio-cli-lib-commerce/project";
 import { stringifyError } from "@adobe/aio-commerce-lib-core/error";
 import { build } from "esbuild";
@@ -94,9 +92,9 @@ async function applyScaffold(files: ProjectDraft, scaffold: Scaffold) {
  *
  * @param root - The project root.
  * @param description - What the project needs, from its lib-app.
- * @param options - `scope` is the extension point to reconcile, as a hook runs it. The shared
- * files, and the extension points that `app.config.yaml` didn't list yet, are reconciled whatever
- * the scope. `diagnostics` are the command's, which log the package manager.
+ * @param options - `scope` limits reconciliation to one extension point, along with the shared
+ * files and any extension point that `app.config.yaml` didn't list yet. `diagnostics` are the
+ * command's, which log the package manager.
  *
  * @throws A {@link CommandError} If a project file can't be read or can't take what the project
  * needs.
@@ -150,7 +148,7 @@ export async function reconcileProject(
     }
 
     await files.editYaml(include, (doc) => {
-      reconcileExtConfig(doc, include, needs);
+      reconcileExtConfig(doc, needs);
     });
   }
 
@@ -226,36 +224,12 @@ function countItems(items: readonly unknown[], noun: string) {
 export type SyncResult = AsyncReturnType<typeof syncProject>;
 
 /**
- * The value a hook variable needs, as a list of hooks: lib-app's list when the project doesn't set
- * the variable, else the project's list with the hooks it lacks added at the end.
- *
- * @param current - The project's value, if it sets one.
- * @param needed - The comma-separated hooks lib-app needs in the variable.
- *
- * @returns The value, or `undefined` when the project's value lists every hook already.
- */
-function addMissingHooks(current: string | undefined, needed: string) {
-  if (current === undefined) {
-    return needed;
-  }
-
-  const hooks = current
-    .split(",")
-    .map((hook) => hook.trim())
-    .filter((hook) => hook !== "");
-  const missing = needed.split(",").filter((hook) => !hooks.includes(hook));
-
-  return missing.length === 0 ? undefined : [...hooks, ...missing].join(",");
-}
-
-/**
  * Works out what a sync would change in the project, without changing anything: the files, the
- * packages to install, the variables the hooks need and whether the encryption key is missing.
+ * packages to install and whether the encryption key is missing.
  *
  * @param root - The project root.
  * @param description - What the project needs, from its lib-app.
- * @param options - `scope` and `diagnostics`, as {@link reconcileProject} takes them. With a
- * `scope`, it adds no variables, since a hook runs inside a build that read them before it started.
+ * @param options - `scope` and `diagnostics`, as {@link reconcileProject} takes them.
  *
  * @throws A {@link CommandError} If a project file can't be read or can't take what the project
  * needs, or the existing encryption key is invalid.
@@ -272,27 +246,6 @@ export async function planSync(
       : kind,
     path,
   }));
-
-  const variables: Record<string, string> = {};
-  const updatedVariables: string[] = [];
-
-  if (options.scope === undefined) {
-    const current = await readDotEnv(root);
-
-    for (const [name, needed] of Object.entries(description.env)) {
-      const value = addMissingHooks(current[name], needed);
-
-      if (value === undefined) {
-        continue;
-      }
-
-      variables[name] = value;
-
-      if (current[name] !== undefined) {
-        updatedVariables.push(name);
-      }
-    }
-  }
 
   const missingPackages = await findMissingPackages(
     root,
@@ -313,25 +266,22 @@ export async function planSync(
     missingPackages,
     needsEncryptionKey:
       description.after.encryptionKey && existingKey === undefined,
-    updatedVariables,
-    variables,
   };
 }
 
 /**
  * Updates the project with what its app config needs, with the project's own lib-app: writes the
- * files and, unless `scope` names an extension point, the variables the hooks need, installs the
- * packages the files declare and runs the work that follows. It prints its progress, the installed
- * packages and its warnings; {@link describeSync} describes the rest of what it changed.
+ * files, installs the packages the files declare and runs the work that follows. It prints its
+ * progress, the installed packages and its warnings; {@link describeSync} describes the rest of
+ * what it changed.
  *
  * @param root - The project root.
  * @param description - What the project needs, from its lib-app.
  * @param options - `output` is the command's output, where it prints for people and shows the
- * install, `scope` the extension point a hook runs for, as in {@link reconcileProject}, and
+ * install, `scope` the extension point to reconcile, as in {@link reconcileProject}, and
  * `diagnostics` the command's, which log the package manager's commands.
  *
- * @returns The changed files, the installed packages, the variables it set, which of them the
- * project set already, and whether it added a new encryption key.
+ * @returns The changed files, the installed packages, and whether it added a new encryption key.
  * @throws A {@link CommandError} If a project file can't take what the project needs, the existing
  * encryption key is invalid, the install fails or the app config can't be bundled.
  */
@@ -359,8 +309,6 @@ export async function syncProject(
     log.warn(`${message} Sync never edits it.\n${remediation}`);
   }
 
-  const variables = await writeDotEnv(root, plan.variables);
-
   if (plan.missingPackages.length > 0) {
     await installPackages(
       root,
@@ -386,17 +334,13 @@ export async function syncProject(
     changes: plan.changes,
     installed: plan.missingPackages,
     newEncryptionKey: plan.needsEncryptionKey,
-    updatedVariables: variables.filter((name) =>
-      plan.updatedVariables.includes(name),
-    ),
-    variables,
   };
 }
 
 /**
  * Describes for people what a sync changed besides the packages it installed, which it printed
- * already: the files by kind of change, with the generated files only counted, and the variables the
- * hooks need, each list cut after a few items.
+ * already: the files by kind of change, with the generated files only counted, each list cut after
+ * a few items.
  *
  * @param result - What {@link syncProject} returns.
  * @param more - Other changes of the same run, one line each.
@@ -404,7 +348,7 @@ export async function syncProject(
  * @returns The receipt, or `undefined` when none of that changed.
  */
 export function describeSync(
-  { changes, updatedVariables, variables }: SyncResult,
+  { changes }: SyncResult,
   more: readonly string[] = [],
 ) {
   const byKind = Object.groupBy(changes, ({ change }) => change);
@@ -426,22 +370,6 @@ export function describeSync(
   if (byKind.generated) {
     lines.push(
       `Regenerated ${countItems(byKind.generated, "file")} in .generated`,
-    );
-  }
-
-  const addedVariables = variables.filter(
-    (name) => !updatedVariables.includes(name),
-  );
-
-  if (addedVariables.length > 0) {
-    lines.push(
-      `Added ${countItems(addedVariables, "variable")} the hooks need\n${formatList(addedVariables, { limit: LIST_LIMIT })}`,
-    );
-  }
-
-  if (updatedVariables.length > 0) {
-    lines.push(
-      `Set ${countItems(updatedVariables, "variable")} the hooks need\n${formatList(updatedVariables, { limit: LIST_LIMIT })}`,
     );
   }
 

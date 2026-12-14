@@ -17,13 +17,14 @@ import {
   SAMPLE_PLAN_PREVIEW,
 } from "@aio-commerce-sdk/cams-client/testing";
 import { HttpResponse } from "msw";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 
 import Install from "#commands/app/install/index";
 import InstallPreview from "#commands/app/install/preview/index";
 import InstallStatus from "#commands/app/install/status/index";
 import { ASSOCIATED_TARGET, extension, run } from "#test/fixtures/cams";
 import { runCommand, runJson } from "#test/fixtures/run-command";
+import { isProcessRunning, withWatcher } from "#test/fixtures/watcher";
 import {
   camsRequests,
   camsServer,
@@ -31,7 +32,7 @@ import {
   setupCamsTest,
 } from "#test/setup/cams";
 
-setupCamsTest();
+const cams = setupCamsTest();
 
 describe("aio commerce app install preview", () => {
   test.each([
@@ -253,6 +254,81 @@ describe("aio commerce app install", () => {
 
     expect(exitCode).toBe(0);
     expect(json.outcome).toBe("installed");
+  });
+
+  test("cancels the watcher and omits watcherLog when --follow finishes", async () => {
+    await withWatcher(cams.projectDir, async ({ waitForLaunch }) => {
+      serveAssociation();
+      camsServer.use(
+        createCamsHandler(
+          "post",
+          "/v1/extensions/ext-1/installation/preview",
+          () => HttpResponse.json(SAMPLE_PLAN_PREVIEW),
+        ),
+        createCamsHandler("post", "/v1/extensions/ext-1/installation", () =>
+          HttpResponse.json(run("run-1", "pending"), { status: 202 }),
+        ),
+        createCamsHandler(
+          "post",
+          "/v1/extensions/ext-1/installation/run-1/sync",
+          async () => {
+            await waitForLaunch();
+            return HttpResponse.json(run("run-1", "succeeded"));
+          },
+        ),
+      );
+
+      const { exitCode, json } = await runJson(Install, ["--yes", "--follow"]);
+      const { pid } = await waitForLaunch();
+
+      expect(exitCode).toBe(0);
+      expect(json).toEqual({
+        outcome: "started",
+        run: run("run-1", "succeeded"),
+        target: ASSOCIATED_TARGET,
+        timedOut: false,
+      });
+      await vi.waitFor(() => {
+        expect(isProcessRunning(pid)).toBe(false);
+      });
+    });
+  });
+
+  test("cancels the watcher when --follow ends with run-failed", async () => {
+    await withWatcher(cams.projectDir, async ({ waitForLaunch }) => {
+      serveAssociation();
+      camsServer.use(
+        createCamsHandler(
+          "post",
+          "/v1/extensions/ext-1/installation/preview",
+          () => HttpResponse.json(SAMPLE_PLAN_PREVIEW),
+        ),
+        createCamsHandler("post", "/v1/extensions/ext-1/installation", () =>
+          HttpResponse.json(run("run-1", "pending"), { status: 202 }),
+        ),
+        createCamsHandler(
+          "post",
+          "/v1/extensions/ext-1/installation/run-1/sync",
+          async () => {
+            await waitForLaunch();
+            return HttpResponse.json(
+              run("run-1", "failed", {
+                error: { key: "step-failed", path: ["installation"] },
+              }),
+            );
+          },
+        ),
+      );
+
+      const { exitCode, json } = await runJson(Install, ["--yes", "--follow"]);
+      const { pid } = await waitForLaunch();
+
+      expect(exitCode).toBe(1);
+      expect(json.error.code).toBe("run-failed");
+      await vi.waitFor(() => {
+        expect(isProcessRunning(pid)).toBe(false);
+      });
+    });
   });
 
   test.each([

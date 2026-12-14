@@ -128,15 +128,6 @@ describe("aio commerce app init", () => {
     });
   });
 
-  test("names the variables it adds to the dot-env file", async () => {
-    await withProject(EXISTING_CONFIG, async () => {
-      const { stderr } = await runCommand(Init, ["--yes"]);
-
-      expect(stderr).toContain("AIO_FAIL_ON_HOOK_ERROR");
-      expect(stderr).toContain("AIO_RELOAD_CONFIG_ON_PRE_HOOKS");
-    });
-  });
-
   test("keeps an existing app config and installs nothing when lib-app and the SDK are there", async () => {
     const files = {
       ...EXISTING_CONFIG,

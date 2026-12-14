@@ -13,7 +13,8 @@
 import { commerceFlags } from "@adobe/aio-cli-lib-commerce";
 import { Flags } from "@oclif/core";
 
-import { checkProjectFiles, diagnoseProject } from "#lib/checks/diagnose";
+import { diagnoseProject } from "#lib/checks/diagnose";
+import { runLocalChecks } from "#lib/checks/local";
 import { BaseCommand } from "#lib/command";
 import { associatedInstanceFlag } from "#lib/flags";
 
@@ -22,7 +23,7 @@ export default class Doctor extends BaseCommand<typeof Doctor> {
     "Diagnose the app project's files, workspace, association and installation";
 
   public static override description =
-    "First it checks, without changing anything, that neither migrate nor sync would change the app project, that the runtime actions app.commerce.config references exist, that the encryption key is valid when a config field is a password, that webpack compiles TypeScript actions, and that aio's @adobe/aio-cli-plugin-app is 15.0.0 or later, which the hooks need. Then it checks that a workspace is selected, aio is logged in, the workspace's association with a Commerce instance and the app's installation there, and warns when the workspace has no association, when the app isn't installed, and when aio or @adobe/aio-cli-plugin-app is behind its latest version. An explicit --instance is compared with the association, never used instead of it. It never opens a browser to log in, and runs without the app project's dependencies installed. Exits with 1 when a check fails.";
+    "First it checks, without changing anything, that neither migrate nor sync would change the app project, that the runtime actions app.commerce.config references exist, that the encryption key is valid when a config field is a password, and that webpack compiles TypeScript actions. Then it checks that a workspace is selected, aio is logged in, the workspace's association with a Commerce instance and the app's installation there, and warns when the workspace has no association, when the app isn't installed, and when aio or @adobe/aio-cli-plugin-app is behind its latest version. An explicit --instance is compared with the association, never used instead of it. It never opens a browser to log in, and runs without the app project's dependencies installed. Exits with 1 when a check fails.";
 
   public static override examples = [
     "<%= config.bin %> <%= command.id %>",
@@ -62,7 +63,7 @@ export default class Doctor extends BaseCommand<typeof Doctor> {
         : "Checking the project's files",
       async () => {
         if (!reads) {
-          return await checkProjectFiles(this.projectRoot, this.config);
+          return await runLocalChecks(this.projectRoot);
         }
 
         const { checks: all } = await diagnoseProject(

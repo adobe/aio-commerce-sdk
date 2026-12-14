@@ -46,12 +46,12 @@ describe("aio commerce app migrate", () => {
     files: Record<string, string>;
   }>([
     {
-      case: "an ext.config.yaml, keeping the other commands of the chain",
+      case: "an ext.config.yaml, keeping the other commands and unrelated user hooks",
       expected: {
         "src/commerce-extensibility-1/ext.config.yaml": [
           "hooks:",
-          "  pre-app-build: npm run build && aio commerce app hooks pre-app-build --extension-point commerce/extensibility/1",
-          "  post-app-deploy: aio commerce app hooks post-app-deploy --extension-point commerce/extensibility/1",
+          "  pre-app-build: npm run build",
+          "  post-app-build: echo done",
           "",
         ].join("\n"),
       },
@@ -66,6 +66,37 @@ describe("aio commerce app migrate", () => {
           "hooks:",
           "  pre-app-build: npm run build && npx aio-commerce-lib-app hooks pre-app-build",
           "  post-app-deploy: npx aio-commerce-lib-app hooks post-app-deploy",
+          "  post-app-build: echo done",
+          "",
+        ].join("\n"),
+      },
+    },
+    {
+      case: "an ext.config.yaml whose hooks map becomes empty",
+      expected: {
+        "src/commerce-extensibility-1/ext.config.yaml": [
+          "operations:",
+          "  workerProcess:",
+          "    - type: action",
+          "      impl: app-management/installation",
+          "",
+        ].join("\n"),
+      },
+      files: {
+        "app.config.yaml": [
+          "extensions:",
+          "  commerce/extensibility/1:",
+          "    $include: src/commerce-extensibility-1/ext.config.yaml",
+          "",
+        ].join("\n"),
+        "src/commerce-extensibility-1/ext.config.yaml": [
+          "hooks:",
+          "  pre-app-build: npx aio-commerce-lib-app hooks pre-app-build",
+          "  post-app-deploy: npx aio-commerce-lib-app hooks post-app-deploy",
+          "operations:",
+          "  workerProcess:",
+          "    - type: action",
+          "      impl: app-management/installation",
           "",
         ].join("\n"),
       },
@@ -75,9 +106,7 @@ describe("aio commerce app migrate", () => {
       expected: {
         "app.config.yaml": [
           "extensions:",
-          "  commerce/backend-ui/1:",
-          "    hooks:",
-          "      pre-app-build: aio commerce app hooks pre-app-build --extension-point commerce/backend-ui/1",
+          "  commerce/backend-ui/1: {}",
           "",
         ].join("\n"),
       },
@@ -92,7 +121,7 @@ describe("aio commerce app migrate", () => {
       },
     },
   ])(
-    "moves the hooks to the plugin's hook commands in $case (hook-commands)",
+    "removes the binary's hook commands in $case (hook-commands)",
     async ({ expected, files }) => {
       await withProject({ ...APP_PROJECT, ...files }, async (projectDir) => {
         const { exitCode, stderr } = await runCommand(Migrate);

@@ -19,9 +19,14 @@ import { mergeConfig } from "tsdown";
 export default {
   ...mergeConfig(baseConfig, {
     dts: false,
-    entry: { "commands/commerce/*": "./source/commands/**/index.ts" },
+    entry: {
+      "commands/commerce/*": "./source/commands/**/index.ts",
+      "hooks/postrun": "./source/hooks/postrun.ts",
+      "hooks/prerun": "./source/hooks/prerun.ts",
+    },
     format: "esm",
     outDir: "dist",
+    unbundle: false,
   }),
   // mergeConfig appends plugin lists, so this one replaces the base config's bundle plugin.
   plugins: [

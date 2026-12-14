@@ -27,7 +27,6 @@ const LABELS = {
   lifecycle: "Installation",
   login: "Login",
   migrate: "Migrations",
-  "plugin-app": "aio app plugin",
   webpack: "Webpack config",
   workspace: "Workspace",
 };

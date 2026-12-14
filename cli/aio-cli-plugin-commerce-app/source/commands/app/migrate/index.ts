@@ -32,7 +32,7 @@ export default class Migrate extends BaseCommand<typeof Migrate> {
     "Move an app project set up by the aio-commerce-lib-app commands to this plugin";
 
   public static override description =
-    `Runs each migration whose old state it finds in the app project, and names each one it ran: hook-commands moves the hooks in app.config.yaml and the ext.config.yaml files from aio-commerce-lib-app hooks to aio commerce app hooks, action-inputs removes the AIO_COMMERCE_AUTH_IMS_* and LOG_LEVEL inputs that lib-app no longer gives its actions, postinstall removes aio-commerce-lib-app hooks postinstall from package.json, npm-scripts replaces aio-commerce-lib-app generate with aio commerce app sync in the package.json scripts, and lib-app installs ${LIB_APP} ${MINIMUM_LIB_APP_VERSION} or later with the app project's package manager. It records nothing, so running it again changes nothing. Run sync after it.`;
+    `Runs each migration whose old state it finds in the app project, and names each one it ran: hook-commands removes aio-commerce-lib-app hooks from app.config.yaml and the ext.config.yaml files, action-inputs removes the AIO_COMMERCE_AUTH_IMS_* and LOG_LEVEL inputs that lib-app no longer gives its actions, postinstall removes aio-commerce-lib-app hooks postinstall from package.json, npm-scripts replaces aio-commerce-lib-app generate with aio commerce app sync in the package.json scripts, and lib-app installs ${LIB_APP} ${MINIMUM_LIB_APP_VERSION} or later with the app project's package manager. It records nothing, so running it again changes nothing. Run sync after it.`;
 
   public static override examples = [
     "<%= config.bin %> <%= command.id %>",

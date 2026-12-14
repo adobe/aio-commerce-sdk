@@ -69,7 +69,6 @@ describe("aio commerce app init --template", () => {
       const paths = Object.keys(await readFileTree(projectDir));
       expect(paths).toEqual(
         expect.arrayContaining([
-          ".env",
           "app.commerce.config.ts",
           "app.config.yaml",
           "package-lock.json",

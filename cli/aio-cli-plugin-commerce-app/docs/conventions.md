@@ -4,7 +4,7 @@ The `aio commerce` plugins share one set of conventions for flags, exit codes, e
 
 ## Results and exit codes
 
-- A command has `--json` when a script uses its result, and `--help` shows which ones do. Elsewhere the exit code is the result. The hidden commands that App Builder and the background process run have none.
+- A command has `--json` when a script uses its result, and `--help` shows which ones do. Elsewhere the exit code is the result. The hidden command that the background process runs has none.
 - The `--json` result of `install`, `upgrade` and `unassociate` says how the command ended in `outcome`, with the values of section 1 of the conventions. A run the command joins, and an app already where the command would take it, are `unchanged`. The run's state stays in `run.status`, and what else the command learned sits next to `outcome`. The `status` commands change nothing, so their result has no `outcome`.
 - Exit code 0 covers a state that already holds, such as an app that is already installed or current, a workspace already associated with the same instance, or a valid encryption key already set. Exit code 1 covers a state that differs from what the command needs, such as a workspace that isn't associated or is associated with another instance, an app that isn't installed, a plan with a blocking issue or a plan that is no longer current. Exit code 3 means the extension or the run does not exist.
 - Errors print as [section 2 of the conventions](https://github.com/adobe-commerce/aio-cli-plugin-commerce/blob/main/CONVENTIONS.md#2-exit-codes-and-errors) says. A refusal or failure of the Commerce App Management Service passes its code through, with 3 as the exit code for a 404, except a run the service can't find, which is `run-not-found`, and an extension that `--extension` names, which is `extension-not-found`. The error keeps the service's own code and message in `details.service`. A refusal prints the plugin's own message.
@@ -50,7 +50,7 @@ These add to section 9 of the conventions.
 
 Verbs: `associate` connects the app project's workspace to an instance, and `unassociate` uninstalls the app and removes that connection. `sync` brings the project's files in line with its app config, and `migrate` moves a project from the old library binaries. `preview` makes a plan without starting it. `config schema` shows the fields of the business configuration, `config get` prints one value, `config set` saves a value at a scope, and `config unset` removes a scope's own value, which the scope may still inherit. `config scopes sync` saves an instance's websites, stores and store views as the app's scopes, and `config scopes unsync` removes them.
 
-Flags: `--plan <id>` on `install`, `upgrade` and `unassociate`, `--scope <scope>` on the `config` commands that read values, `--local` on `doctor` and `config schema`, and `--extension-point <id>` on `sync` and the hooks, which also read it from the `EXTENSION` variable that App Builder sets. The plugin adds no short option.
+Flags: `--plan <id>` on `install`, `upgrade` and `unassociate`, `--scope <scope>` on the `config` commands that read values, `--local` on `doctor` and `config schema`, and `--extension-point <id>` on `sync`. The plugin adds no short option.
 
 ## Topic and environment
 

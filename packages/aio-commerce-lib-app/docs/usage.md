@@ -39,7 +39,6 @@ The `init` command will:
 - Install required dependencies (`@adobe/aio-commerce-lib-app`, `@adobe/aio-commerce-sdk`, and `@adobe/aio-commerce-lib-config` when business configuration is enabled)
 - For a TypeScript config, add missing `webpack-config.cjs` and root `tsconfig.json` files and install `typescript`, `ts-loader`, `@tsconfig/bases`, and `@types/node` as development dependencies
 - For a TypeScript config, add or extend the `typecheck` package script to check generated actions and TypeScript Admin UI source
-- Set `AIO_FAIL_ON_HOOK_ERROR` to `pre-app-build`, and `AIO_RELOAD_CONFIG_ON_PRE_HOOKS` and `AIO_RELOAD_ENV_ON_PRE_HOOKS` to `pre-app-build,pre-app-run,pre-app-dev`, in `.env`, as `aio commerce app sync` also does, so `aio app build` fails when the `pre-app-build` hook fails, and aio reloads the config and the environment after the hooks
 - Generate all required artifacts (`commerce/configuration/1` resources are only generated when `businessConfig` is defined in your config)
 - Update your `app.config.yaml` and `install.yaml` with the appropriate extension references, including `commerce/configuration/1` only when applicable
 
@@ -77,7 +76,7 @@ npm install @adobe/aio-commerce-lib-app @adobe/aio-commerce-sdk
 >
 > The generated runtime actions require `@adobe/aio-commerce-sdk` at runtime. Make sure it is installed before deploying your application.
 
-The App Builder hooks of the generated extensions run `aio commerce app hooks` commands, so every machine that builds or deploys the app, CI included, needs the aio plugin `@adobe/aio-cli-plugin-commerce` (`aio plugins install @adobe/aio-cli-plugin-commerce`).
+The `@adobe/aio-cli-plugin-commerce` plugin hooks into `aio app build`, `aio app deploy`, `aio app dev`, and `aio app run` automatically, so every machine that builds or deploys the app, CI included, needs `@adobe/aio-cli-plugin-commerce` (`aio plugins install @adobe/aio-cli-plugin-commerce`).
 
 2. Create your app configuration file at your project root. The library supports multiple file formats:
 
@@ -103,7 +102,7 @@ This produces the following files, organized by extension point:
 - `src/commerce-extensibility-1/.generated/app.commerce.manifest.json`: a validated JSON representation of your app config
 - `src/commerce-extensibility-1/.generated/actions/app-management/app-config.js`: serves the app configuration to the App Management UI
 - `src/commerce-extensibility-1/.generated/actions/app-management/installation.js`: drives the installation flow, including any custom scripts you define
-- `src/commerce-extensibility-1/ext.config.yaml`: extension manifest with the `pre-app-build` hook
+- `src/commerce-extensibility-1/ext.config.yaml`: extension manifest for the generated actions
 
 Generated application code should import app metadata from `#app.commerce.config`. The alias points to a generated JavaScript compatibility module for every source config format.
 
@@ -112,7 +111,7 @@ Generated application code should import app metadata from `#app.commerce.config
 - `src/commerce-configuration-1/.generated/configuration-schema.json`: a validated JSON representation of your schema, generated for static schemas
 - `src/commerce-configuration-1/.generated/actions/business-configuration/config.js`: handles retrieving and updating configuration values across scopes
 - `src/commerce-configuration-1/.generated/actions/business-configuration/scope-tree.js`: handles scope hierarchy management for both Adobe Commerce and custom external scopes
-- `src/commerce-configuration-1/ext.config.yaml`: extension manifest with the `pre-app-build` hook
+- `src/commerce-configuration-1/ext.config.yaml`: extension manifest for the generated actions
 
 > [!NOTE]
 >
@@ -122,7 +121,7 @@ Generated Runtime actions always use `.js`.
 
 **`commerce/backend-ui/2`**: Admin UI registration (generated when `adminUi` is defined):
 
-- `src/commerce-backend-ui-2/ext.config.yaml`: extension manifest with the `pre-app-build` hook and `workerProcess` declarations derived from `runtimeAction` values
+- `src/commerce-backend-ui-2/ext.config.yaml`: extension manifest with `workerProcess` declarations derived from `runtimeAction` values
 - `src/commerce-backend-ui-2/web-src/`: browser scaffold generated when iframe-based Admin UI features require a `view` operation. Existing `web-src/index.html` files are never overwritten. A separate required-file phase runs on every generation to ensure support files are present without replacing existing versions (e.g. a `.babelrc` file).
 
 > [!NOTE]
@@ -656,7 +655,7 @@ Two things follow from this:
 
 #### Admin UI Configuration
 
-The `adminUi` field declares Admin UI registrations for the `commerce/backend-ui/2` extension point. Unlike `commerce/backend-ui/1`, which required a dedicated registration action, V2 reads the registration directly from the `app-config` endpoint — no separate registration action is generated. Every field of `adminUi` is optional — configure only the extension points your application needs. When defined, `aio commerce app init` and `aio commerce app sync` automatically wire up the extension, including the `pre-app-build` hook and the `workerProcess` declarations in `ext.config.yaml`.
+The `adminUi` field declares Admin UI registrations for the `commerce/backend-ui/2` extension point. Unlike `commerce/backend-ui/1`, which required a dedicated registration action, V2 reads the registration directly from the `app-config` endpoint — no separate registration action is generated. Every field of `adminUi` is optional — configure only the extension points your application needs. When defined, `aio commerce app init` and `aio commerce app sync` automatically wire up the extension, including the `workerProcess` declarations in `ext.config.yaml`.
 
 View-based features also get a minimal `web-src/` scaffold when the resolved `view` entrypoint does not exist yet. The scaffold uses `.tsx` files when the Commerce config uses a TypeScript extension and `.jsx` files otherwise, independently of Runtime action TypeScript enablement. A TypeScript `web-src/tsconfig.json` checks only the Admin UI source and remains independent from the root config. Generation also runs a required-file phase that ensures a set of web source support files is present even when the source scaffold already exists, without replacing existing versions. The current set includes `web-src/.babelrc`, which selects React's automatic JSX transform for each environment so development builds retain JSX diagnostics while production builds do not emit `jsxDEV` calls. If `BABEL_ENV` is set, keep it synchronized with `NODE_ENV`, because Babel gives `BABEL_ENV` precedence when selecting the configuration environment. The scaffold imports app metadata from `#app.commerce.config`, so custom Admin UI code should use the same alias instead of importing generated files by path. Currently supported: grid column extensions, mass actions, order, invoice, credit memo, and return view buttons, native UI form replacements, and menu declarations. For details on each extension point, see the [Admin UI SDK Extension Points documentation](https://developer.adobe.com/commerce/extensibility/admin-ui-sdk/extension-points/).
 
@@ -1226,7 +1225,7 @@ Since version 3, the `aio-commerce-lib-app` binary runs no command. Each command
 | `aio-commerce-lib-app hooks <hook>` | `aio commerce app migrate`, once |
 | `aio-commerce-lib-app upgrade status [run-id]` | `aio commerce app upgrade status [run-id]` |
 
-Run `aio commerce app migrate` once in a project that still calls the binary. It moves the hooks in each `ext.config.yaml` to the `aio commerce app hooks` commands and removes `aio-commerce-lib-app hooks postinstall` from the `postinstall` script in `package.json`.
+Run `aio commerce app migrate` once in a project that still calls the binary. It removes the old hook commands from `app.config.yaml` and each `ext.config.yaml` and removes `aio-commerce-lib-app hooks postinstall` from the `postinstall` script in `package.json`.
 
 ##### Custom Installation Scripts:
 
@@ -1265,7 +1264,7 @@ An app installed with only business configuration never runs the install, so the
 
 #### The `post-app-deploy` Hook
 
-The generated `commerce/extensibility/1` extension wires a `post-app-deploy` hook automatically (alongside `pre-app-build`). After every `aio app deploy`, the hook plans an upgrade, so a redeploy of an installed app runs an upgrade check without any manual step. The hook never installs an app that is not installed yet. You must be logged in with `aio login`.
+The `@adobe/aio-cli-plugin-commerce` plugin runs the post-deploy upgrade hook automatically after `aio app deploy`. After every `aio app deploy`, the hook plans an upgrade, so a redeploy of an installed app runs an upgrade check without any manual step. The hook never installs an app that is not installed yet. You must be logged in with `aio login`.
 
 In CI there is no `aio login`. Authenticate with the workspace's OAuth Server-to-Server credential instead. The service authorizes it like a user, so the credential needs:
 

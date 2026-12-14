@@ -27,6 +27,7 @@ import { operationCommand, statusCommand } from "#lib/lifecycle/run";
 
 import type { RunStatus } from "@aio-commerce-sdk/cams-client";
 import type { Association } from "#lib/cams";
+import type { Watcher } from "#lib/lifecycle/command";
 
 /**
  * The command that finishes an unassociation that stopped halfway, as its words.
@@ -113,13 +114,11 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
     const { extensionId, instance } = association;
     const started = await this.uninstall(association);
     let run: RunStatus | undefined;
+    let watcher: Watcher | undefined;
 
     if (started) {
-      const watcherLog = this.startWatcher(
-        association,
-        "uninstall",
-        started.run,
-      );
+      watcher = this.startWatcher(association, "uninstall", started.run);
+      const watcherLog = watcher?.logPath;
 
       if (!(isRunFinished(started.run) || this.flags.follow)) {
         if (watcherLog === undefined) {
@@ -150,7 +149,7 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
         {
           // The watcher removes the association, so only a command without one runs again.
           resume:
-            watcherLog === undefined
+            watcher === undefined
               ? againCommand(association)
               : [
                   ...statusCommand(
@@ -160,7 +159,7 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
                   ),
                   "--follow",
                 ],
-          watcherLog,
+          watcher,
         },
       );
 
@@ -204,6 +203,7 @@ export default class Unassociate extends LifecycleCommand<typeof Unassociate> {
         );
       });
 
+    watcher?.cancel();
     await this.clearAio();
     log.success(
       removed.kind === "unassociated"

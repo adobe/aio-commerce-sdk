@@ -17,7 +17,7 @@ const INSTALL =
   "Install it with aio plugins install @adobe/aio-cli-plugin-commerce.";
 
 const MIGRATE_HOOKS =
-  "Run aio commerce app migrate once. It moves the hooks in ext.config.yaml to aio commerce app hooks.";
+  "Run aio commerce app migrate once. It removes the old hook commands from ext.config.yaml.";
 
 /** Each old command and the command that replaces it, for the help. */
 const REPLACEMENTS = [

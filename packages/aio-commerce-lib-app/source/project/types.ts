@@ -40,12 +40,6 @@ export type ProjectDescription = {
   actionReferences: ActionReference[];
 
   /**
-   * Variables the project's dot-env file must set, so that aio runs the hooks as they need. A
-   * variable the file already sets keeps its value.
-   */
-  env: Record<string, string>;
-
-  /**
    * Whether the project's actions are TypeScript, so App Builder's webpack build must compile `.ts`
    * files.
    */
@@ -86,9 +80,6 @@ export type ExtensionNeeds = {
 
   /** Path of the extension point's `ext.config.yaml`, relative to the project root. */
   extConfigPath: string;
-
-  /** Commands each hook must run. They join any other commands of the hook with `&&`. */
-  hooks: Record<string, string>;
 
   /** The `web` folder. An existing value wins. */
   web?: string;

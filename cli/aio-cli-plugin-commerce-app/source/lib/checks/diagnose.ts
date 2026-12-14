@@ -13,10 +13,7 @@
 import { GROUPS, labelChecks } from "#lib/checks/common";
 import { runLiveChecks } from "#lib/checks/live";
 import { runLocalChecks } from "#lib/checks/local";
-import {
-  checkLatestVersions,
-  checkPluginAppVersion,
-} from "#lib/checks/versions";
+import { checkLatestVersions } from "#lib/checks/versions";
 
 import type { Diagnostics } from "@adobe/aio-cli-lib-commerce";
 import type { Config } from "@oclif/core";
@@ -33,23 +30,8 @@ type ServiceReads = SettledReads & {
 };
 
 /**
- * Runs the checks of `aio commerce app doctor --local`: the project's files and aio's app plugin.
- * Never throws.
- *
- * @param root - The project root.
- * @param config - The configuration of the running CLI, with its plugins.
- */
-export async function checkProjectFiles(root: string, config: Config) {
-  return [
-    ...(await runLocalChecks(root)),
-    ...labelChecks(GROUPS.local, [checkPluginAppVersion(config)]),
-  ];
-}
-
-/**
- * Runs the checks of `aio commerce app doctor`: those of {@link checkProjectFiles}, then the
- * workspace, the login, the association, the installation and the latest aio versions. Never
- * throws.
+ * Runs the checks of `aio commerce app doctor`: the project's files, then the workspace, the
+ * login, the association, the installation and the latest aio versions. Never throws.
  *
  * @param root - The project root.
  * @param config - The configuration of the running CLI, with its plugins.
@@ -63,7 +45,7 @@ export async function diagnoseProject(
   { diagnostics, instance, ...reads }: ServiceReads,
 ) {
   const [files, live, latest] = await Promise.all([
-    checkProjectFiles(root, config),
+    runLocalChecks(root),
     runLiveChecks(reads, diagnostics, instance),
     checkLatestVersions(config, diagnostics),
   ]);

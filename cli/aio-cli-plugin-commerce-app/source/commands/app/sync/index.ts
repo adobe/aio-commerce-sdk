@@ -70,7 +70,7 @@ export default class Sync extends BaseCommand<typeof Sync> {
     "Update the app project's files to what its app.commerce.config needs";
 
   public static override description =
-    "Reads app.commerce.config with the app project's @adobe/aio-commerce-lib-app and updates the generated files, the ext.config.yaml files, app.config.yaml, install.yaml and package.json, keeping what you added to them. Then it installs the packages the config needs, builds a TypeScript app config, creates the encryption key when a config field is a password and the key is missing, and sets the variables that make aio run the hooks as they need, or adds the hooks missing from one the app project sets already. When the workspace is associated with a Commerce instance, it also records that instance in the project's .aio, and when it isn't, it clears the instance from .aio. --extension-point takes an extension point that app.config.yaml lists or app.commerce.config needs. It is safe to run at any time, and the pre-app-build hook runs it on every build, without the .aio step.";
+    "Reads app.commerce.config with the app project's @adobe/aio-commerce-lib-app and updates the generated files, the ext.config.yaml files, app.config.yaml, install.yaml and package.json, keeping what you added to them. Then it installs the packages the config needs, builds a TypeScript app config, and creates the encryption key when a config field is a password and the key is missing. When the workspace is associated with a Commerce instance, it also records that instance in the project's .aio, and when it isn't, it clears the instance from .aio. --extension-point takes an extension point that app.config.yaml lists or app.commerce.config needs. It is safe to run at any time, and the plugin runs it before aio app build and aio app deploy, without the .aio step.";
 
   public static override examples = [
     "<%= config.bin %> <%= command.id %>",
@@ -127,9 +127,7 @@ export default class Sync extends BaseCommand<typeof Sync> {
       aioReceipt === undefined
         ? synced.changes
         : [...synced.changes, { change: "updated" as const, path: ".aio" }];
-    const variables = synced.newEncryptionKey
-      ? [...synced.variables, ENCRYPTION_KEY_ENV_VAR]
-      : synced.variables;
+    const variables = synced.newEncryptionKey ? [ENCRYPTION_KEY_ENV_VAR] : [];
     const outcome =
       changes.length + synced.installed.length + variables.length > 0
         ? ("synced" as const)
@@ -183,19 +181,6 @@ export default class Sync extends BaseCommand<typeof Sync> {
           resource: name,
           summary: `Would install ${name} with ${packageManager.name}.`,
         })),
-        ...Object.entries(plan.variables).map(([name, value]) =>
-          plan.updatedVariables.includes(name)
-            ? {
-                action: "update",
-                resource: name,
-                summary: `Would set ${name}=${value}, which the hooks need.`,
-              }
-            : {
-                action: "add",
-                resource: name,
-                summary: `Would add ${name}=${value}, which the hooks need.`,
-              },
-        ),
         ...(plan.needsEncryptionKey
           ? [
               {

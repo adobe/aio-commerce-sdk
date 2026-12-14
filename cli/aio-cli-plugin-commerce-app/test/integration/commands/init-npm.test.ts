@@ -33,11 +33,7 @@ import {
 import Init from "#commands/app/init/index";
 import { serveCatalog, serveRepository } from "#test/fixtures/github";
 import { packedPackages, startRegistry } from "#test/fixtures/npm-registry";
-import {
-  expectProjectFiles,
-  NPM_LOCK,
-  readProjectFile,
-} from "#test/fixtures/project";
+import { NPM_LOCK, readProjectFile } from "#test/fixtures/project";
 import { runCommand } from "#test/fixtures/run-command";
 
 import type { Registry } from "#test/fixtures/npm-registry";
@@ -89,14 +85,6 @@ describe("aio commerce app init with npm", { timeout: 180_000 }, () => {
       );
 
       expect(exitCode).toBe(0);
-      await expectProjectFiles(projectDir, {
-        ".env": [
-          "AIO_FAIL_ON_HOOK_ERROR=pre-app-build",
-          "AIO_RELOAD_CONFIG_ON_PRE_HOOKS=pre-app-build,pre-app-run,pre-app-dev",
-          "AIO_RELOAD_ENV_ON_PRE_HOOKS=pre-app-build,pre-app-run,pre-app-dev",
-          "",
-        ].join("\n"),
-      });
       expect(
         JSON.parse(await readFile(join(projectDir, "package.json"), "utf8")),
       ).toMatchObject({
