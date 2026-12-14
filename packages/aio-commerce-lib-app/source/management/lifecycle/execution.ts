@@ -252,7 +252,6 @@ async function executePlan(
     initialState: toWorkflowState(attempt, attempt.plan.target?.config),
     lifecycleContext: options.lifecycleContext,
     plan: attempt.plan,
-    rootStages: options.rootStages,
     rootStep: options.rootStep,
   });
 

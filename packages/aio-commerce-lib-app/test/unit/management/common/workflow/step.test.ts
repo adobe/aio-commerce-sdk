@@ -169,6 +169,34 @@ describe("defineBranchStep", () => {
     expect(step.when).toBe(whenFn);
     expect(step.context).toBe(contextFn);
   });
+  test.each([
+    ["misses a child", [["a", "b"]]],
+    [
+      "lists a child twice",
+      [
+        ["a", "b"],
+        ["b", "c"],
+      ],
+    ],
+    ["changes the declared order", [["c"], ["a", "b"]]],
+  ])("throws when the stages %s", (_, stages) => {
+    const children = ["a", "b", "c"].map((name) =>
+      defineLeafStep({
+        install: vi.fn(),
+        meta: { install: { label: name } },
+        name,
+      }),
+    );
+
+    expect(() =>
+      defineBranchStep({
+        children,
+        meta: { install: { label: "Staged Branch" } },
+        name: "staged-branch",
+        stages,
+      }),
+    ).toThrow();
+  });
 });
 
 describe("isLeafStep", () => {

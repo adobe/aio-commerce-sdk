@@ -176,6 +176,13 @@ export type BranchStep<
   children: TChildren;
 
   /**
+   * Names of the children grouped into the stages they run in. The children of a stage run at the
+   * same time, and a stage starts once the previous one succeeds. Must list every child exactly
+   * once, in declared order. Without it, the children run one after the other.
+   */
+  stages?: TChildren[number]["name"][][];
+
+  /**
    * Optional pre-execution validation handler for the branch itself.
    * Called before children are validated. Returning an empty array means
    * the branch has no issues at this level.
@@ -311,8 +318,11 @@ export function defineLeafStep<
  *   isConfigured: hasEventing,
  *   context: async (ctx) => ({ eventsClient: await createEventsClient(ctx) }),
  *   children: [commerceEventsStep, externalEventsStep],
+ *   stages: [["commerce", "external"]],
  * });
  * ```
+ *
+ * @throws An {@link Error} if `stages` doesn't list every child exactly once, in declared order.
  */
 export function defineBranchStep<
   TName extends string,
@@ -320,12 +330,25 @@ export function defineBranchStep<
   TStepCtx extends Record<string, unknown> = Record<string, unknown>,
   const TChildren extends AnyStep[] = AnyStep[],
 >(options: BranchStepOptions<TName, TConfig, TStepCtx, TChildren>) {
+  const declared = options.children.map((child) => child.name);
+  const staged = options.stages?.flat() ?? declared;
+
+  if (
+    staged.length !== declared.length ||
+    staged.some((name, index) => name !== declared[index])
+  ) {
+    throw new Error(
+      `Stages [${staged.join(", ")}] must list the children of step "${options.name}" in declared order: [${declared.join(", ")}]`,
+    );
+  }
+
   return {
     children: options.children,
     context: options.context,
     isConfigured: options.isConfigured,
     meta: options.meta,
     name: options.name,
+    stages: options.stages,
     type: "branch",
     validate: options.validate,
     when: options.when,

@@ -2613,9 +2613,9 @@ describe("lifecycle with concurrent root children", () => {
     const config = createConfig("2.0.0");
     const mock = createMockLifecycleRuntime({
       baseline: operation === "install" ? null : createBaseline("1.0.0"),
-      rootStep: createMockLifecycleRoot(leaves),
+      rootStep: createMockLifecycleRoot(leaves, { stages: STAGES }),
     });
-    const runtime = { ...mock.runtime, rootStages: STAGES };
+    const { runtime } = mock;
 
     /** Plans, starts and executes one attempt. */
     async function attempt(activation: string) {

@@ -58,18 +58,6 @@ export type ExecutePlannedWorkflowOptions = {
 
   /** The baseline snapshot the plan transitions from, or `null` when nothing is installed. */
   baseline: AppStateSnapshot | null;
-
-  /**
-   * Names of the root step's children grouped into the stages they run in. The children of a
-   * stage run at the same time, and a stage starts once the previous one succeeds. Must list every
-   * root child exactly once, in declared order. Defaults to every child running in declared order.
-   *
-   * @example
-   * ```ts
-   * rootStages: [["eventing", "webhooks", "admin-ui"], ["customInstallationSteps"]]
-   * ```
-   */
-  rootStages?: readonly (readonly string[])[];
 };
 
 /** Outcome of executing the `apply` methods selected by a persisted plan. */
@@ -88,7 +76,6 @@ type PlannedStepExecutionContext = {
   hooks?: WorkflowHooks;
   attemptId: string;
   plan: LifecyclePlan;
-  rootStages: readonly (readonly string[])[] | undefined;
 };
 
 /** What a step inherits from its ancestors. */
@@ -206,7 +193,6 @@ export async function executePlannedWorkflow(
     hooks,
     id: initialState.id,
     plan,
-    rootStages: options.rootStages,
     rootStep: step,
     startedAt: initialState.startedAt,
   };
@@ -459,10 +445,9 @@ async function executePlannedChildren(
     };
   }
 
-  const stages =
-    currentStep === context.rootStep && context.rootStages
-      ? groupIntoStages(step, currentStep.children, context.rootStages)
-      : currentStep.children.map((child) => [child]);
+  const stages = step.stages
+    ? groupIntoStages(currentStep.children, step.stages)
+    : currentStep.children.map((child) => [child]);
 
   for (const stage of stages) {
     // biome-ignore lint/performance/noAwaitInLoops: each stage starts once the previous one succeeds
@@ -510,27 +495,11 @@ async function executePlannedChildren(
   }
 }
 
-/**
- * Splits the children to execute into the given stages, skipping the stages left with none.
- * Throws when the stages don't list every child of the step exactly once, in declared order.
- */
+/** Splits the children to execute into the given stages, skipping the stages left with none. */
 function groupIntoStages(
-  step: BranchStep,
   children: StepStatus[],
-  stageNames: readonly (readonly string[])[],
+  stageNames: string[][],
 ): StepStatus[][] {
-  const declared = step.children.map((child) => child.name);
-  const staged = stageNames.flat();
-
-  if (
-    staged.length !== declared.length ||
-    staged.some((name, index) => name !== declared[index])
-  ) {
-    throw new Error(
-      `Stages [${staged.join(", ")}] must list the children of step "${step.name}" in declared order: [${declared.join(", ")}]`,
-    );
-  }
-
   return stageNames
     .map((names) => children.filter((child) => names.includes(child.name)))
     .filter((stage) => stage.length > 0);
