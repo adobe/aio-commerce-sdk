@@ -11,17 +11,14 @@
  */
 
 import { readFileSync } from "node:fs";
-import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import semver from "semver";
-import { parse } from "yaml";
 
 import { findInstalledPackage } from "#plugins/smart-bundle/packages";
 
+import type { Catalogs } from "#catalogs";
 import type { PackageInfo } from "#plugins/smart-bundle/packages";
-
-export type Catalogs = Record<string, Record<string, string>>;
 
 export type RangeDeclaration = {
   /** The package that declares the dependency. */
@@ -34,16 +31,6 @@ export type RangeDeclaration = {
   /** `null` when the specifier has no semver range. */
   range: string | null;
 };
-
-/** Returns the named catalogs, with the default catalog under `default`. */
-export async function readCatalogs(workspaceRoot: string): Promise<Catalogs> {
-  const { catalog = {}, catalogs = {} } =
-    parse(
-      await readFile(join(workspaceRoot, "pnpm-workspace.yaml"), "utf-8"),
-    ) ?? {};
-
-  return { default: catalog, ...catalogs };
-}
 
 function resolveRange(
   specifier: string,

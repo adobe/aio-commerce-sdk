@@ -5,9 +5,11 @@
   "description": "TSDown configuration for the AIO Commerce SDK",
   "type": "module",
   "imports": {
+    "#catalogs": "./catalogs.ts",
     "#plugins/*": "./plugins/*.ts"
   },
   "exports": {
+    "./catalogs": "./catalogs.ts",
     "./tsdown.config.base": "./tsdown.config.base.ts",
     "./smart-bundle": "./plugins/smart-bundle/plugin.ts",
     "./package.json": "./package.json"

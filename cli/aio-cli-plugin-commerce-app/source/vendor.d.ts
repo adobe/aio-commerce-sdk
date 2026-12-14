@@ -29,6 +29,38 @@ declare module "@adobe/aio-lib-core-config" {
 }
 
 declare module "@adobe/aio-cli-lib-app-config" {
+  /** A Runtime action or sequence declared in a manifest package. */
+  type RuntimeAction = {
+    annotations?: { "web-export"?: boolean | string };
+    web?: boolean | string;
+  };
+
+  /** A Runtime package declared under `runtimeManifest.packages`. */
+  type RuntimePackage = {
+    actions?: Record<string, RuntimeAction | undefined>;
+    sequences?: Record<string, RuntimeAction | undefined>;
+  };
+
+  /** The loaded configuration of one extension point or standalone app. */
+  export type LoadedAppConfig = {
+    app: {
+      defaultHostname: string;
+      hostname: string;
+    };
+    manifest: {
+      full?: {
+        packages?: Record<string, RuntimePackage | undefined>;
+      };
+      packagePlaceholder?: string;
+    };
+    ow: {
+      apihost: string;
+      apiversion: string;
+      namespace?: string;
+      package: string;
+    };
+  };
+
   /**
    * Reads an app config file with its `$include` files merged in.
    *
@@ -54,24 +86,6 @@ declare module "@adobe/aio-cli-lib-app-config" {
    * @returns The config of each extension and of the standalone app, by name.
    */
   export function load(options?: { validateAppConfig?: boolean }): Promise<{
-    all: Record<string, { ow: { namespace?: string } }>;
+    all: Record<string, LoadedAppConfig>;
   }>;
-}
-
-declare module "@adobe/aio-lib-runtime" {
-  /** The helpers of aio's Runtime library. */
-  export const utils: {
-    /**
-     * Builds the URL of each action of a config that `load` returns, as `aio app get-url` does.
-     *
-     * @param appConfig - The config of one extension or of the standalone app.
-     * @param isRemoteDev - Whether the URLs point at Runtime's API host instead of the CDN.
-     *
-     * @returns The URLs by `<package>/<action>`.
-     */
-    getActionUrls: (
-      appConfig: unknown,
-      isRemoteDev?: boolean,
-    ) => Record<string, string>;
-  };
 }

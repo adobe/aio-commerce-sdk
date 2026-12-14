@@ -10,7 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
-import { readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 
 import adminUiPkg from "@adobe/aio-commerce-lib-admin-ui/package.json" with {
   type: "json",
@@ -18,22 +18,18 @@ import adminUiPkg from "@adobe/aio-commerce-lib-admin-ui/package.json" with {
 import libConfigPkg from "@adobe/aio-commerce-lib-config/package.json" with {
   type: "json",
 };
+import { readCatalogs } from "@aio-commerce-sdk/config-tsdown/catalogs";
 import * as v from "valibot";
-import { parse } from "yaml";
 
 import spec from "./docs/openapi.json" with { type: "json" };
 import pkg from "./package.json" with { type: "json" };
 
-const WorkspaceCatalogsSchema = v.object({
-  catalogs: v.object({
-    react: v.object({
-      "@react-spectrum/s2": v.string(),
-      "@types/react": v.string(),
-      "@types/react-dom": v.string(),
-      react: v.string(),
-      "react-dom": v.string(),
-    }),
-  }),
+const ReactCatalogSchema = v.object({
+  "@react-spectrum/s2": v.string(),
+  "@types/react": v.string(),
+  "@types/react-dom": v.string(),
+  react: v.string(),
+  "react-dom": v.string(),
 });
 
 /**
@@ -64,12 +60,11 @@ function getPeerDependencySpecifier(
 
 /** Returns the build variables for TSDown */
 export async function getVariables() {
-  const workspace = await readFile(
-    new URL("../../pnpm-workspace.yaml", import.meta.url),
-    "utf-8",
+  const catalogs = await readCatalogs(
+    fileURLToPath(new URL("../..", import.meta.url)),
   );
   // Node loads this file, and can't import runtime-utils' extensionless source.
-  const { react } = v.parse(WorkspaceCatalogsSchema, parse(workspace)).catalogs;
+  const react = v.parse(ReactCatalogSchema, catalogs.react);
 
   return {
     __BABEL_CORE_VERSION__: getPeerDependencySpecifier("@babel/core"),

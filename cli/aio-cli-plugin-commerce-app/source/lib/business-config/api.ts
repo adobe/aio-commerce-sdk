@@ -20,7 +20,6 @@ import {
   HTTP_NOT_FOUND,
   HTTP_UNAUTHORIZED,
 } from "@adobe/aio-commerce-lib-core/responses";
-import { utils } from "@adobe/aio-lib-runtime";
 import ky, { isHTTPError, SchemaValidationError } from "ky";
 import * as v from "valibot";
 
@@ -29,6 +28,7 @@ import { ConfigValueSchema, FieldSchema } from "#lib/business-config/fields";
 import { ScopeSchema } from "#lib/business-config/scopes";
 import { APP_CONFIG_PATH } from "#lib/files";
 
+import type { LoadedAppConfig } from "@adobe/aio-cli-lib-app-config";
 import type { Diagnostics } from "@adobe/aio-cli-lib-commerce";
 import type { CommerceEnv } from "@adobe/aio-commerce-lib-core/commerce";
 import type { Workspace } from "#lib/aio/config";
@@ -36,6 +36,14 @@ import type { Value } from "#lib/business-config/fields";
 
 /** How errors name the actions that serve the app's business configuration. */
 const BUSINESS_CONFIG_NAME = "app's business configuration";
+
+const PROTOCOL_PATTERN = /(?:^\w+:|^)\/\//u;
+const EDGE_SLASHES_PATTERN = /^\/+|\/+$/gu;
+const LOCALHOST_HTTP_PATTERN = /^http:\/\/localhost/u;
+const ADOBE_APIHOST_PATTERNS = [
+  /adobeioruntime\.net/u,
+  /deploy-service.*\.app-builder.*\.adp\.adobe\.io\/runtime/u,
+];
 
 const ScopeTreeSchema = v.object({ scopes: v.array(ScopeSchema) });
 
@@ -55,6 +63,108 @@ const ErrorBodySchema = v.object({
   message: v.optional(v.string()),
 });
 
+function stripProtocol(url: string) {
+  return url.replace(PROTOCOL_PATTERN, "");
+}
+
+function trimSlashes(segment: string) {
+  return segment.replace(EDGE_SLASHES_PATTERN, "");
+}
+
+function joinUrl(origin: string, ...segments: string[]) {
+  return [origin, ...segments].map(trimSlashes).filter(Boolean).join("/");
+}
+
+/**
+ * Builds the URL of each action and sequence in one loaded app config, using the remote-dev URL
+ * layout of `aio app get-url`.
+ */
+function getActionUrls(
+  config: LoadedAppConfig,
+  namespace: string,
+): [string, string][] {
+  const packages = config.manifest.full?.packages;
+
+  if (!packages) {
+    return [];
+  }
+
+  const cleanApihost = stripProtocol(config.ow.apihost);
+  const cleanHostname = stripProtocol(config.app.hostname);
+  const cleanDefaultHostname = stripProtocol(config.app.defaultHostname);
+  const apihostIsCustom = !ADOBE_APIHOST_PATTERNS.some((pattern) =>
+    pattern.test(cleanApihost),
+  );
+  const hostnameIsCustom = cleanHostname !== cleanDefaultHostname;
+  const protocol = LOCALHOST_HTTP_PATTERN.test(config.ow.apihost)
+    ? "http"
+    : "https";
+
+  const formatUrl = (
+    pkgName: string,
+    actionName: string,
+    webSegment: string,
+  ) => {
+    if (webSegment && hostnameIsCustom) {
+      return joinUrl(
+        `https://${namespace}.${trimSlashes(cleanHostname)}`,
+        "api",
+        config.ow.apiversion,
+        webSegment,
+        pkgName,
+        actionName,
+      );
+    }
+
+    if (apihostIsCustom) {
+      return joinUrl(
+        `${protocol}://${trimSlashes(cleanApihost)}`,
+        "api",
+        config.ow.apiversion,
+        webSegment,
+        namespace,
+        pkgName,
+        actionName,
+      );
+    }
+
+    return joinUrl(
+      `https://${namespace}.adobeioruntime.net`,
+      "api",
+      config.ow.apiversion,
+      webSegment,
+      pkgName,
+      actionName,
+    );
+  };
+
+  return Object.entries(packages).flatMap(([rawPkgName, pkg]) => {
+    if (!pkg) {
+      return [];
+    }
+
+    const pkgName =
+      rawPkgName === config.manifest.packagePlaceholder
+        ? config.ow.package
+        : rawPkgName;
+    const definitions = [
+      ...Object.entries(pkg.actions ?? {}),
+      ...Object.entries(pkg.sequences ?? {}),
+    ];
+
+    return definitions.map(([actionName, action]): [string, string] => {
+      const webArg = action?.annotations?.["web-export"] || action?.web;
+      const webSegment =
+        webArg && webArg !== "no" && webArg !== "false" ? "web" : "";
+
+      return [
+        `${pkgName}/${actionName}`,
+        formatUrl(pkgName, actionName, webSegment),
+      ];
+    });
+  });
+}
+
 /**
  * Reads the URLs of the `config` and `scope-tree` actions that lib-app generates, as
  * `aio app get-url` does, from the app config in the working directory and its workspace.
@@ -64,32 +174,32 @@ const ErrorBodySchema = v.object({
  * or `business-config-missing` if the app config declares no business configuration actions.
  */
 export async function readActionUrls() {
-  let loaded: Awaited<ReturnType<typeof load>>;
-  try {
-    loaded = await load({ validateAppConfig: false });
-  } catch (error) {
-    throw new CommandError(
-      {
-        code: "invalid-project-file",
-        hint: `Fix ${APP_CONFIG_PATH}, then run the command again.`,
-        message: `${APP_CONFIG_PATH} can't be read: ${stringifyError(error)}`,
-      },
-      { cause: error },
-    );
-  }
+  const loaded = await load({ validateAppConfig: false }).catch(
+    (error: unknown) => {
+      throw new CommandError(
+        {
+          code: "invalid-project-file",
+          hint: `Fix ${APP_CONFIG_PATH}, then run the command again.`,
+          message: `${APP_CONFIG_PATH} can't be read: ${stringifyError(error)}`,
+        },
+        { cause: error },
+      );
+    },
+  );
 
   const configs = Object.values(loaded.all);
-
-  if (configs.some(({ ow }) => (ow.namespace ?? "") === "")) {
-    throw new CommandError({
-      code: "workspace-not-selected",
-      hint: "Run `aio app use` in the app's folder. In CI, set the AIO_RUNTIME_* variables.",
-      message: "The app project has no Runtime namespace.",
-    });
-  }
-
   const urls = Object.fromEntries(
-    configs.flatMap((app) => Object.entries(utils.getActionUrls(app, true))),
+    configs.flatMap((entry) => {
+      if (!entry.ow.namespace) {
+        throw new CommandError({
+          code: "workspace-not-selected",
+          hint: "Run `aio app use` in the app's folder. In CI, set the AIO_RUNTIME_* variables.",
+          message: "The app project has no Runtime namespace.",
+        });
+      }
+
+      return getActionUrls(entry, entry.ow.namespace);
+    }),
   );
   const config = urls[`${GENERATED_PACKAGE}/config`];
   const scopeTree = urls[`${GENERATED_PACKAGE}/scope-tree`];

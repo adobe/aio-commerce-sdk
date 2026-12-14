@@ -11,10 +11,6 @@
  */
 
 import { createJiti } from "jiti";
-import { vi } from "vitest";
-
-// Mock logging utilities to avoid noisy tests
-vi.mock("consola");
 
 // Pre-warm jiti in every worker: Import the package's own config entry
 // so the transformer pipeline + module graph are already cached before any test

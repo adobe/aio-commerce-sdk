@@ -86,19 +86,17 @@
     "@adobe/aio-commerce-lib-events": "workspace:*",
     "@adobe/aio-commerce-lib-webhooks": "workspace:*",
     "@adobe/aio-lib-core-logging": "catalog:",
+    "@adobe/aio-lib-files": "catalog:",
     "@adobe/aio-lib-state": "catalog:",
     "camelcase": "catalog:",
-    "consola": "catalog:",
     "jiti": "^2.6.1",
     "ky": "catalog:",
     "openwhisk": "^3.21.8",
     "safe-stable-stringify": "catalog:",
     "type-fest": "catalog:",
-    "valibot": "catalog:",
-    "yaml": "catalog:"
+    "valibot": "catalog:"
   },
   "devDependencies": {
-    "@adobe/aio-lib-files": "catalog:",
     "@aio-commerce-sdk/config-tsdown": "workspace:*",
     "@aio-commerce-sdk/config-typedoc": "workspace:*",
     "@aio-commerce-sdk/config-typescript": "workspace:*",

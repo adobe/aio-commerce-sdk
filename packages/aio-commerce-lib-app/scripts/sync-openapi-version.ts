@@ -14,8 +14,6 @@ import { readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { consola } from "consola";
-
 import spec from "#openapi.json" with { type: "json" };
 
 const PACKAGE_DIR = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -41,6 +39,6 @@ async function main() {
 }
 
 main().catch((error) => {
-  consola.error("Error syncing OpenAPI spec version:", error);
+  console.error("Error syncing OpenAPI spec version:", error);
   process.exit(1);
 });

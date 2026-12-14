@@ -12,8 +12,8 @@
 
 import { isAbsolute, resolve, sep } from "node:path";
 
+import { readCatalogs } from "#catalogs";
 import {
-  readCatalogs,
   readDeclarations,
   reconcileRanges,
 } from "#plugins/smart-bundle/dependencies";
@@ -31,7 +31,7 @@ import {
 } from "#plugins/smart-bundle/packages";
 
 import type { OutputBundle, Plugin } from "rolldown";
-import type { Catalogs } from "#plugins/smart-bundle/dependencies";
+import type { Catalogs } from "#catalogs";
 import type { ManifestEntry } from "#plugins/smart-bundle/helpers";
 import type { PackageInfo } from "#plugins/smart-bundle/packages";
 
