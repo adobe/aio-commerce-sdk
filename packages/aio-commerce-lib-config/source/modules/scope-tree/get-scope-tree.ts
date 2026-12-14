@@ -11,9 +11,9 @@
  */
 
 import { AdobeCommerceHttpClient } from "@adobe/aio-commerce-lib-api";
-import AioLogger from "@adobe/aio-lib-core-logging";
 
 import { getAllScopeData } from "#api/commerce";
+import { getLogger } from "#utils/logger";
 
 import { buildUpdatedScopeTree, mergeCommerceScopes } from "./merge-scopes";
 import * as scopeTreeRepository from "./scope-tree-repository";
@@ -24,10 +24,6 @@ import type {
   GetScopeTreeResult,
   ScopeTreeContext,
 } from "./types";
-
-const logger = AioLogger("@adobe/aio-commerce-lib-config:get-scope-tree", {
-  level: process.env.LOG_LEVEL ?? "info",
-});
 
 function hasCommerceConfig(ctx: ScopeTreeContext): ctx is ScopeTreeContext & {
   commerceConfig: CommerceHttpClientParams;
@@ -89,6 +85,7 @@ export async function getScopeTree(
 async function buildTreeWithUpdatedCommerceScopes(
   context: ScopeTreeContext & { commerceConfig: CommerceHttpClientParams },
 ): Promise<GetScopeTreeResult> {
+  const logger = getLogger("@adobe/aio-commerce-lib-config:get-scope-tree");
   try {
     const commerceClient = initializeCommerceClient(context.commerceConfig);
     const updatedCommerceScopeData = await getAllScopeData(commerceClient);

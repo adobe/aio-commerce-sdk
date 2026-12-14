@@ -10,7 +10,7 @@
  * governing permissions and limitations under the License.
  */
 
-import type { StandardSchemaV1 } from "@standard-schema/spec";
+import type { StandardSchemaV1 } from "./standard-schema";
 
 /**
  * Validates input against a Standard Schema and returns a result.

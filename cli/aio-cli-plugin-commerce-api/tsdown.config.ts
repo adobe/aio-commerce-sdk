@@ -21,6 +21,7 @@ export default {
     entry: { "commands/commerce/*": "./source/commands/**/index.ts" },
     format: "esm",
     outDir: "dist",
+    unbundle: false,
   }),
   // mergeConfig appends plugin lists, so this one replaces the base config's bundle plugin.
   plugins: [

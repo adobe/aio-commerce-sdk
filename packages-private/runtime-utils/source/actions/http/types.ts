@@ -15,8 +15,8 @@ import type {
   RuntimeActionParams,
 } from "@adobe/aio-commerce-lib-core/params";
 import type { ActionResponse } from "@adobe/aio-commerce-lib-core/responses";
-import type { StandardSchemaV1 } from "@standard-schema/spec";
 import type { EmptyObject, Promisable, Simplify } from "type-fest";
+import type { StandardSchemaV1 } from "./standard-schema";
 
 /**
  * Base context interface for route handlers.

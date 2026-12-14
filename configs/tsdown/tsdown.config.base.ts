@@ -71,4 +71,5 @@ export const baseConfig: UserConfig = {
 
   publint: true,
   treeshake: true,
+  unbundle: true,
 };

@@ -56,6 +56,14 @@ export default mergeConfig(baseConfig, {
     "./source/management/index.ts",
     "./source/project/index.ts",
   ],
+  format: {
+    cjs: {
+      outputOptions: {
+        // `docs/openapi.json` has both a default export and named keys when emitted as its own CJS module.
+        exports: "named",
+      },
+    },
+  },
 
   plugins: [rawImports],
 });

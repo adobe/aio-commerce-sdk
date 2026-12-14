@@ -25,7 +25,7 @@ import type {
   RuntimeActionParams,
 } from "@adobe/aio-commerce-lib-core/params";
 import type { ActionResponse } from "@adobe/aio-commerce-lib-core/responses";
-import type { StandardSchemaV1 } from "@standard-schema/spec";
+import type { StandardSchemaV1 } from "./standard-schema";
 import type {
   BaseContext,
   CompiledRoute,
