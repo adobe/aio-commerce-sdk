@@ -60,6 +60,7 @@ import type {
 } from "#management/common/orchestration";
 import type { ResourceOperation } from "#management/common/workflow/resource";
 import type { BranchStep } from "#management/common/workflow/step";
+import type { LifecycleStore } from "#management/lifecycle/state";
 
 const EXECUTION_DEADLINE = "2099-01-01T00:00:00.000Z";
 
@@ -2646,6 +2647,7 @@ describe("lifecycle with concurrent root children", () => {
     return {
       applies,
       attempt,
+      logger: runtime.lifecycleContext.logger,
       maxRunning: () => maxRunning,
       snapshotStore: mock.snapshotStore,
       startedAfterOthers,
@@ -2701,6 +2703,94 @@ describe("lifecycle with concurrent root children", () => {
 
     expect(executed.status).toBe("succeeded");
     expect(maxInFlight).toBe(1);
+  });
+
+  /**
+   * Makes every in-progress state write take longer than all the branches together and records
+   * the state reads and writes. The in-progress write at `failingWrite` fails once its delay ends.
+   */
+  function recordSlowProgressWrites(
+    stateStore: LifecycleStore<OrchestrationState>,
+    failingWrite?: number,
+  ) {
+    const { get, put } = stateStore;
+    const calls: string[] = [];
+    const savedProgress: LifecycleAttempt[] = [];
+
+    stateStore.get = async (key) => {
+      calls.push("get");
+      return await get(key);
+    };
+    stateStore.put = async (key, value) => {
+      const status = value.latestAttempt?.status ?? "none";
+      calls.push(`put ${status}`);
+      if (status !== "in-progress") {
+        return await put(key, value);
+      }
+
+      const index = calls.filter((call) => call === "put in-progress").length;
+      await delay(100);
+      if (index === failingWrite) {
+        throw new Error("Too Many Requests");
+      }
+
+      savedProgress.push(
+        structuredClone(value.latestAttempt as LifecycleAttempt),
+      );
+      await put(key, value);
+    };
+
+    return {
+      /** The state calls from the write that marks the attempt executing on. */
+      executionCalls: () => calls.slice(calls.indexOf("put in-progress")),
+      lastSavedProgress: () => savedProgress.at(-1),
+    };
+  }
+
+  test.each<[string[], "succeeded" | "failed"]>([
+    [[], "succeeded"],
+    [["b"], "failed"],
+  ])(
+    "with %j failing, saves the latest progress without reading the state first and before the %s state",
+    async (failing, status) => {
+      const { attempt, stateStore } = createLifecycle("upgrade", ...failing);
+      const { executionCalls, lastSavedProgress } =
+        recordSlowProgressWrites(stateStore);
+
+      const executed = await attempt("a1");
+
+      expect(executed.status).toBe(status);
+      expect(executionCalls()).toEqual([
+        "put in-progress",
+        "put in-progress",
+        "put in-progress",
+        "get",
+        `put ${status}`,
+      ]);
+      expect(lastSavedProgress()?.progress).toEqual(executed.progress);
+      expect(lastSavedProgress()?.data).toEqual(executed.data);
+    },
+  );
+
+  test("keeps executing and saves later progress when a progress save fails", async () => {
+    const { attempt, logger, stateStore } = createLifecycle("upgrade");
+    const { executionCalls, lastSavedProgress } = recordSlowProgressWrites(
+      stateStore,
+      2,
+    );
+
+    const executed = await attempt("a1");
+
+    expect(executed.status).toBe("succeeded");
+    expect(logger.warn).toHaveBeenCalledOnce();
+    expect(executionCalls()).toEqual([
+      "put in-progress",
+      "put in-progress",
+      "put in-progress",
+      "get",
+      "put succeeded",
+    ]);
+    expect(lastSavedProgress()?.progress).toEqual(executed.progress);
   });
 
   test("keeps the error of each failed branch until a retry succeeds", async () => {

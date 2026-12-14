@@ -137,8 +137,20 @@ export async function executeLifecycleAttempt(
   await options.stateStore.put(CURRENT_STATE_KEY, state);
   state = await normalizeExpiredAttempt(options.stateStore, state, logger);
 
-  const hooks = createProgressHooks(options.stateStore, attempt, logger);
-  const workflow = await executePlan(options, attempt, baseline, hooks);
+  const { flush, hooks } = createProgressHooks(
+    options.stateStore,
+    state,
+    attempt,
+    logger,
+  );
+
+  let workflow: SucceededWorkflowState | FailedWorkflowState;
+  try {
+    workflow = await executePlan(options, attempt, baseline, hooks);
+  } finally {
+    // A progress save that lands after the terminal state would overwrite it.
+    await flush();
+  }
 
   state = await requireCurrentAttempt(options.stateStore, attempt.id);
   if (workflow.status === "failed") {
@@ -190,32 +202,51 @@ async function failPendingAttempt(
   throw error;
 }
 
-/** Creates hooks that log every step transition and persist execution progress after it. */
+/**
+ * Creates hooks that log every step transition and save execution progress after it without
+ * waiting for the save. `flush` resolves once no save is running.
+ */
 function createProgressHooks(
   stateStore: LifecycleStore<OrchestrationState>,
+  state: OrchestrationState,
   attempt: LifecycleAttempt,
   logger: LifecycleContext["logger"],
-): WorkflowHooks {
-  let queuedSaves: Promise<unknown> = Promise.resolve();
+): { hooks: WorkflowHooks; flush: () => Promise<void> } {
+  const prefix = `The ${attempt.operation} attempt ${attempt.id}`;
+  let pending: WorkflowRunState | null = null;
+  let saving: Promise<void> | null = null;
 
-  // Saves are serialized so an older save can't overwrite newer progress from a parallel branch.
-  // The state is copied when queued because parallel branches keep changing it before the save runs.
-  const persistExecutionProgress = (progressState: WorkflowRunState) => {
-    const queued = {
-      ...progressState,
-      data: structuredClone(progressState.data),
-      step: structuredClone(progressState.step),
-    };
-    const save = queuedSaves.then(() =>
-      persistProgress(stateStore, attempt.id, queued),
-    );
+  // Transitions during a save share the next save, which writes the latest progress.
+  const saveLatestProgress = async () => {
+    while (pending) {
+      const latest = pending;
+      pending = null;
 
-    queuedSaves = save.catch(() => undefined);
-    return save;
+      try {
+        // Parallel branches keep changing the progress while the save runs.
+        const progressState = {
+          ...latest,
+          data: structuredClone(latest.data),
+          step: structuredClone(latest.step),
+        };
+
+        // biome-ignore lint/performance/noAwaitInLoops: saves run one at a time so an older one can't overwrite a newer one
+        await persistProgress(stateStore, state, attempt, progressState);
+      } catch (error) {
+        const reason = error instanceof Error ? error.message : String(error);
+        logger.warn(`${prefix} could not save its progress: ${reason}`);
+      }
+    }
+
+    saving = null;
   };
 
-  const prefix = `The ${attempt.operation} attempt ${attempt.id}`;
-  return {
+  const persistExecutionProgress = (progressState: WorkflowRunState) => {
+    pending = progressState;
+    saving ??= saveLatestProgress();
+  };
+
+  const hooks: WorkflowHooks = {
     onStepFailure: (event, progressState) => {
       // Every ancestor of the failed step fails after it, so only the step that raised the error is logged.
       if (pathsEqual(event.path, event.error.path)) {
@@ -224,17 +255,23 @@ function createProgressHooks(
         );
       }
 
-      return persistExecutionProgress(progressState);
+      persistExecutionProgress(progressState);
     },
     onStepStart: (event, progressState) => {
       logger.debug(`${prefix} started step ${event.path.join("/")}.`);
-      return persistExecutionProgress(progressState);
+      persistExecutionProgress(progressState);
     },
     onStepSuccess: (event, progressState) => {
       logger.debug(`${prefix} completed step ${event.path.join("/")}.`);
-      return persistExecutionProgress(progressState);
+      persistExecutionProgress(progressState);
     },
   };
+
+  const flush = async () => {
+    await saving;
+  };
+
+  return { flush, hooks };
 }
 
 /** Applies an attempt's plan once. */
