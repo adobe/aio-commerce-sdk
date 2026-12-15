@@ -17,6 +17,7 @@ import {
   EXTENSIBILITY_EXTENSION_POINT_ID,
 } from "#commands/constants";
 import {
+  describeOutdatedAioCli,
   getActionPath,
   getActionsDir,
   getExtConfigPath,
@@ -96,4 +97,32 @@ describe("getSchemaPath", () => {
       "src/commerce-configuration-1/.generated/configuration-schema.json",
     );
   });
+});
+
+describe("describeOutdatedAioCli", () => {
+  test.each([
+    "aio-cli-plugin-app/@adobe/aio-cli/12.0.0 (darwin-arm64; node-v22.1.0; zsh)",
+    "aio-cli-plugin-app/@adobe/aio-cli/13.4.2 (linux-x64; node-v20.17.0; bash)",
+  ])("returns nothing for a supported CLI (%s)", (userAgent) => {
+    expect(describeOutdatedAioCli(userAgent)).toBeUndefined();
+  });
+
+  test("names the version of an old CLI", () => {
+    expect(
+      describeOutdatedAioCli(
+        "aio-cli-plugin-app/@adobe/aio-cli/11.2.0 (darwin-arm64; node-v22.1.0; zsh)",
+      ),
+    ).toBe(
+      "aio-cli 11.2.0 ignores AIO_RELOAD_CONFIG_ON_PRE_HOOKS and AIO_FAIL_ON_HOOK_ERROR, which are set in .env. Update @adobe/aio-cli to 12 or later to apply changes in the same build.",
+    );
+  });
+
+  test.each([undefined, "", "garbage", "aio-cli-plugin-app/undefined (; ; )"])(
+    "reports an unknown CLI version for %j",
+    (userAgent) => {
+      expect(describeOutdatedAioCli(userAgent)).toBe(
+        "This aio-cli version ignores AIO_RELOAD_CONFIG_ON_PRE_HOOKS and AIO_FAIL_ON_HOOK_ERROR, which are set in .env. Update @adobe/aio-cli to 12 or later to apply changes in the same build.",
+      );
+    },
+  );
 });
