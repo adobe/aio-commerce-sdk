@@ -42,8 +42,8 @@ const LIB_CONFIG = "@adobe/aio-commerce-lib-config";
 /** The first lib-app release with what the plugin needs from it. */
 export const MINIMUM_LIB_APP_VERSION = "3.0.0";
 
-/** The lib-app versions `init` installs. */
-export const LIB_APP_INSTALL_RANGE = `^${MINIMUM_LIB_APP_VERSION}`;
+/** The lib-app versions `init` installs: 3.x, and the 3.0.0 prereleases while 3.0.0 is not released. */
+export const LIB_APP_INSTALL_RANGE = `^${MINIMUM_LIB_APP_VERSION}-0`;
 
 /**
  * Whether a lib-app version, prereleases included, is older than {@link MINIMUM_LIB_APP_VERSION}.

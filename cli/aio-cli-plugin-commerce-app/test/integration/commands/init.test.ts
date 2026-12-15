@@ -261,7 +261,7 @@ describe("aio commerce app init", () => {
             args: [
               "add",
               "@adobe/aio-commerce-sdk",
-              "@adobe/aio-commerce-lib-app@^3.0.0",
+              "@adobe/aio-commerce-lib-app@^3.0.0-0",
             ],
             command: "pnpm",
             cwd: expect.any(String),

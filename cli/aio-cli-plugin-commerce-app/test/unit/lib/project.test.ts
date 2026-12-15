@@ -10,9 +10,10 @@
  * governing permissions and limitations under the License.
  */
 
+import { satisfies } from "semver";
 import { describe, expect, test } from "vitest";
 
-import { isLibAppTooOld } from "#lib/project";
+import { isLibAppTooOld, LIB_APP_INSTALL_RANGE } from "#lib/project";
 
 describe(isLibAppTooOld, () => {
   test.each([
@@ -21,5 +22,17 @@ describe(isLibAppTooOld, () => {
     ["3.0.0", false],
   ])("%s is too old: %s", (version, tooOld) => {
     expect(isLibAppTooOld(version)).toBe(tooOld);
+  });
+});
+
+describe("LIB_APP_INSTALL_RANGE", () => {
+  test.each([
+    ["2.3.0", false],
+    ["3.0.0-alpha-20261209163003", true],
+    ["3.0.0", true],
+    ["3.2.1", true],
+    ["4.0.0", false],
+  ])("%s is installable: %s", (version, installable) => {
+    expect(satisfies(version, LIB_APP_INSTALL_RANGE)).toBe(installable);
   });
 });
