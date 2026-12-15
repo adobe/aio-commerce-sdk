@@ -36,13 +36,12 @@ function delay(ms: number) {
 }
 
 /**
- * Executes a plan with one operation for each root child `a`, `b`, `c` and `d`, in the given
- * stages. By default `a`, `b` and `c` run concurrently and `d` after them.
+ * Executes a plan with one operation for each root child `a`, `b`, `c` and `d`, where `a`, `b`
+ * and `c` run concurrently and `d` after them.
  */
 async function execute(
   applies: Partial<Record<string, Apply>>,
   hooks?: WorkflowHooks,
-  rootStages: string[][] = STAGES,
 ) {
   const names = ["a", "b", "c", "d"];
   const rootStep = createMockLifecycleRoot(
@@ -54,6 +53,7 @@ async function execute(
         name,
       }),
     ),
+    { stages: STAGES },
   );
 
   const plan = createMockLifecyclePlan({
@@ -84,7 +84,6 @@ async function execute(
     }),
     lifecycleContext,
     plan,
-    rootStages,
     rootStep,
   });
 
@@ -95,7 +94,7 @@ async function execute(
   return { logger: lifecycleContext.logger, state, statuses };
 }
 
-describe("executePlannedWorkflow with concurrent root children", () => {
+describe("executePlannedWorkflow with concurrent children", () => {
   test("runs the listed children at the same time and the next child after them", async () => {
     let running = 0;
     let maxRunning = 0;
@@ -148,31 +147,57 @@ describe("executePlannedWorkflow with concurrent root children", () => {
     expect(state.data).toEqual({ root: { c: { name: "c" } } });
   });
 
-  test.each([
-    ["misses a child", [["a", "b", "c"]]],
-    [
-      "lists a child twice",
-      [
-        ["a", "b", "c"],
-        ["c", "d"],
-      ],
-    ],
-    ["changes the declared order", [["d"], ["a", "b", "c"]]],
-  ])(
-    "fails without applying anything when the stages %s",
-    async (_, stages) => {
-      const apply = vi.fn(async () => ({ snapshotData: null }));
-      const { state } = await execute(
-        { a: apply, b: apply, c: apply, d: apply },
-        undefined,
-        stages,
-      );
+  test("runs the stages of a branch below the root", async () => {
+    let running = 0;
+    let maxRunning = 0;
+    const apply = vi.fn(async () => {
+      running += 1;
+      maxRunning = Math.max(maxRunning, running);
+      await delay(10);
+      running -= 1;
+      return { snapshotData: null };
+    });
 
-      expect.assert(state.status === "failed");
-      expect(state.error.message).toContain("must list the children");
-      expect(apply).not.toHaveBeenCalled();
-    },
-  );
+    const names = ["x", "y"];
+    const rootStep = createMockLifecycleRoot([
+      createMockLifecycleRoot(
+        names.map((name) => createMockLifecycleLeaf({ apply, name })),
+        { name: "eventing", stages: [names] },
+      ),
+    ]);
+    const plan = createMockLifecyclePlan({
+      domains: names.map((name) => ({
+        operations: [
+          {
+            after: { id: name },
+            id: `add-${name}`,
+            itemRefs: [],
+            kind: "add",
+            label: `Add ${name}`,
+            reason: "change",
+          },
+        ],
+        path: ["root", "eventing", name],
+      })),
+    });
+
+    const { state } = await executePlannedWorkflow({
+      attemptId: "attempt-1",
+      baseline: null,
+      initialState: createInitialPlanExecutionState({
+        plan,
+        rootStep,
+        targetConfig: plan.target?.config,
+      }),
+      lifecycleContext: createMockInstallationContextWithScripts(),
+      plan,
+      rootStep,
+    });
+
+    expect(state.status).toBe("succeeded");
+    expect(apply).toHaveBeenCalledTimes(2);
+    expect(maxRunning).toBe(2);
+  });
 
   test("fails a step whose start cannot be recorded, without applying it", async () => {
     const applyB = vi.fn(async () => ({ snapshotData: { name: "b" } }));

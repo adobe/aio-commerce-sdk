@@ -50,6 +50,18 @@ const METADATA_ID_MAX_LENGTH_FOR_INSTANCE_ID = 100;
 /** Storage key used for the events installation data in system config. */
 export const EVENTS_STORAGE_KEY = "events";
 
+let storedEventsUpdate: Promise<void> = Promise.resolve();
+
+/**
+ * Runs the updates of the stored events data one at a time. Each update reads the data and writes
+ * it back, and the Commerce and external event steps run at the same time.
+ */
+function updateStoredEvents(update: () => Promise<void>): Promise<void> {
+  const next = storedEventsUpdate.then(update);
+  storedEventsUpdate = next.catch(() => undefined);
+  return next;
+}
+
 /**
  * Adds the given providers to the stored events data, replacing stored entries with the same key.
  * @param providers - The stored data of each provider, by provider key.
@@ -61,11 +73,13 @@ export async function storeEventProviders(
     return;
   }
 
-  const existing =
-    await getSystemConfigByKey<StoredEventsData>(EVENTS_STORAGE_KEY);
+  await updateStoredEvents(async () => {
+    const existing =
+      await getSystemConfigByKey<StoredEventsData>(EVENTS_STORAGE_KEY);
 
-  await setSystemConfigByKey(EVENTS_STORAGE_KEY, {
-    providers: { ...existing?.providers, ...providers },
+    await setSystemConfigByKey(EVENTS_STORAGE_KEY, {
+      providers: { ...existing?.providers, ...providers },
+    });
   });
 }
 
@@ -88,33 +102,35 @@ export async function pruneStoredEventProviders(
     return;
   }
 
-  const existing =
-    await getSystemConfigByKey<StoredEventsData>(EVENTS_STORAGE_KEY);
-  if (!existing) {
-    return;
-  }
+  await updateStoredEvents(async () => {
+    const existing =
+      await getSystemConfigByKey<StoredEventsData>(EVENTS_STORAGE_KEY);
+    if (!existing) {
+      return;
+    }
 
-  const providerKeysToRemove = new Set(providerKeys);
-  const hasStoredProvider = providerKeys.some((key) =>
-    Object.hasOwn(existing.providers, key),
-  );
+    const providerKeysToRemove = new Set(providerKeys);
+    const hasStoredProvider = providerKeys.some((key) =>
+      Object.hasOwn(existing.providers, key),
+    );
 
-  if (!hasStoredProvider) {
-    return;
-  }
+    if (!hasStoredProvider) {
+      return;
+    }
 
-  const providers = Object.fromEntries(
-    Object.entries(existing.providers).filter(
-      ([key]) => !providerKeysToRemove.has(key),
-    ),
-  );
+    const providers = Object.fromEntries(
+      Object.entries(existing.providers).filter(
+        ([key]) => !providerKeysToRemove.has(key),
+      ),
+    );
 
-  if (Object.keys(providers).length === 0) {
-    await setSystemConfigByKey(EVENTS_STORAGE_KEY, null);
-    return;
-  }
+    if (Object.keys(providers).length === 0) {
+      await setSystemConfigByKey(EVENTS_STORAGE_KEY, null);
+      return;
+    }
 
-  await setSystemConfigByKey(EVENTS_STORAGE_KEY, { providers });
+    await setSystemConfigByKey(EVENTS_STORAGE_KEY, { providers });
+  });
 }
 
 /**

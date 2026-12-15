@@ -17,10 +17,7 @@ import { isBranchStep, isLeafStep } from "#management/common/workflow/step";
 import { adminUiStep } from "#management/domains/admin-ui/branch";
 import { eventingStep } from "#management/domains/events/branch";
 import { webhooksStep } from "#management/domains/webhooks/branch";
-import {
-  createRootInstallationStep,
-  getDefaultStageNames,
-} from "#management/installation/root";
+import { createRootInstallationStep } from "#management/installation/root";
 import {
   configWithCustomInstallationSteps,
   configWithWebhooks,
@@ -45,17 +42,14 @@ describe("createRootInstallationStep", () => {
   });
 
   test("runs custom installation after eventing, webhooks and Admin UI, which run together", () => {
-    const stages = getDefaultStageNames(configWithCustomInstallationSteps);
+    const { stages } = createRootInstallationStep(
+      configWithCustomInstallationSteps,
+    );
 
     expect(stages).toEqual([
-      [eventingStep.name, webhooksStep.name, adminUiStep.name],
+      ["eventing", "webhooks", "admin-ui"],
       ["customInstallationSteps"],
     ]);
-    expect(stages.flat()).toEqual(
-      createRootInstallationStep(
-        configWithCustomInstallationSteps,
-      ).children.map((child) => child.name),
-    );
   });
 
   test("should create custom installation step with dynamic children when config has custom steps", () => {
