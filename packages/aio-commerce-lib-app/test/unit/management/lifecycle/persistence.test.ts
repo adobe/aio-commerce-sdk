@@ -12,6 +12,7 @@
 
 import { describe, expect, test } from "vitest";
 
+import { StaleLifecycleAttemptError } from "#management/lifecycle/errors";
 import {
   persistApplyFailure,
   persistProgress,
@@ -30,43 +31,53 @@ import {
   createMockOrchestrationState,
 } from "#test/fixtures/lifecycle";
 
-import type { AppStateSnapshot } from "#management/common/orchestration";
+import type {
+  AppStateSnapshot,
+  OrchestrationState,
+} from "#management/common/orchestration";
 
 const plan = createMockLifecyclePlan();
 
 describe("persistProgress", () => {
-  test("records in-progress data and step tree for the current attempt", async () => {
+  test("records in-progress data and step tree on top of the given state without reading it", async () => {
     const attempt = createMockLifecycleAttempt({ plan });
-    const store = createMockLifecycleStore({
-      initial: createMockOrchestrationState({ latestAttempt: attempt }),
+    const state = createMockOrchestrationState({
+      baselineSnapshotId: "snapshot-1",
+      latestAttempt: attempt,
     });
+    const store = createMockLifecycleStore<OrchestrationState>();
     const progressState = createMockInProgressState({
       data: { foo: "bar" },
       id: "installation-1",
     });
 
-    await persistProgress(store, "attempt-1", progressState);
+    await persistProgress(store, state, attempt, progressState);
 
+    expect(store.get).not.toHaveBeenCalled();
     expect(await store.get(CURRENT_STATE_KEY)).toMatchObject({
+      baselineSnapshotId: "snapshot-1",
       latestAttempt: {
         data: { foo: "bar" },
+        id: "attempt-1",
         progress: progressState.step,
         status: "in-progress",
       },
     });
   });
 
-  test("throws when the attempt is no longer current", async () => {
-    const store = createMockLifecycleStore({
-      initial: createMockOrchestrationState({
-        latestAttempt: createMockLifecycleAttempt({ plan }),
-      }),
+  test("throws without writing when the attempt is past its execution deadline", async () => {
+    const attempt = createMockLifecycleAttempt({
+      executionDeadline: "2020-01-01T00:00:00.000Z",
+      plan,
     });
+    const state = createMockOrchestrationState({ latestAttempt: attempt });
+    const store = createMockLifecycleStore({ initial: state });
     const progressState = createMockInProgressState({ id: "installation-1" });
 
     await expect(
-      persistProgress(store, "other-attempt", progressState),
-    ).rejects.toThrow("stale");
+      persistProgress(store, state, attempt, progressState),
+    ).rejects.toBeInstanceOf(StaleLifecycleAttemptError);
+    expect(store.put).not.toHaveBeenCalled();
   });
 });
 

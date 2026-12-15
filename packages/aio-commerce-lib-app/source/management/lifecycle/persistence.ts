@@ -10,7 +10,8 @@
  * governing permissions and limitations under the License.
  */
 
-import { CURRENT_STATE_KEY, requireCurrentAttempt } from "./state";
+import { StaleLifecycleAttemptError } from "./errors";
+import { CURRENT_STATE_KEY } from "./state";
 
 import type {
   AppStateSnapshot,
@@ -24,19 +25,27 @@ import type {
 } from "#management/common/workflow/types";
 import type { LifecycleRuntime, LifecycleStore } from "./state";
 
-/** Persists execution progress for the current lifecycle attempt. */
+/**
+ * Persists execution progress for an attempt that is executing, on top of the state stored when it
+ * started executing.
+ *
+ * @throws A {@link StaleLifecycleAttemptError} if the attempt is past its execution deadline.
+ */
 export async function persistProgress(
   stateStore: LifecycleStore<OrchestrationState>,
-  attemptId: string,
+  state: OrchestrationState,
+  attempt: LifecycleAttempt,
   progressState: WorkflowRunState,
 ): Promise<void> {
-  const state = await requireCurrentAttempt(stateStore, attemptId);
-  const current = state.latestAttempt as LifecycleAttempt;
+  // Past the deadline, another request may mark the attempt failed or start a new one.
+  if (Date.parse(attempt.executionDeadline) <= Date.now()) {
+    throw new StaleLifecycleAttemptError(attempt.id);
+  }
 
   await stateStore.put(CURRENT_STATE_KEY, {
     ...state,
     latestAttempt: {
-      ...current,
+      ...attempt,
       data: progressState.data,
       progress: progressState.step,
       status: "in-progress",
