@@ -47,7 +47,11 @@ import {
   generateWebSrc,
   prepareWebSourceImportAlias,
 } from "#commands/generate/web-src";
-import { getExtConfigPath, loadAppManifest } from "#commands/utils";
+import {
+  getExtConfigPath,
+  loadAppManifest,
+  setPreAppBuildHookEnv,
+} from "#commands/utils";
 import { getConfigDomains, hasBackendUiV2Components } from "#config/index";
 
 import type { ExtConfig } from "@aio-commerce-sdk/scripting-utils/yaml/types";
@@ -65,6 +69,8 @@ export async function run(
   projectRoot: string,
   templatesDir = TEMPLATES_DIR,
 ) {
+  setPreAppBuildHookEnv(projectRoot);
+
   if (await ensureExtensionPointsOrder(projectRoot)) {
     consola.warn(
       `The extension points in ${APP_CONFIG_FILE} were reordered (${EXTENSION_POINT_ORDER.join(", ")}) to ensure an upgrade works reliably. This is a one-off change.`,

@@ -405,7 +405,9 @@ describe("commands/hooks/pre-app-build", () => {
             "web-src",
           );
           expect(existsSync(webSrcDir)).toBe(false);
-          expect(existsSync(join(tempDir, ".env"))).toBe(false);
+          expect(await readFile(join(tempDir, ".env"), "utf-8")).not.toContain(
+            "NODE_ENV",
+          );
 
           const pkg = JSON.parse(
             await readFile(join(tempDir, "package.json"), "utf-8"),
@@ -549,6 +551,22 @@ describe("commands/hooks/pre-app-build", () => {
 
           expect(warnSpy).not.toHaveBeenCalledWith(
             expect.stringMatching(ENTRIES_ADDED_RE),
+          );
+        },
+      );
+    });
+
+    test("makes aio reload the app config and fail on a failing pre-app-build hook", async () => {
+      await withTempProject(
+        {
+          ...makeProjectFiles(minimalValidConfig),
+          ".env": "EXISTING_VAR=existing\n",
+        },
+        async (tempDir) => {
+          await run("backend-ui/2", tempDir, tempDir);
+
+          expect(await readFile(join(tempDir, ".env"), "utf-8")).toBe(
+            "EXISTING_VAR=existing\n\nAIO_FAIL_ON_HOOK_ERROR=pre-app-build\nAIO_RELOAD_CONFIG_ON_PRE_HOOKS=pre-app-build",
           );
         },
       );

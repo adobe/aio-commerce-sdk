@@ -18,7 +18,7 @@ import {
   scaffoldTypeScriptProject,
   syncActionsTypecheckScript,
 } from "#commands/typescript";
-import { runInstall } from "#commands/utils";
+import { runInstall, setPreAppBuildHookEnv } from "#commands/utils";
 
 import {
   ensureCommerceAppConfig,
@@ -99,6 +99,7 @@ export async function run(flags?: InitFlags, extraOptions?: InitExtraOptions) {
   }
 
   await runGeneration(config, execCommand, projectRoot);
+  setPreAppBuildHookEnv(projectRoot);
 
   // Register the postinstall hook last so future installs run after init has
   // created the files the hook depends on.

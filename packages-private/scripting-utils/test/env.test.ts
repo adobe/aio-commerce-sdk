@@ -19,7 +19,7 @@ import aioIms from "@adobe/aio-lib-ims";
 import { withTempFiles } from "@aio-commerce-sdk/test-utils/filesystem";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
-import { setNodeEnv, syncImsCredentials } from "#env";
+import { setEnvVars, setNodeEnv, syncImsCredentials } from "#env";
 
 // Mock the external dependencies
 vi.mock("@adobe/aio-lib-core-config", () => ({
@@ -398,6 +398,57 @@ describe("setNodeEnv", () => {
         const envContent = readFileSync(join(tempDir, ".env"), "utf8");
         expect(envContent).toContain("NODE_ENV=production");
         expect(envContent).not.toContain("NODE_ENV=development");
+      },
+    );
+  });
+});
+
+describe("setEnvVars", () => {
+  test("should create the .env file with the variables", async () => {
+    await withTempFiles({ "package.json": "{}" }, (tempDir) => {
+      setEnvVars(tempDir, {
+        AIO_FAIL_ON_HOOK_ERROR: "pre-app-build",
+        AIO_RELOAD_CONFIG_ON_PRE_HOOKS: "pre-app-build",
+      });
+
+      expect(readFileSync(join(tempDir, ".env"), "utf8")).toBe(
+        "\nAIO_FAIL_ON_HOOK_ERROR=pre-app-build\nAIO_RELOAD_CONFIG_ON_PRE_HOOKS=pre-app-build",
+      );
+    });
+  });
+
+  test("should keep existing variables and replace stale values", async () => {
+    await withTempFiles(
+      {
+        ".env": "EXISTING_VAR=existing\nAIO_FAIL_ON_HOOK_ERROR=true\n",
+        "package.json": "{}",
+      },
+      (tempDir) => {
+        setEnvVars(tempDir, {
+          AIO_FAIL_ON_HOOK_ERROR: "pre-app-build",
+          AIO_RELOAD_CONFIG_ON_PRE_HOOKS: "pre-app-build",
+        });
+
+        expect(readFileSync(join(tempDir, ".env"), "utf8")).toBe(
+          "EXISTING_VAR=existing\nAIO_FAIL_ON_HOOK_ERROR=pre-app-build\n\nAIO_RELOAD_CONFIG_ON_PRE_HOOKS=pre-app-build",
+        );
+      },
+    );
+  });
+
+  test("should not change a .env that already has both variables", async () => {
+    const envContent =
+      "AIO_FAIL_ON_HOOK_ERROR=pre-app-build\nAIO_RELOAD_CONFIG_ON_PRE_HOOKS=pre-app-build\n";
+
+    await withTempFiles(
+      { ".env": envContent, "package.json": "{}" },
+      (tempDir) => {
+        setEnvVars(tempDir, {
+          AIO_FAIL_ON_HOOK_ERROR: "pre-app-build",
+          AIO_RELOAD_CONFIG_ON_PRE_HOOKS: "pre-app-build",
+        });
+
+        expect(readFileSync(join(tempDir, ".env"), "utf8")).toBe(envContent);
       },
     );
   });
