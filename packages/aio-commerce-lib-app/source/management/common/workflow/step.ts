@@ -175,11 +175,7 @@ export type BranchStep<
   /** The children steps of this branch. */
   children: TChildren;
 
-  /**
-   * Names of the children grouped into the stages they run in. The children of a stage run at the
-   * same time, and a stage starts once the previous one succeeds. Must list every child exactly
-   * once, in declared order. Without it, the children run one after the other.
-   */
+  /** Child names grouped into stages. A stage's children run at the same time, and stages run in order. */
   stages?: TChildren[number]["name"][][];
 
   /**
