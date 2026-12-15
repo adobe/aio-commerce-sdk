@@ -48,6 +48,7 @@ import {
   prepareWebSourceImportAlias,
 } from "#commands/generate/web-src";
 import {
+  describeOutdatedAioCli,
   getExtConfigPath,
   loadAppManifest,
   setPreAppBuildHookEnv,
@@ -90,8 +91,15 @@ export async function run(
   }
 
   if (addedTo.length > 0) {
+    const outdatedAioCli = describeOutdatedAioCli(process.env.__OW_USER_AGENT);
+
     consola.warn(
-      `Missing extension entries were added to ${addedTo.join(" and ")}. This build may not use them, so run the build again. This is a one-off change.`,
+      [
+        `Missing extension entries were added to ${addedTo.join(" and ")}. This build may not use them, so run the build again. This is a one-off change.`,
+        outdatedAioCli,
+      ]
+        .filter(Boolean)
+        .join(" "),
     );
   }
 

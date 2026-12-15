@@ -82,6 +82,28 @@ export function setPreAppBuildHookEnv(projectRoot: string) {
   });
 }
 
+const AIO_CLI_VERSION_RE = /aio-cli\/(?<major>\d+)\.\d+\.\d+/u;
+
+/** First `@adobe/aio-cli` major that bundles a plugin reading `AIO_RELOAD_CONFIG_ON_PRE_HOOKS` and `AIO_FAIL_ON_HOOK_ERROR`. */
+const MIN_AIO_CLI_MAJOR = 12;
+
+/**
+ * Explains that the running `aio` CLI ignores the variables of {@link setPreAppBuildHookEnv}, or returns
+ * `undefined` when it supports them. A missing or unparsable user agent counts as an old CLI.
+ * @param userAgent - The `__OW_USER_AGENT` value that `aio-cli-plugin-app` exports to hooks.
+ */
+export function describeOutdatedAioCli(userAgent: string | undefined) {
+  const match = userAgent?.match(AIO_CLI_VERSION_RE);
+  if (match?.groups && Number(match.groups.major) >= MIN_AIO_CLI_MAJOR) {
+    return;
+  }
+
+  const subject = match
+    ? `aio-cli ${match[0].slice("aio-cli/".length)}`
+    : "This aio-cli version";
+  return `${subject} ignores AIO_RELOAD_CONFIG_ON_PRE_HOOKS and AIO_FAIL_ON_HOOK_ERROR, which are set in .env. Update @adobe/aio-cli to ${MIN_AIO_CLI_MAJOR} or later to apply changes in the same build.`;
+}
+
 /**
  * Install the given dependencies.
  * @param packageManager - The detected package manager.

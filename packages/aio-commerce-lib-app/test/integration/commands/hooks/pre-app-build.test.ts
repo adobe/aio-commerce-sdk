@@ -523,6 +523,49 @@ describe("commands/hooks/pre-app-build", () => {
       );
     });
 
+    describe("aio-cli version in the entries-added warning", () => {
+      async function runAddingEntries() {
+        await withTempProject(makeProjectFiles(minimalValidConfig), (tempDir) =>
+          run("backend-ui/2", tempDir, tempDir),
+        );
+
+        expect(warnSpy).toHaveBeenCalledOnce();
+        return String(warnSpy.mock.calls[0]?.[0]);
+      }
+
+      test("names an old aio-cli and asks to update it", async () => {
+        vi.stubEnv(
+          "__OW_USER_AGENT",
+          "aio-cli-plugin-app/@adobe/aio-cli/11.2.0 (darwin-arm64; node-v22.1.0; zsh)",
+        );
+
+        const message = await runAddingEntries();
+        expect(message).toMatch(ENTRIES_ADDED_RE);
+        expect(message).toContain("aio-cli 11.2.0 ignores");
+        expect(message).toContain("Update @adobe/aio-cli to 12 or later");
+      });
+
+      test("says the version is unknown when the user agent is missing", async () => {
+        vi.stubEnv("__OW_USER_AGENT", undefined);
+
+        const message = await runAddingEntries();
+        expect(message).toMatch(ENTRIES_ADDED_RE);
+        expect(message).toContain("This aio-cli version ignores");
+        expect(message).toContain("Update @adobe/aio-cli to 12 or later");
+      });
+
+      test("leaves the warning unchanged for a current aio-cli", async () => {
+        vi.stubEnv(
+          "__OW_USER_AGENT",
+          "aio-cli-plugin-app/@adobe/aio-cli/12.0.0 (darwin-arm64; node-v22.1.0; zsh)",
+        );
+
+        const message = await runAddingEntries();
+        expect(message).toMatch(ENTRIES_ADDED_RE);
+        expect(message).not.toContain("aio-cli");
+      });
+    });
+
     test("names only install.yaml when only it lacked entries", async () => {
       await withTempProject(
         {
