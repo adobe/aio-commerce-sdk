@@ -83,6 +83,16 @@ export async function main(params: unknown) {
 
 `parseGridRequest` throws a `CommerceSdkValidationError` when the input is malformed.
 
+Some grids also send an optional `rowContext` with fields of each row, keyed by row ID, so the handler can resolve related entities. The `newsletter` grid sends the subscriber's `customer_id`, which is `null` for guest subscribers:
+
+```typescript
+const { gridType, ids, rowContext } = parseGridRequest(params);
+// rowContext: { "1": { customer_id: 57 }, "2": { customer_id: null } }
+const customerIds = ids.map((id) => rowContext?.[id]?.customer_id ?? null);
+```
+
+`rowContext` is `undefined` on grids that do not send it.
+
 #### Building a success response
 
 `okGridResponse` wraps your data in the envelope Commerce expects, optionally including a `defaults` bag (serialized as the `"*"` key):
