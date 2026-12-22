@@ -152,6 +152,10 @@ describe("commands/init/main", () => {
           join(tempDir, getGeneratedDir(CONFIGURATION_EXTENSION_POINT_ID)),
         );
         expect(configurationGenerated.length).toBeGreaterThan(0);
+
+        expect(await readFile(join(tempDir, ".env"), "utf-8")).toBe(
+          "\nAIO_FAIL_ON_HOOK_ERROR=pre-app-build\nAIO_RELOAD_CONFIG_ON_PRE_HOOKS=pre-app-build",
+        );
       });
     });
 

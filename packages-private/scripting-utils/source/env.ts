@@ -79,6 +79,23 @@ export function replaceEnvVar(filePath: string, key: string, value: string) {
 }
 
 /**
+ * Sets environment variables in the app `.env` file, replacing the ones already there.
+ * Creates the `.env` if absent.
+ * @param projectRoot - Resolved project root containing the `.env` file.
+ * @param vars - The variables to write, by key.
+ */
+export function setEnvVars(projectRoot: string, vars: Record<string, string>) {
+  const envPath = path.join(projectRoot, ".env");
+  if (!existsSync(envPath)) {
+    writeFileSync(envPath, "", "utf8");
+  }
+
+  for (const [key, value] of Object.entries(vars)) {
+    replaceEnvVar(envPath, key, value);
+  }
+}
+
+/**
  * Sets the `NODE_ENV` environment variable in the app `.env` file, so the web
  * bundler (Parcel) ships the matching React build. Creates the `.env` if absent.
  * @param mode - The environment mode to write into `NODE_ENV`.
@@ -88,11 +105,7 @@ export function setNodeEnv(
   mode: "development" | "production",
   projectRoot: string,
 ) {
-  const envPath = path.join(projectRoot, ".env");
-  if (!existsSync(envPath)) {
-    writeFileSync(envPath, "", "utf8");
-  }
-  replaceEnvVar(envPath, "NODE_ENV", mode);
+  setEnvVars(projectRoot, { NODE_ENV: mode });
 }
 
 /** Resolves the IMS server to server context from the project workspace credentials. */

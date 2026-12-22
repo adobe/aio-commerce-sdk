@@ -14,6 +14,7 @@ import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 
 import { hasDynamicSchema } from "@adobe/aio-commerce-lib-config";
+import { setEnvVars } from "@aio-commerce-sdk/scripting-utils/env";
 import {
   getInstallCommand,
   getProjectInstallCommand,
@@ -67,6 +68,40 @@ export async function loadAppManifest(projectRoot: string) {
   consola.debug("Loaded app commerce config");
 
   return appConfig;
+}
+
+/**
+ * Makes `aio app build` and `aio app deploy` reload the app config after the `pre-app-build`
+ * hook and fail when that hook fails, by writing the `aio-cli-plugin-app` variables to the app `.env`.
+ * @param projectRoot - Resolved project root containing the `.env` file.
+ */
+export function setPreAppBuildHookEnv(projectRoot: string) {
+  setEnvVars(projectRoot, {
+    AIO_FAIL_ON_HOOK_ERROR: "pre-app-build",
+    AIO_RELOAD_CONFIG_ON_PRE_HOOKS: "pre-app-build",
+  });
+}
+
+const AIO_CLI_VERSION_RE = /aio-cli\/(?<major>\d+)\.\d+\.\d+/u;
+
+/** First `@adobe/aio-cli` major that bundles a plugin reading `AIO_RELOAD_CONFIG_ON_PRE_HOOKS` and `AIO_FAIL_ON_HOOK_ERROR`. */
+const MIN_AIO_CLI_MAJOR = 12;
+
+/**
+ * Explains that the running `aio` CLI ignores the variables of {@link setPreAppBuildHookEnv}, or returns
+ * `undefined` when it supports them. A missing or unparsable user agent counts as an old CLI.
+ * @param userAgent - The `__OW_USER_AGENT` value that `aio-cli-plugin-app` exports to hooks.
+ */
+export function describeOutdatedAioCli(userAgent: string | undefined) {
+  const match = userAgent?.match(AIO_CLI_VERSION_RE);
+  if (match?.groups && Number(match.groups.major) >= MIN_AIO_CLI_MAJOR) {
+    return;
+  }
+
+  const subject = match
+    ? `aio-cli ${match[0].slice("aio-cli/".length)}`
+    : "This aio-cli version";
+  return `${subject} ignores AIO_RELOAD_CONFIG_ON_PRE_HOOKS and AIO_FAIL_ON_HOOK_ERROR, which are set in .env. Update @adobe/aio-cli to ${MIN_AIO_CLI_MAJOR} or later to apply changes in the same build.`;
 }
 
 /**
