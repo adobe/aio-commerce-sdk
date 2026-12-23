@@ -68,7 +68,7 @@ The registration side (declaring columns, runtime actions, and types) is configu
 
 #### Parsing the incoming request
 
-Commerce POSTs a body of the shape `{ requestId, gridType, ids }` to the handler. Use `parseGridRequest` to validate and narrow it:
+Commerce POSTs a body of the shape `{ requestId, gridType, ids, rowContext? }` to the handler. Use `parseGridRequest` to validate and narrow it:
 
 ```typescript
 import { parseGridRequest } from "@adobe/aio-commerce-lib-admin-ui/grid-columns";
@@ -82,6 +82,17 @@ export async function main(params: unknown) {
 ```
 
 `parseGridRequest` throws a `CommerceSdkValidationError` when the input is malformed.
+
+Some grids also send an optional `rowContext` with fields of each row, keyed by row ID, so the handler can resolve related entities. The `newsletter` grid sends the subscriber's `customer_id`, which is `null` for guest subscribers:
+
+```typescript
+const { gridType, ids, rowContext } = parseGridRequest(params);
+// rowContext: { "1": { customer_id: 57 }, "2": { customer_id: null } }
+// number: customer, null: guest, undefined: context unavailable
+const customerIds = ids.map((id) => rowContext?.[id]?.customer_id);
+```
+
+`rowContext` is `undefined` on grids that do not send it and on older Commerce versions. Don't treat a missing `customer_id` as a guest; only an explicit `null` means guest.
 
 #### Building a success response
 

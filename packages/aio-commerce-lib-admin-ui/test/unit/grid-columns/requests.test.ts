@@ -41,6 +41,30 @@ describe("parseGridRequest", () => {
     expect(parseGridRequest(VALID_REQUEST)).toEqual(VALID_REQUEST);
   });
 
+  it("keeps the rowContext sent with the newsletter grid", () => {
+    const input = {
+      ...VALID_REQUEST,
+      gridType: "newsletter",
+      ids: ["1", "2"],
+      rowContext: { "1": { customer_id: 57 }, "2": { customer_id: null } },
+    };
+    expect(parseGridRequest(input)).toEqual(input);
+  });
+
+  it("leaves rowContext undefined when it is not sent", () => {
+    expect(parseGridRequest(VALID_REQUEST).rowContext).toBeUndefined();
+  });
+
+  it.each([
+    ["is not an object", "nope"],
+    ["has a non-object row", { "1": 57 }],
+    ["has a non-scalar value", { "1": { customer_id: { id: 57 } } }],
+  ])("throws when rowContext %s", (_, rowContext) => {
+    expect(() => parseGridRequest({ ...VALID_REQUEST, rowContext })).toThrow(
+      CommerceSdkValidationError,
+    );
+  });
+
   it("throws when requestId is missing", () => {
     const input = { gridType: "order", ids: ["1"] };
     expect(() => parseGridRequest(input)).toThrow(CommerceSdkValidationError);
