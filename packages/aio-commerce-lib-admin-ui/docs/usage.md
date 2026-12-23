@@ -68,7 +68,7 @@ The registration side (declaring columns, runtime actions, and types) is configu
 
 #### Parsing the incoming request
 
-Commerce POSTs a body of the shape `{ requestId, gridType, ids }` to the handler. Use `parseGridRequest` to validate and narrow it:
+Commerce POSTs a body of the shape `{ requestId, gridType, ids, rowContext? }` to the handler. Use `parseGridRequest` to validate and narrow it:
 
 ```typescript
 import { parseGridRequest } from "@adobe/aio-commerce-lib-admin-ui/grid-columns";
