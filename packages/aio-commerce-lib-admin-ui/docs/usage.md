@@ -88,10 +88,11 @@ Some grids also send an optional `rowContext` with fields of each row, keyed by 
 ```typescript
 const { gridType, ids, rowContext } = parseGridRequest(params);
 // rowContext: { "1": { customer_id: 57 }, "2": { customer_id: null } }
-const customerIds = ids.map((id) => rowContext?.[id]?.customer_id ?? null);
+// number: customer, null: guest, undefined: context unavailable
+const customerIds = ids.map((id) => rowContext?.[id]?.customer_id);
 ```
 
-`rowContext` is `undefined` on grids that do not send it.
+`rowContext` is `undefined` on grids that do not send it and on older Commerce versions. Don't treat a missing `customer_id` as a guest; only an explicit `null` means guest.
 
 #### Building a success response
 

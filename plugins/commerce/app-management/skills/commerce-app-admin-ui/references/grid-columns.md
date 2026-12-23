@@ -77,7 +77,7 @@ Commerce POSTs `{ requestId, gridType, ids, rowContext? }`:
 
 - `gridType` — `"order" | "product" | "customer" | "invoice" | "creditmemo" | "shipment" | "newsletter"` (note: credit memo sends the lowercase `"creditmemo"`, not `"creditMemo"`)
 - `ids` — `string[]`, the entity IDs of the visible rows
-- `rowContext` — optional; extra fields of each visible row, keyed by entity ID. Only the `newsletter` grid sends it, with each subscriber's Commerce `customer_id` (`null` for guest subscribers): `{ "12": { "customer_id": 23 }, "13": { "customer_id": null } }`. Other grids omit it, so treat it as possibly `undefined`.
+- `rowContext` — optional; extra fields of each visible row, keyed by entity ID. Only the `newsletter` grid sends it, with each subscriber's Commerce `customer_id` (`null` for guest subscribers): `{ "12": { "customer_id": 23 }, "13": { "customer_id": null } }`. Other grids and older Commerce versions omit it, so treat it as possibly `undefined`. Only an explicit `null` means guest; `undefined` means the context is unavailable.
 
 Builders:
 
@@ -121,11 +121,14 @@ export async function main(params: RuntimeActionParams) {
   const { ids, rowContext } = parseGridRequest(params);
   const data = Object.fromEntries(
     ids.map((id) => {
-      const customerId = rowContext?.[id]?.customer_id ?? null;
-      return [
-        id,
-        { customer_type: customerId === null ? "Guest" : `Customer #${customerId}` },
-      ];
+      const customerId = rowContext?.[id]?.customer_id;
+      let customerType = `Customer #${customerId}`;
+      if (customerId === undefined) {
+        customerType = "Unknown"; // no rowContext (older Commerce): not a guest
+      } else if (customerId === null) {
+        customerType = "Guest";
+      }
+      return [id, { customer_type: customerType }];
     }),
   );
   return okGridResponse(data);

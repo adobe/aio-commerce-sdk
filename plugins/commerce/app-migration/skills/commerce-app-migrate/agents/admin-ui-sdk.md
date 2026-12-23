@@ -335,7 +335,7 @@ export async function main(params: unknown) {
 }
 ```
 
-- `parseGridRequest(params)` → `{ requestId, gridType, ids, rowContext? }` — `ids` are the visible entity IDs. `rowContext` is only sent by the `newsletter` grid, with each subscriber's `customer_id` keyed by entity ID (`null` for guests).
+- `parseGridRequest(params)` → `{ requestId, gridType, ids, rowContext? }` — `ids` are the visible entity IDs. `rowContext` is only sent by the `newsletter` grid, with each subscriber's `customer_id` keyed by entity ID (`null` for guests; a missing `customer_id` means the context is unavailable, e.g. older Commerce, not a guest).
 - `okGridResponse(data, defaults?)` → success envelope. Row object keys must match the `id` values declared in `gridColumns.columns`, or cells render empty.
 - `errorGridResponse(statusCode, message)` → non-2xx error response.
 
