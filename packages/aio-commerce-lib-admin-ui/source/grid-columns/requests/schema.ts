@@ -26,6 +26,17 @@ import { ADMIN_UI_GRID_ENTITIES } from "#api/lib/acl-resource-id";
 export const GridTypeSchema = v.picklist(ADMIN_UI_GRID_ENTITIES);
 
 /**
+ * Schema for the per-row context Commerce sends alongside the row IDs on grids that need it.
+ *
+ * Keyed by row ID, each entry maps a field name to its value. On the `newsletter` grid each row carries the
+ * subscriber's `customer_id`, which is `null` for guest subscribers.
+ */
+export const GridRowContextSchema = v.record(
+  v.string(),
+  v.record(v.string(), v.nullable(v.union([v.string(), v.number()]))),
+);
+
+/**
  * Schema for the JSON body Commerce POSTs to a grid column handler.
  *
  * Commerce sends one request per chunk of grid rows (currently up to 1000 IDs
@@ -39,4 +50,5 @@ export const GridRequestSchema = v.object({
     v.minLength(1, 'The value of "ids" must contain at least one entry'),
   ),
   requestId: nonEmptyStringValueSchema("requestId"),
+  rowContext: v.optional(GridRowContextSchema),
 });

@@ -73,14 +73,15 @@ These declarations are returned by `app-config` on `commerce/extensibility/1`, w
 
 Import from `@adobe/aio-commerce-sdk/admin-ui/grid-columns`.
 
-Commerce POSTs `{ requestId, gridType, ids }`:
+Commerce POSTs `{ requestId, gridType, ids, rowContext? }`:
 
 - `gridType` — `"order" | "product" | "customer" | "invoice" | "creditmemo" | "shipment" | "newsletter"` (note: credit memo sends the lowercase `"creditmemo"`, not `"creditMemo"`)
 - `ids` — `string[]`, the entity IDs of the visible rows
+- `rowContext` — optional; extra fields of each visible row, keyed by entity ID. Only the `newsletter` grid sends it, with each subscriber's Commerce `customer_id` (`null` for guest subscribers): `{ "12": { "customer_id": 23 }, "13": { "customer_id": null } }`. Other grids and older Commerce versions omit it, so treat it as possibly `undefined`. Only an explicit `null` means guest; `undefined` means the context is unavailable.
 
 Builders:
 
-- `parseGridRequest(params)` → `{ requestId, gridType, ids }`; throws `CommerceSdkValidationError` on malformed input.
+- `parseGridRequest(params)` → `{ requestId, gridType, ids, rowContext? }`; throws `CommerceSdkValidationError` on malformed input.
 - `okGridResponse(data, defaults?)` → success envelope. `data` is keyed by entity id; each value is an object keyed by column id. The optional `defaults` bag is serialized as the `"*"` key and applied to ids missing from `data` and to cells whose value does not match the declared column `type`.
 - `errorGridResponse(statusCode, errorMessage)` → non-2xx HTTP response. Commerce uses the status code to distinguish success from failure. Body shape: `{ message }`.
 
@@ -110,3 +111,26 @@ export async function main(params: RuntimeActionParams) {
 ```
 
 The keys inside each row object must match the `id` values declared in `columns`, or those cells render empty (or take the `defaults` value).
+
+### Newsletter customers and guests
+
+Use `rowContext` to tell customer subscribers from guests without another Commerce lookup:
+
+```typescript
+export async function main(params: RuntimeActionParams) {
+  const { ids, rowContext } = parseGridRequest(params);
+  const data = Object.fromEntries(
+    ids.map((id) => {
+      const customerId = rowContext?.[id]?.customer_id;
+      let customerType = `Customer #${customerId}`;
+      if (customerId === undefined) {
+        customerType = "Unknown"; // no rowContext (older Commerce): not a guest
+      } else if (customerId === null) {
+        customerType = "Guest";
+      }
+      return [id, { customer_type: customerType }];
+    }),
+  );
+  return okGridResponse(data);
+}
+```

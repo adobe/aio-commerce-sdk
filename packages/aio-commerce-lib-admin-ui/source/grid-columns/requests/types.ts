@@ -11,10 +11,17 @@
  */
 
 import type * as v from "valibot";
-import type { GridRequestSchema, GridTypeSchema } from "./schema";
+import type {
+  GridRequestSchema,
+  GridRowContextSchema,
+  GridTypeSchema,
+} from "./schema";
 
 /** Grid identifier sent on the wire. */
 export type GridType = v.InferOutput<typeof GridTypeSchema>;
+
+/** Per-row context keyed by row ID, sent by Commerce on grids that need it (e.g. `newsletter`). */
+export type GridRowContext = v.InferOutput<typeof GridRowContextSchema>;
 
 /** Parsed request body sent by Commerce to a grid column handler. */
 export type GridRequest = v.InferOutput<typeof GridRequestSchema>;
